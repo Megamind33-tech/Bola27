@@ -14,7 +14,7 @@ func _run() -> void:
 	await process_frame
 	g = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(g); g.set_physics_process(false); g.set_process(false); await process_frame; await process_frame
 	var a := OS.get_cmdline_user_args(); g.new_match(true, int(a[0]) if a.size() > 0 else 5); var h: Control = g.hud; var left := Vector2(260, h.size.y - 220); touch(0, left, true)
-	var n := {shots = 0, passes = 0, reached = 0, switched = 0, asked = 0, mine = 0.0, keeper = 0, pieces = {}, far = 0.0, fast = 0.0, low = 9.0, dead = 0.0, waiting = 0.0, lost = 0.0}; var acts := {}; var wait := 0; var was_mine := false; var held := -1; var let := 0; var asked_by: Object = null; var asked_at := -999; var sliding := -999; var before: Object = g.me; var was := ""; var steps := 0
+	var n := {shots = 0, passes = 0, reached = 0, switched = 0, asked = 0, mine = 0.0, keeper = 0, pieces = {}, far = 0.0, fast = 0.0, low = 9.0, dead = 0.0, waiting = 0.0, lost = 0.0}; var acts := {}; var wait := 0; var was_mine := false; var held := -1; var let := 0; var asked_by: Object = null; var asked_at := -999; var sliding := -999; var before: Object = null; var was := ""; var steps := 0
 	for f in 180 * 60:
 		var me = g.me; var on: bool = g.owner_of_ball == me and me != null; var to: Vector3 = g.sim.pos - me.position; to.y = 0.0; var goal := Vector3(52.5, 0, 34) - (me.position as Vector3)
 		var way: Vector3 = goal if on else to + (Vector3(-1.5, 0, 0) if g.owner_of_ball and g.owner_of_ball.side == 1 else Vector3.ZERO); way = way.normalized(); drag(0, left + Vector2(way.x, way.z) * 110.0)
@@ -25,9 +25,12 @@ func _run() -> void:
 			if on and goal.length() < 24.0: held = 1; let = f + 16; wait = 60; n.shots += 1; touch(2, h.spot("west"), true)
 			elif on and (f % 45 == 0 or g.set_piece != ""): held = 0; let = f + 6; wait = 50; n.passes += 1; asked_by = me; asked_at = f; touch(2, h.spot("south"), true)
 			elif not on and not h.attacking and to.length() < 3.0 and f % 30 == 0: held = 1; let = f + 3; wait = 90; sliding = f; touch(2, h.spot("west"), true)
-			elif not on and not h.attacking and to.length() > 16.0: held = 2; let = f + 3; wait = 60; n.asked += 1; before = me; touch(2, h.spot("north"), true)
+			elif not on and not h.attacking and to.length() > 16.0: held = 2; let = f + 3; wait = 60; before = me if g.set_piece == "" else null; n.asked += int(before != null); touch(2, h.spot("north"), true)
 		wait -= 1; h._process(1 / 60.0); g._physics_process(1 / 60.0); g._sync(); g._camera(0.08); steps += 1
-		if wait == 40 and before and before != g.me: n.switched += 1; before = null
+		if wait == 50 and before: # presses in open play only, judged once, a sixth of a second later
+			if g.set_piece != "": n.asked -= 1
+			elif before != g.me: n.switched += 1
+			before = null
 		if asked_by and f - asked_at < 240 and g.owner_of_ball and g.owner_of_ball.side == 0 and g.owner_of_ball != asked_by: n.reached += 1; asked_by = null
 		if g.owner_of_ball == g.me: n.mine += 1 / 60.0
 		if g.set_piece != was and g.set_piece != "": n.pieces[g.set_piece] = n.pieces.get(g.set_piece, 0) + 1
@@ -42,5 +45,5 @@ func _run() -> void:
 	print(n, " score ", g.score, " clock ", g.clock)
 	check(n.lost == 0.0, "nothing goes missing"); check(n.fast > 7.0 and n.fast < 9.9, "top speed %.1f m/s" % n.fast); check(n.low > -0.03, "nobody sinks into the grass: lowest joint %.2f m" % n.low)
 	check(n.mine > 8.0, "you have the ball %.0f s of 180" % n.mine); check(n.passes > 0 and n.reached >= n.passes * 0.4, "passes reach a team mate: %d of %d" % [n.reached, n.passes])
-	check(n.get("13", 0) > 0, "Slide makes him slide: %d" % n.get("13", 0)); check(n.switched >= n.asked * 0.6, "Switch changes player: %d of %d" % [n.switched, n.asked]); check(n.get("8", 0) > 0 or n.shots == 0, "Shoot shoots: %d of %d" % [n.get("8", 0), n.shots]); check(g.clock > 1800.0, "the clock runs: %d min" % (g.clock / 60.0))
+	check(n.get("13", 0) > 0, "Slide makes him slide: %d" % n.get("13", 0)); check(n.switched >= n.asked * 0.9, "Switch changes player: %d of %d" % [n.switched, n.asked]); check(n.get("8", 0) > 0 or n.shots == 0, "Shoot shoots: %d of %d" % [n.get("8", 0), n.shots]); check(g.clock > 1800.0, "the clock runs: %d min" % (g.clock / 60.0))
 	g.free(); quit(1 if failed else 0)

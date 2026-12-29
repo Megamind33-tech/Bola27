@@ -285,6 +285,7 @@ void Team::ResetSituation(const Vector3 &focusPos) {
   }
 
   handSwitch_ms = autoSwitch_ms = -9999;
+  autoFrom = 0;
   GetController()->Reset();
 }
 
@@ -419,8 +420,7 @@ void Team::Process() {
       if (humanGamers[i]->GetHIDevice()->GetButton(e_ButtonFunction_Switch) &&
           !humanGamers[i]->GetHIDevice()->GetPreviousButtonState(
               e_ButtonFunction_Switch) &&
-!selectedPlayer->HasUniquePossession() &&
-              (long)match->GetActualTime_ms() - autoSwitch_ms > 200) {
+!selectedPlayer->HasUniquePossession()) {
         DO_VALIDATION;
         Player *targetPlayer = 0;
 
@@ -441,6 +441,16 @@ void Team::Process() {
         // Bola27: Switch always gives you somebody: the next man nearest to where the ball is going
         if (!targetPlayer || targetPlayer == selectedPlayer || targetPlayer == GetGoalie())
           targetPlayer = AI_GetClosestPlayer(this, match->GetBall()->Predict(500).Get2D(), true, selectedPlayer, true);
+        // Bola27: pressed just as the automatic switch came: a third man, not back to the one just left
+        if (targetPlayer && targetPlayer == autoFrom && (long)match->GetActualTime_ms() - autoSwitch_ms < 400) {
+          float best = 1000.0f;
+          Vector3 ball = match->GetBall()->Predict(500).Get2D();
+          for (auto p : players) {
+            if (!p->IsActive() || p == selectedPlayer || p == autoFrom || p == GetGoalie() || p->ExternalController()) continue;
+            float d = (p->GetPosition() - ball).GetLength();
+            if (d < best) { best = d; targetPlayer = p; }
+          }
+        }
         if (targetPlayer == GetGoalie()) {
           // can not be goalie in current version, at least not during
           // play, unless being directly passed to by teammate
@@ -617,6 +627,7 @@ void Team::UpdateSwitch() {
         (long)match->GetActualTime_ms() - handSwitch_ms > 1200) {
       DO_VALIDATION;
       autoSwitch_ms = match->GetActualTime_ms();
+      autoFrom = humanGamers[0]->GetSelectedPlayer();
       SelectPlayer(designatedTeamPossessionPlayer);
     }
   }
