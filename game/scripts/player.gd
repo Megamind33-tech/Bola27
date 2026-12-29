@@ -256,6 +256,28 @@ func settle(before: float, dt: float) -> void: ## feet follow the ground covered
 	_going = move_toward(_going, clampf(step / 0.9, 0.0, 1.0), dt * 5.0); phase = fposmod(phase + step / stride(maxf(step, 1.0)) * dt, 1.0); _acting = move_toward(_acting, 0.0, dt / 0.24)
 	if _acting > 0.0: _t += dt
 	_rig.rotation = Vector3(_lean.y, 0, -_lean.x); _pose(dt)
+	if not cheering: _ground()
+	if pace < 0.05 and not cheering and _acting <= 0.0: _plant(dt)
+	else: _planted.clear()
+
+## Standing still, each boot stays where it is on the grass while his weight shifts over it. When the recorded stance has moved away
+## from under him he lifts that foot and sets it down there, one foot at a time.
+const STEP := 0.32             ## seconds a small step takes
+var _planted: Array[Dictionary] = []
+func _plant(dt: float) -> void:
+	var here := body.global_transform; var fresh := _planted.is_empty(); var want: Array[Transform3D] = []
+	for i in 2:
+		var g := here * body.get_bone_global_pose(15 + i * 4); g.basis = g.basis.orthonormalized(); want.append(g)
+		if fresh: _planted.append({at = g.origin, turn = g.basis.get_rotation_quaternion(), from = g.origin, from_turn = g.basis.get_rotation_quaternion(), t = -1.0, set = false})
+	if not fresh and _planted[0].at.distance_to(want[0].origin) > 1.0: _planted.clear(); return # he was moved while out of sight
+	for i in 2:
+		var f := _planted[i]; var turn := want[i].basis.get_rotation_quaternion(); var gap: Vector3 = want[i].origin - f.at
+		if f.t < 0.0 and _planted[1 - i].t < 0.0 and _going < 0.02 and ((not f.set and absf(gap.y) > 0.035) or Vector2(gap.x, gap.z).length() > (0.15 if f.set else 0.05) or (f.turn as Quaternion).angle_to(turn) > (0.70 if f.set else 0.30)): f.t = 0.0; f.from = f.at; f.from_turn = f.turn
+		if f.t >= 0.0:
+			f.t += dt / STEP; var k := smoothstep(0.0, 1.0, f.t); f.at = (f.from as Vector3).lerp(want[i].origin, k) + Vector3(0, 0.05 * sin(PI * clampf(f.t, 0.0, 1.0)), 0); f.turn = (f.from_turn as Quaternion).slerp(turn, k)
+			if f.t >= 1.0: f.t = -1.0; f.set = f.at.y < 0.13 # down flat: now he stays there
+		_leg(13 + i * 4, here.affine_inverse() * (f.at as Vector3))
+		var shin := (here.basis.orthonormalized() * body.get_bone_global_pose(14 + i * 4).basis.orthonormalized()).get_rotation_quaternion(); body.set_bone_pose_rotation(15 + i * 4, (shin.inverse() * (f.turn as Quaternion)).normalized())
 
 # ---- moved by the match engine
 var _mix := 0.0                 ## 1 the engine's own pose, 0 our recorded running
