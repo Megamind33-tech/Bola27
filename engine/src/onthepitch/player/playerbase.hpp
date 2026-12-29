@@ -31,6 +31,7 @@ class HumanController;
 class PlayerBase {
 
   public:
+    bool Slowed() const { return humanoid && humanoid->slowed; }  // Bola27
     PlayerBase(Match *match, PlayerData *playerData);
     virtual ~PlayerBase();
     void Mirror();

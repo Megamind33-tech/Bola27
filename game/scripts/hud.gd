@@ -81,8 +81,8 @@ func _score() -> void:
 		var tx := x + 82 + (0 if s == 0 else 172); draw_rect(Rect2(tx + (0 if s == 0 else 84), y, 6, h), g.COLOURS[s]); _text(bold, Vector2(tx + 4, y + 32), 82, g.CLUBS[s], 30)
 	draw_rect(Rect2(x + 172, y, 82, h), Color(1, 1, 1, 0.10)); _text(bold, Vector2(x + 172, y + 32), 82, "%d  %d" % [g.score[0], g.score[1]], 32); draw_rect(Rect2(x + 212, y + 13, 2, 16), Color(1, 1, 1, 0.5))
 	if g.banner != "":
-		var c := size.x * 0.5; draw_rect(Rect2(c - 250, size.y * 0.70 - 72, 500, 60), DARK); draw_rect(Rect2(c - 250, size.y * 0.70 - 72, 8, 60), g.COLOURS[g.banner_side])
-		_text(bold, Vector2(c - 226, size.y * 0.70 - 29), 230, g.banner, 40, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT); _text(body, Vector2(c - 60, size.y * 0.70 - 32), 290, g.banner_note, 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+		var c := size.x * 0.5; draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 500, 60), DARK); draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 8, 60), g.COLOURS[g.banner_side])
+		_text(bold, Vector2(c - 226, size.y * 0.20 - 29), 230, g.banner, 40, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT); _text(body, Vector2(c - 60, size.y * 0.20 - 32), 290, g.banner_note, 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 
 func _radar() -> void:
 	var w := 210.0; var h := w * 68.0 / 105.0; var o := Vector2(size.x * 0.5 - w * 0.5, size.y - h - 22); var line := Color(1, 1, 1, 0.35)
@@ -94,14 +94,12 @@ func _radar() -> void:
 		draw_circle(at.call(p.position), 4.5, Color(0.95, 0.97, 0.96) if p.side == 0 else Color(0.22, 0.42, 0.98), true, -1.0, true)
 	draw_circle(at.call(g.sim.pos), 3.0, Color(1, 0.82, 0.2), true, -1.0, true)
 
-## The man you control: ring at his feet, name, stamina and arrow over his head, and the weight of the kick on the grass beneath him.
+## The man you control (his ring lies on the grass, see main.gd): name, stamina and arrow over his head, and the weight of the kick on the grass beneath him.
 func _marks() -> void:
 	if g.view != "Broadcast": return
 	var gold := Color(1, 0.82, 0.2); var me = g.me
 	if not g.cam.is_position_behind(me.position):
-		var ring := PackedVector2Array()
-		for i in 33: ring.append(g.cam.unproject_position(me.position + Vector3(cos(i * TAU / 32), 0.0, sin(i * TAU / 32)) * 0.75 + Vector3(0, 0.02, 0)))
-		draw_polyline(ring, Color(gold, 0.85), 2.5, true); _tag(me, gold, true)
+		_tag(me, gold, true)
 		var foe = g.nearest(1, g.sim.pos)
 		if (foe.position - g.sim.pos).length() < 9.0 and (g.cam.unproject_position(foe.position) - g.cam.unproject_position(me.position)).length() > 90.0: _tag(foe, Color(1, 1, 1, 0.8), false)
 		if g.next_up and not attacking: # the man Switch would give you

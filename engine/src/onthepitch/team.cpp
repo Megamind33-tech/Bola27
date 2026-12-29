@@ -284,6 +284,7 @@ void Team::ResetSituation(const Vector3 &focusPos) {
     }
   }
 
+  handSwitch_ms = autoSwitch_ms = -9999;
   GetController()->Reset();
 }
 
@@ -418,12 +419,8 @@ void Team::Process() {
       if (humanGamers[i]->GetHIDevice()->GetButton(e_ButtonFunction_Switch) &&
           !humanGamers[i]->GetHIDevice()->GetPreviousButtonState(
               e_ButtonFunction_Switch) &&
-              // don't switch if we are both best AND designated possession
-              // player. unless opponent team has ball.
-              (!(selectedPlayer == GetBestPossessionPlayer() &&
-                  selectedPlayer == designatedTeamPossessionPlayer) ||
-                  GetTeamPossessionAmount() < 1.0f) &&
-                  !selectedPlayer->HasUniquePossession()) {
+!selectedPlayer->HasUniquePossession() &&
+              (long)match->GetActualTime_ms() - autoSwitch_ms > 200) {
         DO_VALIDATION;
         Player *targetPlayer = 0;
 
@@ -441,6 +438,9 @@ void Team::Process() {
           if (targetPlayer)
             if (targetPlayer->ExternalController()) targetPlayer = 0;
         }
+        // Bola27: Switch always gives you somebody: the next man nearest to where the ball is going
+        if (!targetPlayer || targetPlayer == selectedPlayer || targetPlayer == GetGoalie())
+          targetPlayer = AI_GetClosestPlayer(this, match->GetBall()->Predict(500).Get2D(), true, selectedPlayer, true);
         if (targetPlayer == GetGoalie()) {
           // can not be goalie in current version, at least not during
           // play, unless being directly passed to by teammate
@@ -448,6 +448,7 @@ void Team::Process() {
         }
         if (targetPlayer && targetPlayer->GetFormationEntry().controllable) {
           mainSelectedPlayer = targetPlayer;
+          handSwitch_ms = match->GetActualTime_ms();
           humanGamers[i]->SetSelectedPlayer(targetPlayer);
         }
       }
@@ -612,8 +613,10 @@ void Team::UpdateSwitch() {
         3 * designatedTeamPossessionPlayer->GetTimeNeededToGetToBall_ms() <
             HumanControlledToBallDistance() &&
         designatedTeamPossessionPlayer->GetFormationEntry().role !=
-            e_PlayerRole_GK) {
+            e_PlayerRole_GK &&
+        (long)match->GetActualTime_ms() - handSwitch_ms > 1200) {
       DO_VALIDATION;
+      autoSwitch_ms = match->GetActualTime_ms();
       SelectPlayer(designatedTeamPossessionPlayer);
     }
   }

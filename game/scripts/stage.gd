@@ -22,7 +22,8 @@ func _ready() -> void:
 	for s in [["main", 13, Transform3D()], ["far", 13, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 68))],
 			["left", 9, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-55.5, 0, 34))], ["right", 9, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(55.5, 0, 34))]]:
 		_at = Node3D.new(); _at.transform = s[2]; _n = s[1]; add_child(_at); sides[s[0]] = _at
-		_stand(s[0] == "main"); _seats(); _boards(s[0] == "main")
+		_stand(s[0] == "main"); _seats()
+		_at = Node3D.new(); _at.transform = s[2]; add_child(_at); _boards(s[0] == "main"); _at = sides[s[0]] # the boards stay when the camera's own stand is not drawn
 		if night: _flares()
 	_goals()
 

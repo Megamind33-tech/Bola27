@@ -2,8 +2,8 @@
 #pragma once
 #include <cstddef>
 extern "C" {
-enum { M_PEOPLE = 25, M_BONES = 21, M_HEAD = 24, M_PERSON = 16 + M_BONES * 4, M_STATE = M_HEAD + M_PEOPLE * M_PERSON };
-enum { M_PASS = 1, M_THROUGH = 2, M_LOFT = 4, M_SHOOT = 8, M_SPRINT = 16, M_CLOSE = 32, M_PRESS = 64, M_TEAMPRESS = 128, M_SLIDE = 256, M_SWITCH = 512, M_KEEPER = 1024 };
+enum { M_PEOPLE = 25, M_BONES = 21, M_HEAD = 24, M_PERSON = 20 + M_BONES * 4, M_STATE = M_HEAD + M_PEOPLE * M_PERSON };
+enum { M_PASS = 1, M_THROUGH = 2, M_LOFT = 4, M_SHOOT = 8, M_SPRINT = 16, M_CLOSE = 32, M_PRESS = 64, M_TEAMPRESS = 128, M_SLIDE = 256, M_SWITCH = 512, M_KEEPER = 1024, M_FLICK = 2048 };
 /// The engine's data files, packed as: name length, size, name, bytes (lengths are 32-bit).
 void match_data(const unsigned char* bytes, size_t size);
 /// One team's 11 players: x, y (-1..1), height, then 22 abilities (0..1) each.
@@ -21,5 +21,7 @@ void match_step(int ticks);
 void match_run(float seconds);
 void match_read(float* out);
 const char* match_move(int person);
+/// For training and tests: puts the ball somewhere with a speed.
+void match_toss(const float* place_and_speed);
 void match_stop();
 }

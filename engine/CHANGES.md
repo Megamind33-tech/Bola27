@@ -11,5 +11,9 @@ Changed in `src/`:
 - Teams, heights and 22 abilities per player come from the game (`data/teamdata`, `data/playerdata`).
 - A kick can be asked for when the finger lifts, with its weight (`humancontroller.hpp`).
 - Live matches: play goes on during the pause before a restart, a goal is celebrated for six seconds, and chance is not reset at every set piece (`referee.cpp`, `match.cpp`).
+- The keeper dives at a hard ball flying at his goal even if a team mate touched it last (`playercontroller.cpp`).
+- Switch gives you another man on every press, and your choice holds for 1.2 seconds (`team.cpp`, `bridge/match_api.cpp`).
+- Your man listens to the stick wherever the ball is, and a pass or shot may cut short the end of a touch. A throw-in winds up over the head; men get up slowly from the ground (`humanoid.cpp`).
+- The man a pass is meant for runs to it; volleys, a flick-up and pass weight (`humancontroller.cpp`, `humanoid.cpp`).
 
 Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack.py <engine data folder> match.bin && gzip -9 match.bin`.

@@ -226,6 +226,9 @@ struct SpatialState {
 class HumanoidBase {
 
   public:
+    bool slowed = false;  // Bola27: part of this move is played slower than recorded
+    float slowOwed = 0.0f;
+
     HumanoidBase(PlayerBase *player, Match *match, boost::intrusive_ptr<Node> humanoidSourceNode, boost::intrusive_ptr<Node> fullbodySourceNode, std::map<Vector3, Vector3> &colorCoords, boost::shared_ptr<AnimCollection> animCollection, boost::intrusive_ptr<Node> fullbodyTargetNode, boost::intrusive_ptr < Resource<Surface> > kit);
     virtual ~HumanoidBase();
     void Mirror();

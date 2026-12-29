@@ -304,7 +304,10 @@ void PlayerController::_KeeperDeflectCommand(PlayerCommandQueue &commandQueue,
   if (match->GetBall()->Predict(400).GetDistance(player->GetPosition()) > ballDistanceOptimizeThreshold + 10.0f) return;
 
   // can't use hands if teammate intentionally kicked ball to us
-  if (match->GetLastTouchTeamID() == team->GetID() && match->GetLastTouchPlayer() != CastPlayer() && match->GetLastTouchTeamID(e_TouchType_Intentional_Kicked) == team->GetID()) return;
+  // Bola27: unless it is flying at goal; no keeper lets that in for a rule
+  Vector3 ballGo = match->GetBall()->GetMovement();
+  bool flying = ballGo.coords[0] * team->GetDynamicSide() > 11.0f;
+  if (!flying && match->GetLastTouchTeamID() == team->GetID() && match->GetLastTouchPlayer() != CastPlayer() && match->GetLastTouchTeamID(e_TouchType_Intentional_Kicked) == team->GetID()) return;
 
   if (match->GetBallRetainer() != 0) return;
 
@@ -414,12 +417,14 @@ void PlayerController::_TrapCommand(PlayerCommandQueue &commandQueue,
                                     bool idleTurnToOpponentGoal, bool knockOn) {
   DO_VALIDATION;
 
-  if (match->GetBall()->GetMovement().Get2D().GetLength() < 2.0f) return;// - CastPlayer()->GetMovement()).GetLength()
+  // Bola27: a ball still in the air after his chest or a flick is killed again, on the thigh or the foot, on its way down
+  bool dropping = match->GetBall()->Predict(180).coords[2] > 0.45f && match->GetBall()->GetMovement().coords[2] < 1.5f;
+  if (!dropping && match->GetBall()->GetMovement().Get2D().GetLength() < 2.0f) return;// - CastPlayer()->GetMovement()).GetLength()
 
   if (match->GetBall()->Predict(200).GetDistance(player->GetPosition()) > ballDistanceOptimizeThreshold) return;
   if (match->GetBallRetainer() != 0) return;
 
-  if (!hasPossession &&
+  if ((!hasPossession || dropping) &&
       (match->GetDesignatedPossessionPlayer() == player ||
        (team->GetDesignatedTeamPossessionPlayer() == player &&
         CastPlayer()->GetTimeNeededToGetToBall_optimistic_ms() < 1000 &&

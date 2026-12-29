@@ -61,6 +61,8 @@ const float _default_Shot_AutoDirection = 0.2f;
 
 const float distanceToVelocityMultiplier = 2.6f; // for example: when we need to travel 4 meters, we need to go at velo 4 * distanceToVelocityMultiplier
 
+// Bola27: the thumb has asked for a flick-up; the next touch within this time lifts the ball
+inline int flickAsked_ms = 0;
 const unsigned int ballPredictionSize_ms = 3000;
 const unsigned int cachedPredictions = 100;
 const unsigned int ballHistorySize = 401;

@@ -99,8 +99,28 @@ void Humanoid::Process() {
   CalculateSpatialState();
   spatialState.positionOffsetMovement = Vector3(0);
 
-  currentAnim.frameNum++;
-  previousAnim_frameNum++;
+  // Bola27: a slide runs out of speed on the grass and a man takes his time getting off the floor. The recordings are faster than life there.
+  {
+    const auto& v = currentAnim.anim->GetVariableCache();
+    bool up = !v.incoming_special_state().empty(), down = !v.outgoing_special_state().empty(), slide = currentAnim.functionType == e_FunctionType_Sliding;
+    int frames = currentAnim.anim->GetEffectiveFrameCount();
+    float at = currentAnim.frameNum / (float)std::max(frames, 1), rate = 1.0f;
+    if (currentAnim.touchFrame < 0 || currentAnim.frameNum > currentAnim.touchFrame + 3) {
+      if (up) rate = down ? 0.7f : 0.55f + 0.25f * at;
+      else if (slide) rate = 0.85f - 0.40f * at;
+      else if (down && at > 0.6f) rate = 0.60f;
+    }
+    if (currentAnim.functionType == e_FunctionType_ShortPass && currentAnim.frameNum < currentAnim.touchFrame && match->GetBallRetainer() == player &&
+        currentAnim.anim->GetName().find("000_throw") != std::string::npos) rate = 0.5f;  // a throw-in: arms back over the head first
+    slowed = rate < 1.0f;
+    slowOwed = slowed ? slowOwed + 1.0f - rate : 0.0f;
+  }
+  if (slowOwed >= 1.0f && currentAnim.frameNum < (signed int)currentAnim.anim->GetEffectiveFrameCount() - 2) {
+    slowOwed -= 1.0f;
+  } else {
+    currentAnim.frameNum++;
+    previousAnim_frameNum++;
+  }
 
   assert(team);
   int teamID = team->GetID();
@@ -119,6 +139,8 @@ void Humanoid::Process() {
   }
 
   bool mayReQueue = allowReQueue;
+  // Bola27: the touch is made and the user has already asked for a pass or shot: no need to finish admiring the follow-through
+  bool cutShort = false;
 
 
   // already some anim interrupt waiting?
@@ -173,6 +195,8 @@ void Humanoid::Process() {
                           0;  // .. 1 .. x .. x .. x .. 2 .. x .. x .. x ..
     }
 
+    // Bola27: the user's man listens to the stick wherever the ball is
+    if (CastPlayer()->ExternalControllerActive() && match->GetActualTime_ms() % 40 == 0) frameNumPredicate = true;
     if (!frameNumPredicate) mayReQueue = false;
   }
 
@@ -183,7 +207,7 @@ void Humanoid::Process() {
 
     float ballDistance = (currentMentalImage->GetBallPrediction(500).Get2D() - spatialState.position).GetLength();
     if (((currentAnim.functionType == e_FunctionType_Movement &&
-          !CastPlayer()->HasPossession() && ballDistance < 16.0f) ||
+          !CastPlayer()->HasPossession() && (ballDistance < 16.0f || CastPlayer()->ExternalControllerActive())) ||
          (currentAnim.functionType == e_FunctionType_Movement &&
           CastPlayer()->HasPossession()) ||  // passes / shot
          (currentAnim.functionType == e_FunctionType_Trap && TouchPending()) ||
@@ -203,6 +227,14 @@ void Humanoid::Process() {
     } else {
       mayReQueue = false;
     }
+  }
+
+  if (interruptAnim == e_InterruptAnim_None && CastPlayer()->ExternalControllerActive() && !TouchPending() &&
+      (currentAnim.functionType == e_FunctionType_BallControl || currentAnim.functionType == e_FunctionType_Trap) &&
+      currentAnim.frameNum > currentAnim.touchFrame + 3 && match->GetActualTime_ms() % 20 == 0 &&
+      currentAnim.anim->GetVariableCache().outgoing_special_state().empty() &&
+      static_cast<HumanController*>(CastPlayer()->ExternalController())->GetActionMode() == 2) {
+    mayReQueue = cutShort = true;
   }
 
   // okay, see if we need to requeue
@@ -240,7 +272,7 @@ void Humanoid::Process() {
           command.desiredFunctionType == e_FunctionType_Shot) {
         DO_VALIDATION;
         preferPassAndShot = true;
-      }
+      } else if (cutShort) continue;
       found = SelectAnim(command, interruptAnim, preferPassAndShot);
       if (found) break;
     }
@@ -401,6 +433,12 @@ void Humanoid::Process() {
 
         touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
 
+        if (flickAsked_ms > 0 && CastPlayer()->ExternalControllerActive() && match->GetBall()->Predict(0).coords[2] < 0.6f) {
+          // Bola27: scoops it up over a foot, or to volley himself
+          flickAsked_ms = 0;
+          Vector3 on = touchVec.Get2D().GetNormalized(CastPlayer()->GetDirectionVec());
+          touchVec = on * clamp(CastPlayer()->GetMovement().GetLength() * 0.95f, 1.2f, 6.0f) + Vector3(0, 0, 5.4f);
+        }
         match->GetBall()->Touch(touchVec);
         match->GetBall()->SetRotation(xRot, yRot, 0, 0.5f * (1.0f - bumpyRideBias));
 
@@ -420,6 +458,12 @@ void Humanoid::Process() {
 
         touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
 
+        if (flickAsked_ms > 0 && CastPlayer()->ExternalControllerActive() && match->GetBall()->Predict(0).coords[2] < 0.6f) {
+          // Bola27: scoops it up over a foot, or to volley himself
+          flickAsked_ms = 0;
+          Vector3 on = touchVec.Get2D().GetNormalized(CastPlayer()->GetDirectionVec());
+          touchVec = on * clamp(CastPlayer()->GetMovement().GetLength() * 0.95f, 1.2f, 6.0f) + Vector3(0, 0, 5.4f);
+        }
         match->GetBall()->Touch(touchVec);
         match->GetBall()->SetRotation(xRot, yRot, 0, 0.6f * (1.0f - bumpyRideBias)); // 1.0
 
@@ -477,6 +521,11 @@ void Humanoid::Process() {
         }
         float zcurve = 0.0f;
         Vector3 touchVec = ballDirection * 36 * (ballPower + 0.3f);
+        if (currentAnim.functionType != e_FunctionType_HighPass) {
+          // Bola27: a pass is weighted to be controlled: 10 to 18 m/s for most, about 24 at the very hardest
+          float hard = touchVec.GetLength();
+          if (hard > 14.0f) touchVec = touchVec.GetNormalized(0) * (14.0f + 10.0f * (1.0f - std::exp(-(hard - 14.0f) / 10.0f)));
+        }
 
         if (_PassFiddlingEnabled()) {
           DO_VALIDATION;
@@ -1158,7 +1207,7 @@ bool Humanoid::SelectAnim(const PlayerCommand &command,
     float focusDistance = (match->GetDesignatedPossessionPlayer()->GetPosition() - spatialState.position).GetLength();
 
     if (currentAnim.functionType != e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement) return false;
-    if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && (CastPlayer()->HasPossession()/* || team->GetTeamPossessionAmount() >= 1.0f*/ || focusDistance > 12.0f)) return false;
+    if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && (CastPlayer()->HasPossession()/* || team->GetTeamPossessionAmount() >= 1.0f*/ || (focusDistance > 12.0f && !CastPlayer()->ExternalControllerActive()))) return false;
     if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && currentAnim.frameNum + minRemainingMovementReQueueFrames > currentAnim.anim->GetEffectiveFrameCount()) return false;
     if (currentAnim.functionType == e_FunctionType_Movement && command.desiredFunctionType == e_FunctionType_Movement && (!allowMovementReQueue || reQueueDelayFrames > 0)) return false;
     if (currentAnim.functionType == e_FunctionType_BallControl && command.desiredFunctionType == e_FunctionType_BallControl && (!allowBallControlReQueue || currentAnim.frameNum > maxBallControlReQueueFrame || reQueueDelayFrames > 0)) return false;
@@ -1938,6 +1987,7 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
       if (ballPos.coords[2] > 1.8f && ballPos.coords[2] > animBallPos.coords[2] + 0.12f) ballDistanceZ *= 2.0f;
       if (ballPos.coords[2] > 2.6f && ballPos.coords[2] > animBallPos.coords[2] + 0.08f) ballDistanceZ *= 20.0f;
       if (functionType == e_FunctionType_Deflect) ballDistanceZ *= 0.8f;
+      if (functionType == e_FunctionType_Shot && animBallPos.coords[2] > 0.7f) ballDistanceZ *= 0.6f;
       if (match->GetBallRetainer() == player) ballDistanceZ = 0.0f;
 
       if (ballPos.coords[2] < 0.5f && isBase) ballDistanceZ = std::max(ballDistanceZ - 0.15f, 0.0f); // low balls should be doable with ground level anims, doesn't look that bad :P
@@ -2004,6 +2054,7 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
           DO_VALIDATION;
           radiusFactor *= 1.3f;
           radiusCheatOffset += 0.15f;
+          if (animBallPos.coords[2] > 0.7f) { radiusFactor *= 1.5f; radiusCheatOffset += 0.2f; }  // Bola27: volleys, headers and the overhead kick are gone for
         }
 
         if ((functionType == e_FunctionType_Trap ||

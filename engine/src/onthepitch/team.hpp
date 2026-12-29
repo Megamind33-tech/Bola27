@@ -159,6 +159,9 @@ class Team {
     std::list<int> switchPriority;
     Player *lastTouchPlayer = nullptr;
     Player *mainSelectedPlayer = nullptr;
+    // Bola27: a switch asked for by hand holds against the automatic one, and one that crosses an automatic one is dropped
+    long handSwitch_ms = -9999;
+    long autoSwitch_ms = -9999;
 
     boost::intrusive_ptr < Resource<Surface> > kit;
     int side = -1;

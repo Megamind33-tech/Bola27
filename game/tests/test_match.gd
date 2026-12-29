@@ -33,7 +33,7 @@ func _run() -> void:
 		if g.set_piece != was and g.set_piece != "": n.pieces[g.set_piece] = n.pieces.get(g.set_piece, 0) + 1
 		was = g.set_piece; n.dead += float(g.set_piece != "") / 60.0; n.waiting += float(g.s[10] > 0.5) / 60.0; n.far = maxf(n.far, absf(g.sim.pos.x)); n.lost += float(g.sim.pos.is_finite() == false)
 		for i in 22:
-			var at := 24 + i * 100; var k := int(g.s[at + 5])
+			var at := 24 + i * 104; var k := int(g.s[at + 5])
 			if int(g.s[at + 6]) < 2 and not (acts.get(i, -1) == k): n[str(k)] = n.get(str(k), 0) + 1; n.keeper += int(i % 11 == 0 and k in [9, 10])
 			if int(g.s[at + 6]) < 2: acts[i] = k
 			if g.squad[i].pace < 12.0: n.fast = maxf(n.fast, g.squad[i].pace)

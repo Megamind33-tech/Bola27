@@ -87,7 +87,8 @@ void match_kick(unsigned b, float power) {
   if (h) h->Kick(b & M_SHOOT ? e_ButtonFunction_Shot : b & M_LOFT ? e_ButtonFunction_HighPass : b & M_THROUGH ? e_ButtonFunction_LongPass : e_ButtonFunction_ShortPass, std::fmax(0.0f, std::fmin(power, 1.0f)));
 }
 
-void match_input(float x, float y, unsigned b) { stickX = x; stickY = y; buttons = b; }
+void match_input(float x, float y, unsigned b) { stickX = x; stickY = y; buttons = b; if (b & M_FLICK) flickAsked_ms = 1200; }
+void match_toss(const float* v) { if (!running) return; ContextHolder c(env); Ball* b = match()->GetBall(); b->SetPosition(Vector3(v[0], v[1], v[2])); b->Touch(Vector3(v[3], v[4], v[5])); }
 
 static void Drive() {
   AIControlledKeyboard* k = GetControllers()[0];
@@ -99,7 +100,7 @@ static void Drive() {
       {M_PASS, e_ButtonFunction_ShortPass, 100}, {M_THROUGH, e_ButtonFunction_LongPass, 100}, {M_LOFT, e_ButtonFunction_HighPass, 100},
       {M_SHOOT, e_ButtonFunction_Shot, 100}, {M_SPRINT, e_ButtonFunction_Sprint, 0}, {M_CLOSE, e_ButtonFunction_Dribble, 0},
       {M_PRESS, e_ButtonFunction_Pressure, 0}, {M_TEAMPRESS, e_ButtonFunction_TeamPressure, 0}, {M_SLIDE, e_ButtonFunction_Sliding, 40},
-      {M_SWITCH, e_ButtonFunction_Switch, 6}, {M_KEEPER, e_ButtonFunction_KeeperRush, 0}};
+      {M_SWITCH, e_ButtonFunction_Switch, 1}  /* one press, one man: the engine does not look for the edge */, {M_KEEPER, e_ButtonFunction_KeeperRush, 0}};
   int i = 0;
   for (auto& m : map) {
     bool down = buttons & m.bit;
@@ -114,6 +115,7 @@ void match_step(int ticks) {
   ContextHolder c(env);
   while (ticks-- > 0) {
     Drive();
+    if (flickAsked_ms > 0) flickAsked_ms -= 10;
     env->context->gameTask->ProcessPhase();
     env->context->step++;
   }
@@ -159,6 +161,7 @@ static void Pose(const NodeMap& n, bool turned, float* o) {
   for (int i = 0; i < M_BONES; i++, o += 4) { Q l = Unit(i ? Inv(g[parent[i]]) * g[i] : g[0]); o[0] = l.x; o[1] = l.y; o[2] = l.z; o[3] = l.w; }
 }
 
+static bool slow[M_PEOPLE];
 static float* Person(float* o, PlayerBase* p, Player* player, bool turned, Player* selected, Player* owner, int index) {
   memset(o, 0, sizeof(float) * M_PERSON);
   if (!p || !p->IsActive() || !p->GetHumanoidNode()) { moves[index] = ""; return o + M_PERSON; }
@@ -167,15 +170,20 @@ static float* Person(float* o, PlayerBase* p, Player* player, bool turned, Playe
   Vector3 at = p->GetPosition(), go = p->GetMovement();
   o[0] = 1; o[1] = at.coords[0] * s; o[2] = at.coords[1] * s; o[3] = go.coords[0] * s; o[4] = go.coords[1] * s;
   o[5] = float(p->GetCurrentFunctionType()); o[6] = float(a->frameNum); o[7] = float(a->anim ? a->anim->GetFrameCount() : 0); o[8] = float(a->touchFrame);
-  o[9] = p == selected; o[10] = p == owner; o[11] = player ? player->HasCards() : 0; o[12] = p->GetFatigueFactorInv();
-  moveNames[index] = a->anim ? a->anim->GetName() : ""; moves[index] = moveNames[index].c_str();
+  o[9] = p == selected; o[10] = p == match()->GetBallRetainer() ? 2.0f : p == owner ? 1.0f : 0.0f; o[11] = player ? player->HasCards() : 0; o[12] = p->GetFatigueFactorInv();
+  slow[index] = p->Slowed(); moveNames[index] = a->anim ? a->anim->GetName() : ""; moves[index] = moveNames[index].c_str();
   const NodeMap& nodes = p->GetNodeMap();
   Vector3 hips = nodes[BodyPart::body]->GetDerivedPosition();
   o[13] = hips.coords[0] * s - o[1]; o[14] = hips.coords[2]; o[15] = hips.coords[1] * s - o[2];
   Pose(nodes, turned, o + 16);
+  // where the ball will be when he touches it, and with what: 1 left foot, 2 right foot, 3 head, 4 hands or body
+  float* t = o + 16 + M_BONES * 4; t[0] = a->touchPos.coords[0] * s; t[1] = a->touchPos.coords[1] * s; t[2] = a->touchPos.coords[2];
+  if (a->anim && a->touchFrame >= 0) { const std::string& b = a->anim->GetVariable("touch_bodypart"); t[3] = b.find("left_foot") != std::string::npos || b.find("left_leg") != std::string::npos ? 1.0f : b.find("right_foot") != std::string::npos || b.find("right_leg") != std::string::npos ? 2.0f : b.find("head") != std::string::npos ? 3.0f : 4.0f; if (t[3] == 3.0f && moveNames[index].find("chest") != std::string::npos) t[3] = 4.0f; }
   return o + M_PERSON;
 }
 
+// Our match runs a little slower than the engine's own, which is hurried next to real football.
+static const float PACE = 0.93f;
 static void Read(float* o) {
   memset(o, 0, sizeof(float) * M_STATE);
   if (!running) return;
@@ -194,6 +202,7 @@ static void Read(float* o) {
   o[17] = float(m->GetLastTouchTeamID()); o[18] = m->IsGoalScored(); o[19] = float(m->GetMatchTime_ms()) * 0.001f;
   o[20] = ball->BallTouchesNet();
   Vector3 spin = ball->GetRotation(); o[21] = spin.coords[0]; o[22] = spin.coords[1]; o[23] = spin.coords[2];
+  for (int i = 4; i < 7; i++) o[i] *= PACE;
   float* p = o + M_HEAD; int index = 0;
   for (int t = 0; t < 2; t++) {
     std::vector<Player*> all; m->GetTeam(t)->GetAllPlayers(all);
@@ -202,6 +211,7 @@ static void Read(float* o) {
   }
   std::vector<PlayerBase*> men; m->GetOfficialPlayers(men);
   for (int i = 0; i < 3; i++, index++) p = Person(p, i < int(men.size()) ? men[i] : nullptr, nullptr, false, nullptr, nullptr, index);
+  for (int i = 0; i < M_PEOPLE; i++) { o[M_HEAD + i * M_PERSON + 3] *= PACE; o[M_HEAD + i * M_PERSON + 4] *= PACE; }
 }
 
 void match_read(float* o) {
@@ -218,10 +228,21 @@ void match_read(float* o) {
   }
 }
 
+// A slowed move stands still for some ticks; this spreads the steps out again.
+static void Ease() {
+  for (int p = 0; p < M_PEOPLE; p++) {
+    if (!slow[p]) continue;
+    float *a = after + M_HEAD + p * M_PERSON, *b = before + M_HEAD + p * M_PERSON; const float k = 0.30f;
+    if (std::fabs(a[1] - b[1]) + std::fabs(a[2] - b[2]) > 0.6f) continue;
+    for (int i : {1, 2, 13, 14, 15}) a[i] = b[i] + (a[i] - b[i]) * k;
+    for (int i = 0; i < M_BONES; i++) { float *x = a + 16 + i * 4, *y = b + 16 + i * 4; Q q = Mix({y[0], y[1], y[2], y[3]}, {x[0], x[1], x[2], x[3]}, k); x[0] = q.x; x[1] = q.y; x[2] = q.z; x[3] = q.w; }
+  }
+}
+
 void match_run(float seconds) {
   if (!running) return;
-  owed += std::fmin(seconds, 0.1f);
-  while (owed >= 0.01f) { owed -= 0.01f; memcpy(before, after, sizeof(after)); match_step(1); Read(after); }
+  owed += std::fmin(seconds, 0.1f) * PACE;
+  while (owed >= 0.01f) { owed -= 0.01f; memcpy(before, after, sizeof(after)); match_step(1); Read(after); Ease(); }
 }
 
 const char* match_move(int person) { return person >= 0 && person < M_PEOPLE && moves[person] ? moves[person] : ""; }

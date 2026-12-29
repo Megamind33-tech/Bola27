@@ -1,7 +1,7 @@
 # Bola27
 
 A realistic football game for Android. Playable now: an eleven-a-side match with goalkeepers in a four-sided stadium, by floodlight or by day, with touch controls, a broadcast camera, radar, stamina and an opposing side.
-What happens on the pitch comes from an open match engine that we are changing into our own. Not in yet: referees and cards on the pitch, tactics, menus and franchise modes.
+What happens on the pitch comes from an open match engine that we are changing into our own. Not in yet: tactics, menus and franchise modes.
 
 - `game/` is the Godot 4.8 project (Compatibility renderer, OpenGL ES 3). Open it, or run `godot --path game`.
 - `engine/` is the match engine in C++ (public domain and Apache 2.0) and our bridge to Godot, see `engine/CHANGES.md`.

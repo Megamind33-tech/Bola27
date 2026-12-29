@@ -3,6 +3,9 @@ extends Node3D
 const Stage := preload("res://scripts/stage.gd")
 const Player := preload("res://scripts/player.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Crew := preload("res://scripts/crew.gd")
+const Gear := preload("res://scripts/gear.gd")
+const Screens := preload("res://scripts/screens.gd")
 const Talent := preload("res://scripts/talent.gd")
 const VIEWS := ["Broadcast", "Close", "Player"]
 const CLUBS := ["VDN", "KST"]
@@ -22,11 +25,12 @@ const TEAM_PRESS := 128
 const SLIDE := 256
 const SWITCH := 512
 const KEEPER := 1024
+const FLICK := 2048
 const PIECES := ["", "kickoff", "goalkick", "free", "corner", "throw", "penalty"] ## as the engine numbers them, less one
-const TITLES := {goalkick = "GOAL KICK", free = "FREE KICK", corner = "CORNER", throw = "THROW-IN", penalty = "PENALTY"}
+const TITLES := {kickoff = "KICK-OFF", goalkick = "GOAL KICK", free = "FREE KICK", corner = "CORNER", throw = "THROW-IN", penalty = "PENALTY"}
 enum Act {NONE, MOVE, CONTROL, TRAP, PASSED, LONG, HIGH, HEADER, SHOT, DEFLECT, CATCH, BLOCK, TRIP, SLIDING, SPECIAL}
 const HEAD := 24               ## numbers about the match, then these for every person
-const PERSON := 100
+const PERSON := 104
 const HALF := 150.0            ## engine units: 45 minutes on the clock, about three real minutes
 
 class Ball:
@@ -39,6 +43,14 @@ var s := PackedFloat32Array()  ## what the engine last said
 var sim := Ball.new()
 var stage: Node3D
 var ball: MeshInstance3D
+var officials: Array[Player] = []  ## referee, then his two assistants
+var crew: Node3D                ## benches
+var ring := MeshInstance3D.new() ## under the man you control
+var card: MeshInstance3D
+var whistle: Node3D
+var screens := Screens.new()
+var posts := Node3D.new()      ## corner flags
+var thrifty := OS.has_feature("mobile") ## joints of men out of the picture can wait
 var ball_shade: Array[MeshInstance3D] = []
 var cam := Camera3D.new()
 var hud := Hud.new()
@@ -72,6 +84,7 @@ var _look_at := Vector3.ZERO
 var _slow := 0.0
 var _step_down := 0
 var _seed := 0
+var _carry := Vector3.ZERO     ## from the engine's ball to the hands that hold it
 var readout := Label.new()
 var menu := PanelContainer.new()
 var sounds := {}
@@ -82,11 +95,23 @@ func _ready() -> void:
 	ball.material_override = stage.shader("ball", {albedo_tex = stage.tex("ball_col.png"), normal_tex = stage.tex("ball_nor.png"), orm_tex = stage.tex("ball_orm.png")})
 	for i in 22:
 		var p := Player.new(); squad.append(p); add_child(p); p.dress(i / 11, i % 11, NAMES[i / 11][i % 11], NUMBERS[i / 11][i % 11])
+	_others()
 	for n: String in LEVELS:
 		var a := AudioStreamPlayer.new(); a.stream = load("res://assets/sound/%s.ogg" % n); a.volume_db = LEVELS[n]; a.max_polyphony = 2; add_child(a); sounds[n] = a
 	(sounds.crowd.stream as AudioStreamOggVorbis).loop = true; sounds.crowd.play()
 	_shadows(); cam.near = 0.05; cam.far = 400.0; add_child(cam); cam.make_current()
 	_ui(); core = ClassDB.instantiate("MatchCore"); core.data(FileAccess.get_file_as_bytes("res://assets/match.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)); core.body(squad[0].bones()); new_match(); show_view("Broadcast")
+
+## The people who are not playing: three officials, two benches, and the ring on the grass.
+func _others() -> void:
+	for i in 3:
+		var p := Player.new(); officials.append(p); add_child(p); p.dress_official(i)
+		Gear.close_hand(p, p._parts.filter(func(m: MeshInstance3D) -> bool: return m.name == "Body")[0])
+		if i == 0: var got := Gear.referee(p); card = got.card; whistle = got.whistle
+		else: cloths.append(Gear.assistant(p, i))
+	crew = Crew.new(); add_child(crew)
+	var q := PlaneMesh.new(); q.size = Vector2(0.92, 0.92); ring.mesh = q; ring.sorting_offset = -4.0; ring.material_override = stage.shader("ring", {}); add_child(ring)
+	add_child(screens); screens.setup(self); add_child(posts); Gear.corner_flags(posts)
 
 func _exit_tree() -> void:
 	if core: core.stop(); core.free()
@@ -95,9 +120,12 @@ func new_match(human := true, seed_ := 0) -> void:
 	if _hero_on: _close_up(false)
 	_seed = seed_ if seed_ else randi() % 1000000; _hero = null; _reset = 0.0; _over = 0.0; _phase = 0; banner = ""; _toucher = [null, null]; score = [0, 0]
 	for side in 2: core.team(side, _sheet(side))
-	core.start(_seed, 0.75, 0.75, HALF, human); s = core.read(); _before.clear()
+	core.start(_seed, 0.75, 0.75, HALF, human); _whistle = 1.6; _piece = 0; _play = -1.0; _tape.clear(); _goal_at = -1; _tag.hide()
+	for i in 8: core.run(0.1) # both sides take their places before the first picture
+	s = core.read(); _before.clear()
 	for p in squad: p.cheer(false); _before.append([0, 0])
-	_show(0.0); _look_at = flat(sim.pos); play("whistle")
+	_show(0.0); _look_at = flat(sim.pos)
+var _whistle := 0.0             ## seconds until the referee starts it
 
 ## A side as the engine wants it: post (-9 keeps its own 4-3-3), height, then 22 abilities from 0 to 1.
 func _sheet(side: int) -> PackedFloat32Array:
@@ -115,7 +143,9 @@ func _shadows() -> void:
 	for d in stage.shadow_dirs():
 		var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = RADIUS; s.height = RADIUS * 2; s.radial_segments = 16; s.rings = 8; m.mesh = s; m.extra_cull_margin = 6.0
 		m.material_override = stage.shader("shadow", {to_light = d[0], dark = d[1]}); add_child(m); ball_shade.append(m)
-	for p in squad: p.light_from(stage.shadow_dirs())
+	for p in squad + officials: p.light_from(stage.shadow_dirs())
+	crew.light_from(stage.shadow_dirs())
+	for n in posts.get_children(): var sm: ShaderMaterial = (n.get_node("Shade") as MeshInstance3D).material_override; sm.set_shader_parameter("to_light", stage.shadow_dirs()[0][0]); sm.set_shader_parameter("dark", stage.shadow_dirs()[0][1])
 
 func _ui() -> void:
 	var layer := CanvasLayer.new(); layer.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(layer)
@@ -125,9 +155,12 @@ func _ui() -> void:
 	var box := StyleBoxFlat.new(); box.bg_color = Color(0.035, 0.045, 0.06, 0.94); box.set_content_margin_all(28); menu.add_theme_stylebox_override("panel", box); layer.add_child(menu); menu.hide()
 	var col := VBoxContainer.new(); col.add_theme_constant_override("separation", 10); menu.add_child(col)
 	var title := Label.new(); title.text = "Paused"; title.add_theme_font_override("font", hud.bold); title.add_theme_font_size_override("font_size", 40); col.add_child(title)
-	for t in ["Resume", "Camera", "Light", "Restart match"]:
+	for t in ["Resume", "Watch replay", "Camera", "Light", "Restart match"]:
 		var b := _button(t, 380); b.name = t.get_slice(" ", 0); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; col.add_child(b)
 	(col.get_node("Resume") as Button).pressed.connect(_pause)
+	(col.get_node("Watch") as Button).pressed.connect(func(): _pause(); show_replay(0, TAPE))
+	var tb := StyleBoxFlat.new(); tb.bg_color = Color(0.035, 0.045, 0.06, 0.88); tb.border_color = COLOURS[0]; tb.border_width_left = 8; tb.set_content_margin_all(12); tb.content_margin_left = 24; tb.content_margin_right = 24; _tag.add_theme_stylebox_override("panel", tb); layer.add_child(_tag); _tag.mouse_filter = Control.MOUSE_FILTER_IGNORE; _tag.hide(); _tag.position = Vector2(36 + hud.safe, 28)
+	var tl := Label.new(); tl.text = "REPLAY    Tap to skip"; tl.add_theme_font_override("font", hud.bold); tl.add_theme_font_size_override("font_size", 34); _tag.add_child(tl)
 	(col.get_node("Camera") as Button).pressed.connect(func(): show_view(VIEWS[(VIEWS.find(view) + 1) % VIEWS.size()]))
 	(col.get_node("Light") as Button).pressed.connect(_swap_light)
 	(col.get_node("Restart") as Button).pressed.connect(func(): new_match(); _pause())
@@ -150,6 +183,7 @@ func _swap_light() -> void:
 	remove_child(stage); stage.queue_free(); stage = Stage.new(); stage.night = not was; add_child(stage); _shadows(); show_view(view)
 
 func play(n: String, loud := 0.0) -> void: ## small pitch changes, so no two touches sound the same
+	if n == "whistle": _blow = 0.0
 	var a: AudioStreamPlayer = sounds[n]; a.pitch_scale = dice_fx.randf_range(0.93, 1.07) if n in ["kick", "pass", "touch"] else 1.0; a.volume_db = LEVELS[n] + loud; a.play()
 var dice_fx := RandomNumberGenerator.new()
 func _mood_of_crowd(dt: float) -> void: ## the stadium swells as the ball nears a goal
@@ -197,8 +231,9 @@ func _press(slot: String) -> void:
 	elif slot == "west": _tap[SLIDE] = 0.40
 
 func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
-	if slot == "east" or _reset > 0.0: return
 	var up := flick.y < -0.5
+	if slot == "east" and up and hud.attacking: _tap[FLICK] = 0.05
+	if slot == "east" or _reset > 0.0: return
 	if not hud.attacking:
 		if up and slot == "south": _tap[TEAM_PRESS] = 3.5
 		elif up and slot == "north": _tap[KEEPER] = 2.0
@@ -230,11 +265,21 @@ func _physics_process(dt: float) -> void:
 		_over -= dt
 		if _over <= 0.0: new_match()
 		return
-	_thumbs(dt); core.run(dt); s = core.read(); _show(dt); _listen(); _mood_of_crowd(dt); _shot_age += dt
+	if replaying(): _replay(dt); return
+	_thumbs(dt); core.run(dt); s = core.read(); _record(); _due_ += dt; _listen(); _mood_of_crowd(dt); _shot_age += dt
+	if not thrifty: _draw(); 
 	if _reset > 0.0:
 		_reset -= dt
 		if _reset < 5.2 and not _hero_on and _hero: _close_up(true)
-		if _reset <= 0.0: _close_up(false)
+		if _reset <= 0.0:
+			_close_up(false)
+			if _goal_at > 0: show_replay(_goal_at - 190, _goal_at + 48)
+
+## The match runs sixty times a second whatever the phone manages; the bodies are posed once for each picture it really shows.
+var _due_ := 0.0
+var _even := false
+func _draw() -> void:
+	if _due_ > 0.0: var dt := _due_; _due_ = 0.0; _even = not _even; _show(dt)
 
 ## Puts everyone and the ball where the engine has them.
 func _show(dt: float) -> void:
@@ -245,16 +290,119 @@ func _show(dt: float) -> void:
 		var at := HEAD + i * PERSON; var p := squad[i]; p.visible = s[at] > 0.5 and (p.visible or not _hero_on)
 		if s[at + 9] > 0.5: me = p
 		if s[at + 10] > 0.5: owner_of_ball = p
-		p.stamina = s[at + 12]; p.resting = s[9] < 0.5; p.alert = clampf(1.15 - flat(p.position - sim.pos).length() / 26.0, 0.0, 1.0); p.follow(s, at, dt)
+		p.stamina = s[at + 12]; p.resting = s[9] < 0.5; p.alert = clampf(1.15 - flat(p.position - sim.pos).length() / 26.0, 0.0, 1.0); p.thrower = set_piece == "throw" and s[at + 10] > 1.5
+		p.later = thrifty and _busy_ and (i % 2 == 0) == _even and p != me and flat(p.position - sim.pos).length() > 5.0; p.follow(s, at, dt, sim.pos)
+		if thrifty and dt > 0.0: p.seen = cam.is_position_in_frustum(p.position + Vector3(0, 0.9, 0)) or p == me or p == owner_of_ball or p.holding or flat(p.position - _look_at).length() < 12.0
+	for i in 3:
+		var at := HEAD + (22 + i) * PERSON; var p := officials[i]; p.visible = s[at] > 0.5 and not _hero_on; p.resting = false; p.alert = 0.2; p.follow(s, at, dt, sim.pos)
+	var shown := int(s[15]) if int(s[HEAD + 22 * PERSON + 5]) == Act.SPECIAL else 0; card.visible = shown > 1; whistle.visible = shown < 2; _signals(dt)
+	if shown > 1: (card.material_override as StandardMaterial3D).albedo_color = Color(0.98, 0.84, 0.05) if shown == 2 else Color(0.86, 0.05, 0.06)
+	_room(dt)
 	if me == null: me = squad[9]
-	me.holding = me.slot == 0 and owner_of_ball == me and sim.pos.y > 0.6 and set_piece == ""
+	ring.position = me.position + Vector3(0, 0.017, 0); ring.visible = view != "Close" and not _hero_on and not replaying(); screens.show_now(self); crew.watch(sim.pos, dt, cam, _step_down > 0)
+	var hands := false
+	for p in squad: # a ball that is held is drawn between his palms, and leaves from there
+		if p.holding and p._hug > 0.0 and p.seen and p.grip.distance_to(sim.pos) < (1.2 if not p.thrower else 2.0): _carry = p.grip - sim.pos if dt <= 0.0 else _carry.lerp(p.grip - sim.pos, clampf(p._hug * p._hug, 0.0, 1.0)); hands = true
+	if not hands: _carry = _carry.move_toward(Vector3.ZERO, dt * 2.5) if _carry.length() < 1.2 else Vector3.ZERO
 	var ours := int(s[12]) == 0
 	if s[10] > 0.5 and ours and owner_of_ball == null and flat(me.position - sim.pos).length() < 2.5: owner_of_ball = me # he stands over it, waiting for you
 	hud.attacking = ours if set_piece != "" else owner_of_ball.side == 0 if owner_of_ball else _last == 0
+	var inside := absf(sim.pos.z - 34.0) < 3.66 and sim.pos.y < 2.44
+	if absf(sim.pos.x) < 52.4 or absf(sim.pos.x) > 60.0: _netted = 0.0
+	elif absf(was.x) <= 52.5 and inside: _netted = signf(sim.pos.x)
+	if _netted != 0.0: # a goal stays in the net, however hard it was hit
+		sim.pos = Vector3(clampf(absf(sim.pos.x), 0.0, 54.3 - 0.35 * clampf(sim.pos.y, 0.0, 2.3)) * _netted, minf(sim.pos.y, 2.3), clampf(sim.pos.z, 30.45, 37.55))
 	if absf(sim.pos.x) > 57.4 or absf(sim.pos.z - 34.0) > 38.4: # past the advertising boards it is the crowd's
 		ball.visible = sim.pos.y < 1.0; sim.pos = Vector3(clampf(sim.pos.x, -57.4, 57.4), RADIUS, clampf(sim.pos.z, -4.4, 72.4))
 	else: ball.visible = true
 	if moved.length() > 3.0 and dt > 0.0 and not _hero_on: _look_at = flat(sim.pos); _camera(1.0) # a set piece is a cut, as on television
+
+## The referee lifts his whistle to blow it; the assistant on that side raises his flag when the ball has gone out.
+func _signals(dt: float) -> void:
+	_blow += dt; var g: Vector3 = Gear.grip() * Vector3(0.004, 0.050, 0); officials[0].to_lips(smoothstep(0.0, 0.16, _blow) * (1.0 - smoothstep(0.75, 1.15, _blow)) if not card.visible else 0.0, g)
+	_shown = move_toward(_shown, 1.0 if card.visible else 0.0, dt / 0.5); officials[0].raise_card(smoothstep(0.0, 1.0, _shown))
+	if set_piece == "throw" or set_piece == "corner": _up = 2.0 if _was_piece != set_piece else _up
+	_was_piece = set_piece; _up -= dt; var who := officials[1] if absf(officials[1].position.x - sim.pos.x) + absf(officials[1].position.z - sim.pos.z) < absf(officials[2].position.x - sim.pos.x) + absf(officials[2].position.z - sim.pos.z) else officials[2]
+	var w := smoothstep(0.0, 0.3, _up) * (1.0 - smoothstep(1.7, 2.0, _up))
+	for i in 2: officials[1 + i].carry_flag(w if who == officials[1 + i] else 0.0); Gear.hang(cloths[i], officials[1 + i].facing)
+	# foam at a free kick within range of goal
+	if set_piece == "free" and _foam_for != "free" and owner_side() >= 0:
+		if _foam: _foam.queue_free(); _foam = null
+		var goal := goal_of(int(s[12]))
+		if flat(goal - sim.pos).length() < 32.0: _foam = Gear.foam(sim.pos, goal); add_child(_foam); _foam_age = 0.0
+	_foam_for = set_piece
+	if _foam:
+		_foam_age += dt; var m: ShaderMaterial = _foam.material_override; m.set_shader_parameter("drawn", _foam_age / 1.5); m.set_shader_parameter("gone", maxf(_foam_age - 14.0, 0.0) * 0.05)
+		if _foam_age > 34.0: _foam.queue_free(); _foam = null
+func owner_side() -> int: return int(s[12])
+var cloths: Array[Node3D] = []
+var _blow := 9.0
+var _shown := 0.0
+var _up := 0.0
+var _was_piece := ""
+var _foam: MeshInstance3D
+var _foam_age := 0.0
+var _foam_for := ""
+
+## ---- replay: the last seconds are kept as the engine told them, and shown again slowly from another place
+const TAPE := 330
+var _tape: Array[PackedFloat32Array] = []
+var _play := -1.0
+var _end := 0.0
+var _goal_at := -1
+var _tag := PanelContainer.new()
+func replaying() -> bool: return _play >= 0.0
+
+func _record() -> void:
+	if _reset > 0.0 and _reset < 5.3: return
+	_tape.append(s)
+	if _tape.size() > TAPE: _tape.pop_front(); _goal_at = maxi(_goal_at - 1, -1)
+
+func show_replay(from: int, to: int) -> void:
+	if _tape.size() < 30: return
+	_play = maxf(from, 0.0); _end = minf(to, _tape.size() - 2.0); hud.visible = false; _tag.visible = true; ring.visible = false; s = _tape[int(_play)]; _show(0.0); _look_at = flat(sim.pos); _side = signf(_tape[_goal_at if _goal_at > 0 and _goal_at < _tape.size() else int(_end)][1] + 0.01); _camera(1.0)
+var _side := 1.0
+
+func _replay(dt: float) -> void:
+	var was := int(_play); _play += dt * 60.0 * 0.5
+	if _play >= _end: _stop_replay(); return
+	var a := _tape[int(_play)]; var b := _tape[int(_play) + 1]; var k := _play - floorf(_play); s = a.duplicate()
+	for i in range(1, 7): s[i] = lerpf(a[i], b[i], k)
+	for i in 25:
+		var o := HEAD + i * PERSON
+		if absf(a[o + 1] - b[o + 1]) + absf(a[o + 2] - b[o + 2]) > 0.8: continue
+		for j in range(1, 5): s[o + j] = lerpf(a[o + j], b[o + j], k)
+		if a[o + 5] <= 1.0 or a[o + 5] != b[o + 5]: continue
+		for j in range(13, 100): s[o + j] = lerpf(a[o + j], b[o + j], k)
+		for j in 21:
+			var q := o + 16 + j * 4; var x := Quaternion(a[q], a[q + 1], a[q + 2], a[q + 3]); var y := Quaternion(b[q], b[q + 1], b[q + 2], b[q + 3]); var z := x.slerp(y, k); s[q] = z.x; s[q + 1] = z.y; s[q + 2] = z.z; s[q + 3] = z.w
+	_show(dt * 0.5)
+	if was < _goal_at and int(_play) >= _goal_at: _bulge()
+
+func _stop_replay() -> void:
+	_play = -1.0; _tape.clear(); _goal_at = -1; _tag.visible = false; hud.visible = true; s = core.read(); _show(0.0); _look_at = flat(sim.pos); _camera(1.0)
+
+func _bulge() -> void: ## the net takes the ball
+	var net: ShaderMaterial = stage.nets[0 if sim.pos.x < 0 else 1].material_override; var punch := clampf(absf(sim.vel.x) / 22.0, 0.15, 1); var z := sim.pos.z - 34.0
+	net.set_shader_parameter("hit", Vector4(0, sim.pos.y, z, punch)); create_tween().tween_property(net, "shader_parameter/hit", Vector4(0, sim.pos.y, z, 0), 0.7)
+
+func _input(e: InputEvent) -> void: # a tap ends the replay
+	if replaying() and (e is InputEventScreenTouch and e.pressed or e is InputEventMouseButton and e.pressed): _stop_replay(); get_viewport().set_input_as_handled()
+
+## Two upright men never stand inside each other: the one who is not playing the ball gives way.
+func _room(dt: float) -> void:
+	var all := squad + officials; var push: Array[Vector3] = []; push.resize(all.size()); push.fill(Vector3.ZERO)
+	for i in all.size():
+		var a: Player = all[i]
+		for j in range(i + 1, all.size()):
+			var b: Player = all[j]; var d := a.position - b.position
+			if absf(d.x) > 0.6 or absf(d.z) > 0.6 or a._did > Act.HEADER + 1 or b._did > Act.HEADER + 1: continue
+			var l := d.length(); var short := 0.58 - l
+			if short <= 0.0: continue
+			var away := d / l if l > 0.02 else Vector3(1, 0, 0); var fa := 0.0 if a == owner_of_ball or a._did > 1 else 1.0; var fb := 0.0 if b == owner_of_ball or b._did > 1 else 1.0
+			if fa + fb > 0.0: push[i] += away * short * fa / (fa + fb); push[j] -= away * short * fb / (fa + fb)
+	for i in all.size():
+		var p: Player = all[i]; p.aside = p.aside.lerp(push[i], 1.0 - exp(-10.0 * dt)); p.position += p.aside
 
 ## Boots on the ball, the whistle, the crowd and the scoreboard, all read from what the engine did.
 func _listen() -> void:
@@ -270,8 +418,7 @@ func _listen() -> void:
 	for side in 2:
 		if int(s[7 + side]) > score[side]:
 			score[side] = int(s[7 + side]); _hero = _toucher[side] if _toucher[side] else nearest(side, sim.pos); _reset = 6.15; play("roar", 0.0 if side == 0 else -8.0); _say("GOAL", "%s  %d'" % [CLUBS[side], int(clock / 60) + 1], side)
-			var net: ShaderMaterial = stage.nets[0 if sim.pos.x < 0 else 1].material_override; var punch := clampf(absf(sim.vel.x) / 22.0, 0.15, 1); var z := sim.pos.z - 34.0
-			net.set_shader_parameter("hit", Vector4(0, sim.pos.y, z, punch)); create_tween().tween_property(net, "shader_parameter/hit", Vector4(0, sim.pos.y, z, 0), 0.7)
+			_bulge(); _goal_at = _tape.size() - 1
 	var piece := int(s[11]) if s[9] < 0.5 else 0
 	if piece > 0 and piece != _piece and _reset <= 0.0:
 		var kind: String = PIECES[clampi(piece, 0, 6)]
@@ -279,19 +426,24 @@ func _listen() -> void:
 		if kind == "goalkick" and _shot_age < 4.0: play("ooh", 3.0)
 		if TITLES.has(kind): _say(TITLES[kind], CLUBS[clampi(int(s[12]), 0, 1)], clampi(int(s[12]), 0, 1), 2.2)
 	_piece = piece
+	if _whistle > 0.0:
+		_whistle -= 1.0 / 60.0
+		if _whistle <= 0.0: play("whistle")
 	if clock >= 2700.0 and _phase == 0: _phase = 1; play("whistle"); _say("HALF TIME", "%s %d  %d %s" % [CLUBS[0], score[0], score[1], CLUBS[1]], 0)
 	if clock >= 5400.0: _over = 6.0; play("whistle"); _say("FULL TIME", "%s %d  %d %s" % [CLUBS[0], score[0], score[1], CLUBS[1]], 0, 6.0)
 var _piece := 0
+var _netted := 0.0
 var _waited := 0.0
 
 func _say(t: String, note: String, side: int, long := 4.0) -> void: banner = t; banner_note = note; banner_side = side; _banner_left = long
 
 func _sync() -> void:
-	ball.position = sim.pos; ball.quaternion = sim.rot; stage.track_ball(sim.pos)
-	for m in ball_shade: m.position = sim.pos
+	var at := sim.pos + _carry; at.y = maxf(at.y, RADIUS); ball.position = at; ball.quaternion = sim.rot; stage.track_ball(sim.pos)
+	for m in ball_shade: m.position = at
 	stage.body_shade(cam.position.distance_to(_look_at))
 
 func _process(dt: float) -> void:
+	if thrifty and not replaying(): _draw()
 	_sync(); _camera(1.0 - exp(-4.5 * dt)); _pace_check(dt)
 
 var _combed: Player
@@ -300,27 +452,44 @@ func _comb(p: Player) -> void: ## strand hair for the one player seen close up
 	_combed = p
 	if p: p.groom(true)
 
+var _way := Vector3.RIGHT      ## the way the player camera looks
+var _behind: Player
+var _glide := 0.0
 func _camera(k: float) -> void:
 	if view != "Close" and _combed: _comb(null)
-	(stage.sides.far as Node3D).visible = view != "Broadcast" or _hero_on; var lawn := cam.position
+	(stage.sides.far as Node3D).visible = view != "Broadcast" or _hero_on or replaying(); var lawn := cam.position
 	if _hero_on: # from the front quarter, a little below the eyes, easing in
 		var e := _hero.eyes()
 		for p in squad: # nobody walks through the shot
 			var to := flat(p.position - _hero.position); var front := _shot if _shot != Vector3.ZERO else _hero.facing; var ahead := to.dot(front); p.visible = p == _hero or ahead < 0.6 or ahead > 7.0 or absf(to.dot(front.cross(Vector3.UP))) > 2.6
 		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(cam.position, 0.0); return
+	if replaying(): # low behind the corner of the box, as a pitch-side camera sees it
+		_look_at = _look_at.lerp(sim.pos, clampf(k * 1.6, 0.0, 1.0)); cam.position = Vector3(_side * 57.0, 2.6, 34.0 + 23.0); cam.look_at(_look_at + Vector3(0, 0.6, 0)); cam.fov = clampf(rad_to_deg(2.0 * atan(4.0 / cam.position.distance_to(_look_at))), 9.0, 40.0); stage.grow_blades(cam.position, 0.0); return
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
-			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + 5.0 * smoothstep(22.0, 38.0, f.x), -41, 46.5); f.z = clampf(f.z, 10, 63); _look_at = _look_at.lerp(f, k)
-			cam.position = _look_at + Vector3(0, 10.8, 28.5); cam.look_at(_look_at + Vector3(0, 0.4, lerpf(-9.0, 1.6, smoothstep(40.0, 62.0, _look_at.z)))); cam.fov = 28 # near the touchline it tips down, so play never hides under the radar
+			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + 5.0 * smoothstep(22.0, 38.0, f.x), -41, 46.5); f.z = clampf(f.z, 10, 58); _look_at = _look_at.lerp(f, k)
+			cam.position = _look_at + Vector3(0, 10.8, 28.5); cam.look_at(_look_at + Vector3(0, 0.4, lerpf(-9.0, 0.6, smoothstep(40.0, 58.0, _look_at.z)))); cam.fov = 28 # near the touchline it tips down, so play never hides under the radar
 		"Close": # low tracking shot from the front quarter
 			if _combed != me: _comb(me)
 			_look_at = _look_at.lerp(me.position + Vector3(0, 1.0, 0), clampf(k * 2.5, 0, 1)); cam.position = _look_at + Vector3(3.4 * (1.0 if me.position.x < 45 else -1.0), -0.35, 4.4); cam.look_at(_look_at + Vector3(0, 0.05, 0)); cam.fov = 34; lawn = cam.position.lerp(_look_at, 0.72); lawn.y = 0.5
 		"Player":
-			_look_at = _look_at.lerp(me.position, clampf(k * 2.5, 0, 1)); var want := _look_at - me.facing * 6.5 + Vector3(0, 2.6, 0); cam.position = cam.position.lerp(want, k) if cam.position.distance_to(want) < 25.0 else want; cam.look_at(_look_at + me.facing * 5.0 + Vector3(0, 0.7, 0)); cam.fov = 48; lawn = cam.position
+			var at := me.position; var ball_ := flat(sim.pos); var aim: Vector3
+			if owner_side() == 0 and owner_of_ball == me or replaying(): # on the ball: up the pitch, leaning the way he runs
+				var up := flat(goal_of(1) - at).normalized(); var run := flat(me.facing); aim = up + run * 0.55 if up.dot(run) > -0.2 else up
+			else: aim = ball_ - at if (ball_ - at).length() > 3.0 else _way # off the ball: he and the ball both in the picture
+			aim = flat(aim).normalized() if aim.length() > 0.01 else _way; var step := -log(maxf(1.0 - k, 0.00001)) / 4.5
+			if k >= 1.0: _way = aim; _look_at = at; _behind = me
+			if _behind != me: _behind = me; _glide = at.distance_to(_look_at)
+			var off := _way.signed_angle_to(aim, Vector3.UP); _way = _way.rotated(Vector3.UP, clampf(off * minf(step * 2.6, 1.0), -1.9 * step, 1.9 * step))
+			_glide = maxf(_glide - step * maxf(_glide * 5.0, 3.0), 0.0); var gap := _look_at - at # stays with him; glides across when another man is yours
+			_look_at = at + (gap.normalized() * minf(gap.length(), _glide) if gap.length() > 0.001 else Vector3.ZERO) if _glide > 0.0 else _look_at.lerp(at, 1.0 - exp(-14.0 * step))
+			cam.position = _look_at - _way * 7.6 + Vector3(0, 3.3, 0); cam.look_at(_look_at + _way * 7.0 + Vector3(0, 0.55, 0)); cam.fov = 46; lawn = cam.position
 	stage.grow_blades(lawn if view != "Broadcast" else Vector3(0, 9, 0), 5.0 if _step_down < 2 else 0.0)
 
 ## Phones differ. If play drops under 28 frames a second, trade sharpness for speed.
+var _busy_ := false
 func _pace_check(dt: float) -> void:
+	_busy_ = Engine.get_frames_per_second() < 52.0
 	_slow = _slow + dt if dt > 1.0 / 28.0 else maxf(_slow - dt * 2.0, 0.0)
 	if _slow > 3.0 and _step_down < 3 and OS.has_feature("mobile"):
 		_step_down += 1; _slow = 0.0; get_viewport().scaling_3d_scale = [1.0, 0.8, 0.65, 0.5][_step_down]

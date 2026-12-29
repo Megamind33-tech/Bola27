@@ -1,0 +1,97 @@
+extends Node3D
+## The two technical areas: substitutes and staff on the benches, coach and assistant on their feet, physio ready.
+## Models are Microsoft Rocketbox (MIT), movement is recorded (art/extras.py); each of them is worth a few joints every fourth picture only.
+const Reel := preload("res://scripts/reel.gd")
+const DIR := "res://assets/athlete/"
+const DUGOUTS := [-18.5, 11.5]
+const TINTS := [Vector3(0.02, 0.19, 0.11), Vector3(0.022, 0.03, 0.10)]
+var men: Array[Dictionary] = []
+var _n := 0
+static var _mats := {}
+
+const Player := preload("res://scripts/player.gd")
+var warming: Array[Dictionary] = []
+
+func _ready() -> void:
+	var pack: PackedScene = load(DIR + "staff.glb")
+	for side in 2:
+		var x0: float = DUGOUTS[side]; var chairs := [0, 1, 3, 4] if side == 0 else [2, 4, 5, 8]; var staff := [["Track", 6], ["Physio", 8]] if side == 0 else [["Physio", 0], ["Suit2", 6], ["Track", 9]]
+		for i in 4: _sub(side, i, "sit%d" % ((i * 2 + side * 3) % 6), Vector3(x0 + 0.5 + chairs[i] * 0.665, 0.0, -5.93))
+		for i in staff.size(): _man(pack, staff[i][0], side, "sit%d" % ((i * 2 + side + 1) % 6), Vector3(x0 + 0.5 + staff[i][1] * 0.665, 0.0, -5.93), 0.0, true, i + 4)
+		# on their feet: home, a coach in a suit with his assistant beside him; away, a coach in a tracksuit out on his own
+		if side == 0: _man(pack, "Suit", side, "talk0", Vector3(x0 + 4.4, 0, -1.45), 0.35, false, 7); _man(pack, "Track", side, "cross", Vector3(x0 + 3.2, 0, -1.6), 0.2, false, 8)
+		else: _man(pack, "Track", side, "cross", Vector3(x0 + 2.0, 0, -1.45), -0.4, false, 7)
+		for i in 3: # and three warming up on the track
+			var p := Player.new(); add_child(p); p.dress_sub(side, 4 + i % 2 + i / 2 * -4); var out := -1.0 if side == 0 else 1.0
+			p.position = Vector3(out * (26.0 + i * 6.0), 0, -2.37 - (i % 2) * 1.15); p.turn_to(Vector3(out, 0, 0), 1.0); warming.append({p = p, way = out, out = out, wait = 0.0, legs = i, lane = p.position.z})
+		_front(x0, side)
+
+func _sub(side: int, i: int, clip: String, at: Vector3) -> void:
+	var p := Player.new(); add_child(p); p.dress_sub(side, i); Reel.ready(p.body); p.position = at; p.shade.visible = false
+	men.append({sk = p.body, clip = clip, t = i * 5.3 + side * 3.1, sits = true, root = p, yaw = 0.0, shade = []}); _lay(men[-1], 0.0)
+
+## Each dugout in its club's colours: name over the front edge and dyed seat covers.
+func _front(x0: float, side: int) -> void:
+	var tint := [Color(0.03, 0.42, 0.26), Color(0.09, 0.12, 0.34)][side] as Color; var trim := [Color(0.95, 0.96, 0.95), Color(0.90, 0.76, 0.42)][side] as Color
+	var m := StandardMaterial3D.new(); m.albedo_color = tint; m.roughness = 0.6; var b := BoxMesh.new(); b.size = Vector3(7.0, 0.34, 0.05); var x := MeshInstance3D.new(); x.mesh = b; x.material_override = m; x.position = Vector3(x0 + 3.5, 2.22, -5.0); add_child(x)
+	var l := Label3D.new(); l.text = ["VDN   HOME", "KST   AWAY"][side]; l.font = load("res://assets/ui/BarlowCondensed-Bold.ttf"); l.font_size = 96; l.pixel_size = 0.0031; l.modulate = trim; l.outline_size = 0; l.position = Vector3(x0 + 3.5, 2.22, -4.965); add_child(l)
+	var c := BoxMesh.new(); c.size = Vector3(0.50, 0.66, 0.02); var cm := StandardMaterial3D.new(); cm.albedo_color = [Color(0.86, 0.36, 0.08), Color(0.80, 0.68, 0.40)][side]; cm.roughness = 0.8
+	for i in 10: var s := MeshInstance3D.new(); s.mesh = c; s.material_override = cm; s.position = Vector3(x0 + 0.5 + i * 0.665, 1.10, -6.105); add_child(s)
+
+## Jog a length, walk one, stop and shake the legs out.
+func _warm(dt: float, cam: Camera3D, slow: bool) -> void:
+	for d in warming:
+		var p: Player = d.p; d.wait -= dt; var go := Vector3.ZERO
+		if d.wait <= 0.0:
+			go = Vector3(d.way, 0, (d.lane - p.position.z) * 0.8) * [2.9, 1.5, 3.4][d.legs % 3]; var x: float = p.position.x * d.out
+			if (x > 47.0 and d.way == d.out) or (x < 24.0 and d.way != d.out): d.way = -d.way; d.legs += 1; d.wait = 3.5 if d.legs % 3 == 0 else 0.0; go = Vector3.ZERO
+		if cam.is_position_in_frustum(p.position + Vector3(0, 1, 0)): p.visible = true; p.move(go, dt)
+		else: p.visible = false; p.position += go * dt
+
+func _man(pack: PackedScene, who: String, side: int, clip: String, at: Vector3, yaw: float, sits: bool, i: int) -> void:
+	var r: Node3D = pack.instantiate(); add_child(r); var sk: Skeleton3D = r.find_children("*", "Skeleton3D", true, false)[0]; Reel.ready(sk)
+	for m: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
+		var part := String(m.name).trim_prefix(who)
+		if part not in ["Body", "Head", "Opacity"]: m.get_parent().remove_child(m); m.free(); continue
+		m.layers = 2; m.extra_cull_margin = 1.0; m.material_override = _mat(String(m.name), who == "Track" and part == "Body", side)
+	var k := 0.97 + 0.02 * float((i * 7 + side * 3) % 4); r.scale = Vector3.ONE * k; r.position = at; r.rotation.y = yaw
+	men.append({sk = sk, clip = clip, t = i * 4.7 + side * 2.3, sits = sits, root = r, yaw = yaw, shade = []}); _lay(men[-1], 0.0)
+
+func _mat(n: String, club: bool, side: int) -> ShaderMaterial:
+	var key := n + (str(side) if club or n.begins_with("Physio") else "")
+	if not _mats.has(key):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/staff.gdshader"); m.set_shader_parameter("albedo_tex", load(DIR + "staff_" + n.to_lower() + (".png" if n.ends_with("Opacity") else ".jpg")))
+		m.set_shader_parameter("club", TINTS[side]); m.set_shader_parameter("dye", 1.0 if club else 0.0); m.set_shader_parameter("swap", float(side == 1 and n.begins_with("Physio"))); m.set_shader_parameter("cut", 0.4 if n.ends_with("Opacity") else 0.0); _mats[key] = m
+	return _mats[key]
+
+## Shadows under the men on their feet; the bench has a roof.
+func light_from(dirs: Array) -> void:
+	for d in warming: (d.p as Player).light_from([dirs[0]])
+	for d in men:
+		if d.sits: continue
+		for m: MeshInstance3D in d.shade: m.queue_free()
+		d.shade = []
+		for m: MeshInstance3D in d.root.find_children("*", "MeshInstance3D", true, false):
+			if not (String(m.name).ends_with("Body") or String(m.name).ends_with("Head")): continue
+			var x: MeshInstance3D = m.duplicate(); m.get_parent().add_child(x); x.skeleton = m.skeleton; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/shadow.gdshader")
+			sm.set_shader_parameter("to_light", dirs[0][0]); sm.set_shader_parameter("dark", dirs[0][1]); x.material_override = sm; x.sorting_offset = -5.0; x.extra_cull_margin = 4.0; d.shade.append(x)
+
+func _lay(d: Dictionary, dt: float) -> void:
+	d.t += dt; var sk: Skeleton3D = d.sk; Reel.lay(sk, d.clip, d.t, 1.0)
+	if d.sits: var h := sk.get_bone_pose_position(0); sk.set_bone_pose_position(0, Vector3(0, 0.845, 0) / (d.root as Node3D).scale.y + Vector3(h.x * 0.3, 0, 0))
+
+## `eye` is the ball: the men on their feet turn to follow it.
+func watch(eye: Vector3, dt: float, cam: Camera3D, slow: bool) -> void:
+	_warm(dt, cam, slow)
+	_n += 1; var every := 8 if slow else 4
+	for i in men.size():
+		if (_n + i) % every: continue
+		var d := men[i]; var r: Node3D = d.root
+		if dt > 0.0 and not cam.is_position_in_frustum(r.position + Vector3(0, 1, 0)): continue
+		if not d.sits: r.rotation.y = lerp_angle(r.rotation.y, d.yaw + clampf(atan2(eye.x - r.position.x, eye.z - r.position.z), -1.1, 1.1), 0.06)
+		_lay(d, dt * every)
+		var to := sk_turn(d.sk, eye); var sk: Skeleton3D = d.sk
+		for b in [3, 4]: sk.set_bone_pose_rotation(sk.find_bone(["neck", "head"][b - 3]), sk.get_bone_pose_rotation(sk.find_bone(["neck", "head"][b - 3])) * Quaternion(Vector3.UP, to * 0.45))
+
+func sk_turn(sk: Skeleton3D, eye: Vector3) -> float:
+	var h := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("chest")); var l := (h.basis.orthonormalized().inverse() * (eye - h.origin)); return clampf(atan2(l.x, l.z), -1.0, 1.0)

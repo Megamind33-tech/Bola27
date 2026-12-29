@@ -325,7 +325,24 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     _BallControlCommand(commandQueue, idleTurnToOpponentGoal, knockOn, true, keepCurrentBodyDirection);
 
     // trap?
+    // Bola27: he kills a ball that comes at him with some speed before he sets off, unless Dash says to run onto it
+    float asked = inputVelocityFloat;
+    if (actionMode != 2 && !hid->GetButton(e_ButtonFunction_Sprint) && !CastPlayer()->HasPossession() &&
+        (match->GetBall()->GetMovement() - player->GetMovement()).GetLength() > 6.0f) inputVelocityFloat = std::min(inputVelocityFloat, dribbleVelocity);
     _TrapCommand(commandQueue, idleTurnToOpponentGoal, knockOn);
+    inputVelocityFloat = asked;
+    // Bola27: no recorded touch takes the ball straight into the run he wants? Then kill it first, on foot, thigh or chest, and run after.
+    if (actionMode != 2 && inputVelocityFloat > idleDribbleSwitch) {
+      float wanted = inputVelocityFloat;
+      Vector3 wantedDirection = inputDirection;
+      inputVelocityFloat = dribbleVelocity;
+      _TrapCommand(commandQueue, false, false);
+      inputVelocityFloat = idleVelocity;
+      inputDirection = player->GetDirectionVec();
+      _TrapCommand(commandQueue, false, false);
+      inputVelocityFloat = wanted;
+      inputDirection = wantedDirection;
+    }
 
     // reload original input
     if (actionMode == 2) {
@@ -353,7 +370,41 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     forceMagnet = true;
     extraHaste = true;
   }
+  // Bola27: the man a team mate's ball is played to goes to meet it, whatever the stick says; the stick is his again at the first touch.
+  bool receiving = match->IsInPlay() && !match->IsInSetPiece() && actionMode != 1 &&
+      match->GetBallRetainer() == 0 && !CastPlayer()->HasPossession() &&
+      match->GetLastTouchTeamID() == team->GetID() && team->GetLastTouchPlayer() != 0 &&
+      team->GetLastTouchPlayer() != player && !team->GetLastTouchPlayer()->HasPossession();
+  Vector3 stick = inputDirection;
+  float stickVelocity = inputVelocityFloat;
+  if (receiving) {
+    DO_VALIDATION;
+    // where he can first be waiting for it, and whether the way he is running already brings him there
+    float best = 1000.0f;
+    Vector3 meetAt;
+    int meet_ms = 0;
+    Vector3 here = player->GetPosition() + player->GetMovement() * 0.15f;
+    for (int t = 0; t < (signed int)ballPredictionSize_ms - 10; t += 50) {
+      Vector3 ball = match->GetBall()->Predict(t);
+      if (ball.coords[2] > 1.9f || fabs(ball.coords[0]) > pitchHalfW || fabs(ball.coords[1]) > pitchHalfH) continue;
+      float late = (ball.Get2D() - here).GetLength() / 6.5f + 0.2f - t * 0.001f;
+      if (late < best) { best = late; meetAt = ball.Get2D(); meet_ms = t; }
+      if (late <= 0.0f) break;
+    }
+    Vector3 way = meetAt - player->GetPosition();
+    float ahead = player->GetMovement().GetDotProduct(way.GetNormalized(0));
+    // the last strides and the touch itself stay with the engine, which matches them to a recorded touch
+    receiving = best < 1.5f && meet_ms > 450 && (way.GetLength() > 1.2f ? ahead < way.GetLength() / (meet_ms * 0.001f) * 0.7f : player->GetMovement().GetLength() > 3.5f);
+    if (receiving) {
+      forceMagnet = way.GetLength() > 1.2f;
+      extraHaste = true;
+      inputDirection = way.GetNormalized(inputDirection);
+      inputVelocityFloat = way.GetLength() > 1.2f ? sprintVelocity : idleVelocity;
+    }
+  }
   _MovementCommand(commandQueue, forceMagnet, extraHaste);
+  inputDirection = stick;
+  inputVelocityFloat = stickVelocity;
 
   if (commandQueue.size() > 0) {
     DO_VALIDATION;
@@ -371,7 +422,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     }
 
     // super cancel
-    if (match->IsInPlay() && !match->IsInSetPiece() &&
+    if (!receiving && match->IsInPlay() && !match->IsInSetPiece() &&
         hid->GetButton(e_ButtonFunction_Dribble) &&
         hid->GetButton(e_ButtonFunction_Sprint)) {
       DO_VALIDATION;
