@@ -11,25 +11,28 @@ uniform float deep = 1.0;
 uniform float sweat = 0.7;
 uniform vec3 dye = vec3(0.02);
 uniform float close = 0.0; // 1 while the strand hair is on
-uniform float cropped = 0.0; // 1: hidden painted locks under short hair
+uniform float cropped = 0.0; // 1: fade haircut, photographed hair painted over with skin
+uniform sampler2D bare_tex : source_color, filter_linear;
 varying vec3 w; varying float wet; varying float eye;
 float blob(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return exp(-dot(d, d)); }
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	vec2 f = vec2(abs(UV.x - 0.5), UV.y); vec2 hm = texture(hair_tex, UV).rg; float den = texture(hair_tex, UV).b; float head = 1.0 - step(0.6, UV.y); eye = 1.0 - smoothstep(0.045, 0.06, distance(UV, vec2(0.262, 0.932)));
+	vec2 f = vec2(abs(UV.x - 0.5), UV.y); vec4 hq = texture(hair_tex, UV); vec2 hm = hq.rg; float den = hq.b; float bald = cropped * hq.a; float head = 1.0 - step(0.6, UV.y); eye = 1.0 - smoothstep(0.045, 0.06, distance(UV, vec2(0.262, 0.932)));
 	vec3 a = to_lin(texture(albedo_tex, UV).rgb); float hair = smoothstep(0.15, 0.7, den);
+	a = mix(a, to_lin(texture(bare_tex, UV).rgb) * (0.86 + 0.24 * texture(skin_tex, UV * 0.7).a), bald);
 	// lift what the photo already holds: brows, pores, stubble, against its own local average
-	vec3 soft = to_lin(textureLod(albedo_tex, UV, 5.5).rgb); float rel = clamp(dot(a, vec3(0.34)) / max(dot(soft, vec3(0.34)), 0.002), 0.2, 1.6); float brow = blob(f, vec2(0.085, 0.238), vec2(0.055, 0.020)); a *= pow(rel, (0.30 + 1.1 * brow) * head * (1.0 - eye));
+	vec3 soft = to_lin(textureLod(albedo_tex, UV, 5.5).rgb); float rel = clamp(dot(a, vec3(0.34)) / max(dot(soft, vec3(0.34)), 0.002), 0.2, 1.6); float brow = blob(f, vec2(0.085, 0.238), vec2(0.055, 0.020)); a *= pow(rel, (0.30 + 1.1 * brow) * (1.0 - bald) * head * (1.0 - eye));
 	a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))), a, mix(1.0, 0.84, head));
 	float skin = (1.0 - max(hair, hm.g * 0.8)) * head * smoothstep(0.004, 0.03, a.r);
-	a *= deep * 0.62; a *= 1.0 / (1.0 + 1.5 * a.g); a = mix(a, vec3(0.009, 0.007, 0.006), cropped * hair); a *= mix(1.0, 0.62, eye);
-	float dot_ = texture(skin_tex, UV * 2.4).a; float root = smoothstep(0.80 - den * 1.05, 1.25 - den * 1.05, dot_) * smoothstep(0.03, 0.2, den); float pale = smoothstep(0.03, 0.12, dye.g); a = mix(a, dye * mix(0.5, 0.9, pale), close * max(root * mix(0.7, 0.35, pale), smoothstep(0.5, 0.95, den) * 0.9));
+	a *= deep * 0.62; a *= 1.0 / (1.0 + 1.5 * a.g); a *= mix(1.0, 0.62, eye);
+	float dot_ = texture(skin_tex, UV * 2.4).a; float root = smoothstep(0.80 - den * 1.05, 1.25 - den * 1.05, dot_) * smoothstep(0.03, 0.2, den); float pale = smoothstep(0.03, 0.12, dye.g); a = mix(a, dye * mix(0.5, 0.9, pale), max(close, cropped) * max(root * mix(0.7, 0.35, pale), mix(smoothstep(0.5, 0.95, den), pow(den, 1.25), cropped) * mix(0.9, 1.0, cropped)));
+	a *= mix(1.0, (0.35 + 0.9 * dot_) * mix(0.75, 1.0, pale), cropped * smoothstep(0.5, 1.0, den) * (1.0 - close)); // painted strands while the layered ones are off
 	float zone = blob(f, vec2(0.0, 0.175), vec2(0.13, 0.045)) + 0.8 * blob(f, vec2(0.0, 0.32), vec2(0.022, 0.05)) + 0.7 * blob(f, vec2(0.0, 0.378), vec2(0.04, 0.012)) + 0.65 * blob(f, vec2(0.10, 0.315), vec2(0.045, 0.035)) + 0.7 * blob(f, vec2(0.165, 0.25), vec2(0.03, 0.08)) + 0.5 * blob(f, vec2(0.0, 0.455), vec2(0.05, 0.02)) + 0.35 * blob(f, vec2(0.12, 0.55), vec2(0.12, 0.05));
 	float patchy = texture(skin_tex, UV * 0.55 + 0.2).a * 0.6 + texture(skin_tex, UV * 1.3).a * 0.4; float lips = blob(f, vec2(0.0, 0.408), vec2(0.055, 0.018));
 	wet = clamp(zone * (0.35 + 1.0 * smoothstep(0.25, 0.75, patchy)), 0.0, 1.0) * skin * sweat * (1.0 - 0.8 * lips);
 	vec4 d = texture(skin_tex, UV * 3.2); vec4 d2 = texture(skin_tex, UV * 9.0 + 0.37); float near = clamp(1.0 - length(fwidth(UV)) * 110.0, 0.0, 1.0);
 	float drop = d.b * smoothstep(0.20, 0.45, wet) * near; vec2 slope = (d.xy - 0.5) * mix(0.16, 1.9, drop) + (d2.xy - 0.5) * 0.16 * (1.0 - d2.b);
-	vec3 n = texture(normal_tex, UV).xyz; n.xy = mix(n.xy, vec2(0.5), eye); n.xy -= slope * skin * near * vec2(1.0, -1.0); NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.15;
+	vec3 n = texture(normal_tex, UV).xyz; n.xy = mix(n.xy, vec2(0.5), max(eye, bald)); n.xy -= slope * skin * near * vec2(1.0, -1.0); NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.15;
 	if (!FRONT_FACING) { a *= 0.3; NORMAL = -NORMAL; }
 	ALBEDO = to_out(a * mix(1.0, 0.90, wet) * mix(0.42, 1.0, sunlit(w))); ROUGHNESS = mix(mix(1.0, 0.50, skin), 0.12, eye); SPECULAR = max(0.45 * skin * (1.0 - 0.5 * lips) * mix(0.55, 1.25, dot_), eye * 0.5);
 	EMISSION = vec3(0.55, 0.58, 0.60) * eye * smoothstep(0.978, 0.992, dot(normalize(NORMAL), normalize(vec3(-0.28, 0.34, 0.90)))); // floodlight reflected in the eye

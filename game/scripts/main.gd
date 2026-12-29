@@ -127,6 +127,8 @@ func _close_up(on: bool) -> void: ## long-lens shot of the scorer, background ou
 	_lens.visible = on
 	_combed = null
 	if _hero: _hero.groom(on); _hero.busy = false; _hero.cheer(on)
+	if not on:
+		for p in squad: p.visible = true
 	if on: _look_at = _hero.eyes()
 	else: _hero = null; _look_at = flat(sim.pos)
 
@@ -391,7 +393,10 @@ func _camera(k: float) -> void:
 	if view != "Close" and _combed: _comb(null)
 	(stage.sides.far as Node3D).visible = view != "Broadcast" or _hero_on; var lawn := cam.position
 	if _hero_on: # from the front quarter, a little below the eyes, easing in
-		var e := _hero.eyes(); _look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := _hero.facing; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(cam.position, 0.0); return
+		var e := _hero.eyes()
+		for p in squad: # nobody walks through the shot
+			var to := flat(p.position - _hero.position); var ahead := to.dot(_hero.facing); p.visible = p == _hero or ahead < 0.6 or ahead > 7.0 or absf(to.dot(_hero.facing.cross(Vector3.UP))) > 2.6
+		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := _hero.facing; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(cam.position, 0.0); return
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
 			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0), -41, 41); f.z = clampf(f.z, 12, 54); _look_at = _look_at.lerp(f, k)

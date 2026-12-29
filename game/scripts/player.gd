@@ -10,7 +10,7 @@ var _rig: Node3D
 var _act: AnimationNodeAnimation
 var _head: MeshInstance3D
 var _face := 0
-var _short := false            ## same head, locks cut to a tight crop
+var _cut := false              ## skin fade instead of the head's own hairstyle
 var _groomed := false
 var _extra: Array[MeshInstance3D] = []
 var _parts: Array[MeshInstance3D] = []
@@ -43,8 +43,9 @@ var pname := ""
 var number := 0
 var stamina := 1.0
 var think := 0.0
-const FACES := [[3, 4, 1, 0, 7, 5, 2, 9, 4, 1, 6], [8, 6, 0, 10, 5, 4, 11, 3, 1, 7, 2]]
+const FACES := [[3, 4, 1, 0, 7, 5, 2, 9, 4, 8, 6], [8, 6, 0, 10, 5, 4, 11, 3, 9, 7, 2]]
 const DARKER := {8: 0.86} ## second use of a face gets its own skin tone
+const FADED := [[3, 6, 8, 9], [1, 3, 4, 7, 8, 9]] ## slots with the fade, so no two teammates sharing a face share a haircut
 const BOOTS := [Vector3(1.0, .28, .05), Vector3(.10, .10, .11), Vector3(.92, .94, .96), Vector3(.10, .42, .92), Vector3(.82, .95, .10)]
 const MARKS := [Vector3(.93, .94, .92), Vector3(.82, .66, .32), Vector3(.02, .02, .025), Vector3(.93, .92, .90)]
 
@@ -59,12 +60,12 @@ static func _mat(key: String, shader: String, p: Dictionary) -> ShaderMaterial:
 func dress(s: int, i: int, n: String, num: int) -> void:
 	side = s; slot = i; pname = n; number = num; var keeper := i == 0; var face: int = FACES[s][i]; var kit := s + 2 if keeper else s; var tone: Array = info.tones[face]; var deep := 0.82 if i > 7 else 1.0
 	var tall := 1.05 if keeper else 0.965 + fmod(i * 0.618 + s * 0.3, 1.0) * 0.075; var wide := tall * (0.97 + fmod(i * 0.377 + s * 0.21, 1.0) * 0.08); scale = Vector3(wide, tall, wide)
-	_face = face; _short = face == 1 and i > 7
+	_face = face; _cut = i in FADED[s]
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("b%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % kit), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[(i * 3 + s) % 5]})
-		elif name_ == "Head%d" % face: _head = m; m.material_override = _mat("h%d_%d" % [face, i], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_short), dye = _dye()})
-		elif name_ == "Lock%d" % face and not _short: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
+		elif name_ == "Head%d" % face: _head = m; _look("cut", float(_cut)); m.material_override = _mat("h%d_%d" % [face, i], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_cut), bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
+		elif name_ == "Lock%d" % face and not _cut: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
 	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0
 
@@ -72,11 +73,33 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 func groom(on: bool) -> void:
 	if on == _groomed: return
 	_groomed = on; var tight := _face in [4, 5] or _face == 1; var base: ShaderMaterial = _head.material_override; base.next_pass = null; base.set_shader_parameter("close", float(on))
-	if not on: return
+	if not on:
+		for k in LOOKS: _look(k, 0.0); _mood[k] = 0.0
+		return
 	var last := base
 	for k in 16:
-		var m := _mat("c%d_%s_%d" % [_face, _short, k], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex("hair_%d.png" % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 16.0, reach = 0.007 if _face == 1 else 0.015 if tight else 0.010, curl = 1.0 if tight else 0.0, dye = _dye()})
+		var m := _mat("c%d_%s_%d" % [_face, _cut, k], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 16.0, reach = (0.009 if tight else 0.013) if _cut else 0.007 if _face == 1 else 0.015 if tight else 0.010, curl = 1.0 if tight else 0.0, dye = _dye()})
 		m.render_priority = 101 + k; last.next_pass = m; last = m
+
+const LOOKS := ["shout", "smile", "strain", "breathe", "blink"]
+var _mood := {shout = 0.0, smile = 0.0, strain = 0.0, breathe = 0.0, blink = 0.0}
+var _since := 0.0              ## seconds the celebration has run
+var _blink := 2.0
+func _look(shape: String, v: float) -> void:
+	var i := _head.find_blend_shape_by_name(shape)
+	if i >= 0: _head.set_blend_shape_value(i, v)
+
+## Face follows the moment, for the player seen close up: strain in a strike, open-mouthed breath when running hard, a shout then a grin after scoring.
+func feel(dt: float) -> void:
+	if not _groomed: return
+	_since = _since + dt if cheering else 0.0; _blink -= dt; if _blink < -0.16: _blink = 1.6 + fmod(_idle * 7.31, 3.2)
+	var want := {shout = 0.0, smile = 0.0, strain = 0.0, breathe = 0.0, blink = 0.0}
+	if cheering:
+		var yell := smoothstep(0.05, 0.3, _since) * (1.0 - smoothstep(1.7, 2.3, _since)); want.shout = yell * (0.88 + 0.12 * sin(_since * 17.0)); want.smile = smoothstep(1.8, 2.5, _since)
+	elif busy: want.strain = 0.85
+	elif pace > 3.0: want.breathe = smoothstep(3.0, 7.5, pace) * (0.65 + 0.35 * sin(phase * TAU)); want.strain = smoothstep(7.0, 8.5, pace) * 0.25
+	for k in LOOKS: _mood[k] = move_toward(_mood[k], want[k], dt * (9.0 if want[k] > _mood[k] else 4.5)); _look(k, _mood[k])
+	if _blink < 0.0: _look("blink", (1.0 - absf(_blink + 0.08) / 0.08) * (1.0 - 0.6 * _mood.shout))
 
 func _dye() -> Vector3:
 	if _face == 1: return Vector3(.012, .009, .008)
@@ -126,7 +149,7 @@ static func stride(v: float) -> float:
 	return lerpf(g.jog.stride, g.run.stride, (v - j) / (r - j)) if v < r else g.run.stride * (1.0 + (v - r) * 0.03)
 
 func _pose(dt: float) -> void:
-	_idle = fposmod(_idle + dt, 11.0)
+	_idle = fposmod(_idle + dt, 11.0); feel(dt)
 	tree.set("parameters/gait/blend_position", _gait); tree.set("parameters/gait_at/seek_request", phase); tree.set("parameters/idle_at/seek_request", _idle); tree.set("parameters/going/blend_amount", _going)
 	tree.set("parameters/act_at/seek_request", clampf(_t, 0.0, info.kick_len - 0.02 if not cheering else 4.9)); tree.set("parameters/acting/blend_amount", smoothstep(0.0, 1.0, _acting)); tree.advance(0.0)
 
