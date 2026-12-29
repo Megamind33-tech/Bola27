@@ -1,7 +1,7 @@
 # Bola27
 
-A realistic football game for Android. Playable now: a four-a-side match in a four-sided stadium, by floodlight or by day, with touch controls, a broadcast camera, radar, stamina and an opposing side.
-Not in yet: goalkeepers, tackle and header animation, eleven-a-side, menus and franchise modes.
+A realistic football game for Android. Playable now: an eleven-a-side match with goalkeepers in a four-sided stadium, by floodlight or by day, with touch controls, a broadcast camera, radar, stamina and an opposing side.
+Not in yet: recorded keeper dives, tackle and header animation, menus and franchise modes.
 
 - `game/` is the Godot 4.8 project (Compatibility renderer, OpenGL ES 3). Open it, or run `godot --path game`.
 - `art/` holds the scripts that generate every model, texture and light bake (Blender 5.2 as a Python module).
@@ -12,6 +12,7 @@ Not in yet: goalkeepers, tackle and header animation, eleven-a-side, menus and f
     godot --headless --path game --import
     godot --headless --path game -s tests/test_ball.gd          # ball physics checks
     godot --headless --path game -s tests/test_match.gd         # touch controls and match rules
+    godot --headless --path game -s tests/test_feet.gd          # planted boots do not slide, knees bend the right way
     godot --path game --fixed-fps 60 -- --shots=/some/folder    # match pictures, add --day for daylight
     godot --headless --path game --export-debug Android ../build/bola27.apk
 
@@ -21,9 +22,9 @@ The stand is a repeated 8 m bay. Its light is path-traced offline and stored in 
 Each seat carries its own paint and baked light. Each fan is one pre-rendered card with its own pose, clothes, skin and baked light.
 The main light is live for the ball, pitch and players. Their shadows are flattened copies of a simple body, one per floodlight direction.
 Colour maths goes through `shaders/colour.gdshaderinc`, because the Compatibility renderer works in sRGB.
-Players move with recorded motion. Shirt and shorts cloth is simulated offline and stored as morph targets.
+Players move with recorded motion on the skeleton it was recorded for. Walk, jog and sprint are matched step for step, and playback follows the ground covered, so boots stay planted.
 Units are metres. In the game the near touchline is z = 0, the pitch runs to z = 68, and the stand is on the negative side.
 
 The `art/` scripts expect to run from one working folder in this order: fetch, ball_tex, ads, export (`0`, `1`, `n0`, `n1`, `misc`), crowd, pack. `pack.py` writes into `game/assets`.
 `crowd.py` needs MakeHuman's `base.obj`, `default.mhskel` and `default_weights.mhw` in `mh/`.
-Player scripts run in this order: bvh, measure, human, rig, clips, garment (`GK=shirt|shorts GC=run|kick`), kit_tex, player. `snd.py` makes the sounds and `sky8.py` the skies.
+`rbclip.py` reads the motion and `athlete.py` builds the players; both need a checkout of Microsoft Rocketbox and Blender as a Python module. `measure.py` and `clips.py` prepare the kick. `snd.py` makes the sounds and `sky8.py` the skies.

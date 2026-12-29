@@ -1,6 +1,7 @@
 # Writes player.glb: skin, kit with cloth motion as morph targets, hair shells, eyes, and the clips.
 from garment import *
 from mathutils.bvhtree import BVHTree
+V[:13380]+=np.load('out/headmove.npy')[:13380]
 d=np.load('out/clips.npz');rng=np.random.default_rng(2)
 def tri(fs):return np.array([t for f in fs for t in([f[0],f[k],f[k+1]] for k in range(1,len(f)-1))],int)
 def normals(p,t):
@@ -19,14 +20,31 @@ OCC=[] # occluders in rest pose for baked ambient occlusion
 B=[(f,ft) for f,ft,h in zip(BF,BFT,BG) if h=='body']
 def flipfix(p,fs): # consistent outward winding: volume sign
     t=tri(fs);v=np.einsum('ij,ij->',p[t[:,0]]-p.mean(0),np.cross(p[t[:,1]]-p.mean(0),p[t[:,2]]-p.mean(0)));return [list(f)[::-1] for f in fs] if v<0 else [list(f) for f in fs]
+n_out=lambda p,fs:normals(p,tri(fs))
 # ---- kit with morphs
 def garment(kind,K):
     a,b=(np.load(f'out/cloth_{kind}_{c}.npz',allow_pickle=True) for c in('run','kick'));w=a['w'];fs=flipfix(a['p'],[list(map(int,f)) for f in a['f']]);R=np.concatenate([a['rest'],b['rest']]).astype(float)
-    lim=.16;D=R-a['p'];m=np.linalg.norm(D,axis=2,keepdims=True);D*=np.minimum(1,lim/np.maximum(m,1e-6));nb=[[] for _ in range(len(w))]
+    lim=.075;D=R-a['p'];m=np.linalg.norm(D,axis=2,keepdims=True);D*=np.minimum(1,lim/np.maximum(m,1e-6));nb=[[] for _ in range(len(w))]
     for f in fs:
         for i in range(len(f)):nb[f[i]].append(f[i-1]);nb[f[i-1]].append(f[i])
+    em={}
+    for f in fs:
+        for i in range(len(f)):e=(min(f[i],f[i-1]),max(f[i],f[i-1]));em[e]=em.get(e,0)+1
+    rim=[[] for _ in range(len(w))]
+    for (x,y),c in em.items():
+        if c==1:rim[x].append(y);rim[y].append(x)
+    pad=max(map(len,nb));NB=np.array([x+[i]*(pad-len(x)) for i,x in enumerate(nb)]);ri=np.array([i for i,x in enumerate(rim) if len(x)==2]);RB=np.array([rim[i] for i in ri]);low=a['p'][ri,1]<np.median(a['p'][ri,1]) if kind=='shirt' else np.ones(len(ri),bool)
+    for it in range(4): # calm the cloth: hems hang even, no tatters
+        for _ in range(4):D[:,ri]=.4*D[:,ri]+.3*(D[:,RB[:,0]]+D[:,RB[:,1]])
+        D=.5*D+.5*D[:,NB].mean(2)
     mid=D.mean(0);X=(D-mid).reshape(len(D),-1);U_,s,Vt=np.linalg.svd(X,full_matrices=False);print(kind,'comps',K,'keeps',(s[:K]**2).sum()/(s**2).sum(),'max err mm',1000*np.linalg.norm((X-(U_[:,:K]*s[:K])@Vt[:K]).reshape(len(D),-1,3),axis=2).max())
-    base=a['p']+mid;t=tri(fs);n0=normals(base,t);mo=[];Wt=[]
+    base=a['p']+mid
+    if kind=='shirt':
+        for sd in('.L','.R'): # sleeves hang close to the arm
+            k=w[:,[IX['uparm'+sd],IX['loarm'+sd]]].sum(1);o=j('uparm'+sd);ax=j('loarm'+sd)-o;ax=ax/np.linalg.norm(ax);r=(base-o)-((base-o)@ax)[:,None]*ax;base=base-r*(np.clip((k-.15)/.7,0,1)**1.5*.22)[:,None]
+        t=np.clip((CR+.26-base[:,1])/.185,0,1);base[:,1]-=.045*t*t*(w[:,[IX[x+s] for x in('uparm','loarm','hand') for s in('.L','.R')]].sum(1)<.3)
+        base=base+n_out(base,fs)*(np.clip((CR+.20-base[:,1])/.12,0,1)*.012)[:,None]
+    t=tri(fs);n0=normals(base,t);mo=[];Wt=[]
     for k in range(K):
         c=Vt[k].reshape(-1,3);sc=np.abs(U_[:,k]*s[k]).max();mo.append((c*sc,normals(base+c*sc*.5,t)*1.-n0));mo[-1]=(mo[-1][0],mo[-1][1]*2);Wt.append(U_[:,k]*s[k]/sc)
     Wt=np.array(Wt).T;nr=len(a['rest']);return base,fs,w,mo,(Wt[:nr],Wt[nr:]),n0
@@ -50,9 +68,14 @@ def uv_torso(p,fs,w,kind):
 BVH=None
 shirt=garment('shirt',14);shorts=garment('shorts',10)
 for nm,g in(('Shirt',shirt),('Shorts',shorts)):
-    p,fs,w,mo,wt,n0=g;add(nm,p,fs,uv_torso(p,fs,w,nm.lower()),w,mo,nrm=n0);parts[-1]['wt']=wt;OCC.append((p,tri(fs)))
+    p,fs,w,mo,wt,n0=g
+    if nm=='Shorts':fs=[f for f in fs if p[f][:,1].min()<CR+.15];p=p.copy();c=np.array([0,0,j('hips')[2]]);p[:,[0,2]]=c[[0,2]]+(p[:,[0,2]]-c[[0,2]])*(1-.10*np.clip((p[:,1]-CR-.03)/.10,0,1))[:,None]
+    add(nm,p,fs,uv_torso(p,fs,w,nm.lower()),w,mo,nrm=n0);parts[-1]['wt']=wt;OCC.append((p,tri(fs)))
 # ---- socks and boots
 for kind in('sock','boot'):
+    if kind=='boot': # photographed shoe with laces, sole pressed down to stud height
+        sv,svt,sf,sft=fit('mh/sys/clothes/shoes06/shoes06.mhclo',V/.1);sv=sv*.1;keepb=[i for i,(f,t) in enumerate(zip(sf,sft)) if not(svt[t][:,0].min()>.74 and svt[t][:,1].max()<.2)];us=np.unique(np.concatenate([sf[i] for i in keepb]));rm={int(a):i for i,a in enumerate(us)}
+        shoe=(sv[us],[[rm[a] for a in sf[i]] for i in keepb],[[(svt[a][0],1-svt[a][1]) for a in sft[i]] for i in keepb]);lo=shoe[0][:,1].min();shoe[0][:,1]=np.where(shoe[0][:,1]<.045,.012+(shoe[0][:,1]-lo)*(.045-.012)/(.045-lo),shoe[0][:,1]);print('shoe low',lo)
     p,fs,_=make(kind);p=p.copy();w=weights(p,3)
     for s in(1,-1): pass
     L=[f for f in fs if p[f].mean(0)[0]>0];Rr=[f for f in fs if p[f].mean(0)[0]<=0];fs=flipfix(p,L)+flipfix(p,Rr);uv=[];y0,y1=p[:,1].max(),p[:,1].min()
@@ -72,7 +95,7 @@ for kind in('sock','boot'):
                     for q in range(6):add_p.append([cx+rr*np.cos(q*np.pi/3),yy,z+rr*np.sin(q*np.pi/3)])
                 for q in range(6):add_f.append([o+q,o+(q+1)%6,o+6+(q+1)%6,o+6+q])
                 add_f.append([o+6+q for q in range(6)][:4]);add_f.append([o+6,o+9,o+10,o+11])
-        p=np.r_[p,np.array(add_p)];w=np.r_[w,weights(np.array(add_p),3)];fs=fs+add_f;uv=uv+[[(.3,.95)]*4]*len(add_f)
+        p=shoe[0];add_f=[[a-nv+len(p) for a in f] for f in add_f];w=np.r_[weights(p,4),weights(np.array(add_p),3)];p=np.r_[p,np.array(add_p)];fs=shoe[1]+add_f;uv=shoe[2]+[[(.62,.14)]*4]*len(add_f)
     add(kind.capitalize(),p,fs,uv,w);OCC.append((p,tri(fs)))
 # ---- skin: hidden faces go
 arm=A[:,[IX[x+s] for x in('uparm','loarm','hand') for s in('.L','.R')]].sum(1);leg=A[:,[IX[x+s] for x in('thigh','shin','foot','toe') for s in('.L','.R')]].sum(1)
@@ -94,6 +117,7 @@ def fitted(nm,path,bone='head'):
     add(nm,v,f,[t[q] for q in ft],w)
 from human import D
 fitted('Eye','sys/eyes/low-poly/low-poly.mhclo');fitted('Brow','sys/eyebrows/eyebrow001/eyebrow001.mhclo');fitted('Lash','sys/eyelashes/eyelashes01/eyelashes01.mhclo')
+for nm,h in(('CutA','short01'),('CutB','short02'),('CutC','short04'),('CutD','afro01')):fitted(nm,f'sys/hair/{h}/{h}.mhclo')
 # ---- hair: fade cut as shells grown from the scalp
 eye=(JT['eye.L____head']+JT['eye.R____head'])/2;hb=j('head');top=V[:13380,1].max();zf=eye[2]+.01;ze=hb[2]+.0
 def line(z):return np.interp(z,[ze-.10,ze-.055,ze-.005,ze+.022,zf-.025,zf+.02],eye[1]+np.array([-.052,-.045,.012,.040,.064,.072]))
@@ -102,7 +126,7 @@ ears=np.array(sorted(set(v for b in('.L','.R') for v in range(13380) if abs(V[v,
 bm=bmesh.new();vs=[bm.verts.new(V[i]) for i in u2]
 for f,_ in hv:bm.faces.new([vs[q[i]] for i in f])
 bmesh.ops.subdivide_edges(bm,edges=bm.edges[:],cuts=1,use_grid_fill=True);bm.verts.index_update();hp=np.array([v.co[:] for v in bm.verts]);hf=[[v.index for v in f.verts] for f in bm.faces];bm.free()
-hn=full[:13380][kb.query(hp,k=4)[1]].mean(1);hn/=np.linalg.norm(hn,axis=1,keepdims=True);edge=np.clip((hp[:,1]-line(hp[:,2])+.004*np.sin(hp[:,0]*310)+.003*np.sin(hp[:,2]*420+1))/.026,0,1);up=np.clip((hp[:,1]-(eye[1]+.045))/.055,0,1);ln=edge**.7*(.0022+.0125*up**1.3)*np.where(hp[:,2]>zf-.03,.85,1)
+hn=full[:13380][kb.query(hp,k=4)[1]].mean(1);hn/=np.linalg.norm(hn,axis=1,keepdims=True);edge=np.clip((hp[:,1]-line(hp[:,2])+.004*np.sin(hp[:,0]*310)+.003*np.sin(hp[:,2]*420+1))/.040,0,1);up=np.clip((hp[:,1]-(eye[1]+.045))/.055,0,1);ln=edge**1.5*(.0016+.0075*up**1.2)*np.where(hp[:,2]>zf-.03,.85,1)
 N=14;P=[];Fc=[];C=[]
 for s in range(N):
     k=(s+.35)/N;P.append(hp+hn*(ln*k)[:,None]+np.array([0,0,0]));Fc+=[[i+s*len(hp) for i in f] for f in hf];C.append(np.c_[np.ones(len(hp))*k,edge,up,np.ones(len(hp))])
@@ -129,6 +153,20 @@ for q in parts:
     g=np.zeros(len(ao))
     if q['name']=='Skin':x=q['p'];g=np.clip((x[:,1]-line(x[:,2])+.012)/.034,0,1)*(x[:,1]>j('head')[1])*(np.abs(x[:,0])<.074+.02*(x[:,1]>eye[1]+.03))
     q['col']=np.c_[ao,g,np.zeros(len(ao)),np.ones(len(ao))]
+# ---- one joined body for distant players: about 2,800 triangles, kind of part in COLOR.g
+fp=[];fu=[];fw=[];fc=[];ft=[];fn=[];off=0
+for q in [x for x in parts if x['name'] in('Skin','Shirt','Shorts','Sock','Boot')]:
+    kind={'Skin':0,'Shirt':1,'Shorts':2,'Sock':3,'Boot':4}[q['name']];goal={'Skin':1000,'Shirt':850,'Shorts':380,'Sock':280,'Boot':300}[q['name']]
+    key,inv=np.unique(np.c_[np.round(q['p']*1e5),np.round(q['uv']*(4096 if kind==1 else 0))].astype(np.int64),axis=0,return_inverse=True);inv=inv.reshape(-1);first=np.zeros(len(key),int);first[inv]=np.arange(len(inv))
+    t=inv[q['t']];t=t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])];me=bpy.data.meshes.new('f');me.from_pydata(q['p'][first],[],t.tolist());ob=bpy.data.objects.new('f',me);bpy.context.scene.collection.objects.link(ob);mo=ob.modifiers.new('d','DECIMATE');mo.ratio=min(1,goal/len(t));e=ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    p=np.array([v.co[:] for v in e.vertices]);T=tri([list(f.vertices) for f in e.polygons]);n=normals(p,T)
+    near=[]
+    from scipy.spatial import cKDTree as KD
+    cen=np.zeros_like(p);cnt=np.zeros(len(p))
+    for k in range(3):np.add.at(cen,T[:,k],p[T].mean(1));np.add.at(cnt,T[:,k],1)
+    probe=p+(cen/np.maximum(cnt,1)[:,None]-p)*.08;src=KD(q['p']).query(probe)[1]
+    fp.append(p);fu.append(q['uv'][src]);fw.append(q['w'][src]);g=np.full(len(p),kind/8);g[(kind==0)&(q['col'][src,1]>.45)]=5/8;fc.append(np.c_[q['col'][src,0],g,np.zeros(len(p)),np.ones(len(p))]);fn.append(n if (n*q['n'][src]).sum()>0 else -n);ft.append(T+off);off+=len(p)
+parts.append(dict(name='Far',p=np.concatenate(fp),n=np.concatenate(fn),uv=np.concatenate(fu),w=np.concatenate(fw),t=np.concatenate(ft),morph=None,col=np.concatenate(fc)))
 # ---- glTF
 buf=bytearray();views=[];acc=[]
 def ac(a,ct,ty,tgt=None,mm=False):
@@ -169,9 +207,29 @@ from scipy.ndimage import gaussian_filter1d
 ground_path=gaussian_filter1d(d['kr'][:,[0,2]],5,axis=0,mode='nearest');flat=lambda r,g:r-np.c_[g[:,0],np.zeros(len(g)),g[:,1]]
 d=dict(d);RK=d['kr'];d['kr']=flat(RK,ground_path)
 def loop(S,r,w):return np.concatenate([S,S[:1]]),np.concatenate([r,r[:1]]),{k:np.concatenate([x,x[:1]]) for k,x in w.items()}
+# the recorded runner has narrower hips: open the legs a little so feet land under their own hip
+for s,sg in(('.L',1),('.R',-1)):
+    q=Ro.from_rotvec([0,0,sg*np.radians(4.5)]).as_matrix()
+    for b in('thigh','shin'):d['rS'][:,IX[b+s]]=q@d['rS'][:,IX[b+s]]
+    d['rS'][:,IX['foot'+s]]=Ro.from_rotvec([0,sg*np.radians(4),0]).as_matrix()@d['rS'][:,IX['foot'+s]];d['rS'][:,IX['toe'+s]]=Ro.from_rotvec([0,sg*np.radians(4),0]).as_matrix()@d['rS'][:,IX['toe'+s]]
+def frame(d_,f):d_=d_/np.linalg.norm(d_);f=f-d_*(f@d_);f=f/np.linalg.norm(f);return np.stack([d_,f,np.cross(d_,f)],1)
+def stance(N=240,wide=.185,drop=.050):
+    'Balanced waiting stance: planted feet, soft knees over the toes, chest up, hands loose, slow weight shift.'
+    S=np.tile(np.eye(3),(N,len(BN),1,1));r=np.tile(H[0],(N,1));rx=lambda a:Ro.from_rotvec([np.radians(a),0,0]).as_matrix();ro=lambda x,y,z:Ro.from_euler('yxz',[y,x,z],degrees=True).as_matrix()
+    for i in range(N):
+        a=2*np.pi*i/N;sw=np.sin(a);br=np.sin(2*a);r[i]=H[0]+[.022*sw,-drop+.004*br,-.035];hip=ro(7,3*sw,1.6*sw);S[i,IX['hips']]=hip;S[i,IX['spine']]=ro(9,2*sw,-.6*sw);S[i,IX['chest']]=ro(8-.8*br,-2*sw,-1.2*sw);S[i,IX['neck']]=ro(6,4*sw,0);S[i,IX['head']]=ro(1,9*sw,0)
+        for s,sg in(('.L',1),('.R',-1)):
+            S[i,IX['clav'+s]]=S[i,IX['chest']]@Ro.from_rotvec([0,0,-sg*np.radians(3+.6*br)]).as_matrix()
+            h=r[i]+hip@(H[IX['thigh'+s]]-H[0]);an=H[IX['foot'+s]].copy();an[0]=sg*wide;an[2]=H[IX['foot'+s]][2]+(.045 if sg>0 else -.055);out=np.radians(13);pole=np.array([sg*np.sin(out),0,np.cos(out)])
+            l1=np.linalg.norm(H[IX['shin'+s]]-H[IX['thigh'+s]]);l2=np.linalg.norm(H[IX['foot'+s]]-H[IX['shin'+s]]);v=an-h;D_=min(np.linalg.norm(v),(l1+l2)*.9995);u=v/np.linalg.norm(v);x=(l1*l1-l2*l2+D_*D_)/(2*D_);y=np.sqrt(max(l1*l1-x*x,0));pp=pole-u*(pole@u);pp/=np.linalg.norm(pp);kn=h+u*x+pp*y;z=np.array([0,0,1.])
+            S[i,IX['thigh'+s]]=frame(kn-h,pole)@frame(H[IX['shin'+s]]-H[IX['thigh'+s]],z).T;S[i,IX['shin'+s]]=frame(an-kn,pole)@frame(H[IX['foot'+s]]-H[IX['shin'+s]],z).T
+            S[i,IX['foot'+s]]=S[i,IX['toe'+s]]=Ro.from_rotvec([0,sg*out,0]).as_matrix()
+            def arc(p,q):p=p/np.linalg.norm(p);q=q/np.linalg.norm(q);c=np.cross(p,q);n_=np.linalg.norm(c);return np.eye(3) if n_<1e-6 else Ro.from_rotvec(c/n_*np.arctan2(n_,p@q)).as_matrix()
+            up=H[IX['loarm'+s]]-H[IX['uparm'+s]];S[i,IX['uparm'+s]]=arc(up,np.array([sg*(.30+.02*br),-1,-.16]));fd=np.array([sg*.10,-1,.52+.03*sw*sg]);q0=S[i,IX['uparm'+s]];S[i,IX['loarm'+s]]=arc(q0@(H[IX['hand'+s]]-H[IX['loarm'+s]]),fd)@q0;S[i,IX['hand'+s]]=S[i,IX['loarm'+s]]
+    return S,r
 an=[anim('run-loop',*loop(d['rS'],d['rr'],{k:x[0] for k,x in W.items()})),anim('kick',d['kS'],d['kr'],{k:x[1] for k,x in W.items()})]
 # standing: slow sway from the same recording before the run-up
-S,r,_=retarget('11_01');h=404;S,r=yaw_to(S,r,h-60,h);n=np.r_[np.linspace(200,110,90)];n=np.r_[n,n[::-1][1:-1]];Q,p=resample(S,r,n);lo=ground(Q,p);p[:,1]-=lo;p=flat(p,np.tile(p[:,[0,2]].mean(0),(len(p),1)));an.append(anim('ready-loop',*loop(Q,p,{k:np.repeat(x[1][:1],len(n),0) for k,x in W.items()})))
+S,r,_=retarget('11_01');h=404;S,r=yaw_to(S,r,h-60,h);n=np.r_[np.linspace(200,110,90)];n=np.r_[n,n[::-1][1:-1]];Q,p=resample(S,r,n);Q=Q.copy();Q[:,IX['neck']]=Ro.from_rotvec([-.16,0,0]).as_matrix()@Q[:,IX['neck']];Q[:,IX['head']]=Ro.from_rotvec([-.42,0,0]).as_matrix()@Q[:,IX['head']];lo=ground(Q,p);p[:,1]-=lo;Q,p=stance();n=np.arange(len(Q));print('ankles',pose(Q,p)[0][[IX['foot.L'],IX['foot.R'],IX['shin.L'],IX['shin.R']]].round(3),'rest',H[IX['foot.L']].round(3));an.append(anim('ready-loop',*loop(Q,p,{k:np.repeat(x[0].mean(0)[None]*0,len(n),0) for k,x in W.items()})))
 J=pose(d['kS'],d['kr']);k=int(round(float(d['kh'])));f=J[k,IX['foot.R']];t=J[k,IX['toe.R']];print('hit',k,'foot',f.round(3),'toe',t.round(3),'plant',J[k,IX['toe.L']].round(3))
 Jr=pose(d['rS'],d['rr']);json.dump(dict(run_speed=float(d['rv']),hit=k/60,hit_toe=t.tolist(),hit_foot=f.tolist(),kick_len=len(d['kS'])/60,run_len=len(d['rS'])/60,root=ground_path.round(4).tolist(),run_toe_r=[x.tolist() for x in Jr[:,IX['toe.R']]],run_toe_l=[x.tolist() for x in Jr[:,IX['toe.L']]]),open('/home/user/Bola27/game/assets/player/player.json','w'))
 G=dict(asset=dict(version='2.0'),scene=0,scenes=[dict(nodes=[0]+[q['node'] for q in parts])],nodes=nodes,meshes=meshes,materials=mats,skins=[skin_],animations=an,accessors=acc,bufferViews=views,buffers=[dict(byteLength=len(buf))]);js=json.dumps(G).encode();js+=b' '*(-len(js)%4)

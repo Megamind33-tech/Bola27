@@ -9,7 +9,7 @@ func touch(i: int, p: Vector2, down: bool) -> void:
 func drag(i: int, p: Vector2) -> void:
 	var e := InputEventScreenDrag.new(); e.index = i; e.position = p; g.hud._input(e)
 func run(s: float) -> void: for i in int(s * 60): g._physics_process(1.0 / 60.0); g._camera(0.08)
-func away(x: float) -> void: for p in g.squad: if p.side == 1: p.position = Vector3(x, 0, 6 + g.squad.find(p))
+func away(x: float) -> void: for p in g.squad: if p.side == 1: p.position = Vector3(x, 0, 6 + 2 * p.slot); p.diving = 0.0
 func _init() -> void: _run()
 func _run() -> void:
 	await process_frame
@@ -39,10 +39,19 @@ func _run() -> void:
 	var one = g.me; touch(1, h.spot("north"), true); touch(1, h.spot("north"), false); check(g.me != one and g.me.side == 0, "Switch changes player")
 	g._hold = 0.0; g.me.position = g.sim.pos + Vector3(-0.8, 0, 0); g.dice.seed = 1; for i in 6: g._tackle = 0.0; g._hold = 0.0; if g.owner_of_ball.side == 1: g.tackle(g.me, 0.8)
 	check(g.owner_of_ball == g.me, "Tackle wins the ball")
-	g.owner_of_ball = null; g._strike = {}; g.sim.pos = Vector3(48, 1.0, 37.72); g.sim.strike(Vector3(20, 1, 0), Vector3.ZERO); g._free = 9.0; var back := false
+	check(g.squad.size() == 22 and g.squad[0].slot == 0 and g.squad[11].side == 1, "eleven a side")
+	var saved := 0; var dived := 0
+	for i in 12:
+		g.score = [0, 0]; g.restart(0, Vector3(33, 0, 34)); g.squad[11].position = Vector3(51.5, 0, 34); g.squad[11].think = 0.0; g.squad[11].diving = 0.0
+		for q in g.squad: if q.side == 1 and q.slot > 0: q.position = Vector3(-40, 0, 4 + 5 * q.slot)
+		g.shoot(g.me, 0.25, [-0.7, 0.0, 0.7][i % 3]); var d2 := false
+		for k in 90: g._physics_process(1.0 / 60.0); d2 = d2 or g.squad[11].diving > 0.0
+		dived += int(d2); saved += int(g.score[0] == 0)
+	check(dived >= 4, "the keeper dives: %d of 12" % dived); check(saved >= 3 and saved <= 11, "he saves some and concedes some: %d of 12" % saved)
+	g.owner_of_ball = null; g._strike = {}; away(-45); g.sim.pos = Vector3(48, 1.0, 37.72); g.sim.strike(Vector3(20, 1, 0), Vector3.ZERO); g._free = 9.0; var back := false
 	for i in 30: g._physics_process(1.0 / 60.0); back = back or g.sim.vel.x < -2.0
 	check(back, "a shot against the post comes back out")
-	g.owner_of_ball = null; g._strike = {}; g._last = 0; g.sim.pos = Vector3(10, 0.2, 69); run(1.2); check(g._last == 1 and g._reset <= 0.0, "out of play goes to the other side")
+	g.owner_of_ball = null; g._strike = {}; g._last = 0; g._reset = 0.0; g.sim.pos = Vector3(10, 0.2, 69); run(1.2); check(g._last == 1 and g._reset <= 0.0, "out of play goes to the other side")
 	g.score = [0, 0]; g.kick_off(1); touch(0, left, false); var bad := false; var shots := 0
 	for i in 60 * 120:
 		g._physics_process(1.0 / 60.0); if not g.sim.pos.is_finite() or absf(g.sim.pos.x) > 70: bad = true

@@ -22,7 +22,7 @@ void fragment() {
 	vec3 legs = mix(vec3(0.016, 0.022, 0.042), vec3(0.05, 0.05, 0.052), step(0.5, fract(who.a * 29.0)));
 	vec3 skin = mix(vec3(0.075, 0.034, 0.018), vec3(0.50, 0.29, 0.19), pow(fract(who.a * 5.0), 1.3));
 	vec3 low = mix(legs, hair, step(0.48, high));
-	vec3 c = who.rgb * a.r + skin * a.g + low * a.b;
+	vec3 c = mix(vec3(dot(who.rgb, vec3(0.25, 0.65, 0.10))), who.rgb, 0.80) * 0.85 * a.r + skin * a.g + low * a.b;
 	ALBEDO = to_out(c * light * mix(0.35, 1.0, smoothstep(0.15, 0.6, high)));
 	ALPHA = clamp((a.a - 0.5) / max(fwidth(a.a), 0.08) + 0.5, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.35;

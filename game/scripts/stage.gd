@@ -17,6 +17,7 @@ func _ready() -> void:
 	light_info = (load(DATA + "light.json") as JSON).data
 	if night: light_info = light_info.night
 	_stain = tex("stain.png")
+	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z, 0.0 if night else 1.0))
 	_sky(); _pitch()
 	for s in [["main", 13, Transform3D()], ["far", 13, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 68))],
 			["left", 9, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-55.5, 0, 34))], ["right", 9, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(55.5, 0, 34))]]:
@@ -53,21 +54,28 @@ func _sky() -> void:
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.7 if night else 1.55
 	e.glow_enabled = true; e.glow_intensity = 0.55 if night else 0.2; e.glow_bloom = 0.04; e.glow_hdr_threshold = 1.3; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	e.fog_enabled = true; e.fog_light_color = Color(.30, .38, .50) if night else Color(.62, .72, .84); e.fog_light_energy = 0.35 if night else 0.8; e.fog_density = 0.0016; e.fog_sky_affect = 0.0; e.fog_aerial_perspective = 0.0
-	e.adjustment_enabled = true; e.adjustment_contrast = 1.10; e.adjustment_saturation = 1.18
+	e.fog_enabled = true; e.fog_light_color = Color(.30, .38, .50) if night else Color(.62, .72, .84); e.fog_light_energy = 0.35 if night else 0.5; e.fog_density = 0.0014; e.fog_sky_affect = 0.0; e.fog_aerial_perspective = 0.0
+	e.adjustment_enabled = true; e.adjustment_contrast = 1.14 if night else 1.24; e.adjustment_saturation = 1.10
 	var w := WorldEnvironment.new(); w.environment = e; add_child(w)
 	var s: Array = light_info.sun; g = maxf(s[0], maxf(s[1], s[2]))
 	var l := DirectionalLight3D.new(); l.light_color = Color(s[0] / g, s[1] / g, s[2] / g).linear_to_srgb(); l.light_energy = g
 	l.light_angular_distance = 0.5; l.shadow_enabled = false # shadows are projected, see shadow.gdshader
-	add_child(l); l.look_at_from_position(sun(), Vector3.ZERO)
+	add_child(l); l.look_at_from_position(sun(), Vector3.ZERO); l.light_cull_mask = 1
+	pl = l.duplicate() as DirectionalLight3D; pl.light_cull_mask = 2; pl.light_energy = g * (0.78 if night else 0.85); add_child(pl) # players only: arms, chin and shorts shade the body
+	pl.shadow_enabled = true; pl.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; pl.directional_shadow_max_distance = 12.0; pl.directional_shadow_fade_start = 0.85; pl.shadow_bias = 0.05; pl.shadow_normal_bias = 2.0; pl.shadow_blur = 1.2
 	for r in ([[Vector3(-0.7, 0.45, -0.6), 0.55], [Vector3(0.75, 0.4, -0.55), 0.4]] if night else [[Vector3(0.6, 0.4, -0.6), 0.18]]): # rows of lamps behind the players, for edge light only
 		var b := DirectionalLight3D.new(); b.light_color = Color(0.86, 0.93, 1.0); b.light_energy = r[1]; b.light_cull_mask = 2; add_child(b); b.look_at_from_position(r[0], Vector3.ZERO)
 
 func _pitch() -> void:
 	var p := PlaneMesh.new(); p.size = Vector2(150, 108); p.subdivide_width = 16; p.subdivide_depth = 10
 	var m := MeshInstance3D.new(); m.mesh = p; m.position = Vector3(0, 0, 34); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sm := shader("pitch", {turf = tex("turf.png"), stain_tex = _stain}); m.material_override = sm; _live.append(sm); add_child(m)
+	var sm := shader("pitch", {turf = tex("turf.png"), stain_tex = _stain, gain = GAIN[int(night)]}); m.material_override = sm; _live.append(sm); add_child(m)
 
+const GAIN := [Vector3(1.25, 1.2, .85), Vector3(1.75, 1.55, 1.6)] ## day, night: set so the lawn matches real match pictures
+var pl: DirectionalLight3D
+## Body shading is only worth drawing close up, where it has the detail to look right.
+func body_shade(d: float) -> void:
+	pl.shadow_enabled = d < 20.0; pl.directional_shadow_max_distance = clampf(d + 5.0, 6.0, 25.0)
 const PAINT := {yellow = [.72, .42, .02, 0], steel = [.45, .46, .47, 1.0], steeldark = [.022, .024, .027, .4], steelwhite = [.72, .73, .72, .3],
 	green = [.008, .07, .038, .5], white = [.78, .78, .76, .3], panel = [.33, .32, .30, .1], dark = [.03, .03, .032, 0], turfmat = [.014, .055, .02, 0],
 	deck = [.55, .57, .57, .1], leather = [.012, .05, .03, .4], poly = [1.0, 1.06, 1.06, .4]}
@@ -167,11 +175,11 @@ func _crowd(bay: Array, o: int) -> void:
 	mm.instance_count = fans.size(); var c := Vector3(fans[0][0], fans[0][1], fans[0][2])
 	for i in fans.size():
 		var s: Array = fans[i]; var tall := r.randf_range(0.93, 1.08); var x := r.randf(); var k: Color
-		if x < 0.50: k = Color(.012, .15, .07) * r.randf_range(.8, 1.25)
-		elif x < 0.66: k = Color(.62, .62, .58) * r.randf_range(.75, 1.1)
-		elif x < 0.74: k = Color(.62, .13, .02)
-		elif x < 0.90: k = Color(.03, .034, .042) * r.randf_range(.6, 2.2)
-		else: k = Color.from_hsv(r.randf(), .55, .28)
+		if x < 0.24: k = Color(.010, .085, .042) * r.randf_range(.6, 1.3) # club colours
+		elif x < 0.38: k = Color(.40, .39, .36) * r.randf_range(.5, 1.15)
+		elif x < 0.42: k = Color(.42, .10, .025)
+		elif x < 0.80: k = Color(.022, .024, .032) * r.randf_range(.5, 2.4) # most coats and jumpers are dark
+		else: k = Color.from_hsv(r.randf(), r.randf_range(.2, .55), r.randf_range(.05, .22))
 		k.a = r.randf()
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tall, tall, 1)), Vector3(s[0] + r.randf_range(-.06, .06), s[1], s[2] + 0.22 + r.randf_range(-.05, .1)) - c))
 		mm.set_instance_color(i, k); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o], r.randf() * 0.999))
@@ -216,7 +224,7 @@ var _blades: MultiMeshInstance3D
 func grow_blades(eye: Vector3, reach: float) -> void:
 	if _blades == null:
 		_blades = MultiMeshInstance3D.new(); _blades.multimesh = MultiMesh.new(); _blades.multimesh.transform_format = MultiMesh.TRANSFORM_3D; _blades.multimesh.mesh = model("blades")
-		var sm := shader("blades", {}); _blades.material_override = sm; _live.append(sm); _blades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_blades)
+		var sm := shader("blades", {gain = GAIN[int(night)]}); _blades.material_override = sm; _live.append(sm); _blades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_blades)
 	_blades.visible = eye.y < 4.0
 	if not _blades.visible: return
 	var sm := _blades.material_override as ShaderMaterial; sm.set_shader_parameter("eye", eye); sm.set_shader_parameter("reach", reach)

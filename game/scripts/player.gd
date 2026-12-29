@@ -1,61 +1,66 @@
 extends Node3D
-## One footballer: skin, kit with simulated cloth motion, and clips made from recorded football movement.
-const DIR := "res://assets/player/"
-var info: Dictionary
-var anim: AnimationPlayer
+## One footballer (Microsoft Rocketbox body, MIT) moved by recorded walking, jogging, sprinting and kicking.
+const DIR := "res://assets/athlete/"
+static var info: Dictionary
+static var _mats := {}
 var body: Skeleton3D
 var shade: MeshInstance3D
-static var _mats := {}
+var tree: AnimationTree
+var _rig: Node3D
+var _extra: Array[MeshInstance3D] = []
+var _parts: Array[MeshInstance3D] = []
 
 func _init() -> void:
-	info = (load(DIR + "player.json") as JSON).data
-	var s: Node3D = (load(DIR + "player.glb") as PackedScene).instantiate(); add_child(s)
-	anim = s.find_children("*", "AnimationPlayer", true, false)[0]; body = s.find_children("*", "Skeleton3D", true, false)[0]
-	if _mats.is_empty(): _make()
-	for m: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
-		m.extra_cull_margin = 1.0; m.layers = 3
-		if m.name == "Shade": shade = m; continue
-		m.material_override = _mats[String(m.name)]
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if m.name in ["Hair", "Eye", "Brow", "Lash"]: m.visibility_range_end = 26.0 if m.name == "Hair" else 14.0
-	for n in ["run", "ready"]: anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
-	anim.playback_default_blend_time = 0.18; anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	if info.is_empty(): info = (load(DIR + "athlete.json") as JSON).data
+	_rig = (load(DIR + "athlete.glb") as PackedScene).instantiate(); add_child(_rig)
+	var anim: AnimationPlayer = _rig.find_children("*", "AnimationPlayer", true, false)[0]; body = _rig.find_children("*", "Skeleton3D", true, false)[0]
+	for m: MeshInstance3D in _rig.find_children("*", "MeshInstance3D", true, false):
+		m.extra_cull_margin = 1.0; m.layers = 2; _parts.append(m)
+		if m.name == "Shade": shade = m
+	for n in ["walk", "jog", "run", "idle", "idle2"]: anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
+	_motion(anim)
 
-func _make() -> void:
-	var t := func(n: String) -> Texture2D: return load(DIR + n)
-	var sh := func(n: String, p: Dictionary) -> ShaderMaterial:
-		var m := ShaderMaterial.new(); m.shader = load("res://shaders/" + n + ".gdshader")
-		for k in p: m.set_shader_parameter(k, p[k])
-		return m
-	var knit: Texture2D = t.call("knit.png")
-	_mats = {Skin = sh.call("skin", {albedo_tex = t.call("skin.jpg"), normal_tex = t.call("skin_nor.png")}), Eye = sh.call("eye", {albedo_tex = t.call("eye.png")}),
-		Shirt = sh.call("kit", {albedo_tex = null, knit_tex = knit, knit = Vector2(16, 14)}), Shorts = sh.call("kit", {albedo_tex = t.call("shorts.png"), knit_tex = knit, knit = Vector2(12, 7), rough = 0.62}),
-		Sock = sh.call("kit", {albedo_tex = t.call("sock.png"), knit_tex = knit, knit = Vector2(5, 7), weave = 0.8, rough = 0.9}), Boot = sh.call("kit", {albedo_tex = t.call("boot.png"), knit_tex = knit, knit = Vector2(6, 2), weave = 0.25, rough = 0.38, sheen = 0.0}),
-		Brow = sh.call("hairline", {albedo_tex = t.call("brow.png")}), Lash = sh.call("hairline", {albedo_tex = t.call("lash.png")}), Hair = sh.call("hair", {})}
+## idle <-> (walk, jog, sprint matched step for step), then kick, stop or celebration on top.
+func _motion(anim: AnimationPlayer) -> void:
+	var b := AnimationNodeBlendTree.new(); var clip := func(n: String) -> AnimationNodeAnimation:
+		var a := AnimationNodeAnimation.new(); a.animation = n; return a
+	var space := AnimationNodeBlendSpace1D.new(); space.min_space = 0.0; space.max_space = 9.0; space.sync = true
+	for n in ["walk", "jog", "run"]: space.add_blend_point(clip.call(n), info.stride[n].stride / info.stride[n].time, -1, n)
+	b.add_node("gait", space); b.add_node("gait_at", AnimationNodeTimeSeek.new()); b.add_node("idle", clip.call("idle")); b.add_node("idle_at", AnimationNodeTimeSeek.new()); b.add_node("going", AnimationNodeBlend2.new())
+	b.add_node("act", clip.call("kick")); b.add_node("act_at", AnimationNodeTimeSeek.new()); b.add_node("acting", AnimationNodeBlend2.new())
+	b.connect_node("gait_at", 0, "gait"); b.connect_node("idle_at", 0, "idle"); b.connect_node("going", 0, "idle_at"); b.connect_node("going", 1, "gait_at")
+	b.connect_node("act_at", 0, "act"); b.connect_node("acting", 0, "going"); b.connect_node("acting", 1, "act_at"); b.connect_node("output", 0, "acting")
+	tree = AnimationTree.new(); tree.tree_root = b; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; anim.get_parent().add_child(tree); tree.anim_player = tree.get_path_to(anim); tree.root_node = NodePath(".."); tree.active = true
 
-## Small natural differences so four team mates are not clones.
 var side := 0                  ## 0 home, attacking +x; 1 away
+var slot := 0                  ## 0 is the goalkeeper
 var pname := ""
 var number := 0
 var stamina := 1.0
 var think := 0.0
-var _extra: Array[MeshInstance3D] = []
+const FACES := [[3, 4, 1, 0, 7, 5, 2, 9, 4, 1, 6], [8, 6, 0, 10, 5, 4, 11, 3, 1, 7, 2]]
+const DARKER := {8: 0.86} ## second use of a face gets its own skin tone
+const BOOTS := [Vector3(1.0, .28, .05), Vector3(.10, .10, .11), Vector3(.92, .94, .96), Vector3(.10, .42, .92), Vector3(.82, .95, .10)]
+const MARKS := [Vector3(.93, .94, .92), Vector3(.82, .66, .32), Vector3(.02, .02, .025), Vector3(.93, .92, .90)]
 
-func vary(i: int, away: bool, slot: int) -> void:
-	if away and not _mats.has("Sock_b"):
-		for n in ["Shorts", "Sock"]: var k: ShaderMaterial = _mats[n].duplicate(); k.set_shader_parameter("albedo_tex", load(DIR + n.to_lower() + "_b.png")); _mats[n + "_b"] = k
-	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		if m.name == "Shirt": var k: ShaderMaterial = m.material_override.duplicate(); k.set_shader_parameter("albedo_tex", load(DIR + "shirt_%d%d.png" % [side, slot])); m.material_override = k
-		if away and m.name in ["Shorts", "Sock"]: m.material_override = _mats[m.name + "_b"]
-	var tone: Color = [Color(1, 1, 1), Color(.42, .36, .33), Color(1.20, 1.27, 1.30), Color(.68, .62, .58)][i % 4]; scale = Vector3.ONE * [1.0, 1.03, .975, 1.01][i % 4]
-	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		if m.name == "Skin": var k: ShaderMaterial = m.material_override.duplicate(); k.set_shader_parameter("tone", Vector3(tone.r, tone.g, tone.b)); m.material_override = k
+static func _tex(n: String) -> Texture2D: return load(DIR + n)
+static func _mat(key: String, shader: String, p: Dictionary) -> ShaderMaterial:
+	if not _mats.has(key):
+		var m := ShaderMaterial.new(); m.shader = load("res://shaders/" + shader + ".gdshader")
+		for k in p: m.set_shader_parameter(k, p[k])
+		_mats[key] = m
+	return _mats[key]
 
-func play(clip: String, from := 0.0, blend := 0.18, speed := 1.0) -> void:
-	anim.play(clip, blend, speed)
-	if from > 0.0: anim.seek(from)
-
-func tick(dt: float) -> void: anim.advance(dt)
+func dress(s: int, i: int, n: String, num: int) -> void:
+	side = s; slot = i; pname = n; number = num; var keeper := i == 0; var face: int = FACES[s][i]; var kit := s + 2 if keeper else s; var tone: Array = info.tones[face]; var deep := 0.82 if i > 7 else 1.0
+	var tall := 1.05 if keeper else 0.965 + fmod(i * 0.618 + s * 0.3, 1.0) * 0.075; var wide := tall * (0.97 + fmod(i * 0.377 + s * 0.21, 1.0) * 0.08); scale = Vector3(wide, tall, wide)
+	for m in _parts.duplicate():
+		var name_ := String(m.name)
+		if name_ == "Body": m.material_override = _mat("b%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % kit), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[(i * 3 + s) % 5]})
+		elif name_ == "Head%d" % face: m.material_override = _mat("h%d_%s" % [face, deep], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), deep = deep})
+		elif name_ == "Lock%d" % face: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
+		elif name_ != "Shade": _parts.erase(m); m.free()
+	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0
 
 ## One flattened copy of a low-detail body per floodlight direction.
 func light_from(dirs: Array) -> void:
@@ -70,12 +75,19 @@ func light_from(dirs: Array) -> void:
 var pace := 0.0                 ## m/s
 var facing := Vector3(1, 0, 0)
 var busy := false               ## striking the ball
+var phase := 0.0                ## 0..1 through one stride pair; the right foot is furthest ahead at 0.10
 var _t := 0.0
 var _hit := 0.0
 var _drift := Vector3.ZERO
 var _goal := Vector3.ZERO       ## strike direction
 var _rate := 1.0
-var phase := 0.0                ## 0..1 through one stride pair
+var _idle := 0.0
+var _going := 0.0
+var _acting := 0.0
+var _yaw := 0.0
+var _turn := 0.0                ## rad/s
+var _lean := Vector2.ZERO
+var _gait := 1.35
 
 func turn_to(d: Vector3, k: float) -> void:
 	if d.length() < 0.01: return
@@ -85,27 +97,60 @@ func _root(t: float) -> Vector3:
 	var p: Array = info.root; var x := clampf(t * 60.0, 0.0, p.size() - 1.001); var a: Array = p[int(x)]; var b: Array = p[int(x) + 1]; var k := x - int(x)
 	return Vector3(lerpf(a[0], b[0], k), 0, lerpf(a[1], b[1], k))
 
+## Metres covered by one stride pair at this speed, from the recordings.
+static func stride(v: float) -> float:
+	var g: Dictionary = info.stride; var w: float = g.walk.stride / g.walk.time; var j: float = g.jog.stride / g.jog.time; var r: float = g.run.stride / g.run.time
+	if v < j: return lerpf(g.walk.stride, g.jog.stride, clampf((v - w) / (j - w), 0, 1))
+	return lerpf(g.jog.stride, g.run.stride, (v - j) / (r - j)) if v < r else g.run.stride * (1.0 + (v - r) * 0.03)
+
+func _pose(dt: float) -> void:
+	_idle = fposmod(_idle + dt, 11.0)
+	tree.set("parameters/gait/blend_position", _gait); tree.set("parameters/gait_at/seek_request", phase); tree.set("parameters/idle_at/seek_request", _idle); tree.set("parameters/going/blend_amount", _going)
+	tree.set("parameters/act_at/seek_request", clampf(_t, 0.0, info.kick_len - 0.02)); tree.set("parameters/acting/blend_amount", smoothstep(0.0, 1.0, _acting)); tree.advance(0.0)
+
 ## want: direction times speed in m/s.
 func move(want: Vector3, dt: float) -> void:
+	if diving > 0.0: _dive_step(dt); return
 	if busy: _strike_step(dt); return
-	var top := want.length(); pace = move_toward(pace, top, (7.5 if top > pace else 11.0) * dt)
-	if top > 0.1: turn_to(want, 1.0 - exp(-lerpf(13.0, 7.0, clampf(pace / 8.0, 0, 1)) * dt))
+	var before := pace; var top := want.length(); pace = move_toward(pace, top, (6.0 if top > pace else 9.0) * dt)
+	if top > 0.1: turn_to(want, 1.0 - exp(-lerpf(12.0, 5.5, clampf(pace / 8.0, 0, 1)) * dt))
+	settle(before, dt)
+
+func settle(before: float, dt: float) -> void: ## feet follow the ground covered; the body leans into turns and sprints
 	position += facing * pace * dt
-	if pace > 0.6:
-		if anim.current_animation != "run": play("run", 0.0, 0.16)
-		anim.speed_scale = clampf(pace / info.run_speed, 0.62, 1.4); phase = fposmod(anim.current_animation_position / info.run_len, 1.0)
-	else:
-		if anim.current_animation != "ready": play("ready", 0.0, 0.25)
-		anim.speed_scale = 1.0
-	tick(dt)
+	if dt > 0.0:
+		var k := 1.0 - exp(-9.0 * dt); _turn = lerpf(_turn, clampf(angle_difference(_yaw, rotation.y) / dt, -9.0, 9.0), k)
+		_lean = _lean.lerp(Vector2(clampf(_turn * pace / 9.8, -0.34, 0.34), clampf((pace - before) / dt / 9.8, -0.22, 0.20) * 0.55), 1.0 - exp(-7.0 * dt)); _gait = lerpf(_gait, maxf(pace, 1.35), 1.0 - exp(-12.0 * dt))
+	_yaw = rotation.y; var step := maxf(pace, minf(absf(_turn) * 0.30, 1.1)) # turning on the spot takes small steps
+	_going = move_toward(_going, clampf(step / 0.9, 0.0, 1.0), dt * 5.0); phase = fposmod(phase + step / stride(maxf(step, 1.0)) * dt, 1.0); _acting = move_toward(_acting, 0.0, dt / 0.24)
+	if _acting > 0.0: _t += dt
+	_rig.rotation = Vector3(_lean.y, 0, -_lean.x); _pose(dt)
 
 ## Starts the strike `lead` seconds before the foot meets the ball. Returns where the ball will be met.
 func strike(dir: Vector3, lead: float, rate := 1.0) -> Vector3:
-	busy = true; _rate = rate; _hit = info.hit; _t = _hit - lead * rate; _goal = dir; _drift = facing * pace * 0.55; anim.speed_scale = 1.0
-	play("kick", _t, 0.10); var b := Basis(Vector3.UP, atan2(dir.x, dir.z)); var toe: Array = info.hit_toe
+	busy = true; _rate = rate; _hit = info.hit; _t = _hit - lead * rate; _goal = dir; _drift = facing * pace * 0.55
+	var b := Basis(Vector3.UP, atan2(dir.x, dir.z)); var toe: Array = info.hit_toe
 	return position + b * (_root(_hit) - _root(_t)) + _drift * (1.0 - exp(-4.0 * lead)) / 4.0 + b * Vector3(toe[0], 0, toe[2] + 0.14)
 
 func _strike_step(dt: float) -> void:
 	var a := _root(_t); _t += dt * _rate; var b := Basis(Vector3.UP, atan2(_goal.x, _goal.z)); position += b * (_root(_t) - a) + _drift * dt; _drift *= exp(-4.0 * dt)
-	turn_to(_goal, 1.0 - exp(-22.0 * dt)); tick(dt * _rate)
-	if _t > _hit + 0.42: busy = false; pace = 2.5
+	turn_to(_goal, 1.0 - exp(-22.0 * dt)); _acting = move_toward(_acting, 1.0, dt / 0.11); _lean = _lean.lerp(Vector2.ZERO, 0.2); _rig.rotation = Vector3(_lean.y, 0, -_lean.x); _pose(dt)
+	if _t > _hit + 0.46: busy = false; pace = 1.8; _gait = 1.8; phase = 0.62; _going = 1.0
+
+# ---- goalkeeping
+var diving := 0.0               ## seconds since take-off, 0 when on his feet
+var _side := 1.0                ## +1 dives to his own left
+var _reach := 0.0
+var _high := 0.0
+func dive(to_side: float, metres: float, height: float) -> void: diving = 0.001; _side = to_side; _reach = clampf(metres, 0.2, 2.1); _high = height;
+func hands() -> Vector3: ## where his gloves are now, for the save
+	var k := clampf(diving / 0.42, 0.0, 1.0); var l := facing.cross(Vector3.UP) * -_side
+	return position + l * (0.05 + minf(_reach, 1.4) * k) + Vector3(0, lerpf(1.25, clampf(_high, 0.25, 2.3), k), 0)
+func _dive_step(dt: float) -> void:
+	var was := diving; diving += dt; var a := clampf(diving / 0.42, 0.0, 1.0); var b := clampf(was / 0.42, 0.0, 1.0); var ease := a * a * (3.0 - 2.0 * a)
+	position += facing.cross(Vector3.UP) * -_side * maxf(_reach - 1.4, 0.0)  * (ease - b * b * (3.0 - 2.0 * b)); var up := smoothstep(1.15, 1.7, diving); var lean := ease * (1.0 - up) * clampf(_reach / 0.9, 0.25, 1.0)
+	var rig := _rig; rig.rotation.z = -_side * lean * 1.45; rig.position.y = lean * 0.16 + maxf(_high - 0.6, 0.0) * 0.55 * sin(PI * clampf(diving / 0.75, 0.0, 1.0)); _going = move_toward(_going, 0.0, dt * 6.0); _acting = 0.0; _pose(dt)
+	for n in ["_L", "_R"]:
+		var i := body.find_bone("uparm" + n); var j := body.find_bone("loarm" + n); var d := body.get_bone_rest(j).origin.normalized(); var s := signf(d.x); var q := Quaternion(d, Vector3(s * 0.18, 1.0, 0.25).normalized()); var pg := body.get_bone_global_pose(body.get_bone_parent(i)).basis.get_rotation_quaternion()
+		body.set_bone_pose_rotation(i, body.get_bone_pose_rotation(i).slerp(pg.inverse() * q, ease * (1.0 - up))); body.set_bone_pose_rotation(j, body.get_bone_pose_rotation(j).slerp(Quaternion.IDENTITY, ease * (1.0 - up)))
+	if diving > 1.75: diving = 0.0; rig.rotation = Vector3.ZERO; rig.position = Vector3.ZERO; pace = 0.0

@@ -6,8 +6,8 @@
 | concrete_floor_worn_001, concrete_wall_008, brushed_concrete | Poly Haven | CC0 |
 | Fan bodies: base mesh, rig and weights | MakeHuman | CC0 |
 | Archivo Black, Anton, Racing Sans One, Poppins (drawn into sponsor boards) | Google Fonts | SIL OFL 1.1 |
-| Player body morphs, skin, eyes, brows and lashes | MakeHuman system assets | CC0 |
-| Running and kicking motion | CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu (funded by NSF EIA-0196217), BVH copy from una-dinosauria/cmu-mocap | Free for research and commercial use |
+| Players: body, twelve heads, textures; walking, jogging, sprinting, stopping, standing and cheering motion | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft. Kits, crests and names repainted | MIT, see `game/assets/athlete/LICENSE-Rocketbox.txt` |
+| Kicking motion | CMU Graphics Lab Motion Capture Database, mocap.cs.cmu.edu (funded by NSF EIA-0196217), BVH copy from una-dinosauria/cmu-mocap | Free for research and commercial use |
 | Barlow Condensed (match display) | Google Fonts | SIL OFL 1.1, see `game/assets/ui/OFL-Barlow.txt` |
 | FreeSans Bold (drawn onto the ball) | GNU FreeFont | GPL 3 with font exception |
 | Godot Engine 4.8 | godotengine.org | MIT |

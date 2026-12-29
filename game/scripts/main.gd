@@ -7,9 +7,9 @@ const Hud := preload("res://scripts/hud.gd")
 const VIEWS := ["Broadcast", "Close", "Player"]
 const CLUBS := ["VDN", "KST"]
 const COLOURS := [Color(0.05, 0.55, 0.36), Color(0.84, 0.72, 0.42)]
-const NAMES := [["OSEI", "MBEKI", "RUANO", "SOLEKO"], ["HALDEN", "VARGA", "ILIC", "DUARTE"]]
-const NUMBERS := [[4, 7, 11, 10], [5, 8, 6, 9]]
-const SHAPE := [Vector2(-15, 1), Vector2(-3, -14), Vector2(-1, 13), Vector2(10, -2)] ## around the ball, attacking +x
+const NAMES := [["ADDAE", "OSEI", "MBEKI", "LINDQVIST", "RUANO", "TAVARES", "KEITA", "BRANDT", "NAKO", "SOLEKO", "MARSH"], ["STROM", "HALDEN", "VARGA", "ILIC", "PERRIN", "OKORO", "SANTIN", "WOLFE", "DEMBA", "DUARTE", "REYES"]]
+const NUMBERS := [[1, 2, 4, 5, 3, 8, 6, 14, 7, 10, 11], [1, 2, 5, 4, 3, 8, 6, 16, 7, 9, 11]]
+const SHAPE := [Vector2(-50, 0), Vector2(-28, -21), Vector2(-32, -7), Vector2(-32, 7), Vector2(-28, 21), Vector2(-12, -13), Vector2(-18, 0), Vector2(-12, 13), Vector2(7, -21), Vector2(12, 0), Vector2(7, 21)] ## 4-3-3, attacking +x
 const RUN := 5.2
 const SPRINT := 7.3
 const REACH := 0.95
@@ -50,10 +50,10 @@ var sounds := {}
 
 func _ready() -> void:
 	stage = Stage.new(); add_child(stage)
-	ball = MeshInstance3D.new(); ball.mesh = stage.model("ball"); ball.layers = 3; add_child(ball)
+	ball = MeshInstance3D.new(); ball.mesh = stage.model("ball"); ball.layers = 2; add_child(ball)
 	ball.material_override = stage.shader("ball", {albedo_tex = stage.tex("ball_col.png"), normal_tex = stage.tex("ball_nor.png"), orm_tex = stage.tex("ball_orm.png")})
-	for i in 8:
-		var p := Player.new(); squad.append(p); add_child(p); p.side = i / 4; p.pname = NAMES[p.side][i % 4]; p.number = NUMBERS[p.side][i % 4]; p.vary((i + p.side + 3) % 4, p.side == 1, i % 4)
+	for i in 22:
+		var p := Player.new(); squad.append(p); add_child(p); p.dress(i / 11, i % 11, NAMES[i / 11][i % 11], NUMBERS[i / 11][i % 11])
 	for n in ["crowd", "goal", "kick", "touch"]:
 		var a := AudioStreamPlayer.new(); a.stream = load("res://assets/sound/%s.wav" % n); a.volume_db = {crowd = -13.0, goal = -4.0, kick = -5.0, touch = -14.0}[n]; add_child(a); sounds[n] = a
 	var bed: AudioStreamWAV = sounds.crowd.stream; bed.loop_mode = AudioStreamWAV.LOOP_FORWARD; bed.loop_end = int(bed.get_length() * bed.mix_rate); sounds.crowd.play()
@@ -111,21 +111,22 @@ func flat(v: Vector3) -> Vector3: return Vector3(v.x, 0, v.z)
 func nearest(s: int, to: Vector3, but: Player = null) -> Player:
 	var best: Player = null; var d := INF
 	for p in squad:
-		if p.side == s and p != but and flat(p.position - to).length() < d: d = flat(p.position - to).length(); best = p
+		if p.side == s and p.slot > 0 and p != but and flat(p.position - to).length() < d: d = flat(p.position - to).length(); best = p
 	return best
 func post(p: Player) -> Vector3: ## where he belongs while play is elsewhere
-	var s: Vector2 = SHAPE[squad.find(p) % 4]; var f := fwd(p.side); var lift := 5.0 if _last == p.side else -7.0
-	return Vector3(clampf(sim.pos.x * 0.72 + (s.x + lift) * f, -47, 47), 0, clampf(34 + (sim.pos.z - 34) * 0.45 + s.y * f, 4, 64))
+	var s: Vector2 = SHAPE[p.slot]; var f := fwd(p.side); var lift := 7.0 if _last == p.side else -4.0
+	return Vector3(clampf(sim.pos.x * 0.55 + (s.x + lift) * f, -46, 46), 0, clampf(34 + (sim.pos.z - 34) * 0.38 + s.y * f * (1.1 if _last == p.side else 0.8), 3, 65))
 
 func kick_off(s: int) -> void: restart(s, Vector3(0, 0, 34), true)
 
 func restart(s: int, at: Vector3, centre := false) -> void:
 	sim = BallSim.new(); sim.pos = Vector3(at.x, BallSim.REST_Y, at.z); _strike = {}; _free = 0.0; _reset = 0.0; _next = {}; banner = ""; _target = null; _last = s; _shot_by = -1; _hold = 1.2
-	var taker := squad[s * 4 + 3] if centre else nearest(s, at)
+	var taker := squad[s * 11 + 9] if centre else nearest(s, at)
 	for p in squad:
 		p.busy = false
+		if p.diving > 0.0: p.diving = 1.75; p.move(Vector3.ZERO, 0.01)
 		if centre:
-			var q: Vector2 = SHAPE[squad.find(p) % 4]; p.position = Vector3(minf(q.x - 6.0, -3.0) * fwd(p.side), 0, 34 + q.y * fwd(p.side)); p.pace = 0.0; p.turn_to(Vector3(fwd(p.side), 0, 0), 1.0)
+			var q: Vector2 = SHAPE[p.slot]; p.position = Vector3(minf(q.x - 6.0, -10.0 if p.side != s and p.slot > 7 else -2.0) * fwd(p.side), 0, 34 + q.y * fwd(p.side)); p.pace = 0.0; p.turn_to(Vector3(fwd(p.side), 0, 0), 1.0)
 		if p == taker: p.position = flat(sim.pos) - Vector3(0.6 * fwd(s), 0, 0); p.pace = 0.0; p.turn_to(Vector3(fwd(s), 0, 0), 1.0)
 		elif p.side != s and flat(p.position - sim.pos).length() < 6.0: p.position += flat(p.position - sim.pos).normalized() * 6.0
 		p.move(Vector3.ZERO, 0.0)
@@ -152,7 +153,7 @@ func give_pass(p: Player, aim: Vector3, through := false) -> void:
 	if owner_of_ball != p or p.busy: return
 	var best: Player = null; var top := -INF
 	for q in squad:
-		if q == p or q.side != p.side: continue
+		if q == p or q.side != p.side or q.slot == 0: continue
 		var d := flat(q.position - p.position); var v := d.normalized().dot(aim.normalized()) * 22.0 - d.length() * 0.3
 		var foe := nearest(1 - p.side, p.position + d * 0.6); v -= maxf(0.0, 4.0 - flat(foe.position - p.position - d * 0.6).length()) * (3.0 if p.side == 1 else 0.6)
 		if v > top: top = v; best = q
@@ -192,7 +193,7 @@ func tackle(p: Player, chance: float) -> void:
 
 func take(p: Player) -> void:
 	owner_of_ball = p; _last = p.side; _hold = 0.9; _target = null; _shot_by = -1; p.think = 0.6
-	me = p if p.side == 0 else nearest(0, sim.pos)
+	me = p if p.side == 0 and p.slot > 0 else nearest(0, sim.pos)
 
 # ---- the frame
 func _physics_process(dt: float) -> void:
@@ -216,7 +217,7 @@ func _physics_process(dt: float) -> void:
 	if not _strike.is_empty(): _swing(dt)
 	elif owner_of_ball: _dribble(dt)
 	else:
-		for i in 8: sim.advance(dt / 8.0); _frame() # small steps so posts are never skipped
+		for i in 8: sim.advance(dt / 8.0); _frame(); _save() # small steps so posts are never skipped
 		_pick_up()
 	for p in squad: p.position = p.position.clamp(Vector3(-56, 0, -2.2), Vector3(56, 0, 70.2))
 	_bounds(); _sync()
@@ -234,17 +235,49 @@ func _press_ball(p: Player) -> Vector3:
 	var o := owner_of_ball; var at := flat(sim.pos) + o.facing * minf(o.pace * 0.35, 1.8); return (at - p.position).limit_length(1.0) * 6.6
 
 func _think(p: Player, dt: float, chase: Array) -> Vector3:
-	p.think -= dt; var home := flat(post(p) - p.position); var stroll := home.normalized() * clampf(home.length() * 0.9, 3.4, 6.2) if home.length() > (1.2 if p.pace > 0.5 else 3.5) else Vector3.ZERO
+	p.think -= dt
+	if p.slot == 0: return _keep(p, dt)
+	var home := flat(post(p) - p.position); var stroll := home.normalized() * clampf(home.length() * 0.9, 3.4, 6.2) if home.length() > (1.2 if p.pace > 0.5 else 3.5) else Vector3.ZERO
 	if _reset > 0.0: return stroll * 0.5
 	if owner_of_ball == p: return _carry(p)
 	if owner_of_ball == null and _strike.is_empty() and (p == _target or p == chase[p.side] and not (p.side == 0 and me == _target)): return _loose(p)
 	if owner_of_ball and owner_of_ball.side != p.side:
 		var helper: bool = hud.held("south") and p == nearest(0, sim.pos, me)
-		if p == chase[p.side] and p.side == 1 or helper:
+		var danger := p.side == 0 and p != me and p == nearest(0, sim.pos, me) and flat(goal_of(1) - sim.pos).length() < 34.0
+		if p == chase[p.side] and p.side == 1 or helper or danger:
 			if flat(sim.pos - p.position).length() < 1.15 and p.think <= 0.0: p.think = 0.75; tackle(p, 0.35)
 			return _press_ball(p) * 0.88
 	if stroll == Vector3.ZERO and p.pace < 0.5: p.turn_to(sim.pos - p.position, 1.0 - exp(-4.0 * dt))
 	return stroll
+
+## Goalkeeper: narrows the angle, dives at shots he can see coming, then plays out to a defender.
+func _keep(p: Player, dt: float) -> Vector3:
+	var own := goal_of(1 - p.side); var f := fwd(p.side); var ball_at := flat(sim.pos)
+	if owner_of_ball == p:
+		if p.think <= 0.0: give_pass(p, Vector3(f, 0, dice.randf_range(-1, 1)))
+		return Vector3.ZERO
+	var spot := own + (ball_at - own).normalized() * clampf((ball_at - own).length() * 0.10, 0.7, 4.0); spot.x = own.x + maxf((spot.x - own.x) * f, 0.6) * f
+	if owner_of_ball == null and _strike.is_empty():
+		var vx := -sim.vel.x * f; var gap := (sim.pos.x - p.position.x) * f
+		if vx > 8.0 and gap > 0.0 and gap / vx < 0.50 and p.think <= 0.0:
+			var t := gap / vx; var z := sim.pos.z + sim.vel.z * t; var y := maxf(sim.pos.y + sim.vel.y * t - 4.9 * t * t, 0.1); var off := z - p.position.z
+			if absf(off) < 3.2 and y < 2.9: p.turn_to(Vector3(f, 0, 0), 1.0); p.think = 2.2; p.dive(signf(off) * -f, absf(off) * dice.randf_range(0.45, 1.05), y * dice.randf_range(0.75, 1.1)); return Vector3.ZERO
+		if sim.vel.length() < 9.0 and flat(sim.pos - own).length() < 13.0 and flat(sim.pos - nearest(1 - p.side, sim.pos).position).length() > flat(sim.pos - p.position).length(): return _loose(p)
+	var d := flat(spot - p.position)
+	if d.length() < 0.25: p.turn_to(sim.pos - p.position, 1.0 - exp(-8.0 * dt)); return Vector3.ZERO
+	return d.normalized() * clampf(d.length() * 3.0, 0.7, 5.0)
+
+## A save: the ball meets the gloves or body of a keeper.
+func _save() -> void:
+	if _reset > 0.0: return
+	for p in [squad[0], squad[11]]:
+		if absf(sim.pos.x - p.position.x) > 1.2 or sim.vel.x * fwd(p.side) > 0.0: continue
+		var h: Vector3 = p.hands() if p.diving > 0.0 else p.position + Vector3(0, clampf(sim.pos.y, 0.2, 2.1), 0); var root: Vector3 = p.position + Vector3(0, 0.9 if p.diving < 0.1 else 0.5, 0)
+		var k := clampf((sim.pos - root).dot(h - root) / maxf((h - root).length_squared(), 0.01), 0.0, 1.0); var near: Vector3 = root + (h - root) * k
+		if (sim.pos - near).length() > 0.34: continue
+		sounds.touch.play(); _shot_by = -1
+		if sim.vel.length() < 17.0 and dice.randf() < 0.7: take(p); p.think = 1.8; return
+		sim.vel = Vector3(-sim.vel.x * dice.randf_range(0.10, 0.30), dice.randf_range(0.5, 3.0), sim.vel.z * 0.3 + signf(sim.pos.z - 34.0) * dice.randf_range(2.0, 6.0)); sim.rolling = false; _last = p.side; return
 
 func _carry(p: Player) -> Vector3: ## the other side on the ball
 	var goal := flat(goal_of(p.side) - p.position); var foe := nearest(1 - p.side, p.position); var off := flat(foe.position - p.position)
@@ -263,7 +296,9 @@ func _part() -> void: # keep bodies apart
 
 ## The ball is pushed ahead once per stride with the right foot, then the player catches it up.
 func _dribble(dt: float) -> void:
-	var p := owner_of_ball; var k := clampf(p.pace / SPRINT, 0.0, 1.0); var f := fposmod(p.phase - 0.10, 1.0)
+	var p := owner_of_ball
+	if p.diving > 0.0: sim.pos = sim.pos.lerp(p.hands() * Vector3(1, 0.4, 1) + Vector3(0, 0.1, 0), 0.4); sim.vel = Vector3.ZERO; return
+	var k := clampf(p.pace / SPRINT, 0.0, 1.0); var f := fposmod(p.phase - 0.10, 1.0)
 	var ahead := 0.42 + lerpf(0.05, 0.62, k) * sin(PI * pow(f, 0.8)); var side := p.facing.cross(Vector3.UP)
 	var want := p.position + p.facing * ahead + side * 0.13; want.y = BallSim.REST_Y
 	if f < _touch and p.pace > 1.0: sounds.touch.play()
@@ -288,7 +323,7 @@ func _pick_up() -> void:
 	var best: Player = null; var near := REACH
 	for p in squad:
 		var d := flat(sim.pos - p.position).length()
-		if d < near and not p.busy and p.side != _shot_by and (sim.vel.length() < 16.0 or p == _target): near = d; best = p
+		if d < near and not p.busy and p.diving <= 0.0 and p.side != _shot_by and (sim.vel.length() < 16.0 or p == _target): near = d; best = p
 	if best: take(best)
 
 ## Posts, bar and net.
@@ -325,6 +360,7 @@ func _bounds() -> void:
 func _sync() -> void:
 	ball.position = sim.pos; ball.quaternion = sim.rot; stage.track_ball(sim.pos)
 	for m in ball_shade: m.position = sim.pos
+	stage.body_shade(cam.position.distance_to(_look_at))
 
 func _process(dt: float) -> void:
 	_camera(1.0 - exp(-4.5 * dt)); _pace_check(dt)
@@ -334,7 +370,7 @@ func _camera(k: float) -> void:
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
 			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0), -41, 41); f.z = clampf(f.z, 12, 54); _look_at = _look_at.lerp(f, k)
-			cam.position = _look_at + Vector3(0, 12.5, 27); cam.look_at(_look_at + Vector3(0, 0.4, -4.0)); cam.fov = 29
+			cam.position = _look_at + Vector3(0, 12.5, 27); cam.look_at(_look_at + Vector3(0, 0.4, -4.0)); cam.fov = 31
 		"Close": # low tracking shot from the front quarter
 			_look_at = _look_at.lerp(me.position + Vector3(0, 1.0, 0), clampf(k * 2.5, 0, 1)); cam.position = _look_at + Vector3(3.4 * (1.0 if me.position.x < 45 else -1.0), -0.35, 4.4); cam.look_at(_look_at + Vector3(0, 0.05, 0)); cam.fov = 34; lawn = cam.position.lerp(_look_at, 0.72); lawn.y = 0.5
 		"Player":
