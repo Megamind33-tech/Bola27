@@ -6,6 +6,7 @@ extends Control
 signal pressed(slot: String)
 signal released(slot: String, power: float, flick: Vector2)
 signal dashed
+const Fixture := preload("res://scripts/fixture.gd")
 const SLOTS := {"south": Vector2(-0.98, 0.10), "west": Vector2(0.10, -1.02), "north": Vector2(-0.86, -0.92), "east": Vector2(0.06, 0.06), "far": Vector2(-1.80, -0.36)}
 const SIZE := {"south": 62.0, "west": 60.0, "north": 60.0, "east": 76.0, "far": 54.0}
 const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Dash", "far": "Lob"}
@@ -85,8 +86,8 @@ func _score() -> void:
 	if g.log.added > 0: draw_rect(Rect2(x, y + h, 82, 32), Color(0.96, 0.76, 0.12)); _text(bold, Vector2(x, y + h + 25), 82, "+%d" % g.log.added, 25, Color(0.05, 0.06, 0.08))
 	if not g.log.kicks.is_empty() or g.log.period == 4: _kicks(x + 82, y + h)
 	for s in 2:
-		var tx := x + 82 + (0 if s == 0 else 172); draw_rect(Rect2(tx + (0 if s == 0 else 84), y, 6, h), g.COLOURS[s]); _text(bold, Vector2(tx + 4, y + 32), 82, g.CLUBS[s], 30)
-	draw_rect(Rect2(x + 172, y, 82, h), Color(1, 1, 1, 0.10)); _text(bold, Vector2(x + 172, y + 32), 82, "%d  %d" % [g.score[0], g.score[1]], 32); draw_rect(Rect2(x + 212, y + 13, 2, 16), Color(1, 1, 1, 0.5))
+		var tx := x + 82 + (0 if s == Fixture.host else 172); draw_rect(Rect2(tx + (0 if s == Fixture.host else 84), y, 6, h), g.COLOURS[s]); _text(bold, Vector2(tx + 4, y + 32), 82, g.CLUBS[s], 30)
+	draw_rect(Rect2(x + 172, y, 82, h), Color(1, 1, 1, 0.10)); _text(bold, Vector2(x + 172, y + 32), 82, "%d  %d" % [g.score[Fixture.host], g.score[1 - Fixture.host]], 32); draw_rect(Rect2(x + 212, y + 13, 2, 16), Color(1, 1, 1, 0.5))
 	if g.banner != "":
 		var c := size.x * 0.5; draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 500, 60), DARK); draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 8, 60), g.COLOURS[g.banner_side])
 		_text(bold, Vector2(c - 226, size.y * 0.20 - 29), 230, g.banner, 40, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT); _text(body, Vector2(c - 60, size.y * 0.20 - 32), 290, g.banner_note, 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)

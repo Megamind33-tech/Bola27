@@ -97,7 +97,7 @@ func _ready() -> void:
 	Fixture.ready(); Player._mats.clear(); Fixture.print_kits(self)
 	for i in 2: CLUBS[i] = Fixture.sides[i].club.short; COLOURS[i] = Fixture.sides[i].kit.main
 	if Fixture.far(COLOURS[0], COLOURS[1]) < 0.3: COLOURS[1] = Fixture.sides[1].kit.second
-	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.sides[0].club; stage.ground = Fixture.ground(); add_child(stage)
+	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage)
 	ball = MeshInstance3D.new(); ball.mesh = stage.model("ball"); ball.layers = 2; add_child(ball)
 	ball.material_override = stage.shader("ball", {albedo_tex = stage.tex("ball_col.png"), normal_tex = stage.tex("ball_nor.png"), orm_tex = stage.tex("ball_orm.png")})
 	for i in 22:
@@ -122,7 +122,7 @@ func _others() -> void:
 		else: cloths.append(Gear.assistant(p, i))
 	crew = Crew.new(); crew.fixture(Fixture.sides); add_child(crew)
 	var q := PlaneMesh.new(); q.size = Vector2(0.92, 0.92); ring.mesh = q; ring.sorting_offset = -4.0; ring.material_override = stage.shader("ring", {}); add_child(ring)
-	add_child(screens); screens.setup(self); add_child(posts); Gear.corner_flags(posts, Fixture.sides[0].kit.main, Fixture.sides[0].kit.second)
+	add_child(screens); screens.setup(self); add_child(posts); Gear.corner_flags(posts, Fixture.host_side().kit.main, Fixture.host_side().kit.second)
 
 func _exit_tree() -> void:
 	if core: core.stop(); core.free()
@@ -132,6 +132,7 @@ func new_match(human := true, seed_ := 0) -> void:
 	if Fixture.human < 0: human = false
 	_seed = seed_ if seed_ else randi() % 1000000; _hero = null; _reset = 0.0; _over = 0.0; banner = ""; _toucher = [null, null]; score = [0, 0]; log = Log.new(); log.start(self)
 	for side in 2: core.shape(side, Fixture.posts(side)); core.team(side, _sheet(side))
+	core.only(Fixture.only if human else -1)
 	core.start(_seed, 0.75, 0.75, Fixture.minutes * 30.0, human); _whistle = 1.6; _piece = 0; _play = -1.0; _tape.clear(); _goal_at = -1; _tag.hide()
 	for i in 8: core.run(0.1) # both sides take their places before the first picture
 	s = core.read(); _before.clear()
@@ -190,7 +191,7 @@ func _pause() -> void:
 
 func _swap_light() -> void:
 	var was: bool = stage.night
-	remove_child(stage); stage.queue_free(); stage = Stage.new(); stage.night = not was; stage.club = Fixture.sides[0].club; stage.ground = Fixture.ground(); add_child(stage); turn_round(flipped); show_view(view)
+	remove_child(stage); stage.queue_free(); stage = Stage.new(); stage.night = not was; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage); turn_round(flipped); show_view(view)
 
 func play(n: String, loud := 0.0) -> void: ## small pitch changes, so no two touches sound the same
 	if n == "whistle": _blow = 0.0
@@ -545,7 +546,7 @@ func _listen() -> void:
 	if _aim_at > 0:
 		_aim_at -= 1
 		if _aim_at == 0: _aimed(_aim_by)
-	if log.pause != "" and _over <= 0.0: _over = 0.01 if demo else 1.6; _say(log.pause, "%s %d  %d %s" % [CLUBS[0], score[0], score[1], CLUBS[1]], 0, 9.0)
+	if log.pause != "" and _over <= 0.0: _over = 0.01 if demo else 1.6; _say(log.pause, "%s %d  %d %s" % [CLUBS[Fixture.host], score[Fixture.host], score[1 - Fixture.host], CLUBS[1 - Fixture.host]], 0, 9.0)
 var _piece := 0
 var _netted := 0.0
 var _waited := 0.0
@@ -695,5 +696,5 @@ func _pace_check(dt: float) -> void:
 		_step_down += 1; _slow = 0.0; get_viewport().scaling_3d_scale = [1.0, 0.8, 0.65, 0.5][_step_down]
 		if _step_down == 2: get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
-func _specs() -> void: readout.text = "%s\n%s\n%d fps, sharpness %d%%" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version().left(40), Engine.get_frames_per_second(), roundi(get_viewport().scaling_3d_scale * 100)]
+func _specs() -> void: readout.text = "%d frames a second" % Engine.get_frames_per_second()
 

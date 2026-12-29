@@ -64,6 +64,8 @@ static struct { bool waiting = false; int by = 0; unsigned long struck = 0; bool
 static float grip = 0;  // seconds a keeper has had the ball in his hands
 static bool duel = false;  // a shoot-out is on
 static struct Shape { bool set = false; float at[11][3]; } shapes[2];
+static int only = -1;
+void match_only(int slot) { only = slot; }
 void match_shape(int side, const float* p) { shapes[side].set = true; memcpy(shapes[side].at, p, sizeof(shapes[side].at)); }
 
 static float before[M_STATE], after[M_STATE], owed = 0;
@@ -82,7 +84,7 @@ void match_start(unsigned seed, float ours, float theirs, float half, bool human
   for (int side = 0; side < 2; side++) for (int i = 0; i < 11 && shapes[side].set; i++) {
     const float* a = shapes[side].at[i]; e_PlayerRole role = e_PlayerRole(int(a[2])); bool front = side == 0 && role == e_PlayerRole_CF && a[0] > -0.02f && std::fabs(a[1]) < 0.09f;
     auto& to = side ? c->right_team : c->left_team;
-    to.push_back(FormationEntry(front ? 0.0f : a[0] > -0.03f && side ? -0.05f : a[0], front ? a[1] + 0.02f : a[1], role, false, role != e_PlayerRole_GK));
+    to.push_back(FormationEntry(front ? 0.0f : a[0] > -0.03f && side ? -0.05f : a[0], front ? a[1] + 0.02f : a[1], role, false, role != e_PlayerRole_GK && (side || only < 0 || only == i)));
   }
   for (auto& s : shape) {
     bool striker = s.role == e_PlayerRole_CF, keeper = s.role == e_PlayerRole_GK;

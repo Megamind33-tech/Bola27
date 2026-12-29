@@ -24,6 +24,7 @@ const char* match_move(int person);
 /// For training and tests: puts the ball somewhere with a speed.
 /// A side's shape, before the start: x, y, role for each of 11 (x -1 own goal .. 0 halfway, y -0.25 left .. 0.25 right).
 void match_shape(int side, const float* posts);
+void match_only(int slot);  // before a start: the thumbs keep to this one man of side 0 (a career as a player); -1 for the whole team
 /// Another man on for the one in this place: height, then 22 abilities.
 void match_swap(int side, int slot, const float* man);
 /// Set piece on request: 5 corner, 3 free kick, 6 penalty ... as the engine numbers them; x, y where the ball lies.

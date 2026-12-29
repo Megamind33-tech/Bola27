@@ -53,7 +53,7 @@ func tick(dt: float) -> void:
 	if g._reset > 0.0 or g.replaying(): return
 	whistle()
 
-func level() -> bool: return g.score[0] == g.score[1]
+func level() -> bool: return g.score[0] + Fixture.agg[0] == g.score[1] + Fixture.agg[1]
 func whistle() -> void:
 	g.play("whistle"); g.hud.let_go(); pause = CALLED[period]
 	if period == 1 and not (Fixture.must_win and level()) or period == 3 and not level(): over = true; pause = "FULL TIME"
@@ -76,16 +76,16 @@ func change(side: int, slot: int, from_bench: int) -> bool:
 	var out: Dictionary = men[slot]; var on: Dictionary = men[from_bench]
 	if pause == "" and _window[side] != _stops: _window[side] = _stops; windows[side] += 1
 	changes[side].append([out.name, on.name, stamp()]); off[out.name] = true; wasted += 30.0; men[slot] = on; men[from_bench] = out; var t: ImageTexture = Fixture.marks[side][slot]; Fixture.marks[side][slot] = Fixture.marks[side][from_bench]; Fixture.marks[side][from_bench] = t
-	g.core.swap(side, slot, Fixture.sheet(on, Fixture.FORMS[Fixture.sides[side].form][slot][3])); _shown[side * 11 + slot] = 0; g.bring_on(side, slot); return true
+	g.core.swap(side, slot, Fixture.sheet(on, Fixture.FORMS[Fixture.sides[side].form][slot][3])); _shown[side * 11 + slot] = 0; var q: PackedFloat32Array = g.s; q[g.HEAD + (side * 11 + slot) * g.PERSON + 11] = 0.0; g.s = q; g.bring_on(side, slot); return true
 
 ## The other bench thinks for itself: legs first, then the score.
 func stoppage() -> void:
 	_stops += 1
 	for side in 2:
-		if side == Fixture.human and not g.demo or minute() < 58 or not may_change(side): continue
+		if side == Fixture.human and Fixture.only < 0 and not g.demo or minute() < 58 or not may_change(side): continue
 		var tired := []
 		for i in range(1, 11):
-			if not off.has(Fixture.sides[side].men[i].name): tired.append([g.squad[side * 11 + i].stamina * 100.0 - (8.0 if _shown[side * 11 + i] == 1 else 0.0), i])
+			if not off.has(Fixture.sides[side].men[i].name) and not (side == 0 and i == Fixture.only): tired.append([g.squad[side * 11 + i].stamina * 100.0 - (8.0 if _shown[side * 11 + i] == 1 else 0.0), i])
 		tired.sort(); var most := 2 if minute() < 75 else 1
 		for k in mini(most, tired.size()):
 			if tired[k][0] > 78.0 or randf() < 0.45: continue

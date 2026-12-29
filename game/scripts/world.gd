@@ -170,6 +170,7 @@ static func _new_season() -> void:
 		_draw_round(_comp(l.cup, "cup", land, field, {slots = slots, two = l.two, step = 0}), field)
 	for land: String in AFRICA: var t: Array = w.leagues[land].tiers[0]; _league(land + " League", land, t, ["h2h", "h2hgd", "gd", "gf"], _days(18, 30), 0)
 	_europe(); _africa()
+	if story and not w.nations.is_empty(): story.qualifying()
 	for i in w.clubs.size():
 		var c: Dictionary = w.clubs[i]; c.hope = power(i); c.season_cash = c.cash
 		for m: Dictionary in c.men: m.app = 0; m.g = 0; m.lg = 0; m.as = 0; m.yc = 0; m.rc = 0; m.rat = 0.0; m.mins = 0
@@ -282,7 +283,7 @@ static func next_tie() -> Array:
 	return []
 ## On to the next day. Stops and returns false when your own match is still to be played today.
 static func advance() -> bool:
-	if not your_tie().is_empty(): return false
+	if not your_tie().is_empty() or story and not story.nation_tie().is_empty(): return false
 	for q: Array in cal.get(int(w.day), []).duplicate(): if q[1].s.is_empty(): simulate(q[0], q[1])
 	_after_day(); w.day += 1; _morning()
 	return true
@@ -359,7 +360,7 @@ static func record(c: Dictionary, t: Dictionary, r: Dictionary, men: Array) -> v
 			if rng.randf() < 0.0085 * mins / 90.0 * (1.6 - float(m.fresh) / 100.0) * _care(i): _hurt(i, m)
 		for m: Dictionary in q.men: if not m in on and not m in came and not int(m.get("out", 0)): m.mood = clampf(float(m.get("mood", 60.0)) - 0.7 * smoothstep(-6.0, 4.0, float(m.all) - float(q.power)), 0.0, 100.0)
 		if i == you_club(): _board(c, t, s)
-	if t.get("r", "") == "Final" or t.get("leg", 0) == 2 and t.r == "Final": _crowned(c, winner(c, t))
+	if t.get("r", "") == "Final" and t.get("leg", 0) != 1: _crowned(c, winner(c, t))
 	if yours(t): _match_news(c, t, r)
 static func winner(c: Dictionary, t: Dictionary) -> int:
 	if t.has("p"): return int(t.a) if t.p[0] > t.p[1] else int(t.b)
@@ -453,7 +454,7 @@ static func _month() -> void:
 static func grow(m: Dictionary, i: int) -> void:
 	var mins := minf(float(m.get("month", 0)) / 360.0, 1.0); var c: Dictionary = w.clubs[i]; var teach := float(c.get("teach", 0.0)) + (float(c.power) - 60.0) * 0.004; var gap := maxf(0.0, float(m.cap) - float(m.all)); m.month = 0
 	var young: float = 1.0 if m.age <= 19 else 0.8 if m.age <= 21 else 0.55 if m.age <= 23 else 0.32 if m.age <= 26 else 0.14 if m.age <= 29 else 0.0; var form := clampf((float(m.get("last", 6.6)) - 6.0) * 0.35, -0.1, 0.6) if mins > 0 else 0.0
-	m.xp = float(m.get("xp", 0.0)) + (gap * 0.055 + 0.03) * young * (0.22 + 0.95 * mins + form * 0.4 + teach) * (0.0 if int(m.get("hurt", -1)) > int(w.day) else 1.0)
+	m.xp = float(m.get("xp", 0.0)) + (minf(gap, 14.0) * 0.036 + 0.03) * young * (0.22 + 0.95 * mins + form * 0.4 + teach) * (0.0 if int(m.get("hurt", -1)) > int(w.day) else 1.0)
 	if m.age >= 31: m.xp -= (0.03 + 0.035 * (m.age - 31)) * (0.65 if m.pos == "GK" and m.age < 36 else 1.0) * (1.15 - 0.4 * mins)
 	while m.xp >= 1.0 and m.all < m.cap: m.xp -= 1.0; _step(m, 1)
 	while m.xp <= -1.0: m.xp += 1.0; _step(m, -1)
