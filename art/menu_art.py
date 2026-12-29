@@ -23,7 +23,6 @@ card('random',[('c_6_run_1',500,20,40),('c_7_run_1',500,330,40),('c_7_run_2',560
 card('training',[('c_6_run_1',620,170,14)],(16,70,60))
 card('penalty',[('c_6_shot_2',560,130,14)],(70,20,60))
 card('fives',[('c_7_run_1',500,20,30),('c_6_slide_1',560,230,14)],(90,50,10))
-for s in range(2):
-    for i in range(11):
-        im=Image.open(f'{S}/f_{s}_{i}.png').convert('RGBA'); im=ImageEnhance.Brightness(im).enhance(1.25); a=np.array(im)[...,3]; ys=np.where(a.max(1)>40)[0]; y=ys[0]; row=np.where(a[y+40]>40)[0]; cx=int((row[0]+row[-1])/2) if len(row) else 160
-        im.crop((cx-84,y-10,cx+84,y+158)).resize((144,144),Image.LANCZOS).save(O+f'face_{s*11+i}.webp',quality=88)
+for i in range(24):
+    im=Image.open(f'{S}/m_{i}.png').convert('RGBA'); im=ImageEnhance.Brightness(im).enhance(1.25); a=np.array(im)[...,3]; ys=np.where(a.max(1)>40)[0]; y=ys[0]; row=np.where(a[y+40]>40)[0]; cx=int((row[0]+row[-1])/2) if len(row) else 160
+    im.crop((cx-84,y-10,cx+84,y+158)).resize((144,144),Image.LANCZOS).save(O+f'man_{i}.webp',quality=88)

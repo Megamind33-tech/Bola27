@@ -498,9 +498,11 @@ void PlayerController::_SlidingCommand(PlayerCommandQueue &commandQueue) {
   DO_VALIDATION;
   if (team->GetHumanGamerCount() != 0) return;
   if (match->GetBallRetainer() != 0) return;
-  if (CouldWinABallDuelLikeliness() < 0.7f) return;
+  if (CouldWinABallDuelLikeliness() < 0.55f) return;
+  // Bola27: a slide is a decision, taken now and then, not whenever it would reach
+  unsigned thought = (match->GetActualTime_ms() / 1200) * 2654435761u + CastPlayer()->GetStableID() * 40503u; if ((thought >> 16) % 100 > 38) return;
 
-  if (!teamHasBestPossession && possessionAmount < 0.6f &&
+  if (!teamHasBestPossession && possessionAmount < 0.85f &&
       match->GetDesignatedPossessionPlayer() != player &&
       oppTeamHasPossession) {
     DO_VALIDATION;
@@ -510,8 +512,8 @@ void PlayerController::_SlidingCommand(PlayerCommandQueue &commandQueue) {
     Vector3 oppPos = _oppPlayer->GetPosition() + _oppPlayer->GetMovement() * 0.2;
 
     float ballDist = (playerPos - ballPos).GetLength();
-    if ((ballDist > 0.7f && ballDist < 1.6f &&
-         oppTimeNeededToGetToBall > 260) ||
+    if ((ballDist > 0.7f && ballDist < 2.1f &&
+         oppTimeNeededToGetToBall > 160) ||
         (ballDist > 0.6f && ballDist < 1.8f &&
          _oppPlayer->GetCurrentFunctionType() == e_FunctionType_Shot &&
          _oppPlayer->TouchPending())) {

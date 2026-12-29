@@ -4,7 +4,12 @@ extends Node3D
 const Reel := preload("res://scripts/reel.gd")
 const DIR := "res://assets/athlete/"
 const DUGOUTS := [-18.5, 11.5]
-const TINTS := [Vector3(0.02, 0.19, 0.11), Vector3(0.022, 0.03, 0.10)]
+var TINTS := [Vector3(0.02, 0.19, 0.11), Vector3(0.022, 0.03, 0.10)]
+var names := ["HOME", "AWAY"]; var tints := [Color.GREEN, Color.BLUE]; var trims := [Color.WHITE, Color.WHITE]; var seats_ := [Color.WHITE, Color.WHITE]
+func fixture(sides: Array) -> void: ## both clubs in their own colours, before they sit down
+	_mats.clear()
+	for s in 2:
+		var c: Dictionary = sides[s].club; var a := Color(c.a as String); var b := Color(c.b as String); var l := a.srgb_to_linear(); TINTS[s] = Vector3(l.r, l.g, l.b) * 0.8; names[s] = (c.name as String).to_upper(); tints[s] = a; trims[s] = Color("#f6f6f2") if a.get_luminance() < 0.6 else Color("#121418"); seats_[s] = b if absf(b.get_luminance() - a.get_luminance()) > 0.1 else a
 var men: Array[Dictionary] = []
 var _n := 0
 static var _mats := {}
@@ -42,10 +47,10 @@ func _sub(side: int, i: int, clip: String, at: Vector3) -> void:
 
 ## Each dugout in its club's colours: name over the front edge and dyed seat covers.
 func _front(x0: float, side: int) -> void:
-	var tint := [Color(0.03, 0.42, 0.26), Color(0.09, 0.12, 0.34)][side] as Color; var trim := [Color(0.95, 0.96, 0.95), Color(0.90, 0.76, 0.42)][side] as Color
+	var tint: Color = tints[side]; var trim: Color = trims[side]
 	var m := StandardMaterial3D.new(); m.albedo_color = tint; m.roughness = 0.6; var b := BoxMesh.new(); b.size = Vector3(7.0, 0.34, 0.05); var x := MeshInstance3D.new(); x.mesh = b; x.material_override = m; x.position = Vector3(x0 + 3.5, 2.22, -5.0); add_child(x)
-	var l := Label3D.new(); l.text = ["VDN   HOME", "KST   AWAY"][side]; l.font = load("res://assets/ui/BarlowCondensed-Bold.ttf"); l.font_size = 96; l.pixel_size = 0.0031; l.modulate = trim; l.outline_size = 0; l.position = Vector3(x0 + 3.5, 2.22, -4.965); add_child(l)
-	var c := BoxMesh.new(); c.size = Vector3(0.50, 0.66, 0.02); var cm := StandardMaterial3D.new(); cm.albedo_color = [Color(0.86, 0.36, 0.08), Color(0.80, 0.68, 0.40)][side]; cm.roughness = 0.8
+	var l := Label3D.new(); l.text = names[side]; l.font = load("res://assets/ui/BarlowCondensed-Bold.ttf"); l.font_size = 96; l.pixel_size = 0.0031; l.modulate = trim; l.outline_size = 0; l.position = Vector3(x0 + 3.5, 2.22, -4.965); add_child(l)
+	var c := BoxMesh.new(); c.size = Vector3(0.50, 0.66, 0.02); var cm := StandardMaterial3D.new(); cm.albedo_color = seats_[side]; cm.roughness = 0.8
 	for i in 10: var s := MeshInstance3D.new(); s.mesh = c; s.material_override = cm; s.position = Vector3(x0 + 0.5 + i * 0.665, 1.10, -6.105); add_child(s)
 
 ## Jog a length, walk one, stop and shake the legs out.
@@ -55,7 +60,7 @@ func _warm(dt: float, cam: Camera3D, slow: bool) -> void:
 		if d.wait <= 0.0:
 			go = Vector3(d.way, 0, (d.lane - p.position.z) * 0.8) * [2.9, 1.5, 3.4][d.legs % 3]; var x: float = p.position.x * d.out
 			if (x > 47.0 and d.way == d.out) or (x < 24.0 and d.way != d.out): d.way = -d.way; d.legs += 1; d.wait = 3.5 if d.legs % 3 == 0 else 0.0; go = Vector3.ZERO
-		if cam.is_position_in_frustum(p.position + Vector3(0, 1, 0)): p.visible = true; p.move(go, dt)
+		if cam.is_position_in_frustum(to_global(p.position + Vector3(0, 1, 0))): p.visible = true; p.move(go, dt)
 		else: p.visible = false; p.position += go * dt
 
 func _man(pack: PackedScene, who: String, side: int, clip: String, at: Vector3, yaw: float, sits: bool, i: int) -> void:
@@ -92,15 +97,15 @@ func _lay(d: Dictionary, dt: float) -> void:
 
 ## `eye` is the ball: the men on their feet turn to follow it.
 func watch(eye: Vector3, dt: float, cam: Camera3D, slow: bool) -> void:
-	_warm(dt, cam, slow)
+	_warm(dt, cam, slow); eye = to_local(eye)
 	_n += 1; var every := 8 if slow else 4
 	for i in men.size():
 		if (_n + i) % every: continue
 		var d := men[i]; var r: Node3D = d.root
-		if dt > 0.0 and not cam.is_position_in_frustum(r.position + Vector3(0, 1, 0)): continue
+		if dt > 0.0 and not cam.is_position_in_frustum(to_global(r.position + Vector3(0, 1, 0))): continue
 		if not d.sits: r.rotation.y = lerp_angle(r.rotation.y, d.yaw + clampf(atan2(eye.x - r.position.x, eye.z - r.position.z), -1.1, 1.1), 0.06)
 		_lay(d, dt * every)
-		var to := sk_turn(d.sk, eye); var sk: Skeleton3D = d.sk
+		var to := sk_turn(d.sk, to_global(eye)); var sk: Skeleton3D = d.sk
 		for b in [3, 4]: sk.set_bone_pose_rotation(sk.find_bone(["neck", "head"][b - 3]), sk.get_bone_pose_rotation(sk.find_bone(["neck", "head"][b - 3])) * Quaternion(Vector3.UP, to * 0.45))
 
 func sk_turn(sk: Skeleton3D, eye: Vector3) -> float:

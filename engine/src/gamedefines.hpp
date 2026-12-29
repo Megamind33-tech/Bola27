@@ -30,6 +30,7 @@ const float idleVelocity = 0.0f;
 const float dribbleVelocity = 3.5f;
 const float walkVelocity = 5.0f;
 const float sprintVelocity = 8.0f;
+inline int Bola27Taker = -1;  // Bola27: the man named for the next penalty of a shoot-out
 
 const float animSprintVelocity = 7.0f;
 

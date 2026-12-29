@@ -23,3 +23,12 @@ Changed in `src/`:
 - Formation posts, a substitution and a set piece can be asked for from the game (`player.cpp`, `referee.cpp`, `bridge/`).
 
 Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack.py <engine data folder> match.bin && gzip -9 match.bin`.
+
+## Laws and balance (0.9.9)
+- `referee.cpp`: fouls for standing challenges judged by closing speed, direction and tackling (Law 12); cards for stopping an obvious chance or a promising attack; no fixed half-time, the game calls halves, added time and extra time itself.
+- `match_api.cpp`: a keeper who holds the ball eight seconds gives a corner (Law 12); in a shoot-out everybody else waits in the centre circle and the game names the taker (Law 10).
+- `match.cpp`: fewer stumbles from shoulder contact; half-time restores a little stamina, not all of it.
+- `playerbase.cpp`: a wider spread of top speeds.
+- `humanoid.cpp`: a keeper at full stretch turns the ball round the post; handling decides whether he holds it; challenges near the touchline put the ball out.
+- `elizacontroller.cpp`, `playercontroller.cpp`: crosses from wide, shots from distance, more sliding tackles, passers who watch the offside line, clearances towards the touchline.
+- `AIfunctions.cpp`: of two targets in the same direction the player's pass prefers the one with an open lane.

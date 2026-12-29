@@ -603,6 +603,8 @@ void Humanoid::Process() {
                     .GetNormalized() *
                 4.0f +
             Vector3(0, 0, boostrandom(0.5f, 1.5f));  // was 1 .. 6
+        // Bola27: near the touchline a man who gets a foot in puts it out of play
+        { float y = match->GetBall()->Predict(0).coords[1]; if (fabs(y) > 21.0f) touchVec.coords[1] += signSide(y) * 7.0f; }
 
         touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
 
@@ -627,7 +629,7 @@ void Humanoid::Process() {
                            1200 - player->GetStat(physical_reaction) * 400),
                        0.6f);
         }
-        if ((1.0f - veloDifficulty) * (1.0f - reactionDifficulty) < 0.3f) canRetain = false; // too hard!
+        if ((1.0f - veloDifficulty) * (1.0f - reactionDifficulty) < 0.34f - player->GetStat(technical_ballcontrol) * 0.12f - player->GetStat(physical_reaction) * 0.08f) canRetain = false; // too hard!
 
         if (canRetain) {
           DO_VALIDATION;
@@ -643,6 +645,12 @@ void Humanoid::Process() {
               (currentBallMovement.GetLength() * 0.3f +
                playerMovement.GetLength() * 2.5f);
           touchVec.coords[2] += 1.2f;
+          // Bola27: a keeper at full stretch turns it round the post, not back into the box
+          Vector3 at = match->GetBall()->Predict(0); float line = pitchHalfW * team->GetDynamicSide() - at.coords[0]; float in = line * team->GetDynamicSide();
+          if (in > 0.05f && in < 7.0f && fabs(at.coords[1]) < 6.0f && currentBallMovement.coords[0] * team->GetDynamicSide() > 7.0f && (fabs(at.coords[1]) > 0.9f || at.coords[2] > 1.7f)) {
+            float out = signSide(at.coords[1]); float wide = 6.0f + currentBallMovement.GetLength() * 0.12f; float t = std::max(0.12f, (4.5f - std::min(4.4f, float(fabs(at.coords[1])))) / wide);
+            touchVec = Vector3(line / t, out * wide, 1.6f); if (at.coords[2] > 1.9f) touchVec = Vector3(line / 0.35f, out * 1.5f, 5.0f);
+          }
 
           touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
 

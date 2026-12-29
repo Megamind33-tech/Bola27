@@ -112,6 +112,7 @@ class Player : public PlayerBase {
       cardEffectiveTime_ms = giveTime_ms;
     }
 
+    int Bola27Cards() const { return cards; }
     bool HasCards() { DO_VALIDATION;
       return cards > 0;
     }

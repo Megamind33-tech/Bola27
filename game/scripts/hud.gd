@@ -32,6 +32,7 @@ func _ready() -> void:
 func spot(n: String) -> Vector2: return Vector2(size.x - 128 - safe, size.y - 128) + SLOTS[n] * 158.0
 func held(n: String) -> bool: return n in _finger.values()
 
+func busy() -> bool: return _finger.values().any(func(n: String) -> bool: return n != "stick" and n != "east")
 func let_go() -> void: _finger.clear(); _charge = ""; stick = Vector2.ZERO; power = 0.0
 
 func _input(e: InputEvent) -> void:
@@ -76,8 +77,12 @@ func _draw() -> void:
 
 func _score() -> void:
 	var x := 36.0 + safe; var y := 28.0; var h := 42.0
-	draw_rect(Rect2(x, y, 82, h), Color(0.93, 0.94, 0.95)); _text(bold, Vector2(x, y + 32), 82, "%02d:%02d" % [int(g.clock) / 60, int(g.clock) % 60], 30, Color(0.05, 0.06, 0.08))
+	draw_rect(Rect2(x, y, 82, h), Color(0.93, 0.94, 0.95)); _text(bold, Vector2(x, y + 32), 82, g.log.clock_text(), 30, Color(0.05, 0.06, 0.08))
 	draw_rect(Rect2(x + 82, y, 262, h), DARK)
+	if g.s.size() > 13 and g.s[13] > 3.0: # the referee counts the keeper's last five seconds on his fingers
+		var c := Vector2(size.x * 0.5, 96); draw_circle(c, 38, DARK, true, -1.0, true); draw_arc(c, 34, -PI / 2, -PI / 2 + TAU * (8.0 - g.s[13]) / 5.0, 40, Color(0.96, 0.76, 0.12), 5.0, true); _text(bold, c + Vector2(-38, 14), 76, str(ceili(8.0 - g.s[13])), 40, Color.WHITE)
+	if g.log.added > 0: draw_rect(Rect2(x, y + h, 82, 32), Color(0.96, 0.76, 0.12)); _text(bold, Vector2(x, y + h + 25), 82, "+%d" % g.log.added, 25, Color(0.05, 0.06, 0.08))
+	if not g.log.kicks.is_empty() or g.log.period == 4: _kicks(x + 82, y + h)
 	for s in 2:
 		var tx := x + 82 + (0 if s == 0 else 172); draw_rect(Rect2(tx + (0 if s == 0 else 84), y, 6, h), g.COLOURS[s]); _text(bold, Vector2(tx + 4, y + 32), 82, g.CLUBS[s], 30)
 	draw_rect(Rect2(x + 172, y, 82, h), Color(1, 1, 1, 0.10)); _text(bold, Vector2(x + 172, y + 32), 82, "%d  %d" % [g.score[0], g.score[1]], 32); draw_rect(Rect2(x + 212, y + 13, 2, 16), Color(1, 1, 1, 0.5))
@@ -85,14 +90,20 @@ func _score() -> void:
 		var c := size.x * 0.5; draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 500, 60), DARK); draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 8, 60), g.COLOURS[g.banner_side])
 		_text(bold, Vector2(c - 226, size.y * 0.20 - 29), 230, g.banner, 40, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT); _text(body, Vector2(c - 60, size.y * 0.20 - 32), 290, g.banner_note, 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 
+func _kicks(x: float, y: float) -> void: ## one dot a penalty: green in, red out
+	draw_rect(Rect2(x, y, 262, 58), DARK)
+	for s in 2:
+		var mine: Array = g.log.kicks.filter(func(k: Array) -> bool: return k[0] == s); var from := maxi(mine.size() - 5, 0) if mine.size() > 5 else 0
+		for i in 5: var c := Vector2(x + 24 + i * 25 + s * 116, y + 29); draw_circle(c, 8.5, Color(1, 1, 1, 0.18) if from + i >= mine.size() else Color(0.20, 0.76, 0.36) if mine[from + i][2] else Color(0.86, 0.16, 0.18), true, -1.0, true)
+
 func _radar() -> void:
 	var w := 210.0; var h := w * 68.0 / 105.0; var o := Vector2(size.x * 0.5 - w * 0.5, size.y - h - 22); var line := Color(1, 1, 1, 0.35)
 	draw_rect(Rect2(o, Vector2(w, h)), Color(0.02, 0.07, 0.04, 0.42)); draw_rect(Rect2(o, Vector2(w, h)), line, false, 1.5); draw_line(o + Vector2(w * 0.5, 0), o + Vector2(w * 0.5, h), line, 1.5); draw_arc(o + Vector2(w, h) * 0.5, 18, 0, TAU, 32, line, 1.5, true)
 	for s in [0.0, 1.0]: draw_rect(Rect2(o + Vector2(s * (w - 33), h * 0.5 - 40), Vector2(33, 80)), line, false, 1.5)
-	var at := func(p: Vector3) -> Vector2: return o + Vector2(clampf((p.x + 52.5) / 105.0, 0, 1) * w, clampf(p.z / 68.0, 0, 1) * h)
+	var e := -1.0 if g.flipped else 1.0; var at := func(q: Vector3) -> Vector2: var p := Vector3(q.x * e, 0, 34.0 + (q.z - 34.0) * e); return o + Vector2(clampf((p.x + 52.5) / 105.0, 0, 1) * w, clampf(p.z / 68.0, 0, 1) * h)
 	for p in g.squad:
 		if p == g.me: draw_circle(at.call(p.position), 7.5, Color(1, 0.82, 0.2), false, 2.0, true)
-		draw_circle(at.call(p.position), 4.5, Color(0.95, 0.97, 0.96) if p.side == 0 else Color(0.22, 0.42, 0.98), true, -1.0, true)
+		draw_circle(at.call(p.position), 4.5, g.COLOURS[p.side], true, -1.0, true)
 	draw_circle(at.call(g.sim.pos), 3.0, Color(1, 0.82, 0.2), true, -1.0, true)
 
 ## The man you control (his ring lies on the grass, see main.gd): name, stamina and arrow over his head, and the weight of the kick on the grass beneath him.

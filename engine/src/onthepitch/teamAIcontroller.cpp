@@ -1136,6 +1136,7 @@ void TeamAIController::PrepareSetPiece(e_GameMode setPiece, Team *other_team,
                 AI_GetClosestPlayers(team, match->GetBall()->Predict(0).Get2D(),
                                      false, players, 2);
                 taker = players[0];
+                if (setPiece == e_GameMode_Penalty && Bola27Taker >= 0) { std::vector<Player*> all; team->GetAllPlayers(all); if (Bola27Taker < int(all.size()) && all[Bola27Taker]->IsActive()) taker = players[0] = all[Bola27Taker]; }
                 if (setPiece == e_GameMode_KickOff) {
                   DO_VALIDATION;
                   // Do nothing

@@ -1,5 +1,5 @@
 """Builds game/data/clubs.json: real squads' facts under invented names.
-    python3 art/clubs.py <folder with players.csv.gz and appearances.csv.gz> 
+    python3 art/clubs.py <folder with players, appearances, game_lineups, games and clubs .csv.gz>
 Facts (age, height, foot, position, nationality, minutes, goals, assists, market value) come from the dataset
 github.com/dcaribou/transfermarkt-datasets, published by its maintainer as CC0. No name, picture, crest or link from it is written out.
 Every rating is worked out here from those facts; none is taken from another game."""
@@ -133,6 +133,7 @@ N={"en":("Alfie Archie Bradley Callum Connor Corey Dale Declan Elliot Finley Fra
 "kr":("Do-hyun Hyun-woo Jae-min Ji-ho Jun-seo Min-jun Seo-joon Sung-min Tae-yang Woo-jin","Ahn Bae Cha Han Jang Jeong Kwon Lim Moon Noh Ryu Shin Song Yoo"),
 "gr":("Alexandros Andreas Christos Dimitris Giorgos Ilias Kostas Lefteris Manolis Nikos Panos Stavros Thanos Vasilis","Alexiou Antoniadis Christakis Dimopoulos Galanis Karras Kontos Lazaridis Makris Nikolaidis Papadakis Pavlidis Sotiriou Stathakis Vlachos Zervas")}
 W={"en":"England Scotland Wales Ireland Northern_Ireland United_States Canada Australia New_Zealand Jamaica","es":"Spain Argentina Uruguay Colombia Chile Ecuador Mexico Paraguay Peru Venezuela Dominican_Republic Honduras Costa_Rica Panama","it":"Italy San_Marino","de":"Germany Austria Switzerland Luxembourg Liechtenstein","fr":"France Haiti Guadeloupe Martinique Madagascar","pt":"Portugal Brazil Angola Mozambique Cape_Verde Guinea-Bissau","nl":"Netherlands Belgium Suriname Curacao","no":"Norway Sweden Denmark Finland Iceland Estonia","tr":"Türkiye Azerbaijan","jp":"Japan","kr":"Korea,_South","gr":"Greece Cyprus","ng":"Nigeria Ghana Cameroon Kenya Zimbabwe Sierra_Leone Liberia South_Africa Zambia The_Gambia","ar":"Morocco Algeria Tunisia Egypt Libya Lebanon Iraq Jordan Saudi_Arabia Syria","wa":"Senegal Mali Cote_d'Ivoire Guinea Burkina_Faso Togo Benin Gabon DR_Congo Congo Mauritania Central_African_Republic Niger Chad Comoros"}
+W["ng"]+=" Tanzania";W["wa"]+=" Ivory_Coast"
 W={n.replace("_"," "):k for k,v in W.items() for n in v.split()}; W["Cote d'Ivoire"]="wa"
 def last(k): # names of two words are kept together
     o=[];p=""
@@ -153,6 +154,22 @@ SK=["Acceleration","Top speed","Finishing","Shot power","Long shots","Short pass
 B={"GK":[-30,-28,-60,-22,-55,-18,-8,-55,-45,-22,-6,-55,-50,-45,-2,-32],"CB":[-10,-6,-34,-12,-28,-6,-6,-28,-18,-10,-14,2,3,2,4,-4],"RB":[2,3,-26,-10,-20,-3,-6,0,-3,-3,1,-1,-1,-14,-6,2],"LB":[2,3,-26,-10,-20,-3,-6,0,-3,-3,1,-1,-1,-14,-6,2],
 "DM":[-8,-8,-22,-5,-12,2,1,-14,-5,0,-6,2,1,-6,1,3],"CM":[-4,-5,-12,-3,-6,3,2,-8,0,2,0,-6,-6,-14,-5,2],"AM":[0,-1,-4,-2,-2,3,0,-3,3,3,3,-24,-24,-22,-14,-4],"RM":[3,3,-9,-5,-8,-1,-4,2,2,1,3,-14,-14,-22,-12,2],"LM":[3,3,-9,-5,-8,-1,-4,2,2,1,3,-14,-14,-22,-12,2],
 "RW":[5,5,-3,-2,-6,-2,-8,0,4,2,5,-32,-32,-22,-14,-2],"LW":[5,5,-3,-2,-6,-2,-8,0,4,2,5,-32,-32,-22,-14,-2],"CF":[0,1,4,2,-6,-7,-18,-18,-2,0,-2,-42,-42,1,1,-5]}
+num={}; plays=collections.defaultdict(collections.Counter); seats={r["club_id"]:int(r["stadium_seats"] or 0) for r in csv.DictReader(gzip.open(D+"/clubs.csv.gz","rt"))}
+for r in csv.DictReader(gzip.open(D+"/game_lineups.csv.gz","rt")): # the shirt he wore last for this club
+    if r["number"].isdigit() and r["date"]>=num.get((r["player_id"],r["club_id"]),("",0))[0]: num[r["player_id"],r["club_id"]]=(r["date"],int(r["number"]))
+for r in csv.DictReader(gzip.open(D+"/games.csv.gz","rt")): # how the club has lined up this season and last
+    if r["date"]>="2025-07-01":
+        for side in("home","away"): plays[r[side+"_club_id"]][r[side+"_club_formation"]]+=1
+def line_up(cid):
+    for f,_ in plays[cid].most_common():
+        q=f.split()[0] if f else ""
+        for k,v in {"4-2-3-1":"4-2-3-1","4-3-3":"4-3-3","4-4-2":"4-4-2","4-4-1-1":"4-4-2","4-1-4-1":"4-1-4-1","4-5-1":"4-1-4-1","3-4-2-1":"3-4-2-1","3-4-3":"3-4-2-1","3-5-2":"3-5-2","3-4-1-2":"3-5-2","3-1-4-2":"3-5-2","5-3-2":"3-5-2","5-4-1":"3-4-2-1","4-3-1-2":"4-3-3"}.items():
+            if q==k: return v
+    return "4-3-3"
+# Heads: 0..11 are the twelve scans, +12 the same man with a fade. A name's language only shifts the odds; every head turns up everywhere. Nothing is read from a real player's picture.
+ODDS={"wa":[0,8,2,0,14,14,2,0,0,1,1,1],"ng":[0,8,2,0,14,14,2,0,0,1,1,1],"ar":[4,4,7,1,1,1,9,1,1,3,6,5],"pt":[5,4,6,2,3,4,6,0,2,3,4,4],"es":[6,2,5,4,1,1,6,0,3,4,5,5],"jp":[1,0,1,0,0,0,1,14,0,1,2,2],"kr":[1,0,1,0,0,0,1,14,0,1,2,2],"fr":[4,4,3,3,4,4,3,1,3,3,3,3],"en":[4,3,2,4,3,3,3,1,4,4,4,4],"nl":[4,3,2,4,3,3,3,1,5,4,3,4]}
+def look(key,k):
+    g=random.Random(hashlib.sha256(("look"+key).encode()).hexdigest()); h=g.choices(range(12),ODDS.get(k,[5,1,2,5,1,1,3,1,5,5,5,5]))[0]; return h+12*(g.random()<.42 and h not in (1,5)),round(g.uniform(.82,1.16),2)
 used=set()
 def person(r):
     g=random.Random(hashlib.sha256(("bola27"+r["player_id"]).encode()).hexdigest()); k=W.get(r["country_of_citizenship"],"sl")
@@ -174,7 +191,44 @@ def person(r):
     mean=lambda *q:round(sum(s[i] for i in q)/len(q))
     six=dict(pace=mean(0,1,1),shooting=mean(2,2,3,4),passing=mean(5,5,6,7),dribbling=mean(8,9,10),defending=mean(11,12,12),physical=mean(14,15,13)) if pos!="GK" else dict(pace=can["Reach"],shooting=can["Reflexes"],passing=mean(5,6),dribbling=can["Handling"],defending=can["Positioning"],physical=mean(14))
     foot={"left":"Left","right":"Right","both":"Both"}.get(r["foot"],"Right")
-    return dict(name=n,pos=pos,age=age,cm=cm,foot=foot,nation=r["country_of_citizenship"].replace("Korea, South","South Korea").replace("Cote d'Ivoire","Ivory Coast"),all=round(lv),cap=round(cap),value=round(v,2),games=a,goals=go,assists=ass,six=six,can=can)
+    return dict(name=n,pos=pos,age=age,cm=cm,foot=foot,nation=r["country_of_citizenship"].replace("Korea, South","South Korea").replace("Cote d'Ivoire","Ivory Coast"),all=round(lv),cap=round(cap),value=round(v,2),games=a,goals=go,assists=ass,six=six,can=can,look=look(r['player_id'],k),until=int(r['contract_expiration_date'][:4]) if r['contract_expiration_date'] else 2027,num=num.get((r['player_id'],r['current_club_id']),('',0))[1])
+# African champions and contenders: letters, colours and ground sizes under our own names. No open list of their squads exists, so their players are invented from start to finish.
+AF="""Pharaon Kahira|PHK|#C8202E|#FFFFFF|5|74100|ar|Egypt|76
+Nil Blanc SC|NBL|#F5F5F3|#D2222E|4|74100|ar|Egypt|73
+Pyramide Azur|PYA|#1E6FC0|#F0C030|3|30000|ar|Egypt|74
+Lion Vert Casa|LVC|#128048|#FFFFFF|5|45600|ar|Morocco|71
+Étoile Rouge Casa|ERC|#C51F2D|#FFFFFF|4|45600|ar|Morocco|73
+Royal Remparts|RRM|#1C1D20|#C8202E|0|68700|ar|Morocco|72
+Oranger Berkani|OBK|#EC7A1C|#FFFFFF|5|15000|ar|Morocco|72
+Sang et Or Tunis|SOT|#F0C31F|#C8202E|0|60000|ar|Tunisia|72
+Mouloudia Bahdja|MBJ|#C8202E|#128048|2|40000|ar|Algeria|70
+Montagne Kabyle|MKB|#F2D21F|#128048|0|50700|ar|Algeria|70
+Tshwane Golden|TSG|#F5D327|#1E4FA8|4|51700|ng|South Africa|75
+Soweto Bucs|SBC|#17181B|#FFFFFF|5|40000|ng|South Africa|72
+Amakhosi Star|AMS|#F0A41C|#161616|4|94700|ng|South Africa|68
+Corbeau Lubumbashi|CLB|#17181B|#FFFFFF|0|18000|wa|DR Congo|69
+Kariakoo Lions|KRL|#D2222E|#FFFFFF|5|60000|ng|Tanzania|68
+Jangwani Young|JGY|#F4D51F|#128048|5|60000|ng|Tanzania|69
+Copperbelt Power|CBP|#E86F1C|#128048|5|49800|ng|Zambia|65
+Kitwe Miners|KTM|#C8202E|#FFFFFF|2|10000|ng|Zambia|64
+Mimosa Abidjan|MIM|#F0C31F|#161616|0|34000|wa|Ivory Coast|66
+Aba Elephants|ABE|#1E4FA8|#FFFFFF|5|16000|ng|Nigeria|64"""
+def invented(key,k,land,lv,pos,cm0):
+    g=random.Random(hashlib.sha256(("af"+key).encode()).hexdigest()); age=int(max(17,min(36,g.gauss(25.5,4)))); up=max(0,24-age); v=.3*10**((lv-52+up*1.3)/13.6)
+    r=dict(player_id="af"+key,country_of_citizenship=land,sub_position={v_:k_ for k_,v_ in POS.items()}[pos],position="Goalkeeper" if pos=="GK" else "",date_of_birth=f"{2026-age}-01-01",market_value_in_eur=str(v*1e6),height_in_cm=str(int(g.gauss(cm0,5))),foot=g.choices(["right","left","both"],[70,24,6])[0],last_season="2025",current_club_id="",contract_expiration_date=str(2027+g.randrange(3)))
+    return person(r)
+def ground(cid,name,lang,n):
+    g=random.Random("ground"+name); a=name.split()[0]; b=name.split()[-1]
+    kind=dict(en=["{} Park","{} Road","{} Lane","{} Stadium"],es=["Estadio {}","Campo de {}","Nuevo {}"],it=["Stadio {}","Arena {}","Comunale {}"],de=["{}-Arena","{}stadion","{} Park"],fr=["Stade {}","Parc {}","Arena {}"],ar=["{} International Stadium","Stade {}"],ng=["{} Stadium","{} National Stadium"],wa=["Stade {}"])[lang]
+    return dict(name=g.choice(kind).format(b if a in("Real","Paris","Royal","Port","Catalana") else a),seats=n or 15000,seed=g.randrange(10**6))
+def shirts(men): # a number each: the real one where it is known, then the lowest free one that suits
+    got=set()
+    for m in sorted(men,key=lambda m:-m["value"]):
+        if not m["num"] or m["num"] in got: m["num"]=0
+        got.add(m["num"])
+    for m in men:
+        if not m["num"]:
+            m["num"]=next(n for n in {"GK":[1,12,13,31,32]}.get(m["pos"],[])+list(range(2,99)) if n not in got); got.add(m["num"])
 out=[];by=collections.defaultdict(list)
 for r in P:
     if r["last_season"]>="2025": by[r["current_club_id"]].append(r)
@@ -182,6 +236,11 @@ for code,(lg,rows) in L.items():
     for i,row in enumerate(rows.split("\n")):
         cid,name,short,a,b,pat=row.split("|"); q=sorted(by[cid],key=lambda r:-float(r["market_value_in_eur"] or 0)); gk=[r for r in q if r["position"]=="Goalkeeper"][:3]; q=gk+[r for r in q if r["position"]!="Goalkeeper"][:23]
         order="GK RB CB LB DM CM RM LM AM RW LW CF".split(); men=sorted((person(r) for r in q),key=lambda m:(order.index(m["pos"]),-m["all"]))
-        out.append(dict(name=name,short=short,league=lg,a=a,b=b,pattern=int(pat),shape=(i*7+len(name))%4,men=men))
+        out.append(dict(name=name,short=short,league=lg,a=a,b=b,pattern=int(pat),shape=(i*7+len(name))%4,plays=line_up(cid),land={'English League':'England','Spanish League':'Spain','Italian League':'Italy','German League':'Germany','French League':'France'}[lg],ground=ground(cid,name,{'GB1':'en','ES1':'es','IT1':'it','L1':'de','FR1':'fr'}[code],seats.get(cid,0)),men=men)); shirts(men)
+for i,row in enumerate(AF.split("\n")):
+    name,short,a,b,pat,cap,k,land,lv=row.split("|"); men=[]
+    for j,(pos,off) in enumerate([("GK",0),("GK",-7),("GK",-12),("RB",0),("RB",-6),("CB",1),("CB",0),("CB",-4),("CB",-8),("LB",0),("LB",-6),("DM",1),("DM",-4),("CM",1),("CM",0),("CM",-5),("CM",-9),("AM",2),("AM",-5),("RW",2),("RW",-4),("LW",1),("LW",-5),("CF",2),("CF",-2),("CF",-7)]):
+        at=random.Random(name+str(j)); home=at.random()<.8; men.append(invented(short+str(j),k,land if home else at.choice(["Nigeria","Ghana","Senegal","Mali","Cameroon","Ivory Coast","Zambia"]),int(lv)+off+at.gauss(0,1.5),pos,189 if pos=="GK" else 186 if pos=="CB" else 178))
+    shirts(men); out.append(dict(name=name,short=short,league="African Clubs",a=a,b=b,pattern=int(pat),shape=(i*5+len(name))%4,plays=["4-2-3-1","4-3-3","4-4-2"][i%3],land=land,ground=ground("",name,k,int(cap)),men=men))
 json.dump(dict(clubs=out),open("game/data/clubs.json","w"),ensure_ascii=False,separators=(",",":"))
 print(len(out),"clubs",sum(len(c["men"]) for c in out),"players"); top=sorted((m["all"],m["name"],m["pos"],m["age"],c["name"]) for c in out for m in c["men"])[::-1]; print(top[:8]); import statistics as S; print("median",S.median(t[0] for t in top),"lowest",top[-1][0]); print([ (c["name"],len(c["men"]),sum(1 for m in c["men"] if m["pos"]=="GK")) for c in out if len(c["men"])<24])

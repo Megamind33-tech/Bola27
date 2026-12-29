@@ -892,7 +892,10 @@ void ElizaController::GetOnTheBallCommands(
   for (unsigned int i = 0; i < mates.size(); i++) {
     DO_VALIDATION;
 
-    if (mates[i] != CastPlayer()) {
+    // Bola27: he sees the line too, and mostly holds the ball until his man is on; now and then he misjudges it
+    static thread_local float offsideNow; if (i == 0) offsideNow = AI_GetOffsideLine(match, _mentalImage, abs(team->GetID() - 1), 0) * -team->GetDynamicSide();
+    bool beyond = mates[i]->GetPosition().coords[0] * -team->GetDynamicSide() > offsideNow - 0.15f && ((((match->GetActualTime_ms() / 2000) * 2654435761u + mates[i]->GetStableID() * 40503u) >> 16) % 100 > 14);
+    if (mates[i] != CastPlayer() && !beyond) {
       DO_VALIDATION;
 
       const TacticalPlayerSituation &mateSit = mates[i]->GetTacticalSituation();
@@ -930,6 +933,11 @@ void ElizaController::GetOnTheBallCommands(
           mateRating.passRating = passingOddsHigh;
           mateRating.passType = e_FunctionType_HighPass;
         }
+
+        // Bola27: a wide man near the by-line looks for a head in the box
+        Vector3 here = CastPlayer()->GetPosition(), there = mates[i]->GetPosition(); float up = -team->GetDynamicSide();
+        bool crossing = here.coords[0] * up > pitchHalfW - 24.0f && fabs(here.coords[1]) > 15.0f && there.coords[0] * up > pitchHalfW - 15.0f && fabs(there.coords[1]) < 10.0f;
+        if (crossing && passingOddsHigh > 0.15f) { mateRating.passType = e_FunctionType_HighPass; mateRating.passRating = std::max(passingOddsHigh, 0.6f); mateRating.tacticalDiffRating += 0.25f; }
 
         float totalRating = mateRating.tacticalDiffRating * tacticalDiffWeight +
                             mateRating.passRating * passWeight -
@@ -994,7 +1002,7 @@ void ElizaController::GetOnTheBallCommands(
                  (Vector3((pitchHalfW - 7.0f) * -team->GetDynamicSide(), 0, 0) -
                   player->GetPosition())
                      .GetLength(),
-                 0.0f, 16.0f);
+                 0.0f, 16.0f + 7.0f * player->GetStat(technical_shot));
   idealShotPosFactor = curve(idealShotPosFactor, 1.0f);
   if (idealShotPosFactor > 0.1f) {
     DO_VALIDATION;
@@ -1021,7 +1029,9 @@ void ElizaController::GetOnTheBallCommands(
 
     odds = std::pow(odds, 0.5f);
 
-    if (odds + boostrandom(0.0f, 0.5f) > 0.5f) {
+    // Bola27: from outside the box he needs a clear sight of goal and a moment to think of it
+    float metres = (Vector3(pitchHalfW * -team->GetDynamicSide(), 0, 0) - player->GetPosition()).GetLength(); unsigned thought = (match->GetActualTime_ms() / 900) * 2654435761u + CastPlayer()->GetStableID() * 40503u; bool far = metres > 17.0f; bool minded = !far || (odds > 0.3f && (thought >> 16) % 100 < 45);
+    if (minded && odds + boostrandom(0.0f, 0.5f) > 0.5f) {
       DO_VALIDATION;
       PlayerCommand command;
       command.desiredFunctionType = e_FunctionType_Shot;
@@ -1072,7 +1082,7 @@ void ElizaController::_AddPanicPass(std::vector<PlayerCommand> &commandQueue) {
   int yside = signSide(player->GetDirectionVec().coords[1]); // > 0 ? 1 : -1;
   Vector3 sensibleAwayDir =
       ((player->GetDirectionVec() * Vector3(0.8f, 1.0f, 0.0f)).GetNormalized() +
-       Vector3(-team->GetDynamicSide() * 0.7f, yside * 0.5f, 0))
+       Vector3(-team->GetDynamicSide() * 0.7f, (fabs(player->GetPosition().coords[1]) > 12.0f ? signSide(player->GetPosition().coords[1]) : yside) * 0.95f, 0))
           .GetNormalized(0) +
       Vector3(0, 0, 0.3f);
   sensibleAwayDir.Normalize(player->GetDirectionVec());

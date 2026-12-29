@@ -61,6 +61,8 @@ void match_team(int side, const float* p) {
 }
 
 static struct { bool waiting = false; int by = 0; unsigned long struck = 0; bool chosen = true; bool stops = false; } pen;
+static float grip = 0;  // seconds a keeper has had the ball in his hands
+static bool duel = false;  // a shoot-out is on
 static struct Shape { bool set = false; float at[11][3]; } shapes[2];
 void match_shape(int side, const float* p) { shapes[side].set = true; memcpy(shapes[side].at, p, sizeof(shapes[side].at)); }
 
@@ -96,7 +98,7 @@ void match_start(unsigned seed, float ours, float theirs, float half, bool human
   c->end_episode_on_score = false;
   env->reset(*c, true);
   env->state = game_running;
-  running = true; owed = 0; Read(after); memcpy(before, after, sizeof(after)); memset(heldFor, 0, sizeof(heldFor)); EndOver(); overAsked = burst = 0; pen.waiting = false; pen.chosen = true; pen.struck = 0; imagined.on = false; for (auto& f : fooled) f = Fooled(); buttons = 0; stickX = stickY = 0;
+  running = true; owed = 0; Read(after); memcpy(before, after, sizeof(after)); memset(heldFor, 0, sizeof(heldFor)); EndOver(); overAsked = burst = 0; duel = false; grip = 0; Bola27Taker = -1; pen.waiting = false; pen.chosen = true; pen.struck = 0; imagined.on = false; for (auto& f : fooled) f = Fooled(); buttons = 0; stickX = stickY = 0;
 }
 
 void match_kick(unsigned b, float power) {
@@ -216,6 +218,17 @@ static void Decide(Match* m) {
 /// Laws 8, 13, 15, 16, 17: the side without the ball keeps 9.15 m off a kick-off, free kick or corner, 2 m off a throw-in, and out of the area at a goal kick.
 /// They walk back rather than jump there; the keeper is simply not let off his line.
 static void Distances(Match* m, const RefereeBuffer& ref) {
+  if (duel) {  // Law 10: everybody but the taker and the two keepers stays in the centre circle; the taker's own keeper waits where the goal line meets the area
+    int k = 0;
+    for (int side = 0; side < 2; side++) {
+      std::vector<Player*> all; m->GetTeam(side)->GetAllPlayers(all); Player* gk = m->GetTeam(side)->GetGoalie();
+      for (Player* p : all) {
+        k++; if (!p->IsActive() || p == ref.taker || (p == gk && side != ref.teamID)) continue;
+        Vector3 to = p == gk ? Vector3((side == 0 ? 1.0f : -1.0f) * (pitchHalfW - 0.3f), 20.2f, 0) : Vector3(side == 0 ? -1.6f : 1.6f, (k % 11 - 5) * 1.25f, 0); if (all[std::max(0, Bola27Taker)] == p && side == ref.teamID) continue;
+        Vector3 off = to - p->GetPosition(); off.coords[2] = 0; p->OffsetPosition(off);
+      }
+    }
+  }
   if (!ref.active || !m->IsInSetPiece()) return;
   Vector3 b = m->GetBall()->Predict(0); b.coords[2] = 0; int by = ref.teamID; e_GameMode what = ref.desiredSetPiece; const float step = 0.045f, areaX = pitchHalfW - 16.5f - 0.4f, areaY = 20.16f + 0.4f;
   for (int side = 0; side < 2; side++) {
@@ -233,6 +246,14 @@ static void Distances(Match* m, const RefereeBuffer& ref) {
       if (move.GetLength() > 0.0001f) p->OffsetPosition(move);
     }
   }
+}
+// Law 12: a keeper may hold the ball for eight seconds; after that the others have a corner, on the side he stands.
+static void Eight() {
+  Match* m = match(); Player* p = m->GetBallRetainer();
+  if (!p || !m->IsInPlay() || m->IsInSetPiece() || p != p->GetTeam()->GetGoalie()) { grip = 0; return; }
+  grip += 0.01f; if (grip < 8.0f) return;
+  grip = 0; int by = 1 - p->GetTeam()->GetID(); float side = p->GetTeam()->GetDynamicSide();
+  m->GetReferee()->Bola27Piece(e_GameMode_Corner, by, Vector3(side * (pitchHalfW - 0.2f), (p->GetPosition().coords[1] < 0 ? -1.0f : 1.0f) * (pitchHalfH - 0.2f), 0), m->GetActualTime_ms(), 2500);
 }
 static void Penalty() {
   Match* m = match(); const RefereeBuffer& ref = m->GetReferee()->GetBuffer(); Distances(m, ref);
@@ -258,6 +279,7 @@ void match_swap(int side, int slot, const float* v) {
 }
 void match_piece(int piece, int side, float x, float y, float wait) {
   if (!running) return;
+  duel = piece == 6 && wait >= 100.0f; Bola27Taker = duel ? int(wait / 100.0f) : -1; if (duel) wait = std::fmod(wait, 100.0f);  // a shoot-out: 100 times the taker's place in the team is added to the wait
   ContextHolder c(env); match()->GetReferee()->Bola27Piece(e_GameMode(piece), side, Vector3(x, y, 0), match()->GetActualTime_ms(), int(wait * 100) * 10);
 }
 
@@ -270,7 +292,7 @@ void match_step(int ticks) {
     if (flickAsked_ms > 0) flickAsked_ms -= 10;
     env->context->gameTask->ProcessPhase();
     if (on) PlaceOver();
-    Penalty();
+    Penalty(); Eight();
     if (played && buttons & M_KEEPER) match()->GetTeam(0)->GetController()->ApplyKeeperRush();
     env->context->step++;
   }
@@ -322,10 +344,10 @@ static float* Person(float* o, PlayerBase* p, Player* player, bool turned, Playe
   if (!p || !p->IsActive() || !p->GetHumanoidNode()) { moves[index] = ""; return o + M_PERSON; }
   float s = turned ? -1.0f : 1.0f;
   const Anim* a = p->GetCurrentAnim();
-  Vector3 at = p->GetPosition(), go = p->GetMovement();
+  Vector3 at = p->GetPosition(), go = p->GetMovement(); if (go.GetLength() > 11.0f) go = Vector3(0);  // put somewhere, not running
   o[0] = 1; o[1] = at.coords[0] * s; o[2] = at.coords[1] * s; o[3] = go.coords[0] * s; o[4] = go.coords[1] * s;
   o[5] = float(p->GetCurrentFunctionType()); o[6] = float(a->frameNum); o[7] = float(a->anim ? a->anim->GetFrameCount() : 0); o[8] = float(a->touchFrame);
-  o[9] = p == selected; o[10] = p == match()->GetBallRetainer() ? 2.0f : p == owner ? 1.0f : 0.0f; o[11] = player ? player->HasCards() : 0; o[12] = p->GetFatigueFactorInv();
+  o[9] = p == selected; o[10] = p == match()->GetBallRetainer() ? 2.0f : p == owner ? 1.0f : 0.0f; o[11] = player ? float(player->Bola27Cards()) : 0; o[12] = p->GetFatigueFactorInv();
   slow[index] = p->Slowed(); moveNames[index] = a->anim ? a->anim->GetName() : ""; moves[index] = moveNames[index].c_str();
   const NodeMap& nodes = p->GetNodeMap();
   Vector3 hips = nodes[BodyPart::body]->GetDerivedPosition();
@@ -353,7 +375,7 @@ static void Read(float* o) {
   o[7] = float(m->GetScore(0)); o[8] = float(m->GetScore(1));
   o[9] = m->IsInPlay(); o[10] = m->IsInSetPiece();
   o[11] = ref.active ? float(ref.desiredSetPiece) : 0; o[12] = float(ref.teamID);
-  o[13] = float(ref.prepareTime) * 0.001f; o[14] = float(ref.startTime) * 0.001f;
+  o[13] = grip;
   o[15] = float(m->GetReferee()->GetCurrentFoulType()); o[16] = float(m->GetMatchPhase());
   o[17] = float(m->GetLastTouchTeamID()); o[18] = m->IsGoalScored(); o[19] = float(m->GetMatchTime_ms()) * 0.001f;
   o[20] = ball->BallTouchesNet();

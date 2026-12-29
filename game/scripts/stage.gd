@@ -19,18 +19,51 @@ func _ready() -> void:
 	_stain = tex("stain.png")
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z, 0.0 if night else 1.0))
 	_sky(); _pitch()
-	for s in [["main", 13, Transform3D()], ["far", 13, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 68))],
-			["left", 9, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-55.5, 0, 34))], ["right", 9, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(55.5, 0, 34))]]:
-		_at = Node3D.new(); _at.transform = s[2]; _n = s[1]; add_child(_at); sides[s[0]] = _at
-		_stand(s[0] == "main"); _seats()
+	if club.has("a"): _tint = _lin(club.a); _tint2 = _lin(club.b)
+	for s in plan():
+		_at = Node3D.new(); _at.transform = s[2]; _n = s[1]; _rise = s[3]; add_child(_at)
+		if s[0] == "corner": (sides.main as Node3D if s[4] < 2 else sides.far as Node3D).add_child(_corner_of(s[2], s[4]))
+		else: sides[s[0]] = _at
+		if _n == 0: _n = 9; _rise = 0.0
+		if _rise > 0.0: _stand(s[0] == "main", s[0] != "corner"); _seats()
+		if s[0] == "corner": continue
 		_at = Node3D.new(); _at.transform = s[2]; add_child(_at); _boards(s[0] == "main"); _at = sides[s[0]] # the boards stay when the camera's own stand is not drawn
-		if night: _flares()
+		if night and _rise > 0.0: _flares()
 	_goals()
+
+## Every ground is built to its own measure: how many bays along each side, how high they climb, whether the corners are filled and an end is left open.
+static func measure(ground_: Dictionary) -> Dictionary:
+	var k := clampf((float(ground_.seats) - 5000.0) / 70000.0, 0.0, 1.0); var r := RandomNumberGenerator.new(); r.seed = int(ground_.seed) + 7; var rise := 0.56 + 0.62 * sqrt(k)
+	var long := 13 if ground_.seats > 26000 else 11 if ground_.seats > 14000 else 9; var ends := 9 if ground_.seats > 14000 else 7
+	return {main = [long, rise * r.randf_range(0.98, 1.1)], far = [long, rise * r.randf_range(0.88, 1.06)], left = [ends if ground_.seats > 9000 or r.randf() < 0.5 else 0, rise * r.randf_range(0.72, 1.02)], right = [ends, rise * r.randf_range(0.72, 1.02)], corners = ground_.seats > 42000 or ground_.seats > 30000 and r.randf() < 0.5}
+func plan() -> Array:
+	var m := measure(ground); var a := [["main", m.main[0], Transform3D(), m.main[1], 0], ["far", m.far[0], Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 68)), m.far[1], 0],
+		["left", m.left[0], Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-55.5, 0, 34)), m.left[1], 0], ["right", m.right[0], Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(55.5, 0, 34)), m.right[1], 0]]
+	if m.corners: for i in 4: var x := -1.0 if i % 2 == 0 else 1.0; var z := -1.0 if i < 2 else 1.0; a.append(["corner", 3, Transform3D(Basis(Vector3.UP, PI * (0.25 if z < 0 else 0.75) * -x), Vector3(57.5 * x, 0, 34 + 39.5 * z)), minf(m.main[1], m.far[1]) * 0.96, i])
+	return a
+func _corner_of(t: Transform3D, i: int) -> Node3D: ## the corners belong to the long side they stand by, and are hidden with it
+	remove_child(_at); var home: Node3D = sides.main if i < 2 else sides.far; _at.transform = home.transform.affine_inverse() * t; return _at
+var _rise := 1.0
+var _tint := Vector3(.008, .07, .038)
+var _tint2 := Vector3(.7, .1, .01)
+const FOOT := -7.5                  ## the stands climb from here
+func _climb(at: Vector3) -> Vector3: return Vector3(at.x, at.y * _rise, FOOT + (at.z - FOOT) * _rise)
+func _lin(c: String) -> Vector3: var q := Color(c).srgb_to_linear(); return Vector3(q.r, q.g, q.b)
+func _paint(n: String) -> Array:
+	if n == "green" or n == "leather": return [_tint.x * 0.55 + 0.004, _tint.y * 0.55 + 0.004, _tint.z * 0.55 + 0.004, 0.45]
+	if n == "yellow": return [_tint2.x * 0.7, _tint2.y * 0.7, _tint2.z * 0.7, 0.1]
+	return PAINT[n]
 
 func sun() -> Vector3: return Vector3(0.18, 0.88, 0.44).normalized() if night else SUN_DIR
 
+func turned(on: bool) -> void: ## the sides have changed ends and the whole ground with them; the light stays with the ground
+	_flip = Vector3(-1, 1, -1) if on else Vector3.ONE; var d := SUN_DIR * _flip; RenderingServer.global_shader_parameter_set("sun_dir", Vector4(d.x, d.y, d.z, 0.0 if night else 1.0))
+var _flip := Vector3.ONE
+var club := {}
+var ground := {name = "Bola27 Park", seats = 40000, seed = 1}
+
 ## Where shadows fall from: [direction to the light, darkness].
-func shadow_dirs() -> Array: return [[sun(), 0.42], [Vector3(-0.62, 0.75, -0.35).normalized(), 0.20]] if night else [[SUN_DIR, 0.62]]
+func shadow_dirs() -> Array: return [[sun() * _flip, 0.42], [Vector3(-0.62, 0.75, -0.35).normalized() * _flip, 0.20]] if night else [[SUN_DIR * _flip, 0.62]]
 
 func tex(n: String) -> Texture2D: return load(DATA + "textures/" + n)
 
@@ -91,7 +124,7 @@ func _surface(n: String, lm: Texture2D) -> Material:
 		"painted": base.merge({painted = 1.0})
 		"lamp": return _glow(Color(1, .86, .66), 5.0 if not night else 3.0)
 		"flood": return _glow(Color(1, .97, .92), 9.0 if not night else 22.0)
-		"sign": return _glow(Color(.02, .45, .16), .7)
+		"sign": return _glow(Color(_tint.x + .02, _tint.y + .02, _tint.z + .02), .7)
 		"ribbon": return shader("ribbon", {ads = tex("ribbon.png"), power = 1.6})
 		_:
 			var c: Array = PAINT.get(n, [1, 0, 1, 0])
@@ -111,7 +144,7 @@ func _dress(mesh: Mesh, lm: Texture2D) -> Mesh:
 		var n: String = mesh.surface_get_material(i).resource_name; var a := mesh.surface_get_arrays(i)
 		if not PAINT.has(n):
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(out.get_surface_count() - 1, _surface(n, lm)); continue
-		var k: int = a[Mesh.ARRAY_VERTEX].size(); var p: Array = PAINT[n]
+		var k: int = a[Mesh.ARRAY_VERTEX].size(); var p: Array = _paint(n)
 		for c in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 			if a[c] == null: a[c] = PackedVector2Array(); a[c].resize(k)
 			if joint[c] == null: joint[c] = a[c]
@@ -131,15 +164,15 @@ func _flat(v: float) -> Texture2D:
 
 var _bays: Array[Mesh] = []
 var _end: Mesh
-func _stand(first: bool) -> void:
+func _stand(first: bool, ends := true) -> void:
 	if _bays.is_empty():
 		_bays = [_dress(model("bay"), tex("light_bay_night.png" if night else "light_bay.png")), _dress(model("bay_vom"), tex("light_bay_vom_night.png" if night else "light_bay_vom.png"))]
 		_end = _dress(model("end"), _flat(0.25 if night else 0.55))
 	for k in 2:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _bays[k]; mm.instance_count = (_n + 1 - k) / 2
-		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i * 2 + k - _n * 0.5) * BAY, 0, 0)))
+		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, _rise, _rise)), Vector3((i * 2 + k - _n * 0.5) * BAY, 0, FOOT * (1.0 - _rise))))
 		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(m)
-	_put(_end, Vector3(-_n * BAY * 0.5 - 0.3, 0, 0)); _put(_end, Vector3(_n * BAY * 0.5, 0, 0))
+	if ends: for x: float in [-_n * BAY * 0.5 - 0.3, _n * BAY * 0.5]: _put(_end, Vector3(x, 0, FOOT * (1.0 - _rise))).scale = Vector3(1, _rise, _rise)
 	if first: var dug := _dress(model("dugout"), _flat(0.8)); _put(dug, Vector3(-18.5, 0, 0)); _put(dug, Vector3(11.5, 0, 0))
 
 var _lods: Array[Mesh] = []
@@ -159,13 +192,18 @@ func _seats() -> void:
 		for l in 3:
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
 			mm.mesh = lods[l]; mm.instance_count = bay.size()
-			var c := Vector3((bay[0][0] + bay[-1][0]) * 0.5, bay[0][1], bay[0][2])
+			var c := _climb(Vector3((bay[0][0] + bay[-1][0]) * 0.5, bay[0][1], bay[0][2]))
 			for i in bay.size():
 				var s: Array = bay[i]
-				mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(s[3], s[4], 0)), Vector3(s[0], s[1], s[2]) - c))
-				mm.set_instance_color(i, Color(s[5], s[6], s[7])); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o]))
+				mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(s[3], s[4], 0)), _climb(Vector3(s[0], s[1], s[2])) - c))
+				mm.set_instance_color(i, _seat(s)); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o]))
 			var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = c; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n.visibility_range_begin = ranges[l][0]; n.visibility_range_end = ranges[l][1]; _at.add_child(n)
+
+func _seat(s: Array) -> Color: ## built green with orange letters; dyed for the club that plays here
+	if s[5] > 0.3 and s[6] < 0.3: return Color(_tint2.x * 0.8, _tint2.y * 0.8, _tint2.z * 0.8)
+	if s[6] > s[5] * 1.5: var k: float = 0.55 + s[6] * 2.6; return Color(_tint.x * k + 0.004, _tint.y * k + 0.004, _tint.z * k + 0.004)
+	return Color(s[5], s[6], s[7])
 
 ## About nine seats in ten are taken. Each fan is one card with its own clothes, skin, pose and baked light.
 func _crowd(bay: Array, o: int) -> void:
@@ -173,16 +211,16 @@ func _crowd(bay: Array, o: int) -> void:
 	var quad := QuadMesh.new(); quad.size = Vector2(1.2, 2.4); quad.center_offset = Vector3(0, 1.2, 0)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = quad
 	var fans: Array = bay.filter(func(_s): return r.randf() < 0.91)
-	mm.instance_count = fans.size(); var c := Vector3(fans[0][0], fans[0][1], fans[0][2])
+	mm.instance_count = fans.size(); var c := _climb(Vector3(fans[0][0], fans[0][1], fans[0][2]))
 	for i in fans.size():
 		var s: Array = fans[i]; var tall := r.randf_range(0.93, 1.08); var x := r.randf(); var k: Color
-		if x < 0.24: k = Color(.010, .085, .042) * r.randf_range(.6, 1.3) # club colours
+		if x < 0.30: var q := _tint * r.randf_range(.45, .95) + Vector3(.004, .004, .004); k = Color(q.x, q.y, q.z) # club colours
 		elif x < 0.38: k = Color(.40, .39, .36) * r.randf_range(.5, 1.15)
-		elif x < 0.42: k = Color(.42, .10, .025)
+		elif x < 0.45: var q := _tint2 * r.randf_range(.4, .8) + Vector3(.004, .004, .004); k = Color(q.x, q.y, q.z)
 		elif x < 0.80: k = Color(.022, .024, .032) * r.randf_range(.5, 2.4) # most coats and jumpers are dark
 		else: k = Color.from_hsv(r.randf(), r.randf_range(.2, .55), r.randf_range(.05, .22))
 		k.a = r.randf()
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tall, tall, 1)), Vector3(s[0] + r.randf_range(-.06, .06), s[1], s[2] + 0.22 + r.randf_range(-.05, .1)) - c))
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tall, tall, 1)), _climb(Vector3(s[0], s[1], s[2])) + Vector3(r.randf_range(-.06, .06), 0, 0.22 + r.randf_range(-.05, .1)) - c))
 		mm.set_instance_color(i, k); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o], r.randf() * 0.999))
 	if _fan == null: _fan = shader("crowd", {atlas = tex("crowd.png"), level = 0.92 if night else 1.4})
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = _fan; n.position = c; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(n)
@@ -191,10 +229,10 @@ var _fan: ShaderMaterial
 func _flares() -> void:
 	var q := QuadMesh.new(); q.size = Vector2(2, 2); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = _n * 2
 	for i in _n * 2:
-		mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i * 0.5 - _n * 0.5) * BAY + 2.0, 27.42, -10.0))); mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), 0, 0))
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i * 0.5 - _n * 0.5) * BAY + 2.0, 27.42 * _rise, FOOT - 2.5 * _rise))); mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), 0, 0))
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = shader("flare", {}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = 20.0; _at.add_child(n)
 	var b := QuadMesh.new(); b.size = Vector2(15, 24); b.center_offset = Vector3(0, -12, 0); var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.mesh = b; bm.instance_count = _n
-	for i in _n: bm.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3((i - _n * 0.5 + 0.5) * BAY, 27.4, -10.0)))
+	for i in _n: bm.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3((i - _n * 0.5 + 0.5) * BAY, 27.4 * _rise, FOOT - 2.5 * _rise)))
 	var h := MultiMeshInstance3D.new(); h.multimesh = bm; h.material_override = shader("beam", {}); h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(h)
 
 func _boards(first: bool) -> void:

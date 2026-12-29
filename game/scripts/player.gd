@@ -7,6 +7,7 @@ const DIR := "res://assets/athlete/"
 static var info: Dictionary
 static var gaits: Dictionary    ## one stride pair each of different real runners, art/gaits.py
 static var _steps: PackedFloat32Array
+const Fixture := preload("res://scripts/fixture.gd")
 const SIZE := 0.965            ## art/limbs.py gave him longer legs; this keeps his height
 static var _mats := {}
 var body: Skeleton3D
@@ -151,6 +152,25 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 		elif name_ != "Shade": _parts.erase(m); m.free()
 	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0; _clock = _idle; _clip = (i * 3 + s) % CALM.size()
 	_way = Vector3(sin(i * 2.4 + s) * 0.05, sin(i * 4.1 + s) * 0.06, sin(i * 1.3 + s * 2.0) * 0.02)
+
+## A man of the real squad list: his number, height, build, head, and his own way of moving.
+func dress_man(s: int, i: int, m: Dictionary, k: Dictionary, mark: Texture2D, front: Texture2D) -> void:
+	side = s; slot = i; man = m; pname = Fixture.surname(m.name).to_upper(); number = int(m.num); var keeper: bool = m.pos == "GK"; var face := int(m.look[0]) % 12; var h := absi(hash(m.name)); _cut = int(m.look[0]) >= 12; _face = face
+	can = {}; for q: Array in [["pace", "Top speed"], ["stamina", "Stamina"], ["passing", "Short pass"], ["shooting", "Shot power"], ["dribbling", "Dribbling"], ["tackling", "Tackling"], ["strength", "Strength"]]: can[q[0]] = float(m.can.get(q[1], 25))
+	var tall := float(m.cm) / 181.0; var wide := pow(tall, 0.75) * (0.955 + clampf((can.strength - 45.0) / 50.0, 0.0, 1.0) * 0.085 + float(h % 7 - 3) * 0.004); scale = Vector3(wide, tall, wide) * SIZE; _own_gait(h % 997)
+	var tone: Array = info.tones[face]; var deep: float = m.look[1]; var key := "%d_%d" % [s, i]; var ink := Color(k.mark).srgb_to_linear()
+	for q in _parts.duplicate():
+		var name_ := String(q.name)
+		if name_ == "Body": q.material_override = _mat("b" + key, "athlete", {albedo_tex = _tex("body_1.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(h * 0.377, 1.0), under = k.main, tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[h % 5], sock = k.sock, sock_trim = k.sock_trim, rings = k.rings, gloved = float(keeper), glove = Color(GLOVES[s][0]), glove_trim = Color(GLOVES[s][1])})
+		elif name_ == "Kit" or name_ == "Long" and keeper:
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var p := {folds_tex = _tex("kit_nor.png"), knit_tex = _tex("knit.png"), main = k.main, second = k.second, trim = k.trim, sleeve = k.sleeve, shorts = k.shorts, shorts_side = k.side, pattern = k.pattern, weave = k.weave, seed = fmod(h * 0.377, 1.0)}
+			if name_ == "Kit": p.merge({mark_tex = mark, mark_colour = Vector3(ink.r, ink.g, ink.b), front_tex = front, reach = 0.672 if keeper else 9.0})
+			q.material_override = _mat(("k" if name_ == "Kit" else "w") + key, "kit", p)
+		elif name_ == "Head%d" % face: _head = q; _look("cut", float(_cut)); q.material_override = _mat("h%d_%s" % [face, key], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_cut), bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
+		elif name_ == "Lock%d" % face and not _cut: q.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
+		elif name_ != "Shade": _parts.erase(q); q.free()
+	_idle = fmod(h * 0.17, 1.0) * 10.0; _clock = _idle; _clip = h % CALM.size(); _way = Vector3(sin(h * 2.4) * 0.05, sin(h * 4.1) * 0.06, sin(h * 1.3) * 0.02)
+var man := {}
 
 static var _grown := {}
 var _locks: BoneAttachment3D
