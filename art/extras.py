@@ -39,12 +39,18 @@ if sys.argv[1]=='moves':
     for k_,n in dict(calm0='idle_breathe_03',calm1='idle_look_around_03',calm2='idle_neutral_08',calm3='idle_waiting_01',calm4='idle_shake_leg_01',calm5='idle_stretch_arms_01',calm6='idle_look_around_01',talk0='gestic_talk_excited_01',talk1='gestic_talk_right_01',cross='idle_angry_01',clap='claphands_01',sit0='sit_chair_idle_neutral_01',sit1='sit_chair_idle_neutral_02',sit2='sit_chair_idle_look_around',sit3='sit_chair_idle_relaxed_01',sit4='sit_chair_idle_waiting_01',sit5='sit_chair_gestic_thoughtful').items():put(k_,Z['m_'+n+'_S'],Z['m_'+n+'_P'][:,0],30)
     # ready stances from Anderson Rohr's football recordings (used in the game under their licence; the pack is not redistributed)
     RB=dict(hips='Hips',spine='Spine2',chest='Spine4',neck='Neck',head='Head',clav='Shoulder',uparm='Arm',loarm='ForeArm',hand='Hand',thigh='Thigh',shin='Shin',foot='Foot',toe='Toe')
-    for k_,n,a,b,st in(('ready0','Defending_01',40,262,1),('ready1','Defending_02',30,150,1),('ready2','Defending_02',300,425,1),('keeper0','Goalkeeper_Save_01',60,286,1),('keeper1','Goalkeeper_Save_03',95,345,1),('throw','Throw_In',36,474,2)):
+    for k_,n,a,b,st in(('ready0','Defending_01',40,262,1),('ready1','Defending_02',30,150,1),('ready2','Defending_02',300,425,1),('keeper0','Goalkeeper_Save_01',60,286,1),('keeper1','Goalkeeper_Save_03',95,345,1),('throw','Throw_In',36,474,2),('over','Dribble_03',66,128,2)):
         z=np.load(f'out/rk_{n}.npz');B=[str(x) for x in z['B']];ix=[B.index({'.L':'Left','.R':'Right'}.get(b_[-2:],'')+RB[b_.split('.')[0]]) for b_ in BN];S=z['S'][a:b:st][:,ix].copy();P_=z['P0'][ix];r=z['P'][a:b:st,0].copy();fl=lambda X,s:(X[IX['toe'+s]]-X[IX['foot'+s]])*[1,0,1]
         for s in('.L','.R'):
             for a_,b_ in(('clav','uparm'),('uparm','loarm'),('loarm','hand'),('thigh','shin'),('shin','foot')):S[:,IX[a_+s]]=S[:,IX[a_+s]]@arc(H[IX[b_+s]]-H[IX[a_+s]],P_[IX[b_+s]]-P_[IX[a_+s]])
             S[:,IX['hand'+s]]=S[:,IX['loarm'+s]];X=arc(fl(H,s),fl(P_,s));S[:,IX['foot'+s]]=S[:,IX['foot'+s]]@X;S[:,IX['toe'+s]]=S[:,IX['toe'+s]]@X
-        d=S[:,0,:,2].mean(0) if k_!='throw' else S[165:190,0,:,2].mean(0);y=np.arctan2(d[0],d[2]);R=Ro.from_euler('y',-y).as_matrix();S=np.einsum('ij,nbjk->nbik',R,S);put(k_,S,(r*(H[IX['thigh.L'],1]-.1)/(P_[IX['thigh.L']][1]-P_[IX['foot.L']][1]))@R.T,60 if k_!='throw' else 0)
+        d=S[:4,0,:,2].mean(0) if k_=='over' else S[:,0,:,2].mean(0) if k_!='throw' else S[165:190,0,:,2].mean(0);y=np.arctan2(d[0],d[2]);R=Ro.from_euler('y',-y).as_matrix();S=np.einsum('ij,nbjk->nbik',R,S);r=(r*(H[IX['thigh.L'],1]-.1)/(P_[IX['thigh.L']][1]-P_[IX['foot.L']][1]))@R.T
+        if k_=='over': # two step-overs, right foot then left; the engine walks him along the recorded path, so the clip itself stays over his feet
+            r[:,[0,2]]-=r[0,[0,2]];J=pose(S,r);way=r.copy();r[:,[0,2]]=0
+            for q in range(0,len(r),3):print('  {%.3ff, %.3ff},'%(way[q,0],way[q,2]),' // left foot %.2f %.2f right foot %.2f %.2f'%(*J[q,IX['foot.L'],[0,2]],*J[q,IX['foot.R'],[0,2]]))
+            swap=[IX[b_[:-1]+{'L':'R','R':'L'}[b_[-1]]] if b_[-2:] in('.L','.R') else IX[b_] for b_ in BN];X=np.diag([-1,1,1.])
+            put(k_+'L',np.einsum('ij,nbjk,kl->nbil',X,S[:,swap],X),r.copy(),0)
+        put(k_,S,r,60 if k_ not in('throw','over') else 0)
     open(G+'moves.bin','wb').write(b''.join(buf));out['bones']=NM;json.dump(out,open(G+'moves.json','w'));print('KB',sum(map(len,buf))//1000)
 else:
     src=open('athlete.py').read();job=sys.argv[-1];sys.argv=['x'];exec(src[:src.index('body,BB=')]) # load() and the maps it needs

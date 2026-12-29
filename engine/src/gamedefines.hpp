@@ -63,6 +63,10 @@ const float distanceToVelocityMultiplier = 2.6f; // for example: when we need to
 
 // Bola27: the thumb has asked for a flick-up; the next touch within this time lifts the ball
 inline int flickAsked_ms = 0;
+// Bola27: a recorded step-over is being played by the user's man (see bridge/match_api.cpp): he does not touch the ball himself meanwhile
+inline bool stepOver = false;
+struct Fooled { const void* man = nullptr; unsigned long until_ms = 0; };
+inline Fooled fooled[11];  // opponents who fell for it and stand flat-footed
 const unsigned int ballPredictionSize_ms = 3000;
 const unsigned int cachedPredictions = 100;
 const unsigned int ballHistorySize = 401;

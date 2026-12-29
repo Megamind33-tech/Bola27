@@ -26,6 +26,17 @@ static int heldFor[16];
 static const char* moves[M_PEOPLE];
 static std::string moveNames[M_PEOPLE];
 
+// ---- step-overs. The man follows the path of a footballer who was recorded making two of them, right foot then left (or the other way round), and
+// the ball rolls along inside the circles his feet draw. Paths every 0.1 s: metres to his left and ahead of where he began.
+static const float WAY[11][2] = {{0.000f, 0.000f}, {-0.056f, 0.045f}, {-0.094f, 0.078f}, {-0.165f, 0.115f}, {-0.246f, 0.169f}, {-0.322f, 0.225f}, {-0.347f, 0.249f}, {-0.383f, 0.300f}, {-0.416f, 0.399f}, {-0.424f, 0.528f}, {-0.435f, 0.575f}};
+static const float ROLL[11][2] = {{-0.16f, 0.31f}, {-0.20f, 0.29f}, {-0.22f, 0.28f}, {-0.25f, 0.29f}, {-0.27f, 0.34f}, {-0.28f, 0.44f}, {-0.30f, 0.53f}, {-0.33f, 0.60f}, {-0.38f, 0.66f}, {-0.40f, 0.78f}, {-0.42f, 0.98f}};
+static int overAsked = 0, overSide = 1, burst = 0;
+static struct { Player* man = nullptr; int side = 1; float slowing = 0, at = 0, speed = 0; Vector3 from, ahead, ball; bool looked[2]; } over;
+static const float SLOW = 0.32f;  // seconds to come down from a run to the pace of the recording
+static bool StepOver();
+static Vector3 Hips(Player* p) { return (p->GetNodeMap()[BodyPart::body]->GetDerivedRotation() * Vector3(0, -1, 0)).Get2D().GetNormalized(p->GetBodyDirectionVec()); }
+static void EndOver() { over.man = nullptr; stepOver = false; overAsked = 0; }
+
 static void Read(float* o);
 extern "C" void match_step(int);
 static Match* match() { return env->context->gameTask->GetMatch(); }
@@ -76,7 +87,7 @@ void match_start(unsigned seed, float ours, float theirs, float half, bool human
   c->end_episode_on_score = false;
   env->reset(*c, true);
   env->state = game_running;
-  running = true; owed = 0; Read(after); memcpy(before, after, sizeof(after)); memset(heldFor, 0, sizeof(heldFor)); buttons = 0; stickX = stickY = 0;
+  running = true; owed = 0; Read(after); memcpy(before, after, sizeof(after)); memset(heldFor, 0, sizeof(heldFor)); EndOver(); overAsked = burst = 0; for (auto& f : fooled) f = Fooled(); buttons = 0; stickX = stickY = 0;
 }
 
 void match_kick(unsigned b, float power) {
@@ -87,7 +98,7 @@ void match_kick(unsigned b, float power) {
   if (h) h->Kick(b & M_SHOOT ? e_ButtonFunction_Shot : b & M_LOFT ? e_ButtonFunction_HighPass : b & M_THROUGH ? e_ButtonFunction_LongPass : e_ButtonFunction_ShortPass, std::fmax(0.0f, std::fmin(power, 1.0f)));
 }
 
-void match_input(float x, float y, unsigned b) { stickX = x; stickY = y; buttons = b; if (b & M_FLICK) flickAsked_ms = 1200; }
+void match_input(float x, float y, unsigned b) { stickX = x; stickY = y; buttons = b; if (b & M_FLICK) flickAsked_ms = 1200; if (b & (M_OVER_R | M_OVER_L) && !over.man) { overAsked = 70; overSide = b & M_OVER_L ? -1 : 1; } }
 void match_toss(const float* v) { if (!running) return; ContextHolder c(env); Ball* b = match()->GetBall(); b->SetPosition(Vector3(v[0], v[1], v[2])); b->Touch(Vector3(v[3], v[4], v[5])); }
 
 static void Drive() {
@@ -103,11 +114,76 @@ static void Drive() {
       {M_SWITCH, e_ButtonFunction_Switch, 1}  /* one press, one man: the engine does not look for the edge */, {M_KEEPER, e_ButtonFunction_KeeperRush, 0}};
   int i = 0;
   for (auto& m : map) {
-    bool down = buttons & m.bit;
+    bool down = buttons & m.bit || (burst > 0 && m.bit == M_SPRINT && std::hypot(stickX, stickY) > 0.5f);  // away from the man he has beaten
     heldFor[i] = down ? heldFor[i] + 1 : 0;
     k->SetButton(m.f, down && (m.most == 0 || heldFor[i] <= m.most));
     i++;
   }
+}
+
+static Vector3 Along(const float (*path)[2], float t) {
+  float x = std::fmax(0.0f, std::fmin(t * 10.0f, 9.999f)); int i = int(x); float k = x - i;
+  float l = (path[i][0] + (path[i + 1][0] - path[i][0]) * k) * over.side, f = path[i][1] + (path[i + 1][1] - path[i][1]) * k;
+  return Vector3(-over.ahead.coords[1], over.ahead.coords[0], 0) * l + over.ahead * f;
+}
+
+// Before each step of the match: is he to begin, go on or break off?
+static bool StepOver() {
+  Match* m = match(); Player* p = m->GetTeam(0)->MainSelectedPlayer();
+  if (burst > 0) burst--;
+  if (over.man) {
+    e_FunctionType f = over.man->GetCurrentFunctionType();
+    bool touched = m->GetLastTouchTeamID() == 1;  // somebody got a foot in
+    bool kick = p && p->ExternalController() && p->ExternalController()->GetActionMode() == 2;
+    if (p != over.man || touched || kick || f != e_FunctionType_Movement && f != e_FunctionType_BallControl && f != e_FunctionType_Trap || !m->IsInPlay() || m->IsInSetPiece()) EndOver();
+    return over.man != nullptr;
+  }
+  if (overAsked <= 0) return false;
+  overAsked--;
+  if (!p || !p->ExternalController() || !m->IsInPlay() || m->IsInSetPiece() || m->GetBallRetainer() || m->GetDesignatedPossessionPlayer() != p || !p->HasPossession() || p->TouchPending()) return false;
+  e_FunctionType f = p->GetCurrentFunctionType();
+  if (f != e_FunctionType_Movement && f != e_FunctionType_BallControl && f != e_FunctionType_Trap) return false;
+  Vector3 ball = m->GetBall()->Predict(0), to = ball.Get2D() - p->GetPosition(), ahead = Hips(p);
+  if (ball.coords[2] > 0.25f || to.GetLength() > 1.25f || to.GetDotProduct(ahead) < 0.05f) return false;
+  overAsked = 0; over.man = p; over.side = overSide; over.ahead = ahead; over.from = p->GetPosition(); over.ball = ball;
+  over.speed = std::fmin(p->GetMovement().GetLength(), 7.0f); over.slowing = over.at = 0; over.looked[0] = over.looked[1] = false; stepOver = true;
+  return true;
+}
+
+// Does this opponent believe it? The better the dribbler and the worse the defender, the likelier.
+static void Look(int which) {
+  if (over.looked[which]) return;
+  over.looked[which] = true;
+  Match* m = match(); std::vector<Player*> men; m->GetTeam(1)->GetActivePlayers(men);
+  for (size_t i = 0; i < men.size() && i < 11; i++) {
+    Vector3 to = men[i]->GetPosition() * -1.0f - over.man->GetPosition();  // the other team is kept turned round
+    if (men[i] == m->GetTeam(1)->GetGoalie() || to.GetLength() > 4.0f || to.GetDotProduct(over.ahead) < 0.0f) continue;
+    float chance = 0.60f + over.man->GetStat(technical_dribble) * 0.40f - men[i]->GetStat(technical_standingtackle) * 0.35f - (to.GetLength() < 1.3f ? 0.25f : 0.0f);
+    if (which == 0 && fooled[i].man && m->GetActualTime_ms() < fooled[i].until_ms + 10000) chance -= 0.35f;  // not twice in a row
+    if (boostrandom(0.0f, 1.0f) < chance) fooled[i] = {men[i], m->GetActualTime_ms() + (which == 0 ? 850ul : 1150ul)};
+  }
+}
+
+// After each step: he and the ball stand where the recording has them.
+static void PlaceOver() {
+  Player* p = over.man; Ball* b = match()->GetBall();
+  if (match()->GetLastTouchTeamID() == 1 || !match()->IsInPlay()) { EndOver(); return; }
+  Vector3 was = p->GetPosition(), at, ball;
+  if (over.slowing < SLOW) {  // first he slows down, and the ball comes to his feet
+    Look(0);
+    over.ahead = Hips(p); float v = over.speed + (0.6f - over.speed) * over.slowing / SLOW, left = SLOW - over.slowing;
+    at = over.from + over.ahead * (v * 0.01f); over.from = at; over.slowing += 0.01f;
+    Vector3 end = at + over.ahead * ((v + 0.6f) * 0.5f * std::fmax(left - 0.01f, 0.0f)) + Along(ROLL, 0);
+    ball = over.ball.Get2D(); ball += (end - ball) * std::fmin(1.0f, 0.02f / std::fmax(left, 0.01f));
+  } else {
+    over.at += 0.0112f; at = over.from + Along(WAY, over.at); ball = over.from + Along(ROLL, over.at);
+    if (over.at > 0.45f) Look(1);
+    if (over.at > 0.70f) { stepOver = false; burst = 60; }  // his legs may already choose their first stride away
+  }
+  Vector3 move = at - was; move.coords[2] = 0; p->OffsetPosition(move);
+  Vector3 roll = (ball - over.ball.Get2D()) * 100.0f;
+  ball.coords[2] = 0.11f; over.ball = ball; b->SetPosition(ball); b->Touch(roll);
+  if (over.at >= 0.97f) { b->Touch(over.ahead * 2.9f + Vector3(-over.ahead.coords[1], over.ahead.coords[0], 0) * (1.2f * over.side)); burst = 60; EndOver(); }
 }
 
 void match_step(int ticks) {
@@ -115,8 +191,10 @@ void match_step(int ticks) {
   ContextHolder c(env);
   while (ticks-- > 0) {
     Drive();
+    bool on = StepOver();
     if (flickAsked_ms > 0) flickAsked_ms -= 10;
     env->context->gameTask->ProcessPhase();
+    if (on) PlaceOver();
     env->context->step++;
   }
 }
@@ -179,6 +257,7 @@ static float* Person(float* o, PlayerBase* p, Player* player, bool turned, Playe
   // where the ball will be when he touches it, and with what: 1 left foot, 2 right foot, 3 head, 4 hands or body
   float* t = o + 16 + M_BONES * 4; t[0] = a->touchPos.coords[0] * s; t[1] = a->touchPos.coords[1] * s; t[2] = a->touchPos.coords[2];
   if (a->anim && a->touchFrame >= 0) { const std::string& b = a->anim->GetVariable("touch_bodypart"); t[3] = b.find("left_foot") != std::string::npos || b.find("left_leg") != std::string::npos ? 1.0f : b.find("right_foot") != std::string::npos || b.find("right_leg") != std::string::npos ? 2.0f : b.find("head") != std::string::npos ? 3.0f : 4.0f; if (t[3] == 3.0f && moveNames[index].find("chest") != std::string::npos) t[3] = 4.0f; }
+  if (p == over.man && over.slowing >= SLOW) { o[5] = 20; o[6] = over.at * 60.0f; o[7] = over.side > 0 ? 1.0f : 2.0f; o[8] = -1; o[10] = 1; t[0] = over.ahead.coords[0]; t[1] = over.ahead.coords[1]; }
   return o + M_PERSON;
 }
 

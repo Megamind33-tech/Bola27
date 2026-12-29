@@ -46,6 +46,18 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
   _Preprocess(); // calculate some variables
 
 
+  if (stepOver) {
+    PlayerCommand command;
+    command.desiredFunctionType = e_FunctionType_Movement;
+    command.useDesiredMovement = true;
+    command.desiredDirection = CastPlayer()->GetDirectionVec();
+    command.desiredVelocityFloat = idleVelocity;
+    command.useDesiredLookAt = true;
+    command.desiredLookAt = CastPlayer()->GetPosition() + CastPlayer()->GetDirectionVec() * 10.0f;
+    commandQueue.push_back(command);
+    return;
+  }
+
   // human input
 
   Vector3 rawInputDirection;

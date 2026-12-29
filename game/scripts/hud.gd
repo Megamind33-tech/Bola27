@@ -2,6 +2,7 @@ extends Control
 ## Broadcast-style match display with a pad-like touch layout. Everything is drawn here; `g` is the match.
 ## Four buttons in the arc of the right thumb, the most used ones nearest to it. Hold to weight a kick; flick Pass or Through up to loft it.
 ## Without the ball: hold Press to close down and tackle, flick it up to hunt as a team, flick Switch up to bring the keeper out. Two quick taps on Dash knock the ball ahead.
+## With the ball: flick Dash sideways for step-overs, up to lift the ball.
 signal pressed(slot: String)
 signal released(slot: String, power: float, flick: Vector2)
 signal dashed
@@ -118,7 +119,7 @@ func _pad() -> void:
 	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190)
 	draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true)
 	draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18)); draw_arc(c + stick * 104.0, 40, 0, TAU, 48, Color(1, 1, 1, 0.6 if on else 0.35), 2, true)
-	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0]} if attacking else {"south": [0], "north": [0]}
+	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0], "east": [0, 1, 3]} if attacking else {"south": [0], "north": [0]}
 	if g.owner_of_ball == g.me:
 		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash"}; flicks = {}
 		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Dash"}; flicks = {}
@@ -129,5 +130,6 @@ func _pad() -> void:
 		var p := spot(n); var d := held(n); var r: float = SIZE[n]; draw_circle(p, r, Color(1, 1, 1, 0.34) if d else Color(0.03, 0.05, 0.07, 0.46), true, -1.0, true); draw_arc(p, r, 0, TAU, 64, Color(1, 1, 1, 0.95 if d else 0.55), 2.5, true)
 		var px := 28 if n == "east" else 25; draw_string_outline(bold, p + Vector2(-r, px * 0.34), names[n], HORIZONTAL_ALIGNMENT_CENTER, r * 2, px, 4, Color(0, 0, 0, 0.4)); _text(bold, p + Vector2(-r, px * 0.34), r * 2, names[n], px, Color(1, 1, 1, 0.97))
 		for k in flicks.get(n, []): # small arrows: this button can be flicked that way
-			var v := Vector2(0, -1).rotated(k * PI * 0.5) if n == "west" else Vector2(0, -1); var side := Vector2(-v.y, v.x); var t := p + v * (r - 9.0); draw_colored_polygon([t + v * 5, t - v * 3 + side * 6, t - v * 3 - side * 6], Color(1, 1, 1, 0.8))
+			var v := Vector2(0, -1).rotated(k * PI * 0.5); var side := Vector2(-v.y, v.x); var t := p + v * (r - 9.0); draw_colored_polygon([t + v * 5, t - v * 3 + side * 6, t - v * 3 - side * 6], Color(1, 1, 1, 0.8))
+	if attacking and g.owner_of_ball == g.me and g.set_piece == "" and g.tricks < 2 and not g.crossing(g.me): _text(bold, spot("south") + Vector2(-350, 8), 280, "Flick Dash sideways: step-over", 20, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
 	if attacking and g.owner_of_ball == g.me and g.set_piece == "" and g.crossing(g.me): _text(bold, spot("south") + Vector2(-230, 8), 160, "Flick up to cross", 20, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)

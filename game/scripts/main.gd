@@ -26,6 +26,8 @@ const SLIDE := 256
 const SWITCH := 512
 const KEEPER := 1024
 const FLICK := 2048
+const OVER_RIGHT := 4096        ## step-overs, right foot first: he leaves to his left
+const OVER_LEFT := 8192
 const PIECES := ["", "kickoff", "goalkick", "free", "corner", "throw", "penalty"] ## as the engine numbers them, less one
 const TITLES := {kickoff = "KICK-OFF", goalkick = "GOAL KICK", free = "FREE KICK", corner = "CORNER", throw = "THROW-IN", penalty = "PENALTY"}
 enum Act {NONE, MOVE, CONTROL, TRAP, PASSED, LONG, HIGH, HEADER, SHOT, DEFLECT, CATCH, BLOCK, TRIP, SLIDING, SPECIAL}
@@ -223,6 +225,18 @@ func wish() -> Vector3:
 func crossing(p: Player) -> bool: return set_piece == "" and owner_of_ball == p and absf(p.position.z - 34.0) > 13.0 and 52.5 - p.position.x < 26.0
 func clearing(p: Player) -> bool: return set_piece == "" and p.position.x < -20.5
 
+## A sideways flick on Dash: two step-overs, and he goes past on the side the thumb went. Running straight that way, he goes round the nearest man.
+var tricks := 0
+func over_way(flick: Vector2) -> int:
+	var f := -cam.global_basis.z; f.y = 0; f = f.normalized(); var to := Vector3(-f.z, 0, f.x) * flick.x - f * flick.y
+	var left := Vector3(me.facing.z, 0, -me.facing.x); var side := to.normalized().dot(left)
+	if absf(side) < 0.35:
+		var near: Player = null
+		for p: Player in squad:
+			if p.side != me.side and (near == null or p.position.distance_to(me.position) < near.position.distance_to(me.position)): near = p
+		side = -(near.position - me.position).dot(left) if near else 1.0
+	return OVER_RIGHT if side >= 0.0 else OVER_LEFT
+
 ## Kicks are made when the button is let go: how long it was held is the weight, a flick upwards lofts it. The engine keeps a kick asked for
 ## before the ball arrives and plays it first time. Without the ball the buttons act at once.
 func _press(slot: String) -> void:
@@ -233,6 +247,7 @@ func _press(slot: String) -> void:
 func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
 	var up := flick.y < -0.5
 	if slot == "east" and up and hud.attacking: _tap[FLICK] = 0.05
+	elif slot == "east" and hud.attacking and flick != Vector2.ZERO and flick.y < 0.7: _tap[over_way(flick)] = 0.05; tricks += 1
 	if slot == "east" or _reset > 0.0: return
 	if not hud.attacking:
 		if up and slot == "south": _tap[TEAM_PRESS] = 3.5

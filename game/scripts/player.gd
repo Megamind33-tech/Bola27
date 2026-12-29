@@ -295,6 +295,7 @@ func follow(a: PackedFloat32Array, o: int, dt: float, eye := Vector3.INF) -> voi
 	var kind_ := int(a[o + 5]); busy = kind_ in [5, 6, 7, 8, 9, 13]
 	var go := Vector3(a[o + 3], 0, -a[o + 4]); var to := Vector3(a[o + 1], 0, 34.0 - a[o + 2]); var cut := (position - aside).distance_to(to) > 1.5; position = to
 	var hips := Quaternion(a[o + 16], a[o + 17], a[o + 18], a[o + 19]); var ahead := hips * Vector3.BACK; ahead.y = 0.0
+	if kind_ == 20: ahead = Vector3(a[o + 100], 0, -a[o + 101])
 	if ahead.length() > 0.35: facing = ahead.normalized(); rotation.y = atan2(facing.x, facing.z)
 	var before := pace; pace = go.length()
 	holding = a[o + 10] > 1.5; var hands := holding # the ball is in his arms
@@ -337,6 +338,9 @@ func follow(a: PackedFloat32Array, o: int, dt: float, eye := Vector3.INF) -> voi
 		if _mix > 0.99 and pace > 0.8: # carry the engine's step on into ours
 			var gap := (body.get_bone_global_pose(19).origin.z - body.get_bone_global_pose(15).origin.z) / 0.75; var c := acos(clampf(gap, -1.0, 1.0)) / TAU; phase = fposmod(0.10 + (c if gap < _gap else -c), 1.0); _gap = gap
 	if thrower or throwing > 0.0: _throw_in(a, o, kind_, dt)
+	if kind_ == 20: # step-overs as a footballer was recorded making them; the ball rolls along inside the circles his feet draw
+		if _did != 20: _ease(0.14)
+		Reel.lay(body, "over" if a[o + 7] < 1.5 else "overL", a[o + 6] / 30.0, 1.0)
 	if eye != Vector3.INF: _watch(eye, dt, 0.0 if kind_ in [7, 9, 12, 13] or hands or throwing > 0.0 else 0.55 if _mix > 0.5 else 0.85)
 	_soften(a[o + 6] < _frame or kind_ != _did, dt); _frame = a[o + 6]; _did = kind_
 	_touch(a, o, kind_, eye, dt); _ground()

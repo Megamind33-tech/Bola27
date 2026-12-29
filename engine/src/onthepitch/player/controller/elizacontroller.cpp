@@ -48,6 +48,17 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
   _Preprocess(); // calculate some variables
 
+  for (auto& f : fooled) if (f.man == player && match->GetActualTime_ms() < f.until_ms && match->IsInPlay()) {
+    PlayerCommand command;  // Bola27: he bought the step-over
+    command.desiredFunctionType = e_FunctionType_Movement;
+    command.useDesiredMovement = true;
+    command.desiredDirection = player->GetDirectionVec();
+    command.desiredVelocityFloat = idleVelocity;
+    command.useDesiredLookAt = true;
+    command.desiredLookAt = match->GetBall()->Predict(100).Get2D();
+    commandQueue.push_back(command);
+    return;
+  }
 
   FormationEntry entry = CastPlayer()->GetDynamicFormationEntry();
   float mindSet = AI_GetMindSet(entry.role);
