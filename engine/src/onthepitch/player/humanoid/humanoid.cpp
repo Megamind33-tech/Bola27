@@ -230,8 +230,10 @@ void Humanoid::Process() {
   }
 
   if (interruptAnim == e_InterruptAnim_None && CastPlayer()->ExternalControllerActive() && !TouchPending() &&
-      (currentAnim.functionType == e_FunctionType_BallControl || currentAnim.functionType == e_FunctionType_Trap) &&
-      currentAnim.frameNum > currentAnim.touchFrame + 3 && match->GetActualTime_ms() % 20 == 0 &&
+      (((currentAnim.functionType == e_FunctionType_BallControl || currentAnim.functionType == e_FunctionType_Trap) &&
+        currentAnim.frameNum > currentAnim.touchFrame + 3) ||
+       (currentAnim.functionType == e_FunctionType_Trip && currentAnim.frameNum > 7 &&
+        currentAnim.anim->GetVariable("triptype").compare("1") == 0)) &&  // a light stumble: he finds his feet by playing the ball match->GetActualTime_ms() % 20 == 0 &&
       currentAnim.anim->GetVariableCache().outgoing_special_state().empty() &&
       static_cast<HumanController*>(CastPlayer()->ExternalController())->GetActionMode() == 2) {
     mayReQueue = cutShort = true;

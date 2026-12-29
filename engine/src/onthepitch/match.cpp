@@ -16,6 +16,7 @@
 // i do not offer support, so don't ask. to be used for inspiration :)
 
 #include "match.hpp"
+#include "player/controller/humancontroller.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -1230,6 +1231,15 @@ void Match::CheckHumanoidCollisions() {
   }
 }
 
+// Bola27: a light shoulder does not take back a kick the user has asked for while the ball is at his man's feet; he is pushed, but plays it.
+// Heavy knocks and tackles still do.
+static bool KicksThrough(Player *p, Ball *ball) {
+  if (!p->ExternalControllerActive() || (ball->Predict(10).Get2D() - p->GetPosition()).GetLength() > 1.1f) return false;
+  e_FunctionType f = p->GetCurrentFunctionType();
+  bool kicking = f == e_FunctionType_ShortPass || f == e_FunctionType_LongPass || f == e_FunctionType_HighPass || f == e_FunctionType_Shot;
+  return static_cast<HumanController *>(p->ExternalController())->GetActionMode() == 2 && (!kicking || p->TouchPending());
+}
+
 void Match::CheckHumanoidCollision(Player *p1, Player *p2,
                                    std::vector<PlayerBounce> &p1Bounce,
                                    std::vector<PlayerBounce> &p2Bounce) {
@@ -1471,6 +1481,7 @@ void Match::CheckHumanoidCollision(Player *p1, Player *p2,
         int tripType = 0;
         if (p1sensitivity > trip1threshold) tripType = 1;
         if (p1sensitivity > trip2threshold) tripType = 2;
+        if (tripType == 1 && KicksThrough(p1, GetBall())) tripType = 0;
         if (tripType > 0) {
           DO_VALIDATION;
           p1->TripMe((p1->GetMovement() * 0.1f + p2->GetMovement() * 0.06f + bounceVec * 1.0f).GetNormalized(bounceVec), tripType);
@@ -1482,6 +1493,7 @@ void Match::CheckHumanoidCollision(Player *p1, Player *p2,
         int tripType = 0;
         if (p2sensitivity > trip1threshold) tripType = 1;
         if (p2sensitivity > trip2threshold) tripType = 2;
+        if (tripType == 1 && KicksThrough(p2, GetBall())) tripType = 0;
         if (tripType > 0) {
           DO_VALIDATION;
           p2->TripMe((p2->GetMovement() * 0.1f + p1->GetMovement() * 0.06f - bounceVec * 1.0f).GetNormalized(-bounceVec), tripType);
