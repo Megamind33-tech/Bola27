@@ -132,7 +132,7 @@ float PlayerBase::GetMaxVelocity() const {
 
 float PlayerBase::GetVelocityMultiplier() const {
   // see humanoid_utils' physics function
-  return 0.80f + playerData->get_physical_velocity() * 0.34f;  // Bola27: some men are quick and some are not
+  return 0.80f + playerData->get_physical_velocity() * 0.43f;  // Bola27: some men are quick and some are not
 }
 
 float PlayerBase::GetLastTouchBias(int decay_ms, unsigned long time_ms) {

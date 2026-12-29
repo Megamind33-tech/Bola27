@@ -72,7 +72,8 @@ func _text(f: Font, at: Vector2, w: float, s: String, px: int, c := Color.WHITE,
 
 func _draw() -> void:
 	if g == null or g.squad.is_empty(): return
-	_score(); _radar(); _marks()
+	_score()
+	if not g.at_penalty(): _radar(); _marks()
 	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or g.demo: _pad()
 
 func _score() -> void:
@@ -133,11 +134,19 @@ func _dive_pad() -> void:
 	draw_line(o + Vector2(0, h), o, Color.WHITE, 5); draw_line(o, o + Vector2(w, 0), Color.WHITE, 5); draw_line(o + Vector2(w, 0), o + Vector2(w, h), Color.WHITE, 5)
 	var d: Vector2i = g.dive(); var at := o + Vector2(w * (0.5 + d.x * 0.33), h * (0.30 if d.y > 0 else 0.72)); draw_rect(Rect2(at - Vector2(w / 6.0 - 4, h * 0.22), Vector2(w / 3.0 - 8, h * 0.44)), Color(1, 0.82, 0.2, 0.55)); draw_circle(at, 9, Color(1, 0.82, 0.2))
 
+## Our own penalty: a mark in the goal mouth where it is meant to go, and one button.
+func _spot_kick() -> void:
+	var to: Vector2 = g.cam.unproject_position(g.pen_aim()); var r := 20.0 + 26.0 * maxf(power, 0.0); draw_arc(to, r, 0, TAU, 48, Color(0, 0, 0, 0.45), 6, true); draw_arc(to, r, 0, TAU, 48, Color(1, 0.82, 0.2, 0.95), 3, true); draw_circle(to, 4, Color(1, 0.82, 0.2))
+	var p := spot("west"); draw_circle(p, SIZE.west, Color(1, 1, 1, 0.34) if held("west") else Color(0.03, 0.05, 0.07, 0.46), true, -1.0, true); draw_arc(p, SIZE.west, 0, TAU, 64, Color(1, 1, 1, 0.95), 2.5, true); _text(bold, p + Vector2(-SIZE.west, 9), SIZE.west * 2, "Shoot", 25, Color.WHITE)
+	_text(bold, Vector2(size.x - 700 - safe, size.y - 40), 640, "Stick: side.  Hold Shoot: height and pace", 22, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
+
 func _pad() -> void:
 	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190)
 	draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true)
 	draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18)); draw_arc(c + stick * 104.0, 40, 0, TAU, 48, Color(1, 1, 1, 0.6 if on else 0.35), 2, true)
 	if g.facing_penalty(): _dive_pad(); return
+	if g.taking_penalty(): _spot_kick(); return
+	if g.at_penalty(): return
 	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0], "east": [0, 1, 3]} if attacking else {"south": [0]}
 	if g.owner_of_ball == g.me:
 		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash", "far": "Throw"}; flicks = {}

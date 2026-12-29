@@ -48,6 +48,19 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
   _Preprocess(); // calculate some variables
 
+  if (seesImagined) {  // Bola27: the keeper at a penalty: on his toes until he dives
+    _KeeperDeflectCommand(commandQueue, false);
+    PlayerCommand command;
+    command.desiredFunctionType = e_FunctionType_Movement;
+    command.useDesiredMovement = true;
+    command.desiredDirection = player->GetDirectionVec();
+    command.desiredVelocityFloat = idleVelocity;
+    command.useDesiredLookAt = true;
+    command.desiredLookAt = Vector3(0, player->GetPosition().coords[1], 0);
+    commandQueue.push_back(command);
+    return;
+  }
+
   for (auto& f : fooled) if (f.man == player && match->GetActualTime_ms() < f.until_ms && match->IsInPlay()) {
     PlayerCommand command;  // Bola27: he bought the step-over
     command.desiredFunctionType = e_FunctionType_Movement;
@@ -589,6 +602,11 @@ float ElizaController::GetLazyVelocity(float desiredVelocityFloat) {
   breathLeftFactor = clamp(breathLeftFactor * 1.2f, 0.0f, 1.0f); // make sure beginning of sprint is full speed
   breathLeftFactor = breathLeftFactor * lazyFactor + 1.0f * (1.0f - lazyFactor); // sometimes, we really need to force it
   resultingVelocityFloat = std::min(resultingVelocityFloat, sprintVelocity * breathLeftFactor);
+
+  // Bola27: a footballer covers some eleven kilometres, not twenty. Away from the ball he lets the game come to him: near enough to his place he stands, and he is only flat out when he is badly out of it.
+  float off = desiredVelocityFloat / distanceToVelocityMultiplier, far = NormalizedClamp(actionDistance, 10.0f, 38.0f), moving = NormalizedClamp(CastPlayer()->GetFloatVelocity(), 0.5f, 3.0f);
+  if (off < (0.8f + far * (3.2f + (1.0f - workRate) * 5.0f)) * (1.0f - 0.72f * moving)) return idleVelocity;
+  if (actionDistance > 14.0f && off < 7.0f + far * 5.0f) resultingVelocityFloat = std::min(resultingVelocityFloat, off < 5.0f + far * 3.0f ? dribbleVelocity : walkVelocity);
 
   return resultingVelocityFloat;
 }

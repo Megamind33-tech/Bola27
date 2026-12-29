@@ -264,7 +264,7 @@ func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
 	if not hud.attacking:
 		if up and slot == "south": _tap[TEAM_PRESS] = 3.5
 		return
-	if slot == "west": core.kick(SHOOT, power)
+	if slot == "west" or set_piece == "penalty": core.kick(SHOOT, power)
 	elif up or slot == "far" or slot == "north" and set_piece in ["corner", "goalkick"] or slot == "west" and set_piece == "goalkick": core.kick(LOFT, power)
 	else: core.kick(PASS if slot == "south" or set_piece == "throw" else THROUGH, power)
 
@@ -281,13 +281,19 @@ func _thumbs(dt: float) -> void:
 		bits &= ~(PRESS | TEAM_PRESS)
 		if _tap.get(SLIDE, 0.0) > 0.35: bits &= ~SLIDE
 	if facing_penalty(): var d := dive(); core.input(-1.0 if d.y > 0 else 0.0, float(d.x) * 0.9, 0) # to his side, high or low (see Decide in the engine)
+	elif taking_penalty(): core.input(1.0, -hud.stick.x, 0)
 	else: core.input(go.x, -go.z, bits)
 	_waited = _waited + dt if s[10] > 0.5 and owner_of_ball == me and hud.power <= 0.0 else 0.0
 	if _waited > (3.0 if set_piece == "kickoff" else 7.0): _waited = 0.0; core.kick(LOFT if set_piece in ["corner", "goalkick"] else SHOOT if set_piece == "penalty" else PASS, 0.45) # a sleepy thumb does not stop the match
 
 ## The other side has a penalty: you are the keeper until the ball is away. The camera stands behind the taker, so left on the stick is left on the screen.
 var _pen_left := 0.0
-func facing_penalty() -> bool: return _pen_left > 0.0 and not replaying() and _reset <= 0.0
+var _pen_side := 1
+func at_penalty() -> bool: return _pen_left > 0.0 and not replaying() and (_reset <= 0.0 or log.period == 4)
+func facing_penalty() -> bool: return at_penalty() and _pen_side == 1
+func taking_penalty() -> bool: return set_piece == "penalty" and at_penalty() and _pen_side == 0
+## Where our penalty is meant to go, in the goal mouth: the stick is the side, the time the button is held the height.
+func pen_aim() -> Vector3: return Vector3(52.5, 0.15 + 2.15 * pow(clampf(maxf(hud.power, 0.1), 0.0, 1.0), 1.4), 34.0 + clampf(hud.stick.x, -1.0, 1.0) * 3.35)
 func dive() -> Vector2i: return Vector2i(0 if absf(hud.stick.x) < 0.35 else int(signf(hud.stick.x)), 1 if hud.stick.y < -0.38 else -1)
 
 # ---- each picture
@@ -302,7 +308,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if log.period == 4: _duel(dt)
 	if replaying(): _replay(dt); return
-	_pen_left = 1.3 if set_piece == "penalty" and int(s[12]) == 1 else maxf(_pen_left - dt, 0.0)
+	if set_piece == "penalty": _pen_side = int(s[12]); _pen_left = 2.4 if log.period == 4 else 1.4
+	else: _pen_left = maxf(_pen_left - dt, 0.0)
 	_thumbs(dt); core.run(dt); s = core.read(); _record(); _due_ += dt; _listen(); _mood_of_crowd(dt); _shot_age += dt
 	if not thrifty: _draw(); 
 	if _reset > 0.0:
@@ -656,8 +663,8 @@ func _camera(k: float) -> void:
 		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(stage.to_local(cam.position), 0.0); return
 	if replaying(): # low behind the corner of the box, as a pitch-side camera sees it
 		_look_at = _look_at.lerp(sim.pos, clampf(k * 1.6, 0.0, 1.0)); cam.position = Vector3(_side * 57.0, 2.6, 34.0 + 23.0); cam.look_at(_look_at + Vector3(0, 0.6, 0)); cam.fov = clampf(rad_to_deg(2.0 * atan(4.0 / cam.position.distance_to(_look_at))), 9.0, 40.0); stage.grow_blades(stage.to_local(cam.position), 0.0); return
-	if facing_penalty(): # behind the man who takes it, looking at our goal
-		cam.position = Vector3(-52.5 + 11.0 + 7.5, 2.35, 34.0 + 0.9); _look_at = flat(sim.pos); cam.look_at(Vector3(-52.5, 1.15, 34.0)); cam.fov = 34; stage.grow_blades(stage.to_local(cam.position), 5.0 if _step_down < 2 else 0.0); return
+	if at_penalty(): # behind the man who takes it, looking at the goal
+		var e := -1.0 if _pen_side == 1 else 1.0; cam.position = Vector3(e * (52.5 - 11.0 - 7.5), 2.35, 34.0 - 0.9 * e); _look_at = flat(sim.pos); cam.look_at(Vector3(e * 52.5, 1.15, 34.0)); cam.fov = 34; stage.grow_blades(stage.to_local(cam.position), 5.0 if _step_down < 2 else 0.0); return
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
 			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + (-5.0 * smoothstep(22.0, 38.0, -f.x) if flipped else 5.0 * smoothstep(22.0, 38.0, f.x)), -46.5 if flipped else -41.0, 41.0 if flipped else 46.5); f.z = clampf(f.z, 10, 58); _look_at = _look_at.lerp(f, k)
