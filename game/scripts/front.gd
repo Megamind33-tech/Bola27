@@ -91,7 +91,7 @@ func cover(t: Texture2D, r: Rect2) -> void: var k := maxf(r.size.x / t.get_width
 func strength(c: Dictionary, line: int) -> int:
 	var a: Array = c.men.filter(func(m: Dictionary) -> bool: return LINES[m.pos] == line or (line == 1 and m.pos == "GK")).map(func(m: Dictionary) -> int: return int(m.all)); a.sort(); a.reverse(); a = a.slice(0, [1, 5, 3, 3][line]); return roundi(a.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxf(1.0, a.size()))
 func face(c: int, m: int) -> Texture2D: return face_of(clubs[c].men[m])
-func face_of(m: Dictionary) -> Texture2D: return pic("man_%d.webp" % int(m.look[0])) ## the same head he has on the pitch
+func face_of(m: Dictionary) -> Texture2D: return pic("man_%d%s.webp" % [int(m.look[0]), "d" if float(m.look[1]) < 0.62 else ""]) ## the same head he has on the pitch
 
 func _draw() -> void: _zones.clear(); call("_" + page)
 

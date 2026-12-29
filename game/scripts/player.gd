@@ -158,10 +158,10 @@ func dress_man(s: int, i: int, m: Dictionary, k: Dictionary, mark: Texture2D, fr
 	side = s; slot = i; man = m; pname = Fixture.surname(m.name).to_upper(); number = int(m.num); var keeper: bool = m.pos == "GK"; var face := int(m.look[0]) % 12; var h := absi(hash(m.name)); _cut = int(m.look[0]) >= 12; _face = face
 	can = {}; for q: Array in [["pace", "Top speed"], ["stamina", "Stamina"], ["passing", "Short pass"], ["shooting", "Shot power"], ["dribbling", "Dribbling"], ["tackling", "Tackling"], ["strength", "Strength"]]: can[q[0]] = float(m.can.get(q[1], 25))
 	var tall := float(m.cm) / 181.0; var wide := pow(tall, 0.75) * (0.955 + clampf((can.strength - 45.0) / 50.0, 0.0, 1.0) * 0.085 + float(h % 7 - 3) * 0.004); scale = Vector3(wide, tall, wide) * SIZE; _own_gait(h % 997)
-	var tone: Array = info.tones[face]; var deep: float = m.look[1]; var key := "%d_%d" % [s, i]; var ink := Color(k.mark).srgb_to_linear()
+	body.set_bone_pose_scale(4, Vector3(1.0 + float(h / 7 % 9 - 4) * 0.009, 1.0 + float(h / 63 % 9 - 4) * 0.009, 1.0 + float(h / 567 % 5 - 2) * 0.010)); var tone: Array = info.tones[face]; var deep: float = m.look[1]; var key := "%d_%d" % [s, i]; var ink := Color(k.mark).srgb_to_linear()
 	for q in _parts.duplicate():
 		var name_ := String(q.name)
-		if name_ == "Body": q.material_override = _mat("b" + key, "athlete", {albedo_tex = _tex("body_1.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(h * 0.377, 1.0), under = k.main, tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[h % 5], sock = k.sock, sock_trim = k.sock_trim, rings = k.rings, gloved = float(keeper), glove = Color(GLOVES[s][0]), glove_trim = Color(GLOVES[s][1])})
+		if name_ == "Body": q.material_override = _mat("b" + key, "athlete", {albedo_tex = _tex("body_1.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(h * 0.377, 1.0), under = k.main, tone = Vector3(tone[0] * deep, tone[1] * pow(deep, 1.22), tone[2] * pow(deep, 1.42)), boot = BOOTS[h % 5], sock = k.sock, sock_trim = k.sock_trim, rings = k.rings, gloved = float(keeper), glove = Color(GLOVES[s][0]), glove_trim = Color(GLOVES[s][1])})
 		elif name_ == "Kit" or name_ == "Long" and keeper:
 			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var p := {folds_tex = _tex("kit_nor.png"), knit_tex = _tex("knit.png"), main = k.main, second = k.second, trim = k.trim, sleeve = k.sleeve, shorts = k.shorts, shorts_side = k.side, pattern = k.pattern, weave = k.weave, seed = fmod(h * 0.377, 1.0)}
 			if name_ == "Kit": p.merge({mark_tex = mark, mark_colour = Vector3(ink.r, ink.g, ink.b), front_tex = front, reach = 0.672 if keeper else 9.0})
@@ -219,7 +219,7 @@ func feel(dt: float) -> void:
 	if _blink < 0.0: _look("blink", (1.0 - absf(_blink + 0.08) / 0.08) * (1.0 - 0.6 * _mood.shout))
 
 func _dye() -> Vector3:
-	if _face == 1: return Vector3(.017, .014, .012)
+	if _face == 1 or not man.is_empty() and float(man.look[1]) < 0.62: return Vector3(.017, .014, .012)
 	var h: Array = info.hair[_face]; var v := Vector3(h[0], h[1], h[2]) * (1.4 if _face == 4 else 1.4 if _face == 5 else 0.95); return v / (1.0 + 3.0 * v.y)
 
 func eyes() -> Vector3: return body.global_transform * body.get_bone_global_pose(body.find_bone("head")) * Vector3(0, 0.085, 0.07)
