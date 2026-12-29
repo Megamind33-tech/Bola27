@@ -10,6 +10,7 @@ uniform sampler2D mark_tex : filter_linear_mipmap_anisotropic, repeat_disable, h
 uniform vec3 mark_colour = vec3(1.0);
 uniform vec3 tone = vec3(1.0);
 uniform vec3 boot = vec3(1.0);
+uniform vec4 under : source_color = vec4(0.0); // cloth of the shirt he wears over it, where the painted one could peep out
 uniform sampler2D cloth_tex : filter_linear_mipmap_anisotropic, repeat_enable; // RG crease slope, B crease height, A mottling
 uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 sock : source_color = vec3(1.0);
@@ -33,7 +34,7 @@ void vertex() {
 }
 void fragment() {
 	if (gloved > 0.5 && down > 0.01 && down < 0.165) discard; // his arm is inside the long sleeve
-	vec3 a = to_lin(texture(albedo_tex, UV).rgb); vec2 m = texture(mask_tex, UV).rg; skin_ = m.r; float cloth = (1.0 - m.r) * (1.0 - m.g);
+	vec3 a = to_lin(texture(albedo_tex, UV).rgb); vec2 m = texture(mask_tex, UV).rg; skin_ = m.r; float cloth = (1.0 - m.r) * (1.0 - m.g); if (cloth > 0.5 && under.a > 0.5) a = to_lin(under.rgb) * 0.8;
 	if (cloth > 0.5 && (UV.x < 0.262 || UV.x > 0.738) && UV.y > 0.312 && UV.y < 0.60) { // socks: dyed, not painted, so they are as clean as the shirt
 		float up = UV.y - 0.335; a = to_lin(mix(sock, sock_trim, max(step(up, 0.010), rings * step(abs(abs(up - 0.055) - 0.012), 0.006)))) * 1.25;
 	}

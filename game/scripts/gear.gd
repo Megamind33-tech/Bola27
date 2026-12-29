@@ -90,11 +90,11 @@ static func flag(a: Color, b: Color, w: float, h: float, checks := false) -> Mes
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/flag.gdshader"); m.set_shader_parameter("one", a); m.set_shader_parameter("two", b); m.set_shader_parameter("width", w); m.set_shader_parameter("checks", checks)
 	var x := MeshInstance3D.new(); x.mesh = q; x.material_override = m; x.layers = 2; x.extra_cull_margin = 0.3; return x
 
-static func corner_flags(to: Node3D) -> void:
+static func corner_flags(to: Node3D, one: Color, two: Color) -> void: ## the home club's colours
 	for i in 4:
 		var n := Node3D.new(); n.position = Vector3(-52.5 if i < 2 else 52.5, 0, 0.0 if i % 2 == 0 else 68.0); to.add_child(n)
 		var pole := rod(0.016, 1.52, paint(Color(0.95, 0.95, 0.93), 0.4)); pole.position.y = 0.76; n.add_child(pole); var foot := rod(0.026, 0.10, paint(Color(0.05, 0.05, 0.05))); foot.position.y = 0.05; n.add_child(foot)
-		var f := flag(Color(1.0, 0.80, 0.04), Color(0.92, 0.12, 0.05), 0.46, 0.34); f.position.y = 1.18; n.add_child(f); f.set_instance_shader_parameter("at", i * 1.7)
+		var f := flag(one, two, 0.46, 0.34); f.position.y = 1.18; n.add_child(f); f.set_instance_shader_parameter("at", i * 1.7)
 		var s := rod(0.016, 1.52, null, 6); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/shadow.gdshader"); s.material_override = sm; s.position.y = 0.76; s.extra_cull_margin = 3.0; s.sorting_offset = -5.0; n.add_child(s); s.name = "Shade"
 
 ## Foam on the grass at a free kick: a ring round the ball and the line the wall must stand behind.

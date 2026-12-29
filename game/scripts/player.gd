@@ -5,6 +5,10 @@ const Reel := preload("res://scripts/reel.gd")
 const Gear := preload("res://scripts/gear.gd")
 const DIR := "res://assets/athlete/"
 static var info: Dictionary
+static var gaits: Dictionary    ## one stride pair each of different real runners, art/gaits.py
+static var _steps: PackedFloat32Array
+const Fixture := preload("res://scripts/fixture.gd")
+const SIZE := 0.965            ## art/limbs.py gave him longer legs; this keeps his height
 static var _mats := {}
 var body: Skeleton3D
 var shade: MeshInstance3D
@@ -19,7 +23,7 @@ var _extra: Array[MeshInstance3D] = []
 var _parts: Array[MeshInstance3D] = []
 
 func _init() -> void:
-	if info.is_empty(): info = (load(DIR + "athlete.json") as JSON).data
+	if info.is_empty(): info = (load(DIR + "athlete.json") as JSON).data; gaits = (load(DIR + "gaits.json") as JSON).data; _steps = FileAccess.get_file_as_bytes(DIR + "gaits.bin").to_float32_array()
 	_rig = (load(DIR + "athlete.glb") as PackedScene).instantiate(); add_child(_rig)
 	var anim: AnimationPlayer = _rig.find_children("*", "AnimationPlayer", true, false)[0]; body = _rig.find_children("*", "Skeleton3D", true, false)[0]
 	for m: MeshInstance3D in _rig.find_children("*", "MeshInstance3D", true, false):
@@ -70,7 +74,7 @@ static func _mat(key: String, shader: String, p: Dictionary) -> ShaderMaterial:
 
 ## The referee and his two assistants wear their own kit and no number.
 func dress_official(i: int) -> void:
-	slot = 1 + i; side = 2; var face: int = [7, 2, 10][i]; var tone: Array = info.tones[face]; _face = face; _cut = false; scale = Vector3(0.98, 0.985 + i * 0.01, 0.98); calm_ = 1.0
+	slot = 1 + i; side = 2; var face: int = [7, 2, 10][i]; var tone: Array = info.tones[face]; _face = face; _cut = false; scale = Vector3(0.98, 0.985 + i * 0.01, 0.98) * SIZE; calm_ = 1.0
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("ref%d" % i, "athlete", {albedo_tex = _tex("body_4.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = 0.21 + i * 0.3, tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[1]}.merged(_legs(4)))
@@ -82,7 +86,7 @@ func dress_official(i: int) -> void:
 
 ## A substitute: training bib over his club's kit.
 func dress_sub(s: int, i: int) -> void:
-	slot = 1 + i; side = s; var face: int = [[10, 2, 7, 9, 5, 1], [0, 11, 4, 8, 3, 6]][s][i % 6]; var tone: Array = info.tones[face]; _face = face; _cut = false; var k := 0.97 + fmod(i * 0.618 + s * 0.4, 1.0) * 0.06; scale = Vector3(k, k, k)
+	slot = 1 + i; side = s; var face: int = [[10, 2, 7, 9, 5, 1], [0, 11, 4, 8, 3, 6]][s][i % 6]; var tone: Array = info.tones[face]; _face = face; _cut = false; var k := 0.97 + fmod(i * 0.618 + s * 0.4, 1.0) * 0.06; scale = Vector3(k, k, k) * SIZE; _own_gait(i * 5 + s * 3)
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("sub%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % (5 + s)), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(0.13 + i * 0.3, 1.0), tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[(i + s * 2) % 5]}.merged(_legs(5 + s)))
@@ -136,7 +140,7 @@ func give(m: Mesh, at: Vector3, turn: Vector3) -> MeshInstance3D:
 
 func dress(s: int, i: int, n: String, num: int) -> void:
 	side = s; slot = i; pname = n; number = num; Talent.give(self); var keeper := i == 0; var face: int = FACES[s][i]; var kit := s + 2 if keeper else s; var tone: Array = info.tones[face]; var deep := 0.82 if i > 7 else 1.0
-	var tall := 1.05 if keeper else 0.965 + fmod(i * 0.618 + s * 0.3, 1.0) * 0.075; var wide := tall * (0.97 + fmod(i * 0.377 + s * 0.21, 1.0) * 0.08); scale = Vector3(wide, tall, wide)
+	var tall := 1.05 if keeper else 0.965 + fmod(i * 0.618 + s * 0.3, 1.0) * 0.075; var wide := tall * (0.97 + fmod(i * 0.377 + s * 0.21, 1.0) * 0.08); scale = Vector3(wide, tall, wide) * SIZE; _own_gait(i * 5 + s * 7 + num)
 	_face = face; _cut = i in FADED[s]
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
@@ -148,6 +152,25 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 		elif name_ != "Shade": _parts.erase(m); m.free()
 	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0; _clock = _idle; _clip = (i * 3 + s) % CALM.size()
 	_way = Vector3(sin(i * 2.4 + s) * 0.05, sin(i * 4.1 + s) * 0.06, sin(i * 1.3 + s * 2.0) * 0.02)
+
+## A man of the real squad list: his number, height, build, head, and his own way of moving.
+func dress_man(s: int, i: int, m: Dictionary, k: Dictionary, mark: Texture2D, front: Texture2D) -> void:
+	side = s; slot = i; man = m; pname = Fixture.surname(m.name).to_upper(); number = int(m.num); var keeper: bool = m.pos == "GK"; var face := int(m.look[0]) % 12; var h := absi(hash(m.name)); _cut = int(m.look[0]) >= 12; _face = face
+	can = {}; for q: Array in [["pace", "Top speed"], ["stamina", "Stamina"], ["passing", "Short pass"], ["shooting", "Shot power"], ["dribbling", "Dribbling"], ["tackling", "Tackling"], ["strength", "Strength"]]: can[q[0]] = float(m.can.get(q[1], 25))
+	var tall := float(m.cm) / 181.0; var wide := pow(tall, 0.75) * (0.955 + clampf((can.strength - 45.0) / 50.0, 0.0, 1.0) * 0.085 + float(h % 7 - 3) * 0.004); scale = Vector3(wide, tall, wide) * SIZE; _own_gait(h % 997)
+	var tone: Array = info.tones[face]; var deep: float = m.look[1]; var key := "%d_%d" % [s, i]; var ink := Color(k.mark).srgb_to_linear()
+	for q in _parts.duplicate():
+		var name_ := String(q.name)
+		if name_ == "Body": q.material_override = _mat("b" + key, "athlete", {albedo_tex = _tex("body_1.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(h * 0.377, 1.0), under = k.main, tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[h % 5], sock = k.sock, sock_trim = k.sock_trim, rings = k.rings, gloved = float(keeper), glove = Color(GLOVES[s][0]), glove_trim = Color(GLOVES[s][1])})
+		elif name_ == "Kit" or name_ == "Long" and keeper:
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var p := {folds_tex = _tex("kit_nor.png"), knit_tex = _tex("knit.png"), main = k.main, second = k.second, trim = k.trim, sleeve = k.sleeve, shorts = k.shorts, shorts_side = k.side, pattern = k.pattern, weave = k.weave, seed = fmod(h * 0.377, 1.0)}
+			if name_ == "Kit": p.merge({mark_tex = mark, mark_colour = Vector3(ink.r, ink.g, ink.b), front_tex = front, reach = 0.672 if keeper else 9.0})
+			q.material_override = _mat(("k" if name_ == "Kit" else "w") + key, "kit", p)
+		elif name_ == "Head%d" % face: _head = q; _look("cut", float(_cut)); q.material_override = _mat("h%d_%s" % [face, key], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_cut), bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
+		elif name_ == "Lock%d" % face and not _cut: q.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
+		elif name_ != "Shade": _parts.erase(q); q.free()
+	_idle = fmod(h * 0.17, 1.0) * 10.0; _clock = _idle; _clip = h % CALM.size(); _way = Vector3(sin(h * 2.4) * 0.05, sin(h * 4.1) * 0.06, sin(h * 1.3) * 0.02)
+var man := {}
 
 static var _grown := {}
 var _locks: BoneAttachment3D
@@ -233,11 +256,57 @@ func _root(t: float) -> Vector3:
 	var p: Array = info.moves[kind].root; var x := clampf(t * 60.0, 0.0, p.size() - 1.001); var a: Array = p[int(x)]; var b: Array = p[int(x) + 1]; var k := x - int(x)
 	return Vector3(lerpf(a[0], b[0], k), 0, lerpf(a[1], b[1], k))
 
+## How he alone runs: the stride of one real runner at a run, of another at a sprint, laid over the common one.
+const RUNNERS := ["09_01", "35_24", "16_45", "38_03", "128_02", "104_53", "02_03", "77_10", "16_35", "127_03"]
+const SPRINTERS := ["143_01", "141_03"]
+var _runner := "09_01"
+var _sprinter := "143_01"
+func _own_gait(k: int) -> void: _way_of_back = float((k * 7) % 5) - 1.5; _runner = RUNNERS[k % RUNNERS.size()]; _sprinter = SPRINTERS[(k * 3 + k / 5) % SPRINTERS.size()]
+func _runs() -> Vector2: ## how much of the runner, then of the sprinter over that
+	return Vector2(smoothstep(1.9, 3.2, _gait) * 0.85, _sprints * 0.88)
+func _lay_gait(n: String, w: float, up := 1.0) -> void: ## `up`: chest and arms take less of it, they stay his own
+	if w < 0.01: return
+	var c := int(gaits.n); var x := phase * c; var a := (int(gaits.styles[n].at) + int(x) % c) * 87; var b := (int(gaits.styles[n].at) + (int(x) + 1) % c) * 87; var k := x - floorf(x)
+	body.set_bone_pose_position(0, body.get_bone_pose_position(0).lerp(Vector3(_steps[a], _steps[a + 1], _steps[a + 2]).lerp(Vector3(_steps[b], _steps[b + 1], _steps[b + 2]), k), w))
+	for i in 21:
+		var o := 3 + Reel.of(i) * 4; var p := a + o; var q := b + o
+		body.set_bone_pose_rotation(i, body.get_bone_pose_rotation(i).slerp(Quaternion(_steps[p], _steps[p + 1], _steps[p + 2], _steps[p + 3]).slerp(Quaternion(_steps[q], _steps[q + 1], _steps[q + 2], _steps[q + 3]), k).normalized(), w * (up if i > 1 and i < 13 else 1.0)))
+func _span(v: float) -> float: ## his own stride at this speed, in his own size
+	var w := _runs(); var s := stride(v / SIZE) * SIZE * 1.08 # longer legs than the recorded men
+	for x: Array in [[_runner, w.x], [_sprinter, w.y]]: var g: Dictionary = gaits.styles[x[0]]; s = lerpf(s, g.grip * SIZE, x[1])
+	return s
+
 ## Metres covered by one stride pair at this speed, from the recordings.
 static func stride(v: float) -> float:
 	var g: Dictionary = info.stride; var w: float = g.walk.stride / g.walk.time; var j: float = g.jog.stride / g.jog.time; var r: float = g.run.stride / g.run.time
 	if v < j: return lerpf(g.walk.stride, g.jog.stride, clampf((v - w) / (j - w), 0, 1))
 	return lerpf(g.jog.stride, g.run.stride, (v - j) / (r - j)) if v < r else g.run.stride * (1.0 + (v - r) * 0.03)
+
+## How he carries himself: one easy curve from hips to head, instead of a round back with the neck bent up out of it. What the recording does
+## around its own average is kept, so he still breathes and bounces. Angles are degrees forward of upright for spine, chest, neck and head.
+var _sprints := 0.0
+var _off_he_goes := false
+var _sag := PackedFloat32Array([0, 0, 0, 0])
+var _held_ := 0.0
+var _twist_mean := 0.0
+const NECK := 0.86              ## of its recorded length: the scans' necks are long
+func _pitch(b: int) -> float:
+	if b == 4: var f := body.get_bone_global_pose(4).basis.z.normalized(); return -asin(clampf(f.y, -1.0, 1.0))
+	var d := body.get_bone_global_pose(b + 1 if b < 4 else 4).origin - body.get_bone_global_pose(b).origin; return atan2(d.z, d.y)
+func _bend(b: int, axis: Vector3, a: float) -> void:
+	var up := body.get_bone_global_pose(body.get_bone_parent(b)).basis.get_rotation_quaternion(); body.set_bone_pose_rotation(b, (up.inverse() * Quaternion(axis, a) * up * body.get_bone_pose_rotation(b)).normalized())
+func _carriage(dt: float) -> void:
+	var w := 1.0 - smoothstep(0.0, 1.0, _acting); body.set_bone_pose_position(4, body.get_bone_rest(4).origin * NECK)
+	if w <= 0.01 or cheering: return
+	var fast := smoothstep(2.0, 7.8, _gait) * _going * (-0.2 if _back else 1.0); var ready_ := (1.0 - _going) * _ready_ * 0.7; var lean := 2.0 + 9.0 * fast + 7.0 * ready_ + _way_of_back
+	var want := [lean, lean + 1.5, lean * 0.75 + 13.0, 1.0 + 6.0 * ready_]
+	for i in 4:
+		var b := i + 1; var is_ := _pitch(b); _sag[i] = is_ if dt <= 0.0 or absf(_sag[i] - is_) > 0.9 else lerpf(_sag[i], is_, 1.0 - exp(-3.0 * dt)); _bend(b, Vector3.RIGHT, (deg_to_rad(want[i]) - _sag[i]) * w)
+	# chest and shoulders turn against the hips with every stride, the eyes stay ahead
+	var z := body.get_bone_global_pose(2).basis.z; var y := atan2(z.x, z.z); _twist_mean = lerpf(_twist_mean, y, 1.0 - exp(-3.0 * maxf(dt, 0.0))); var more := clampf((y - _twist_mean) * 0.7, -0.16, 0.16) * _going * w; _bend(1, Vector3.UP, more * 0.5); _bend(2, Vector3.UP, more * 0.5); _bend(3, Vector3.UP, -more)
+	for k in 2: # the collarbones lift a little: muscle runs from neck to shoulder, it does not drop away
+		var s_ := 1.0 if k == 0 else -1.0; _bend(5 + k * 4, Vector3.BACK, 0.10 * s_ * w); _bend(6 + k * 4, Vector3.BACK, -0.10 * s_ * w)
+var _way_of_back := 0.0         ## some run tall, some bent forward: degrees
 
 var _cloth: ShaderMaterial
 var _wear: ShaderMaterial
@@ -250,7 +319,14 @@ func _pose(dt: float) -> void:
 	if _cloth: for m in [_cloth, _wear]: m.set_shader_parameter("beat", phase); m.set_shader_parameter("flow", clampf(pace / 7.5, 0.0, 1.0))
 	tree.set("parameters/gait/blend_position", _gait); tree.set("parameters/gait_at/seek_request", phase); tree.set("parameters/idle_at/seek_request", fposmod(_idle, 11.0)); tree.set("parameters/going/blend_amount", _going)
 	tree.set("parameters/act_at/seek_request", clampf(_t, 0.0, info.moves[kind].len - 0.02 if info.moves.has(kind) else 4.9)); tree.set("parameters/acting/blend_amount", smoothstep(0.0, 1.0, _acting)); tree.advance(0.0)
+	if _gait > 5.6: _off_he_goes = true
+	elif _gait < 5.1: _off_he_goes = false
+	_sprints = move_toward(_sprints, float(_off_he_goes), dt * 3.5) # he changes from run to sprint and back; nobody runs halfway between the two
+	var runs := _runs() * _going * (1.0 - smoothstep(0.0, 1.0, _acting)); _lay_gait(_runner, runs.x); _lay_gait(_sprinter, runs.y, 0.6)
+	var tilt := smoothstep(3.0, 7.8, _gait) * _going * (1.0 - _acting) * (-0.4 if _back else 1.0) # the faster, the further forward he runs
+	for x: Array in []: body.set_bone_pose_rotation(x[0], (body.get_bone_pose_rotation(x[0]) * Quaternion(Vector3.RIGHT, x[1] * tilt)).normalized())
 	if not cheering: _stand(dt)
+	_carriage(dt)
 	if cheering: for i in [3, 4]: var q := body.get_bone_pose_rotation(i); var a := q.get_angle(); body.set_bone_pose_rotation(i, Quaternion.IDENTITY.slerp(q, minf(1.0, 0.20 / maxf(a, 0.001)))) # chin up, but the neck stays in the collar
 
 ## Standing is recorded too: men breathing, looking about and shifting their weight, and a ready crouch near the ball. No two run the same clip in step.
@@ -283,7 +359,7 @@ func settle(before: float, dt: float) -> void: ## feet follow the ground covered
 		var k := 1.0 - exp(-9.0 * dt); _turn = lerpf(_turn, clampf(angle_difference(_yaw, rotation.y) / dt, -9.0, 9.0), k)
 		_lean = _lean.lerp(Vector2(clampf(_turn * pace / 9.8, -0.34, 0.34), clampf((pace - before) / dt / 9.8, -0.22, 0.20) * 0.55), 1.0 - exp(-7.0 * dt)); _gait = lerpf(_gait, maxf(pace, 1.35), 1.0 - exp(-12.0 * dt))
 	_yaw = rotation.y; var step := maxf(pace, minf(absf(_turn) * 0.30, 1.1)) # turning on the spot takes small steps
-	_going = move_toward(_going, clampf(step / 0.9, 0.0, 1.0), dt * 5.0); phase = fposmod(phase + step / stride(maxf(step, 1.0)) * dt, 1.0); _acting = move_toward(_acting, 0.0, dt / 0.24)
+	_going = move_toward(_going, clampf(step / 0.9, 0.0, 1.0), dt * 5.0); phase = fposmod(phase + step / _span(maxf(step, 1.0)) * dt, 1.0); _acting = move_toward(_acting, 0.0, dt / 0.24)
 	if _acting > 0.0: _t += dt
 	_rig.rotation = Vector3(_lean.y, 0, -_lean.x); _pose(dt)
 	if not cheering: _ground()
@@ -344,7 +420,7 @@ func follow(a: PackedFloat32Array, o: int, dt: float, eye := Vector3.INF) -> voi
 		var push := (go - _went) / dt / 9.8 if not cut else Vector3.ZERO; push = Quaternion(Vector3.UP, -rotation.y) * push.limit_length(0.5)
 		_lean = _lean.lerp(Vector2(clampf(push.x, -0.30, 0.30), clampf(push.z * 0.6, -0.16, 0.14)) * (1.0 - _mix), 1.0 - exp(-7.0 * dt))
 	_went = go; _yaw = rotation.y; var step := maxf(pace, minf(absf(_turn) * 0.30, 1.1)); _going = move_toward(_going, clampf(step / 0.9, 0.0, 1.0), dt * 5.0); _rig.rotation = Vector3(_lean.y, 0, -_lean.x)
-	if _mix < 0.99: phase = fposmod(phase + (-1.0 if _back else 1.0) * step / stride(maxf(step, 1.0)) * dt, 1.0)
+	if _mix < 0.99: phase = fposmod(phase + (-1.0 if _back else 1.0) * step / _span(maxf(step, 1.0)) * dt, 1.0)
 	if later and not cut and not holding: _owed += dt; return # his turn is the next picture
 	dt += _owed; _owed = 0.0
 	if not seen and not cut: _stale = true; return # nobody is looking: he moves, but his joints can wait

@@ -38,6 +38,7 @@ void fragment() {
 	if (front || back) {
 		float x = q.x * (back ? -1.0 : 1.0); float y = q.y;
 		if (pattern == 0) a = mix(second, main, line(abs(fract(x / 0.104 + 0.25) - 0.5) - 0.25, e / 0.104));
+		else if (back && pattern < 5) a = main; // a plain back, as most have, for the number
 		else if (pattern == 1) a = mix(main, second, line(0.055 - abs(x * 0.80 + (y - 1.20) * 0.60), e));
 		else if (pattern == 2) a = mix(main, second, line(x, e));
 		else if (pattern == 3) a = mix(main, second, line(0.032 - abs(y - 1.22 - abs(x) * 0.55), e));

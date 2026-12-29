@@ -97,7 +97,7 @@ void Referee::Process() {
 
     Vector3 ballPos = match->GetBall()->Predict(0);
     // Single step maps to 1800 units.
-    if (match->GetMatchTime_ms() >= 1800 * GetScenarioConfig().second_half &&
+    if (!animations && match->GetMatchTime_ms() >= 1800 * GetScenarioConfig().second_half &&
         match->GetMatchPhase() == e_MatchPhase_1stHalf) {
       match->StopPlay();
       buffer.desiredSetPiece = e_GameMode_KickOff;
@@ -250,7 +250,7 @@ void Referee::Process() {
     DO_VALIDATION;
     // check if set piece has been taken
     if (buffer.desiredSetPiece == e_GameMode_KickOff ||
-        (buffer.taker->TouchAnim() && !buffer.taker->TouchPending())) {
+        (buffer.taker && buffer.taker->TouchAnim() && !buffer.taker->TouchPending())) {
       DO_VALIDATION;
       buffer.active = false;
       match->StopSetPiece();
@@ -268,6 +268,14 @@ void Referee::Process() {
   }
 
   if (afterSetPieceRelaxTime_ms > 0) afterSetPieceRelaxTime_ms -= 10;
+}
+
+void Referee::Bola27Piece(e_GameMode piece, int team, Vector3 at, unsigned long now, int wait_ms) {
+  match->StopPlay(); match->StopSetPiece();
+  buffer.desiredSetPiece = piece; buffer.teamID = team; buffer.setpiece_team = match->GetTeam(team); buffer.restartPos = at; buffer.taker = 0; buffer.endPhase = false;
+  buffer.stopTime = now; buffer.prepareTime = now + 10; buffer.startTime = buffer.prepareTime + wait_ms; buffer.active = true;
+  foul.foulPlayer = 0; foul.foulType = 0; foul.advantage = false; foul.hasBeenProcessed = true;
+  if (piece == e_GameMode_KickOff && match->GetMatchPhase() == e_MatchPhase_1stHalf) match->SetMatchPhase(e_MatchPhase_2ndHalf);
 }
 
 void Referee::PrepareSetPiece(e_GameMode setPiece) {
@@ -352,6 +360,7 @@ void Referee::BallTouched() {
   if (match->IsInPlay() &&
       (buffer.active == false ||
        (buffer.active == true && buffer.desiredSetPiece != e_GameMode_ThrowIn &&
+        buffer.desiredSetPiece != e_GameMode_GoalKick &&  // Bola27: Law 11, no offside straight from a goal kick
         buffer.desiredSetPiece != e_GameMode_Corner))) {
     DO_VALIDATION;
     // check for offside players at moment of touch
@@ -378,6 +387,23 @@ void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
   DO_VALIDATION;
 
   if (buffer.active) return;
+
+  // Bola27, Law 12: a challenge that brings down the man with the ball without winning it. How hard he came in, and from where, makes it careless, reckless or worse.
+  if (tackleType <= 2 && foul.foulType == 0 && tripper->GetTeam()->GetID() != tripee->GetTeam()->GetID()) {
+    Vector3 to = (tripee->GetPosition() - tripper->GetPosition()).GetNormalized(0);
+    bool had = (tripee->GetPosition() - match->GetBall()->Predict(0).Get2D()).GetLength() < 1.7f && match->GetBall()->Predict(0).coords[2] < 1.2f && match->GetLastTouchTeamID() == tripee->GetTeam()->GetID();
+    bool won = match->GetActualTime_ms() - tripper->GetLastTouchTime_ms() < 700;
+    if (had && !won) {
+      float closing = (tripper->GetMovement() - tripee->GetMovement()).GetDotProduct(to);
+      float behind = to.GetDotProduct(tripee->GetDirectionVec());  // 1 when he came from the back
+      float wild = closing * 0.16f + clamp(behind, 0.0f, 1.0f) * 0.45f + (1.0f - tripper->GetStat(technical_standingtackle)) * 0.3f + (tackleType == 2 ? 0.25f : 0.0f);
+      if (wild > 0.68f) {
+        foul.foulType = wild > 1.5f ? 2 : 1;
+        foul.advantage = true; foul.foulPlayer = tripper; foul.foulVictim = tripee; foul.foulTime = match->GetActualTime_ms(); foul.foulPosition = tripee->GetPitchPosition(); foul.hasBeenProcessed = false;
+      }
+    }
+    return;
+  }
 
   if (tackleType == 2) {
     DO_VALIDATION;  // standing tackle
@@ -500,6 +526,17 @@ bool Referee::CheckFoul() {
     DO_VALIDATION;
 
     match->StopPlay();
+    // Bola27, Law 12: stopping an obvious chance is a sending-off, or a caution when it gives a penalty and he was going for the ball
+    if (foul.foulType < 3) {
+      int side = foul.foulVictim->GetTeam()->GetStaticSide(); Vector3 goal(-side * pitchHalfW, 0, 0); Vector3 way = goal - foul.foulPosition; float left = way.GetLength(); int cover = 0;
+      std::vector<Player*> men; match->GetTeam(abs(foul.foulVictim->GetTeam()->GetID() - 1))->GetActivePlayers(men);
+      for (Player* p : men) if (p != foul.foulPlayer && p->GetFormationEntry().role != e_PlayerRole_GK) { Vector3 at = p->GetPitchPosition(); if ((goal - at).GetLength() < left && fabs(at.coords[1]) < fabs(foul.foulPosition.coords[1]) + 9.0f) cover++; }
+      bool facing = foul.foulVictim->GetDirectionVec().GetDotProduct(way.GetNormalized(0)) * (foul.foulVictim->GetTeam()->GetDynamicSide() == side ? 1.0f : -1.0f) > 0.4f;
+      if (left < 34.0f && fabs(foul.foulPosition.coords[1]) < 18.0f && facing) {
+        if (cover == 0) foul.foulType = penalty ? 2 : 3;
+        else if (cover == 1 && !penalty && left < 27.0f) foul.foulType = 2;  // a promising attack
+      }
+    }
     if (!penalty) {
       DO_VALIDATION;
       buffer.desiredSetPiece = e_GameMode_FreeKick;
@@ -509,7 +546,7 @@ bool Referee::CheckFoul() {
         match->BumpActualTime_ms(1900);
       }
       if (foul.foulType >= 2) {
-        buffer.prepareTime += 10000;
+        buffer.prepareTime += 3000;
         if (!animations) {
           match->BumpActualTime_ms(10000);
         }
@@ -525,7 +562,7 @@ bool Referee::CheckFoul() {
         match->BumpActualTime_ms(1900);
       }
       if (foul.foulType >= 2) {
-        buffer.prepareTime += 10000;
+        buffer.prepareTime += 3000;
         if (!animations) {
           match->BumpActualTime_ms(10000);
         }

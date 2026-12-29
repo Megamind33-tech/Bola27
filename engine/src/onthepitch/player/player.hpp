@@ -104,12 +104,15 @@ class Player : public PlayerBase {
     void Put2D(bool mirror);
     void Hide2D();
 
+    // Bola27: another man comes on in this one's place, fresh and without a card
+    void Bola27Swap(const float* ability, float tall) { const_cast<PlayerData*>(playerData)->SetAbilities(ability, tall); fatigueFactorInv = 1.0f; cards = 0; }
     void GiveYellowCard(unsigned long giveTime_ms) { DO_VALIDATION; cards++; cardEffectiveTime_ms = giveTime_ms; }
     void GiveRedCard(unsigned long giveTime_ms) { DO_VALIDATION;
       cards += 3;
       cardEffectiveTime_ms = giveTime_ms;
     }
 
+    int Bola27Cards() const { return cards; }
     bool HasCards() { DO_VALIDATION;
       return cards > 0;
     }

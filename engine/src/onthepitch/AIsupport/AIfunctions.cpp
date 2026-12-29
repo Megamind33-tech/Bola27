@@ -1102,6 +1102,13 @@ void AI_GetPass(Player *player, e_FunctionType passType,
             0.8f;  // pow() this so small differences matter more - from some
                    // point on, it just doesn't really matter that much anymore
         float angleRating = fabs((targetPos - playerPos).GetNormalized(0).GetAngle2D(inputDirection) / (1.0f * pi)) * 1.0f;
+        // Bola27: of two men in much the same direction, the one with an open lane
+        if (passType != e_FunctionType_HighPass) {
+          std::vector<Player*> them; player->GetTeam()->Opponent()->GetActivePlayers(them);
+          Vector3 lane = targetPos - playerPos; float far = lane.GetLength(); lane.Normalize(0); float shut = 0.0f;
+          for (Player* o : them) { Vector3 to = o->GetPosition() + o->GetMovement() * 0.25f - playerPos; float along = to.GetDotProduct(lane); if (along > 0.8f && along < far - 0.5f) shut = std::max(shut, 1.0f - NormalizedClamp((to - lane * along).GetLength(), 0.5f, 2.0f)); }
+          angleRating += shut * 0.11f;
+        }
         if (distanceRating + angleRating < bestRating) {
           DO_VALIDATION;
           bestRating = distanceRating + angleRating;

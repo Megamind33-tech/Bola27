@@ -489,8 +489,8 @@ void Match::ResetSituation(const Vector3 &focusPos) {
 
 void Match::SetMatchPhase(e_MatchPhase newMatchPhase) {
   matchPhase = newMatchPhase;
-  teams[first_team]->RelaxFatigue(1.0f);
-  teams[second_team]->RelaxFatigue(1.0f);
+  teams[first_team]->RelaxFatigue(newMatchPhase == e_MatchPhase_PreMatch ? 1.0f : 0.06f);  // Bola27: a quarter of an hour's rest is not a new pair of legs
+  teams[second_team]->RelaxFatigue(newMatchPhase == e_MatchPhase_PreMatch ? 1.0f : 0.06f);
 }
 
 Team *Match::GetBestPossessionTeam() {
@@ -1472,9 +1472,9 @@ void Match::CheckHumanoidCollision(Player *p1, Player *p2,
       p1sensitivity /= 5.0f + balanceWeight + penetrationWeight;
       p2sensitivity /= 5.0f + balanceWeight + penetrationWeight;
 
-      float trip0threshold = 0.38f;
-      float trip1threshold = 0.48f;
-      float trip2threshold = 0.58f;
+      float trip0threshold = 0.46f;  // Bola27: shoulders meet all the time in football; most men keep their feet
+      float trip1threshold = 0.55f;
+      float trip2threshold = 0.62f;
 
       if (p1sensitivity > trip0threshold) {
         DO_VALIDATION;
