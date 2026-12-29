@@ -1,6 +1,7 @@
 extends Node3D
 ## One footballer (Microsoft Rocketbox body, MIT) moved by recorded walking, jogging, sprinting and kicking.
 const Moves := preload("res://scripts/moves.gd")
+const Talent := preload("res://scripts/talent.gd")
 const DIR := "res://assets/athlete/"
 static var info: Dictionary
 static var _mats := {}
@@ -43,6 +44,10 @@ var slot := 0                  ## 0 is the goalkeeper
 var pname := ""
 var number := 0
 var stamina := 1.0
+var can := {}                  ## abilities 0..100, see talent.gd
+var style := ""
+var run_on := 0.0              ## seconds left of a run after giving a pass
+var burst := 0.0               ## seconds left of a sudden acceleration
 var think := 0.0
 var cool := 0.0                 ## seconds before he may challenge again
 var seen := 0.0                 ## how long the keeper has watched this shot
@@ -66,7 +71,7 @@ static func _mat(key: String, shader: String, p: Dictionary) -> ShaderMaterial:
 	return _mats[key]
 
 func dress(s: int, i: int, n: String, num: int) -> void:
-	side = s; slot = i; pname = n; number = num; var keeper := i == 0; var face: int = FACES[s][i]; var kit := s + 2 if keeper else s; var tone: Array = info.tones[face]; var deep := 0.82 if i > 7 else 1.0
+	side = s; slot = i; pname = n; number = num; Talent.give(self); var keeper := i == 0; var face: int = FACES[s][i]; var kit := s + 2 if keeper else s; var tone: Array = info.tones[face]; var deep := 0.82 if i > 7 else 1.0
 	var tall := 1.05 if keeper else 0.965 + fmod(i * 0.618 + s * 0.3, 1.0) * 0.075; var wide := tall * (0.97 + fmod(i * 0.377 + s * 0.21, 1.0) * 0.08); scale = Vector3(wide, tall, wide)
 	_face = face; _cut = i in FADED[s]
 	for m in _parts.duplicate():
@@ -185,6 +190,9 @@ func _poise(dt: float) -> void:
 	wear(p, w * 0.9)
 
 ## want: direction times speed in m/s.
+## 1.0 is an ordinary professional; tired legs lose up to a tenth.
+func swift() -> float: return (0.88 + can.pace * 0.0015) * lerpf(0.90, 1.0, smoothstep(0.0, 0.5, stamina)) * (1.10 if burst > 0.0 else 1.0)
+
 func move(want: Vector3, dt: float) -> void:
 	if diving > 0.0: _dive_step(dt); return
 	if doing != "": _act_step(dt); return
@@ -193,8 +201,8 @@ func move(want: Vector3, dt: float) -> void:
 	if cheering:
 		if kind != "cheer": position += Basis(Vector3.UP, rotation.y) * (_root(_t + dt) - _root(_t))
 		want = Vector3.ZERO; _acting = move_toward(_acting, 1.0, dt / 0.25 + dt / 0.24)
-	var before := pace; var top := want.length(); pace = move_toward(pace, top, (lerpf(11.0, 4.5, clampf(pace / 7.0, 0, 1)) if top > pace else 10.0) * dt)
-	if top > 0.1: turn_to(want, 1.0 - exp(-lerpf(12.0, 5.5, clampf(pace / 8.0, 0, 1)) * dt))
+	var before := pace; var top := want.length(); pace = move_toward(pace, top, (lerpf(11.0, 4.5, clampf(pace / 7.0, 0, 1)) * (1.9 if burst > 0.0 else 0.72 + can.pace * 0.0036) if top > pace else 10.0) * dt)
+	if top > 0.1: turn_to(want, 1.0 - exp(-lerpf(12.0, 5.5, clampf(pace / 8.0, 0, 1)) * (0.62 + can.dribbling * 0.005) * dt))
 	settle(before, dt)
 
 func settle(before: float, dt: float) -> void: ## feet follow the ground covered; the body leans into turns and sprints

@@ -31,11 +31,13 @@ func _run() -> void:
 	var was = g.me; var nx = g.next_up; g._press("north"); check(g.me == nx and g.me != was, "Switch gives the marked next man")
 	# restarts
 	for k in [["throw", Vector3(10, 0.2, -0.6), 0, 1], ["throw", Vector3(10, 0.2, 68.6), 1, 0], ["corner", Vector3(53, 0.2, 20), 1, 0], ["corner", Vector3(-53, 0.2, 50), 0, 1], ["goalkick", Vector3(53, 0.2, 20), 0, 1], ["goalkick", Vector3(-53, 0.2, 50), 1, 0]]:
-		g.restart(0, Vector3(0, 0, 34)); g.set_piece = ""; g.owner_of_ball = null; g._last = k[2]; g.sim.pos = k[1]; g.sim.vel = Vector3.ZERO; run(1.8); var o = g.owner_of_ball
+		g.restart(0, Vector3(0, 0, 34)); g.set_piece = ""; g.owner_of_ball = null; g._last = k[2]; g.sim.pos = k[1]; g.sim.vel = Vector3.ZERO; run(1.8); var o = g.owner_of_ball; var again := 0
 		check(g.set_piece == k[0] and o and o.side == k[3], "%s for side %d" % [k[0], k[3]])
 		if k[0] == "throw": check(g.sim.pos.y > 1.7, "  ball held over his head at %.1f m" % g.sim.pos.y)
-		if k[3] == 0: g._press("south" if k[0] != "corner" else "north"); g._release("south", 0.0)
-		run(3.2 if k[3] == 1 else 1.6); check(g.set_piece != k[0] or g.owner_of_ball != o, "  and it is taken")
+		if k[3] == 0: g._release("south" if k[0] != "corner" else "north", 0.0)
+		for i in int((3.2 if k[3] == 1 else 1.6) * 60): g._physics_process(1.0 / 60.0); again += int(g._reset > 0.0)
+		if k[0] == "throw": check(again == 0, "  the throw stays in play")
+		check(g.set_piece != k[0] or g.owner_of_ball != o, "  and it is taken")
 	var headed := 0; var shots := 0
 	for i in 16:
 		g.score = [0, 0]; g.restart(0, Vector3(52.1, 0, 0.4 if i % 2 else 67.6), false, "corner"); g.dice.seed = 40 + i; g.cross(g.me); var h := false; var s := false

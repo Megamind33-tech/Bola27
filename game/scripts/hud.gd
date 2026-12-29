@@ -1,12 +1,14 @@
 extends Control
 ## Broadcast-style match display with a pad-like touch layout. Everything is drawn here; `g` is the match.
-## Attack: south Pass, west Shoot, north Through, east Sprint. Defence: Press, Tackle, Switch, Sprint.
+## Four buttons in the arc of the right thumb, the most used ones nearest to it. Hold to weight a kick; flick Pass or Through up to loft it,
+## Shoot sideways to curl it or up to chip it, Press up to hunt as a team. Two quick taps on Dash give a burst.
 signal pressed(slot: String)
-signal released(slot: String, power: float)
-const SLOTS := {"south": Vector2(0, 1), "west": Vector2(-1, 0), "north": Vector2(0, -1), "east": Vector2(1, 0)}
-const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Sprint"}
-const DEFEND := {"south": "Press", "west": "Tackle", "north": "Switch", "east": "Sprint"}
-const PAD := 62.0
+signal released(slot: String, power: float, flick: Vector2)
+signal dashed
+const SLOTS := {"south": Vector2(-0.98, 0.10), "west": Vector2(0.10, -1.02), "north": Vector2(-0.86, -0.92), "east": Vector2(0.06, 0.06)}
+const SIZE := {"south": 62.0, "west": 60.0, "north": 60.0, "east": 76.0}
+const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Dash"}
+const DEFEND := {"south": "Press", "west": "Tackle", "north": "Switch", "east": "Dash"}
 const DARK := Color(0.035, 0.045, 0.06, 0.88)
 var bold: Font = load("res://assets/ui/BarlowCondensed-Bold.ttf")
 var body: Font = load("res://assets/ui/BarlowCondensed-Medium.ttf")
@@ -17,32 +19,42 @@ var attacking := true
 var safe := 0.0
 var _finger := {}
 var _origin := Vector2.ZERO
+var _from := {}                ## where each button finger landed
+var _way := {}                 ## and how far it has moved
+var _charge := ""
+var _last_dash := -9.0
+var _time := 0.0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func spot(n: String) -> Vector2: return Vector2(size.x - 218 - safe, size.y - 196) + SLOTS[n] * 108.0
+func spot(n: String) -> Vector2: return Vector2(size.x - 128 - safe, size.y - 128) + SLOTS[n] * 158.0
 func held(n: String) -> bool: return n in _finger.values()
 
-func let_go() -> void: _finger.clear(); stick = Vector2.ZERO; power = 0.0
+func let_go() -> void: _finger.clear(); _charge = ""; stick = Vector2.ZERO; power = 0.0
 
 func _input(e: InputEvent) -> void:
 	if not visible or get_tree().paused or not (e is InputEventScreenTouch or e is InputEventScreenDrag): return
 	var p: Vector2 = e.position
 	if e is InputEventScreenDrag:
 		if _finger.get(e.index) == "stick": _aim(p)
+		elif _from.has(e.index): _way[e.index] = p - _from[e.index]
 	elif e.pressed:
 		for n in SLOTS:
-			if p.distance_to(spot(n)) < PAD + 12.0 and not held(n):
-				_finger[e.index] = n; pressed.emit(n)
-				if n == "west" and g.owner_of_ball == g.me: power = 0.001
+			if p.distance_to(spot(n)) < SIZE[n] + 12.0 and not held(n):
+				_finger[e.index] = n; _from[e.index] = p; _way[e.index] = Vector2.ZERO; pressed.emit(n)
+				if n == "east":
+					if _time - _last_dash < 0.30: dashed.emit()
+					_last_dash = _time
+				elif attacking and (g.owner_of_ball == g.me or g.owner_of_ball == null): power = 0.001; _charge = n
 				return
 		if p.x < size.x * 0.42 and p.y > size.y * 0.22 and not held("stick"): _finger[e.index] = "stick"; _origin = p; _aim(p)
 	elif _finger.has(e.index):
 		var n: String = _finger[e.index]; _finger.erase(e.index)
 		if n == "stick": stick = Vector2.ZERO
-		else: released.emit(n, power)
-		if n == "west": power = 0.0
+		else:
+			var w: Vector2 = _way.get(e.index, Vector2.ZERO); released.emit(n, power if n == _charge else 0.0, w.normalized() if w.length() > 30.0 else Vector2.ZERO)
+			if n == _charge: power = 0.0; _charge = ""
 
 func _aim(p: Vector2) -> void:
 	var d := p - _origin
@@ -50,6 +62,7 @@ func _aim(p: Vector2) -> void:
 	stick = Vector2.ZERO if d.length() < 14.0 else d / 110.0
 
 func _process(dt: float) -> void:
+	_time += dt
 	if power > 0.0: power = minf(power + dt / 0.9, 1.0)
 	queue_redraw()
 
@@ -57,7 +70,7 @@ func _text(f: Font, at: Vector2, w: float, s: String, px: int, c := Color.WHITE,
 
 func _draw() -> void:
 	if g == null or g.squad.is_empty(): return
-	_score(); _radar(); _names()
+	_score(); _radar(); _marks()
 	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or g.demo: _pad()
 
 func _score() -> void:
@@ -81,44 +94,42 @@ func _radar() -> void:
 		draw_circle(at.call(p.position), 4.5, Color(0.95, 0.97, 0.96) if p.side == 0 else Color(0.22, 0.42, 0.98), true, -1.0, true)
 	draw_circle(at.call(g.sim.pos), 3.0, Color(1, 0.82, 0.2), true, -1.0, true)
 
-func _names() -> void:
-	var y := size.y - 26; var c := size.x * 0.5; var foe = g.nearest(1, g.sim.pos)
-	for s in 2:
-		var p = g.me if s == 0 else foe; var x := c - 128 - 190 if s == 0 else c + 128; var al := HORIZONTAL_ALIGNMENT_RIGHT if s == 0 else HORIZONTAL_ALIGNMENT_LEFT
-		draw_string_outline(bold, Vector2(x, y - 14), "%d  %s" % [p.number, p.pname], al, 190, 27, 5, Color(0, 0, 0, 0.45)); _text(bold, Vector2(x, y - 14), 190, "%d  %s" % [p.number, p.pname], 27, Color.WHITE, al)
-		var bw := 120.0; var bx := x + 190 - bw if s == 0 else x; draw_rect(Rect2(bx, y - 4, bw, 5), Color(0, 0, 0, 0.5)); draw_rect(Rect2(bx + (bw * (1 - p.stamina) if s == 0 else 0.0), y - 4, bw * p.stamina, 5), Color(0.45, 0.9, 0.5) if p.stamina > 0.35 else Color(0.95, 0.6, 0.2))
-	var head: Vector3 = g.me.position + Vector3(0, 2.05, 0)
-	if g.cam.is_position_behind(head) or g.view != "Broadcast": head = Vector3.INF
-	else:
-		var a: Vector2 = g.cam.unproject_position(head); draw_colored_polygon([a, a + Vector2(-9, -12), a + Vector2(9, -12)], Color(1, 0.82, 0.2))
-		draw_string_outline(bold, a + Vector2(-90, -18), g.me.pname, HORIZONTAL_ALIGNMENT_CENTER, 180, 21, 4, Color(0, 0, 0, 0.5)); _text(bold, a + Vector2(-90, -18), 180, g.me.pname, 21)
+## The man you control: ring at his feet, name, stamina and arrow over his head, and the weight of the kick on the grass beneath him.
+func _marks() -> void:
+	if g.view != "Broadcast": return
+	var gold := Color(1, 0.82, 0.2); var me = g.me
+	if not g.cam.is_position_behind(me.position):
+		var ring := PackedVector2Array()
+		for i in 33: ring.append(g.cam.unproject_position(me.position + Vector3(cos(i * TAU / 32), 0.0, sin(i * TAU / 32)) * 0.75 + Vector3(0, 0.02, 0)))
+		draw_polyline(ring, Color(gold, 0.85), 2.5, true); _tag(me, gold, true)
+		var foe = g.nearest(1, g.sim.pos)
+		if (foe.position - g.sim.pos).length() < 9.0 and (g.cam.unproject_position(foe.position) - g.cam.unproject_position(me.position)).length() > 90.0: _tag(foe, Color(1, 1, 1, 0.8), false)
 		if g.next_up and not attacking: # the man Switch would give you
-			var b: Vector2 = g.cam.unproject_position(g.next_up.position + Vector3(0, 2.05, 0)); draw_colored_polygon([b, b + Vector2(-7, -10), b + Vector2(7, -10)], Color(1, 1, 1, 0.55))
-	if power > 0.0: # power bar beside the name plate, as on a broadcast pad game
-		var r := Rect2(c - 318, y - 58, 190, 9); draw_rect(r, Color(0, 0, 0, 0.55)); r.size.x *= power; draw_rect(r, Color(0.4, 0.9, 0.45).lerp(Color(0.98, 0.3, 0.15), smoothstep(0.45, 0.95, power)))
+			var b: Vector2 = g.cam.unproject_position(g.next_up.position + Vector3(0, 2.05, 0)); draw_colored_polygon([b, b + Vector2(-8, -11), b + Vector2(8, -11)], Color(1, 1, 1, 0.7))
+		if power > 0.0:
+			var at: Vector2 = g.cam.unproject_position(me.position) + Vector2(-48, 20); draw_rect(Rect2(at - Vector2(2, 2), Vector2(100, 11)), Color(0, 0, 0, 0.6))
+			for i in 24: if i < power * 24.0: draw_rect(Rect2(at + Vector2(i * 4, 0), Vector2(3, 7)), Color(0.40, 0.90, 0.45).lerp(Color(0.98, 0.30, 0.15), smoothstep(0.45, 0.95, i / 24.0)))
+
+func _tag(p, c: Color, mine: bool) -> void:
+	var a: Vector2 = g.cam.unproject_position(p.position + Vector3(0, 2.05, 0)); var px := 22 if mine else 18
+	if mine:
+		draw_colored_polygon([a, a + Vector2(-9, -12), a + Vector2(9, -12)], c); draw_rect(Rect2(a + Vector2(-27, -20), Vector2(54, 5)), Color(0, 0, 0, 0.6)); draw_rect(Rect2(a + Vector2(-26, -19), Vector2(52 * p.stamina, 3)), Color(0.45, 0.9, 0.5) if p.stamina > 0.35 else Color(0.98, 0.45, 0.2))
+	draw_string_outline(bold, a + Vector2(-100, -26 if mine else -6), p.pname, HORIZONTAL_ALIGNMENT_CENTER, 200, px, 5, Color(0, 0, 0, 0.6)); _text(bold, a + Vector2(-100, -26 if mine else -6), 200, p.pname, px, Color.WHITE if mine else c)
 
 func _pad() -> void:
 	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190)
 	draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true)
 	draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18)); draw_arc(c + stick * 104.0, 40, 0, TAU, 48, Color(1, 1, 1, 0.6 if on else 0.35), 2, true)
-	var names := (ATTACK if attacking else DEFEND).duplicate()
+	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0, -1], "north": [0, -1], "west": [0, -1, 1]} if attacking else {"south": [0]}
 	if g.owner_of_ball == g.me:
-		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Sprint"}
-		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Sprint"}
-		elif g.crossing(g.me): names.north = "Cross"
-		elif g.set_piece == "goalkick": names.north = "Long"
+		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash"}; flicks = {}
+		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Dash"}; flicks = {}
+		elif g.set_piece == "corner": names.north = "Cross"; names.west = "Cross"; flicks = {}
+		elif g.set_piece == "goalkick": names.north = "Long"; names.west = "Long"; flicks = {}
+		elif g.clearing(g.me): names.west = "Clear"; flicks.erase("west")
 	for n: String in SLOTS:
-		var p := spot(n); var d := held(n); draw_circle(p, PAD, Color(1, 1, 1, 0.30) if d else Color(0, 0, 0, 0.26)); draw_arc(p, PAD, 0, TAU, 64, Color(1, 1, 1, 0.95 if d else 0.5), 2.5, true)
-		_icon(names[n], p + Vector2(0, -11)); draw_string_outline(body, p + Vector2(-PAD, 37), names[n], HORIZONTAL_ALIGNMENT_CENTER, PAD * 2, 22, 3, Color(0, 0, 0, 0.35)); _text(body, p + Vector2(-PAD, 37), PAD * 2, names[n], 22, Color(1, 1, 1, 0.95))
-
-func _icon(n: String, p: Vector2) -> void:
-	var w := Color(1, 1, 1, 0.92); var arrow := func(a: Vector2, b: Vector2) -> void:
-		var d := (b - a).normalized(); var s := Vector2(-d.y, d.x); draw_line(a, b, w, 3, true); draw_colored_polygon([b + d * 6, b - d * 5 + s * 6.5, b - d * 5 - s * 6.5], w)
-	match n:
-		"Pass", "Roll", "Throw": draw_circle(p + Vector2(-17, 6), 6, w, true, -1, true); arrow.call(p + Vector2(-7, 6), p + Vector2(17, 6))
-		"Through", "Cross", "Long", "Kick": draw_circle(p + Vector2(-17, 11), 6, w, true, -1, true); draw_line(p + Vector2(2, -14), p + Vector2(2, -4), w, 3); draw_line(p + Vector2(2, 9), p + Vector2(2, 17), w, 3); arrow.call(p + Vector2(-9, 8), p + Vector2(18, -5))
-		"Shoot": draw_polyline([p + Vector2(-19, 15), p + Vector2(-19, -10), p + Vector2(19, -10), p + Vector2(19, 15)], w, 3); draw_circle(p + Vector2(8, 1), 5.5, w, true, -1, true)
-		"Sprint": for i in 3: draw_polyline([p + Vector2(-16 + i * 12, -8), p + Vector2(-7 + i * 12, 2), p + Vector2(-16 + i * 12, 12)], w, 3, true)
-		"Press": arrow.call(p + Vector2(-20, 3), p + Vector2(-6, 3)); arrow.call(p + Vector2(20, 3), p + Vector2(6, 3))
-		"Tackle": draw_line(p + Vector2(-19, -5), p + Vector2(3, 11), w, 4, true); draw_line(p + Vector2(3, 11), p + Vector2(5, 3), w, 4, true); draw_circle(p + Vector2(14, 9), 5.5, w, true, -1, true)
-		"Switch": arrow.call(p + Vector2(-15, -3), p + Vector2(13, -3)); arrow.call(p + Vector2(15, 9), p + Vector2(-13, 9))
+		var p := spot(n); var d := held(n); var r: float = SIZE[n]; draw_circle(p, r, Color(1, 1, 1, 0.34) if d else Color(0.03, 0.05, 0.07, 0.46), true, -1.0, true); draw_arc(p, r, 0, TAU, 64, Color(1, 1, 1, 0.95 if d else 0.55), 2.5, true)
+		var px := 28 if n == "east" else 25; draw_string_outline(bold, p + Vector2(-r, px * 0.34), names[n], HORIZONTAL_ALIGNMENT_CENTER, r * 2, px, 4, Color(0, 0, 0, 0.4)); _text(bold, p + Vector2(-r, px * 0.34), r * 2, names[n], px, Color(1, 1, 1, 0.97))
+		for k in flicks.get(n, []): # small arrows: this button can be flicked that way
+			var v := Vector2(0, -1).rotated(k * PI * 0.5) if n == "west" else Vector2(0, -1); var side := Vector2(-v.y, v.x); var t := p + v * (r - 9.0); draw_colored_polygon([t + v * 5, t - v * 3 + side * 6, t - v * 3 - side * 6], Color(1, 1, 1, 0.8))
+	if attacking and g.owner_of_ball == g.me and g.set_piece == "" and g.crossing(g.me): _text(bold, spot("south") + Vector2(-230, 8), 160, "Flick up to cross", 20, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)

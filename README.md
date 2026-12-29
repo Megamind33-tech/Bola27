@@ -11,7 +11,7 @@ Not in yet: recorded keeper dives, tackle and header animation, menus and franch
 
     godot --headless --path game --import
     godot --headless --path game -s tests/test_ball.gd          # ball physics checks
-    godot --headless --path game -s tests/test_match.gd         # touch controls and match rules
+    godot --headless --path game -s tests/test_match.gd         # touch controls, kick types, abilities and match rules
     godot --headless --path game -s tests/test_rules.gd         # tackles, fouls, switching, throw-ins, corners, goalkeeper
     godot --headless --path game -s tests/test_feet.gd          # planted boots do not slide, knees bend the right way
     godot --path game --fixed-fps 60 -- --shots=/some/folder    # match pictures, add --day for daylight
@@ -29,3 +29,13 @@ Units are metres. In the game the near touchline is z = 0, the pitch runs to z =
 The `art/` scripts expect to run from one working folder in this order: fetch, ball_tex, ads, export (`0`, `1`, `n0`, `n1`, `misc`), crowd, pack. `pack.py` writes into `game/assets`.
 `crowd.py` needs MakeHuman's `base.obj`, `default.mhskel` and `default_weights.mhw` in `mh/`.
 `rbclip.py` reads the motion and `athlete.py` builds the players; both need a checkout of Microsoft Rocketbox and Blender as a Python module. `measure.py` and `clips.py` prepare the kick. `rko.py` reads the bought-in football motion, `faces_cache.py` the face shapes, `snd.py` cuts the sounds and `sky8.py` the skies.
+
+## Controls
+
+Left thumb moves. Right thumb has four buttons: Through, Shoot, Pass and Dash with the ball; Switch, Tackle, Press and Dash without it.
+
+- Hold a kick button for more weight; it is struck when you let go. Press it before the ball arrives and it is struck first time.
+- Flick Pass or Through up to loft the ball. Flick Shoot sideways to curl it, or up to chip the goalkeeper. Shoot becomes Clear near your own goal.
+- Hold Dash while passing and the passer keeps running. Tap Dash twice for a burst.
+- Hold Press to jockey and call a second man. Flick it up and the players nearby hunt the ball for a few seconds.
+- The button beside pause changes the side between Balanced, Attack and Defend.

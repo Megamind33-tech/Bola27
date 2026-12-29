@@ -39,6 +39,22 @@ func _run() -> void:
 	var one = g.me; touch(1, h.spot("north"), true); touch(1, h.spot("north"), false); check(g.me != one and g.me.side == 0, "Switch changes player")
 	var foe = g.owner_of_ball; g.set_piece = ""; foe.think = 99.0; g._hold = 0.0; g.me.position = Vector3(g.sim.pos.x, 0, g.sim.pos.z) + foe.facing * 0.9; g.me.cool = 0.0; g.hud.attacking = false; touch(1, h.spot("west"), true); touch(1, h.spot("west"), false); run(0.9)
 	check(g.owner_of_ball == g.me, "Tackle wins the ball")
+	# every player is his own man, and a kick depends on how it is asked for and in what state
+	var T = load("res://scripts/talent.gd"); check(g.squad[8].swift() > g.squad[2].swift() * 1.02, "the winger is quicker than the stopper"); check(T.spread(80, 0, 0, 0, 0) < T.spread(60, 0, 0, 0, 0) and T.spread(80, 0, 0, 0, 0) * 4.0 < T.spread(80, 3.0, 1, 1, 1), "facing away, hurried and tired he is far less accurate")
+	for c in [["south", 0.05, Vector2.ZERO, 0], ["south", 0.4, Vector2(0, -1), 1], ["north", 0.3, Vector2(0, -1), 1], ["west", 0.4, Vector2.ZERO, 0], ["west", 0.3, Vector2(0, -1), 1]]:
+		g.restart(0, Vector3(33, 0, 34)); g.set_piece = ""; away(-45); h.stick = Vector2(1, 0); h.attacking = true; g._release(c[0], c[1], c[2]); h.stick = Vector2.ZERO; run(0.32); var top := 0.0
+		for i in 60: g._physics_process(1.0 / 60.0); top = maxf(top, g.sim.pos.y)
+		check((top > 2.4) == (c[3] == 1), "%s held %.2f%s: ball rises to %.1f m" % [c[0], c[1], " and flicked up" if c[3] else "", top])
+	g.restart(0, Vector3(20, 0, 34)); g.set_piece = ""; away(-45); h.attacking = true; g.owner_of_ball = null; g.me = g.squad[9]; g.squad[9].position = Vector3(30, 0, 34); g._target = g.me; g._last = 0; g.sim.pos = Vector3(24, 0.11, 34); g.sim.strike(Vector3(8, 0, 0), Vector3.ZERO); g.sim.rolling = true; g._release("west", 0.4, Vector2.ZERO); var took := -1; var hit := -1
+	for i in 120:
+		g._physics_process(1.0 / 60.0)
+		if took < 0 and g.owner_of_ball == g.squad[9]: took = i
+		if hit < 0 and g._shot_by == 0: hit = i
+	check(took >= 0 and hit - took < 24, "asked for early, the shot is struck first time: %d frames after the ball arrives" % (hit - took))
+	g._reset = 0.0; g.sim.pos = Vector3(0, 0.11, 34)
+	var ends := [g.post(g.squad[9]).x]; g.set_mind(0, 1); ends.append(g.post(g.squad[9]).x); g.set_mind(0, -1); ends.append(g.post(g.squad[9]).x); g.set_mind(0, 0); check(ends[1] > ends[0] and ends[2] < ends[0], "Attack pushes the side up, Defend drops it back")
+	g.me.stamina = 1.0; h._time = 5.0; h._last_dash = -9.0; for i in 2: touch(3, h.spot("east"), true); touch(3, h.spot("east"), false)
+	check(g.me.burst > 0.0, "two taps on Dash give a burst")
 	check(g.squad.size() == 22 and g.squad[0].slot == 0 and g.squad[11].side == 1, "eleven a side")
 	var saved := 0; var dived := 0
 	for i in 12:
