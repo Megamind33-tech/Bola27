@@ -50,11 +50,16 @@ parts=[dict(name='Body',**body['body'])]
 HEADS=['Professions/Sports_Male_02','Professions/Sports_Male_03','Professions/Sports_Male_01','Professions/Sports_Male_04']+['Adults/Male_Adult_'+x for x in('12','04','07','10','11','16','20','01')]
 TONE=[]
 LEN=[.55,.8,.5,.45,.9,.75,.6,.5,.45,.6,.5,.45] # hair length against 14 mm
-def hairmap(i,im): # R scalp hair length, G stubble: where the photo turns from skin colour to hair colour
-    a=np.log(lin(np.array(im.resize((1024,1024),Image.LANCZOS)))+.004);h=np.median(a[90:240,130:270].reshape(-1,3),0);k=np.median(a[300:360,420:470].reshape(-1,3),0);d=h-k;t=gf(((a-k)@d)/(d@d),5);m=np.clip((t-.38)/.3,0,1)
-    y,x=np.mgrid[:1024,:1024]/1024.;top=np.interp(np.abs(x-.5),[0,.09,.15,.17,.19,.24,.5],[.150,.165,.215,.31,.33,.33,.42]);scalp=(y<top)*1.;m=np.where((np.abs(x-.5)>.2)|(y<.10),np.maximum(m,scalp),m);scalp=gf(scalp,7)
-    ear=np.exp(-(((np.abs(x-.5)-.255)/.045)**2+((y-.355)/.06)**2)*1.2);fade=np.clip((.40-y)/.20,.0,1)**.8;r=m*scalp*np.clip(1-1.6*ear,0,1)*(.12+.88*fade);g=m*(1-scalp)*(y>.33)*(y<.60)*(np.abs(x-.5)<.24)
-    Image.fromarray((np.clip(np.stack([r,g,0*r],-1),0,1)*255).astype('u1')).resize((512,512),Image.LANCZOS).save(G+f'hair_{i}.png')
+HAIR=[]
+def hairmap(i,im): # R hair length, G stubble, B density. Density fades out past the hairline and length only grows in behind it, as real hair does
+    L_=lin(np.array(im.resize((1024,1024),Image.LANCZOS)));a=np.log(L_+.004);h=np.median(a[90:240,130:270].reshape(-1,3),0);k=np.median(a[300:360,420:470].reshape(-1,3),0);d=h-k;t=gf(((a-k)@d)/(d@d),3);m=np.clip((t-.38)/.3,0,1);HAIR.append(np.median(L_[90:240,130:270].reshape(-1,3),0).round(4).tolist())
+    y,x=np.mgrid[:1024,:1024]/1024.;u=np.abs(x-.5);top=np.interp(u,[0,.09,.15,.17,.19,.24,.5],[.150,.165,.215,.31,.33,.33,.42]);scalp=(y<top)*1.;m=np.where((u>.2)|(y<.10),np.maximum(m,scalp),m)
+    line=np.interp(u,[0,.08,.115,.14,.155,.175,.20,.24,.5],[.128,.130,.142,.168,.225,.262,.30,.33,.40] if i==4 else [.112,.118,.135,.165,.225,.262,.30,.33,.40]);wob=gf(np.random.default_rng(i).normal(size=(1024,1024)),14);line=line+wob/wob.std()*.0045
+    s0=np.maximum(m*scalp,(y<line)*1.);c=.232-.03*np.clip((y-.30)/.09,0,1);burn=np.exp(-((u-(c-.028))/.013)**4)*np.clip((.398-y)/.05,0,1)*(y>.26);ear=np.exp(-(((u-.255)/.042)**2+((y-.355)/.06)**2)*1.2);s0=np.maximum(s0,burn*.8)*np.clip(1-1.7*ear,0,1)
+    den=np.clip(gf(s0,9)*1.2-.06,0,1);fade=np.clip((.385-y)/.20,0,1)**.8;r=np.clip(gf(s0,15)*2-1,0,1)**.75*(.10+.90*fade);g=m*(1-np.clip(den*2,0,1))*(y>.33)*(y<.60)*(u<.24)
+    if i==1: # this head keeps its crown and two hair strips on separate patches low in the texture
+        c_=((x>.725)&(y>.62)&(y<.985))|((x>.445)&(x<.74)&(y>.85))|(np.array(__import__('PIL.ImageDraw',fromlist=['x']) and (lambda I:(__import__('PIL.ImageDraw',fromlist=['x']).Draw(I).polygon([(168,662),(378,828),(334,922),(116,734)],fill=1),I)[1])(Image.new('L',(1024,1024))))>0);r=np.where(c_,1.,r);den=np.where(c_,1.,den);g=g*(1-c_)
+    Image.fromarray((np.clip(np.stack([r,g,den],-1),0,1)*255).astype('u1')).save(G+f'hair_{i}.png')
 def skinmap(): # tiling: RG pore and droplet slope, B droplet cover, A strand noise
     rng=np.random.default_rng(4);N=1024;z=np.zeros((N,N));cov=np.zeros((N,N));y,x=np.mgrid[:N,:N]
     for j in range(620):
@@ -158,7 +163,7 @@ for k_,n,a,b in(('idle','m_idle_neutral_01',0,None),('idle2','m_idle_neutral_02'
     if 'idle' in k_:S,r=S[:-1:2],r[:-1:2];CL[k_+'-loop']=(S,r,1,15)
     else:CL[k_]=(S,r,0,30)
 CL['kick']=(KS,Kf,0,60)
-json.dump(dict(stride=ST,hit=hk/60,hit_toe=tt.tolist(),hit_foot=f.tolist(),kick_len=len(KS)/60,root=gp.round(4).tolist(),tones=TONE,locks=[int(q['name'][4:]) for q in parts if q['name'][:4]=='Lock']),open(G+'athlete.json','w'))
+json.dump(dict(stride=ST,hit=hk/60,hit_toe=tt.tolist(),hit_foot=f.tolist(),kick_len=len(KS)/60,root=gp.round(4).tolist(),tones=TONE,hair=HAIR,locks=[int(q['name'][4:]) for q in parts if q['name'][:4]=='Lock']),open(G+'athlete.json','w'))
 # ---- glTF
 buf=bytearray();views=[];acc=[]
 def ac(a,ct,ty,tgt=None,mm=False):
@@ -176,6 +181,8 @@ for i,n in enumerate(BN):
 ib=np.tile(np.eye(4),(len(BN),1,1));ib[:,:3,3]=-H;sk=dict(joints=list(range(len(BN))),inverseBindMatrices=ac(f4(ib.transpose(0,2,1).reshape(-1,16)),5126,'MAT4'),skeleton=0)
 for q in parts:
     us=np.unique(q['t']);mp=np.zeros(len(q['p']),int);mp[us]=np.arange(len(us));t=mp[q['t']];x={a:q[a][us] for a in('p','n','uv','w','col')};o=np.argsort(-x['w'],1)[:,:4];ww=np.take_along_axis(x['w'],o,1);ww/=ww.sum(1,keepdims=True);o[ww==0]=0
+    if q['name'][:4]=='Head': # one normal per point, so hair layers do not part along the texture seam
+        nn=x['n']/np.linalg.norm(x['n'],axis=1,keepdims=True);_,iv=np.unique(np.round(x['p'],4),axis=0,return_inverse=True);iv=iv.ravel();S=np.zeros((iv.max()+1,3));np.add.at(S,iv,nn);S=S[iv];S/=np.maximum(np.linalg.norm(S,axis=1,keepdims=True),1e-6);x['n']=np.where((S*nn).sum(1,keepdims=True)>.5,S,nn);print('weld',q['name'],int((np.abs(x['n']-nn).max(1)>.01).sum()))
     a=dict(POSITION=ac(f4(x['p']),5126,'VEC3',34962,True),NORMAL=ac(f4(x['n']/np.linalg.norm(x['n'],axis=1,keepdims=True)),5126,'VEC3',34962),TEXCOORD_0=ac(f4(x['uv']),5126,'VEC2',34962),JOINTS_0=ac(o.astype('u1'),5121,'VEC4',34962),WEIGHTS_0=ac(f4(ww),5126,'VEC4',34962),COLOR_0=ac(f4(x['col']),5126,'VEC4',34962))
     nodes.append(dict(name=q['name'],mesh=len(meshes),skin=0));q['node']=len(nodes)-1;meshes.append(dict(name=q['name'],primitives=[dict(attributes=a,indices=ac(t.reshape(-1).astype('<u4'),5125,'SCALAR',34963),material=len(mats))]));mats.append(dict(name=q['name'],doubleSided=q['name'][:4]=='Lock'));print(q['name'],len(us),len(t),end=' | ')
 def anim(name,S,r,loop,fps=60):

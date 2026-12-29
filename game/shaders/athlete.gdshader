@@ -16,7 +16,7 @@ void fragment() {
 	vec3 a = to_lin(texture(albedo_tex, UV).rgb); vec2 m = texture(mask_tex, UV).rg;
 	vec2 p = 1.0 - (UV * 2048.0 - vec2(876.0, 405.0)) / vec2(304.0, 456.0); vec2 i = step(vec2(0.0), p) * step(p, vec2(1.0));
 	a = mix(a, to_lin(mark_colour) * (0.55 + 0.45 * ao), texture(mark_tex, clamp(p, 0.0, 1.0)).r * i.x * i.y);
-	a *= mix(vec3(0.86), tone * 0.62, m.r); a *= mix(1.0, 1.0 / (1.0 + 0.9 * a.g), m.r); a *= mix(vec3(1.0), to_lin(boot) * 1.25, m.g);
+	a *= mix(vec3(0.86), tone * 0.62, m.r); a *= mix(1.0, 1.0 / (1.0 + 1.5 * a.g), m.r); a *= mix(vec3(1.0), to_lin(boot) * 1.25, m.g);
 	NORMAL_MAP = texture(normal_tex, UV).xyz; NORMAL_MAP_DEPTH = 1.15;
 	float k = mix(0.38, 1.0, ao); if (!FRONT_FACING) { k *= 0.35; NORMAL = -NORMAL; }
 	ALBEDO = to_out(a * k * mix(0.42, 1.0, sunlit(w))); ROUGHNESS = mix(0.80, mix(0.52, 0.34, m.g), max(m.r, m.g)); SPECULAR = mix(0.22, 0.42, max(m.r, m.g)) * ao; AO = ao;

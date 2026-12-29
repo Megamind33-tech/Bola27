@@ -63,7 +63,7 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("b%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % kit), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[(i * 3 + s) % 5]})
-		elif name_ == "Head%d" % face: _head = m; m.material_override = _mat("h%d_%d" % [face, i], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_short)})
+		elif name_ == "Head%d" % face: _head = m; m.material_override = _mat("h%d_%d" % [face, i], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_short), dye = _dye()})
 		elif name_ == "Lock%d" % face and not _short: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
 	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0
@@ -71,12 +71,16 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 ## Close-ups only: hair as fine layered strands, and full sweat.
 func groom(on: bool) -> void:
 	if on == _groomed: return
-	_groomed = on; var tight := _face in [4, 5] or _short; var base: ShaderMaterial = _head.material_override; base.next_pass = null
-	if not on or _face == 1 and not _short: return
+	_groomed = on; var tight := _face in [4, 5] or _face == 1; var base: ShaderMaterial = _head.material_override; base.next_pass = null; base.set_shader_parameter("close", float(on))
+	if not on: return
 	var last := base
-	for k in 14:
-		var m := _mat("c%d_%s_%d" % [_face, _short, k], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex("hair_%d.png" % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 14.0, reach = 0.007 if _short else 0.017 if tight else 0.011, curl = 1.0 if tight else 0.15, dye = Vector3(.012, .009, .008) if _short else Vector3.ZERO})
-		last.next_pass = m; last = m
+	for k in 16:
+		var m := _mat("c%d_%s_%d" % [_face, _short, k], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex("hair_%d.png" % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 16.0, reach = 0.007 if _face == 1 else 0.015 if tight else 0.010, curl = 1.0 if tight else 0.0, dye = _dye()})
+		m.render_priority = 101 + k; last.next_pass = m; last = m
+
+func _dye() -> Vector3:
+	if _face == 1: return Vector3(.012, .009, .008)
+	var h: Array = info.hair[_face]; var v := Vector3(h[0], h[1], h[2]) * (0.6 if _face in [4, 5] else 0.95); return v / (1.0 + 3.0 * v.y)
 
 func eyes() -> Vector3: return body.global_transform * body.get_bone_global_pose(body.find_bone("head")) * Vector3(0, 0.085, 0.07)
 
