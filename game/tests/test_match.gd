@@ -37,7 +37,7 @@ func _run() -> void:
 	check(g.score == [1, 0], "a straight shot from 16 m scores: %s" % [g.score]); check(g.sim.pos.x < 54.9, "the net holds the ball: x %.2f" % g.sim.pos.x); check(g._hero == g._scorer and g._hero.side == 0, "the scorer is picked for the close-up"); run(1.0); check(g._hero_on and not g.hud.visible, "camera cuts to the scorer"); run(0.8); check(g._hero._mood.shout > 0.6, "the scorer shouts: %.2f" % g._hero._mood.shout); run(1.7); check(g._hero._mood.smile > 0.6 and g._hero._mood.shout < 0.1, "then grins: %.2f" % g._hero._mood.smile); run(1.5); check(not g._hero_on and g.hud.visible and g.squad.all(func(p): return p.visible), "and back to the match, everyone in view"); check(g.owner_of_ball != null and g.owner_of_ball.side == 1 and g.banner == "", "the side that conceded kicks off")
 	check(not h.attacking, "buttons change to defending")
 	var one = g.me; touch(1, h.spot("north"), true); touch(1, h.spot("north"), false); check(g.me != one and g.me.side == 0, "Switch changes player")
-	g._hold = 0.0; g.me.position = g.sim.pos + Vector3(-0.8, 0, 0); g.dice.seed = 1; for i in 6: g._tackle = 0.0; g._hold = 0.0; if g.owner_of_ball.side == 1: g.tackle(g.me, 0.8)
+	var foe = g.owner_of_ball; g.set_piece = ""; foe.think = 99.0; g._hold = 0.0; g.me.position = Vector3(g.sim.pos.x, 0, g.sim.pos.z) + foe.facing * 0.9; g.me.cool = 0.0; g.hud.attacking = false; touch(1, h.spot("west"), true); touch(1, h.spot("west"), false); run(0.9)
 	check(g.owner_of_ball == g.me, "Tackle wins the ball")
 	check(g.squad.size() == 22 and g.squad[0].slot == 0 and g.squad[11].side == 1, "eleven a side")
 	var saved := 0; var dived := 0

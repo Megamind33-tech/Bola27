@@ -92,6 +92,8 @@ func _names() -> void:
 	else:
 		var a: Vector2 = g.cam.unproject_position(head); draw_colored_polygon([a, a + Vector2(-9, -12), a + Vector2(9, -12)], Color(1, 0.82, 0.2))
 		draw_string_outline(bold, a + Vector2(-90, -18), g.me.pname, HORIZONTAL_ALIGNMENT_CENTER, 180, 21, 4, Color(0, 0, 0, 0.5)); _text(bold, a + Vector2(-90, -18), 180, g.me.pname, 21)
+		if g.next_up and not attacking: # the man Switch would give you
+			var b: Vector2 = g.cam.unproject_position(g.next_up.position + Vector3(0, 2.05, 0)); draw_colored_polygon([b, b + Vector2(-7, -10), b + Vector2(7, -10)], Color(1, 1, 1, 0.55))
 	if power > 0.0: # power bar beside the name plate, as on a broadcast pad game
 		var r := Rect2(c - 318, y - 58, 190, 9); draw_rect(r, Color(0, 0, 0, 0.55)); r.size.x *= power; draw_rect(r, Color(0.4, 0.9, 0.45).lerp(Color(0.98, 0.3, 0.15), smoothstep(0.45, 0.95, power)))
 
@@ -99,7 +101,12 @@ func _pad() -> void:
 	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190)
 	draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true)
 	draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18)); draw_arc(c + stick * 104.0, 40, 0, TAU, 48, Color(1, 1, 1, 0.6 if on else 0.35), 2, true)
-	var names := ATTACK if attacking else DEFEND
+	var names := (ATTACK if attacking else DEFEND).duplicate()
+	if g.owner_of_ball == g.me:
+		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Sprint"}
+		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Sprint"}
+		elif g.crossing(g.me): names.north = "Cross"
+		elif g.set_piece == "goalkick": names.north = "Long"
 	for n: String in SLOTS:
 		var p := spot(n); var d := held(n); draw_circle(p, PAD, Color(1, 1, 1, 0.30) if d else Color(0, 0, 0, 0.26)); draw_arc(p, PAD, 0, TAU, 64, Color(1, 1, 1, 0.95 if d else 0.5), 2.5, true)
 		_icon(names[n], p + Vector2(0, -11)); draw_string_outline(body, p + Vector2(-PAD, 37), names[n], HORIZONTAL_ALIGNMENT_CENTER, PAD * 2, 22, 3, Color(0, 0, 0, 0.35)); _text(body, p + Vector2(-PAD, 37), PAD * 2, names[n], 22, Color(1, 1, 1, 0.95))
@@ -108,8 +115,8 @@ func _icon(n: String, p: Vector2) -> void:
 	var w := Color(1, 1, 1, 0.92); var arrow := func(a: Vector2, b: Vector2) -> void:
 		var d := (b - a).normalized(); var s := Vector2(-d.y, d.x); draw_line(a, b, w, 3, true); draw_colored_polygon([b + d * 6, b - d * 5 + s * 6.5, b - d * 5 - s * 6.5], w)
 	match n:
-		"Pass": draw_circle(p + Vector2(-17, 6), 6, w, true, -1, true); arrow.call(p + Vector2(-7, 6), p + Vector2(17, 6))
-		"Through": draw_circle(p + Vector2(-17, 11), 6, w, true, -1, true); draw_line(p + Vector2(2, -14), p + Vector2(2, -4), w, 3); draw_line(p + Vector2(2, 9), p + Vector2(2, 17), w, 3); arrow.call(p + Vector2(-9, 8), p + Vector2(18, -5))
+		"Pass", "Roll", "Throw": draw_circle(p + Vector2(-17, 6), 6, w, true, -1, true); arrow.call(p + Vector2(-7, 6), p + Vector2(17, 6))
+		"Through", "Cross", "Long", "Kick": draw_circle(p + Vector2(-17, 11), 6, w, true, -1, true); draw_line(p + Vector2(2, -14), p + Vector2(2, -4), w, 3); draw_line(p + Vector2(2, 9), p + Vector2(2, 17), w, 3); arrow.call(p + Vector2(-9, 8), p + Vector2(18, -5))
 		"Shoot": draw_polyline([p + Vector2(-19, 15), p + Vector2(-19, -10), p + Vector2(19, -10), p + Vector2(19, 15)], w, 3); draw_circle(p + Vector2(8, 1), 5.5, w, true, -1, true)
 		"Sprint": for i in 3: draw_polyline([p + Vector2(-16 + i * 12, -8), p + Vector2(-7 + i * 12, 2), p + Vector2(-16 + i * 12, 12)], w, 3, true)
 		"Press": arrow.call(p + Vector2(-20, 3), p + Vector2(-6, 3)); arrow.call(p + Vector2(20, 3), p + Vector2(6, 3))

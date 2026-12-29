@@ -1,20 +1,20 @@
-# Synthesised stadium sound: no recordings used.
-import numpy as np,wave
-from scipy.signal import butter,sosfilt
-R=22050;r=np.random.default_rng(7);G='/home/user/Bola27/game/assets/sound/';import os;os.makedirs(G,exist_ok=True)
-bp=lambda x,a,b,o=2:sosfilt(butter(o,[a,b],'band',fs=R,output='sos'),x)
-def save(n,x,p=.8):x=x/np.abs(x).max()*p;w=wave.open(G+n+'.wav','wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(R);w.writeframes((x*32767).astype('<i2').tobytes())
-def voices(T,n,lo,hi,exc=0.): # many glottal-ish voices through vowel resonances
-    t=np.arange(int(T*R))/R;o=np.zeros(len(t))
-    for _ in range(n):
-        f=r.uniform(lo,hi);a=r.uniform(0,T);d=r.uniform(.5,1.8);env=np.exp(-((t-a)/d)**2)+np.exp(-((t-a-T)/d)**2)+np.exp(-((t-a+T)/d)**2);ph=2*np.pi*np.cumsum(f*(1+.03*np.sin(2*np.pi*r.uniform(3,6)*t+r.uniform(0,6))+exc*env))/R;s=sum(np.sin(k*ph)/k for k in range(1,7));o+=s*env*r.uniform(.3,1)
-    return bp(o,500,1000)+.6*bp(o,1000,2600)+.3*bp(o,150,500)
-T=12;n=int((T+1)*R);b=r.normal(size=n);b=bp(b,250,900)*1.+bp(b,900,2400)*.5;f=np.linspace(0,1,R);b[:R]=b[:R]*np.sqrt(f)+b[T*R:]*np.sqrt(1-f);b=b[:T*R];v=voices(T,170,130,330);t=np.arange(T*R)/R
-clap=np.zeros(T*R)
-for k in range(24):
-    for _ in range(40):i=int((k*.5+r.normal(0,.03))*R)%(T*R-600);clap[i:i+600]+=r.normal(size=600)*np.exp(-np.arange(600)/90)*r.uniform(.2,1)
-clap=bp(clap,900,3500);m=lambda x:x/x.std();save('crowd',m(b)*.8+m(v)*(.8+.35*np.sin(2*np.pi*t/T*2))+m(clap)*.22,.55)
-# roar: shape and spectrum follow a real goal reaction (archive.org Flickr-4785467828): about -4 dB after 8 s, strongest 500 Hz to 2 kHz
-T=14;t=np.arange(T*R)/R;db=-.5*t-.28*np.maximum(t-8,0)**1.5;e=np.minimum(t/.18,1)*10**(db/20)*np.clip((T-t)/2.5,0,1);x=r.normal(size=T*R);save('goal',(m(bp(x,450,1100))+.85*m(bp(x,1000,2300))+.22*m(bp(x,2300,4500))+1.2*m(voices(T,420,240,560,.05)))*e,.95)
-t=np.arange(int(.22*R))/R;k=np.sin(2*np.pi*(95*t+22*(1-np.exp(-t*40))/1.))*np.exp(-t*26)+.5*bp(r.normal(size=len(t)),500,3000)*np.exp(-t*110);save('kick',k,.95)
-t=np.arange(int(.12*R))/R;save('touch',np.sin(2*np.pi*150*t)*np.exp(-t*60)+.3*bp(r.normal(size=len(t)),700,2500)*np.exp(-t*140),.5)
+# Match sounds cut from real recordings. Crowd: "Free Crowd Cheering Sounds" by Gregor Quendel (CC BY 4.0).
+# Ball and whistle: BigSoundBank by Joseph Sardin, no. 1044, 1045, 1017 (CC0). Usage: snd.py <folder with q/ and b/> <output folder>
+import sys,glob,subprocess,numpy as np
+S,O=sys.argv[1:3];n=44100
+def rd(f,ch=2): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-ac',str(ch),'-ar',str(n),'-f','f32le','-'],capture_output=True,check=True).stdout,'<f4').reshape(-1,ch).astype(float)
+def wr(name,x,q=4): subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ac',str(x.shape[1]),'-ar',str(n),'-i','-','-c:a','libvorbis','-q:a',str(q),f'{O}/{name}.ogg'],input=np.clip(x,-.97,.97).astype('<f4').tobytes(),check=True);print(name,round(len(x)/n,2),'s rms %.3f peak %.2f'%(x.std(),abs(x).max()))
+def band(x,lo,hi):
+    F=np.fft.rfft(x,axis=0);f=np.fft.rfftfreq(len(x),1/n);return np.fft.irfft(F*(1/(1+(lo/np.maximum(f,1))**6)/(1+(f/hi)**6))[:,None],len(x),axis=0)
+def env(x,a,b): t=np.arange(len(x))/n;T=len(x)/n;return x*(np.clip(t/max(a,1e-3),0,1)*np.clip((T-t)/b,0,1)**1.5)[:,None]
+def level(x,r): return x*r/x.std()
+C=lambda k:rd(glob.glob(f'{S}/q/*/* - {k} - *.mp3')[0])
+def even(x,w=2.0): # keeps the murmur steady, so no single shout repeats in the loop
+    k=int(w*n);e=np.sqrt(np.convolve((x**2).mean(1),np.ones(k)/k,'same')[::200]);return x/np.interp(np.arange(len(x)),np.arange(len(e))*200,np.maximum(e,e.max()*.05))[:,None]
+bed=even(C('10')[3*n:32*n])*.07+even(C('09')[4*n:33*n])*.025;bed=bed[n:28*n];f=3*n;w=np.linspace(0,1,f)[:,None];loop=bed[f:].copy();loop[-f:]=loop[-f:]*np.sqrt(1-w)+bed[:f]*np.sqrt(w);wr('crowd',band(loop,90,6500))
+def burst(k,r,T,lo=100,hi=7000,a=.05,b=3): x=C(k);e=abs(x).max(1);i=max(int(np.argmax(e>.12*e.max()))-n//20,0);wr(NAME,env(level(band(x[i:i+int(T*n)],lo,hi),r),a,b))
+NAME='roar';burst('03',.20,10,b=5)
+NAME='ooh';burst('06',.13,4,hi=3000,a=.1,b=2.5)
+NAME='clap';burst('05',.09,4,a=.4,b=2.5)
+def hit(name,f,t,T,hi,b,pk): x=rd(f'{S}/b/{f}.ogg',1);i=int(t*n);y=x[i-n//5:i+n//2];j=i-n//5+int(np.argmax(abs(y)>.2*abs(y).max()));y=env(band(x[j-150:j+int(T*n)],60,hi),.002,b);wr(name,y*pk/abs(y).max(),5)
+hit('kick','1044',5.21,.40,6000,.34,.85);hit('pass','1045',3.11,.26,5000,.22,.8);hit('touch','1045',5.94,.16,2500,.14,.7);hit('whistle','1017',2.27,.75,7500,.12,.6)

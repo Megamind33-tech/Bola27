@@ -85,9 +85,9 @@ for i,h in enumerate(HEADS):
         parts.append(dict(name=f'Lock{i}',**q['opacity']));o=np.array(Image.open(glob.glob(T+'*opacity_color.tga')[0]).convert('RGBA'));Image.fromarray(o).resize((512,512),Image.LANCZOS).save(G+f'lock_{i}.png')
 # ---- expressions: Rocketbox's own sculpted face shapes, mixed into the few looks a match needs; and the head trimmed to the skull for fades
 LR=lambda **k:{f'{n}{x}':v for n,v in k.items() for x in('Left','Right')}
-MIX=dict(shout=dict(JawOpen=1.05,**LR(MouthStretch=.5,MouthUpperUp=.7,MouthLowerDown=.8,BrowDown=.6,EyeSquint=.9,CheekSquint=.7,NoseSneer=.5,MouthSmile=.3)),
- smile=dict(JawOpen=.24,AU_12_LipCornerPuller=1.05,AU_06_CheekRaiser=.45,BrowInnerUp=.35,**LR(MouthSmile=1.2,BrowOuterUp=.45,EyeSquint=.35,MouthUpperUp=.25)),
- strain=LR(MouthStretch=.9,MouthUpperUp=.85,MouthLowerDown=.95,BrowDown=.9,EyeSquint=1.,CheekSquint=.8,NoseSneer=.8),
+MIX=dict(shout=dict(JawOpen=1.,MouthFunnel=.3,**LR(MouthUpperUp=.35,MouthLowerDown=.45,MouthSmile=.25,BrowDown=.45,EyeSquint=.7,CheekSquint=.5,NoseSneer=.25)),
+ smile=dict(AU_06_CheekRaiser=.6,**LR(MouthSmile=.9,BrowOuterUp=.25,EyeSquint=.4,CheekSquint=.4)),
+ strain=LR(MouthStretch=.45,MouthUpperUp=.45,MouthLowerDown=.6,BrowDown=.9,EyeSquint=1.,CheekSquint=.8,NoseSneer=.8),
  breathe=dict(JawOpen=.42,MouthFunnel=.25,**LR(MouthLowerDown=.2)),blink=LR(EyeBlink=.74))
 HP=[q for q in parts if q['name'][:4]=='Head'];TR=[]
 for i,q in enumerate(HP):
@@ -95,6 +95,9 @@ for i,q in enumerate(HP):
     for n,m_ in MIX.items():
         d=np.zeros((len(z['_base']),3))
         for k,v in m_.items():d+=v*z[next(x for x in z.files if x==k or x[:3]=='AK_' and x.split('_',2)[2]==k)]
+        if n=='smile': # lift the corners themselves: up, out and back into the cheek, lips closed
+            for x in('Left','Right'):
+                v=np.linalg.norm(z[next(k for k in z.files if k.endswith('MouthSmile'+x))],axis=1);w=np.where(v>.8*v.max(),v,0);c_=(z['_base']*w[:,None]).sum(0)/w.sum();r_=np.linalg.norm((z['_base']-c_)*[1,1.3,.6],axis=1);d+=np.exp(-(r_/.016)**2)[:,None]*np.array([np.sign(c_[0])*.0022,.0040,-.0024])
         q['mo'][n]=d[q['src']]
     ey=q['p'][np.hypot(q['uv'][:,0]-.262,q['uv'][:,1]-.932)<.06].mean(0);q['c']=np.array([0,ey[1]+.035,ey[2]-.092]);TR.append(BVHTree.FromPolygons([tuple(x) for x in q['p']],[tuple(map(int,x)) for x in q['t']]))
 from scipy.ndimage import distance_transform_edt
@@ -108,8 +111,8 @@ def fademap(i,q): # hairline and fade laid out on the skull itself (metres and a
         u1=((xx_-A_[0,0])*e2[1]-(yy_-A_[0,1])*e2[0])/D_;u2=((yy_-A_[0,1])*e1[0]-(xx_-A_[0,0])*e1[1])/D_;k_=(u1>-.02)&(u2>-.02)&(u1+u2<1.02);pp=q['p'][t_];Q[lo[1]:hi[1],lo[0]:hi[0]][k_]=(pp[0]+u1[...,None]*(pp[1]-pp[0])+u2[...,None]*(pp[2]-pp[0]))[k_]
     ix=distance_transform_edt(np.isnan(Q[...,0]),return_distances=False,return_indices=True);Q=Q[ix[0],ix[1]]-q['c'];hgt=Q[...,1];az=np.degrees(np.abs(np.arctan2(Q[...,0],Q[...,2])));el=np.degrees(np.arctan2(hgt,np.hypot(Q[...,0],Q[...,2])))
     nz=gf(np.random.default_rng(40+i).normal(size=(1024,1024)),6);nz/=nz.std();S_=lambda v:np.clip(v,0,1)**2*(3-2*np.clip(v,0,1))
-    f0=np.clip((el-np.interp(az,[0,20,38,48,56,62,70,180],[29,30,31,26,12,-5,-30,-90])+nz*.5)/2.2+.5,0,1);bk=.022*S_((az-95)/45);y_=np.mgrid[:1024,:1024][0]/1024.;ph,L_=PHOTO[i];big=np.clip(gf(ph,3)*1.6-.3,0,1)*S_((hgt+.022)/.02)*S_((85-az)/15) if i in(1,5) else 0*hgt;f0=np.maximum(f0,big)
-    ok=EARS[i][0]*((y_<.6) if i!=1 else 1);den=np.maximum(f0*np.clip((hgt+.030+bk+nz*.0008)/.066,0,1)**1.15,big)*ok;ln_=f0**2*S_((hgt-.012+bk)/.050)*ok
+    f0=np.clip((el-np.interp(az,[0,20,38,48,56,62,70,180],[30,30,28,21,9,-6,-30,-90])+nz*.7)/4.0+.5,0,1);bk=.022*S_((az-95)/45);y_=np.mgrid[:1024,:1024][0]/1024.;ph,L_=PHOTO[i];big=np.clip(gf(ph,3)*1.6-.3,0,1)*S_((hgt+.022)/.02)*S_((85-az)/15) if i in(1,5) else 0*hgt;f0=np.maximum(f0,big)
+    ok=EARS[i][0]*((y_<.6) if i!=1 else 1);den=np.maximum(f0*np.clip((hgt+.034+bk+nz*.0006)/.088,0,1)**1.25,big)*ok;ln_=f0**2*S_((hgt-.012+bk)/.085)*ok
     HIDE[i]=np.maximum(HIDE[i],np.clip(gf(f0,4)*1.5,0,1)*S_((hgt+.05+bk)/.03)*ok)
     HIDE[i]=np.maximum(HIDE[i],S_((az-92)/12)*S_((hgt+.150)/.03)*ok)
     lum=L_.sum(2);md=np.median(lum[300:360,420:470]);wt=(1-HIDE[i])**4*(np.abs(np.log(lum/md+1e-3))<.45)*(y_<.56)+1e-6;fill_=np.stack([gf(L_[...,k]*wt,34)/gf(wt,34) for k in range(3)],-1);Image.fromarray((np.clip(fill_,0,1)**(1/2.2)*255).astype('u1')).resize((128,128),Image.LANCZOS).save(G+f'bare_{i}.png')
@@ -172,6 +175,40 @@ for q in parts:
 # ---- light body for the shadow on the grass
 P=np.concatenate([parts[0]['p'],parts[1]['p']]);T=np.concatenate([parts[0]['t'],parts[1]['t']+len(parts[0]['p'])]);W0=np.concatenate([parts[0]['w'],parts[1]['w']]);bpy.ops.wm.read_factory_settings(use_empty=True);me=bpy.data.meshes.new('s');u_,inv=np.unique(np.round(P*1e4).astype(int),axis=0,return_inverse=True);inv=inv.reshape(-1);T2=inv[T];T2=T2[(T2[:,0]!=T2[:,1])&(T2[:,1]!=T2[:,2])&(T2[:,0]!=T2[:,2])];me.from_pydata(u_/1e4,[],T2.tolist());o=bpy.data.objects.new('s',me);bpy.context.scene.collection.objects.link(o);md=o.modifiers.new('d','DECIMATE');md.ratio=.17;e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh();sp=np.array([v.co[:] for v in e.vertices]);e.calc_loop_triangles();st=np.array([x.vertices[:] for x in e.loop_triangles])
 parts.append(dict(name='Shade',p=sp,n=np.tile([0,1.,0],(len(sp),1)),uv=np.zeros((len(sp),2)),w=W0[cKDTree(P).query(sp)[1]],t=st,col=np.ones((len(sp),4))))
+# ---- a footballer's build: wide shoulders and full chest over a narrow waist, strong thighs and calves. Rest pose, metres.
+def athletic(p,w,uv=None):
+    J={n:k for k,n in enumerate(BN)};W=lambda *n:sum(w[:,J[x]] for x in n);p=p.copy();y=p[:,1];d=np.zeros_like(p);sg=np.sign(p[:,0])
+    tw=W('hips','spine','chest','neck')+W('clav.L','clav.R');sx=np.interp(y,[.72,.86,.95,1.06,1.16,1.28,1.40,1.50],[1.03,1.0,.935,.885,.94,1.05,1.075,1.0]);sz=np.interp(y,[.72,.86,.95,1.06,1.16,1.28,1.40,1.50],[1.04,1.02,.93,.885,.95,1.07,1.06,1.0])
+    d[:,0]+=p[:,0]*(sx-1)*tw;d[:,2]+=(p[:,2]-.01)*(sz-1)*tw
+    for x in 'LR':
+        s_=1 if x=='L' else -1;aw=W(f'uparm.{x}',f'loarm.{x}',f'hand.{x}');d[:,0]+=s_*.015*aw
+        for a,b,c_,at,am in((f'uparm.{x}',f'loarm.{x}',None,[0,.25,.6,1],[.15,.15,.10,.05]),(f'loarm.{x}',f'hand.{x}',None,[0,.3,1],[.08,.12,0]),(f'thigh.{x}',f'shin.{x}',None,[0,.4,.85,1],[.04,.09,.05,.02]),(f'shin.{x}',f'foot.{x}',None,[0,.12,.32,.6,1],[.02,.07,.15,.07,0])):
+            o=H[J[a]];v=H[J[b]]-o;L=np.linalg.norm(v);v=v/L;r=p-o;t=r@v;rad=r-t[:,None]*v;d+=rad*(np.interp(t/L,at,am)*w[:,J[a]])[:,None]
+    p=p+d
+    if uv is None:return p
+    # the kit is cloth, not skin: it hangs straight from chest and shoulder blades, stands off the waist and falls over the shorts
+    u,v=uv.T;aw=W('uparm.L','uparm.R','loarm.L','loarm.R');shirt=(abs(u-.5)<.172)&(v>.08)&(v<.84)&(y>.86);sleeve=(~shirt)&(abs(u-.5)<.245)&(v>.29)&(v<.64)&(aw>.05)&(y>1.0);short=(~shirt)&(~sleeve)&(abs(u-.5)>.215)&(v<.206)&(y>.55)&(y<1.1);J_=p.copy();hem=np.clip((1.30-y)/.33,0,1)
+    k=np.where(shirt,1+.03*(y<1.44)-.03*(y>1.48)+.17*hem**1.2,1.);J_[:,0]=p[:,0]*k;J_[:,2]=(p[:,2]-.01)*np.where(shirt,1+.05+.16*hem,1.)+.01
+    # the hem is worn out: carry the last hand's width straight down, clear of the shorts
+    c=J_[:,[0,2]]-[0,.01];r_=np.hypot(*c.T)+1e-6;an=np.arctan2(c[:,1],c[:,0]);b_=shirt&(y>1.0)&(y<1.10);lo=np.clip((1.03-y)/.08,0,1)*shirt
+    for q_ in np.where(lo>0)[0]:
+        da=np.abs((an[b_]-an[q_]+np.pi)%(2*np.pi)-np.pi);rt=(r_[b_]*np.exp(-(da/.16)**2)).sum()/max(np.exp(-(da/.16)**2).sum(),1e-9);f=max(1,rt*(1+.05*lo[q_])/r_[q_]);J_[q_,[0,2]]=c[q_]*f+[0,.01];J_[q_,1]-=.085*lo[q_]
+    for x in 'LR':
+        o=H[J[f'uparm.{x}']];e=H[J[f'loarm.{x}']]-o;L=np.linalg.norm(e);e=e/L;r=p-o;t=r@e;m=sleeve&(np.sign(p[:,0])==np.sign(o[0]));J_[m]+=((r-t[:,None]*e)*(np.clip(t/L,0,.7)*.38)[:,None])[m]
+        o=H[J[f'thigh.{x}']];m=short&(np.sign(p[:,0])==np.sign(o[0]));f=np.clip((.86-y)/.22,0,1);J_[m,0]+=((p[:,0]-o[0])*f*.10)[m];J_[m,2]+=((p[:,2]-o[2])*f*.12)[m]
+    global LOOSE
+    LOOSE=np.where(shirt,.25+.75*hem,np.where(sleeve,.5,np.where(short,.35+.5*np.clip((.86-y)/.22,0,1),0)));print('cloth',int(shirt.sum()),int(sleeve.sum()),int(short.sum()));return J_
+for q in parts:
+    if q['name']=='Shade':q['p']=athletic(q['p'],q['w'])
+    if q['name']=='Body':q['p']=athletic(q['p'],q['w'],q['uv']);q['col']=np.array(q['col'],float).copy();q['col'][:,1]=LOOSE
+# creases: long soft ridges that fork and die out, like damp polyester. RG slope, B height, A fine mottling for skin
+def creases(N=512,seed=5):
+    rng=np.random.default_rng(seed);h=np.zeros((N,N))
+    for lx,ly,a in((46,11,1.),(26,7,.55),(13,4.5,.22)):
+        n=gf(rng.normal(size=(N,N)),(ly,lx),mode='wrap');n/=n.std();n2=gf(rng.normal(size=(N,N)),(ly*1.6,lx*.6),mode='wrap');n2/=n2.std();r=np.exp(-np.abs(n+.35*n2)*1.7);h+=a*r*np.clip(.55+.5*n2,0,1.3)
+    h=gf(h,1.6,mode='wrap');h=(h-h.min())/(h.max()-h.min());gx=(np.roll(h,-1,1)-np.roll(h,1,1))*8;gy=(np.roll(h,-1,0)-np.roll(h,1,0))*8;m=sum(gf(rng.normal(size=(N,N)),s,mode='wrap')*s*w for s,w in((3,1.),(9,1.),(24,.8)));m=(m-m.mean())/m.std()*.17+.5
+    Image.fromarray((np.clip(np.stack([gx*.5+.5,gy*.5+.5,h,m],-1),0,1)*255).astype('u1')).save(G+'cloth.png')
+creases()
 # ---- recorded clips moved from the old joints to these
 def arc(p,q):
     p=p/np.linalg.norm(p);q=q/np.linalg.norm(q);c=np.cross(p,q);n_=np.linalg.norm(c);return np.eye(3) if n_<1e-6 else Ro.from_rotvec(c/n_*np.arctan2(n_,p@q)).as_matrix()
@@ -211,7 +248,19 @@ for k_,n,a,b in(('idle','m_idle_neutral_01',0,None),('idle2','m_idle_neutral_02'
     if 'idle' in k_:S,r=S[:-1:2],r[:-1:2];CL[k_+'-loop']=(S,r,1,15)
     else:CL[k_]=(S,r,0,30)
 CL['kick']=(KS,Kf,0,60)
-json.dump(dict(stride=ST,hit=hk/60,hit_toe=tt.tolist(),hit_foot=f.tolist(),kick_len=len(KS)/60,root=gp.round(4).tolist(),tones=TONE,skin=SKIN,hair=HAIR,locks=[int(q['name'][4:]) for q in parts if q['name'][:4]=='Lock']),open(G+'athlete.json','w'))
+# Football clips from Anderson Rohr's free soccer pack (used in the game under its licence; the pack itself is not redistributed). rko.py reads them.
+RB=dict(hips='Hips',spine='Spine2',chest='Spine4',neck='Neck',head='Head',clav='Shoulder',uparm='Arm',loarm='ForeArm',hand='Hand',thigh='Thigh',shin='Shin',foot='Foot',toe='Toe');MV={'kick':dict(hit=hk/60,toe=tt.tolist(),len=len(KS)/60,root=gp.round(4).tolist())}
+for k_,n,a,b,hf in(('side','Side_Foot_Kick',64,128,84),('tap','Defending_02',434,480,446),('cheer_knees','Goal_Celebration_01',10,205,0),('cheer_arms','Goal_Celebration_02',8,212,0),('cheer_leap','Goal_Celebration_03',8,190,0)):
+    z=np.load(f'out/rk_{n}.npz');B=[str(x) for x in z['B']];nm=lambda b_:({'.L':'Left','.R':'Right'}.get(b_[-2:],'')+RB[b_.split('.')[0]]);ix=[B.index(nm(b_)) for b_ in BN];S=z['S'][a:b][:,ix].copy();P_=z['P0'][ix];r=z['P'][a:b,0].copy()
+    for s in('.L','.R'):
+        for a_,b_ in(('clav','uparm'),('uparm','loarm'),('loarm','hand'),('thigh','shin'),('shin','foot')):S[:,IX[a_+s]]=S[:,IX[a_+s]]@arc(H[IX[b_+s]]-H[IX[a_+s]],P_[IX[b_+s]]-P_[IX[a_+s]])
+        S[:,IX['hand'+s]]=S[:,IX['loarm'+s]]@S[:,IX['loarm'+s]].transpose(0,2,1)@S[:,IX['loarm'+s]];Fx=arc(fl(H),fl(P_));S[:,IX['foot'+s]]=S[:,IX['foot'+s]]@Fx;S[:,IX['toe'+s]]=S[:,IX['toe'+s]]@Fx
+    kk=(H[IX['thigh.L']][1]-.1)/(P_[IX['thigh.L']][1]-P_[IX['foot.L']][1]);r=(r-r[0]*[1,0,1])*kk;lo=low(S,r,sole['p'][si],sole['w'][si],HN)
+    if k_=='cheer_knees': r[:,1]-=lo.min()*0;jn=pose(S,r);r[:,1]+=gaussian_filter1d(np.maximum(.055-jn[:,[IX['shin.L'],IX['shin.R']],1].min(1),-lo),2,mode='nearest')
+    elif k_=='cheer_leap': r[:,1]-=np.percentile(lo,15)
+    else: r[:,1]-=gaussian_filter1d(lo,2,mode='nearest')
+    g_=gaussian_filter1d(r[:,[0,2]],5,axis=0,mode='nearest');r[:,0]-=g_[:,0];r[:,2]-=g_[:,1];j_=pose(S,r)[hf-a if hf else 0,IX['toe.R']];CL[k_]=(S,r,0,60);MV[k_]=dict(hit=max(hf-a,0)/60,toe=j_.tolist(),len=len(S)/60,root=(g_-g_[0]).round(4).tolist());print(k_,len(S),'toe',j_.round(2))
+json.dump(dict(moves=MV,stride=ST,hit=hk/60,hit_toe=tt.tolist(),hit_foot=f.tolist(),kick_len=len(KS)/60,root=gp.round(4).tolist(),tones=TONE,skin=SKIN,hair=HAIR,locks=[int(q['name'][4:]) for q in parts if q['name'][:4]=='Lock']),open(G+'athlete.json','w'))
 # ---- glTF
 buf=bytearray();views=[];acc=[]
 def ac(a,ct,ty,tgt=None,mm=False):
