@@ -32,6 +32,9 @@ def load(p,curl=True):
                     nm=f'Bip01 {s} Finger{f}{j_}';h=B_[nm][0];d=B_[f'Bip01 {s} Finger{f}2'][0]-B_[f'Bip01 {s} Finger{f}'][0];ax=np.cross(d,pn);ax/=np.linalg.norm(ax);R_=Ro.from_rotvec(ax*np.radians((14,26,18)[i]+(f-1)*4)).as_matrix();T=M@(h-R_@h)+T;M=M@R_
                     if nm in gn:Q+=WB[:,gn.index(nm)][:,None]*(P@M.T+T-P)
         P=Q
+    if not curl: # match face: brows drawn in, lids lowered a little, instead of the wide neutral stare
+        for q,o_ in dict(MMiddleEyebrow=(0,-.0022,.0006),LInnerEyebrow=(-.0010,-.0030,.0008),RInnerEyebrow=(.0010,-.0030,.0008),LOuterEyebrow=(0,-.0008,0),ROuterEyebrow=(0,-.0008,0),LEyeBlinkTop=(0,-.0030,.0004),REyeBlinkTop=(0,-.0030,.0004),LEyeBlinkBottom=(0,.0010,.0002),REyeBlinkBottom=(0,.0010,.0002)).items():
+            if 'Bip01 '+q in gn:P=P+WB[:,gn.index('Bip01 '+q)][:,None]*np.array(o_)
     w=np.zeros((len(P),len(BN)))
     for i,nm in enumerate(gn):w[:,IX[mapb(nm)]]+=WB[:,i]
     out={}
@@ -46,12 +49,27 @@ for s in('.L','.R'):H[IX['toe'+s]][1]=.02
 parts=[dict(name='Body',**body['body'])]
 HEADS=['Professions/Sports_Male_02','Professions/Sports_Male_03','Professions/Sports_Male_01','Professions/Sports_Male_04']+['Adults/Male_Adult_'+x for x in('12','04','07','10','11','16','20','01')]
 TONE=[]
+LEN=[.55,.8,.5,.45,.9,.75,.6,.5,.45,.6,.5,.45] # hair length against 14 mm
+def hairmap(i,im): # R scalp hair length, G stubble: where the photo turns from skin colour to hair colour
+    a=np.log(lin(np.array(im.resize((1024,1024),Image.LANCZOS)))+.004);h=np.median(a[90:240,130:270].reshape(-1,3),0);k=np.median(a[300:360,420:470].reshape(-1,3),0);d=h-k;t=gf(((a-k)@d)/(d@d),5);m=np.clip((t-.38)/.3,0,1)
+    y,x=np.mgrid[:1024,:1024]/1024.;top=np.interp(np.abs(x-.5),[0,.09,.15,.17,.19,.24,.5],[.150,.165,.215,.31,.33,.33,.42]);scalp=(y<top)*1.;m=np.where((np.abs(x-.5)>.2)|(y<.10),np.maximum(m,scalp),m);scalp=gf(scalp,7)
+    ear=np.exp(-(((np.abs(x-.5)-.255)/.045)**2+((y-.355)/.06)**2)*1.2);fade=np.clip((.40-y)/.20,.0,1)**.8;r=m*scalp*np.clip(1-1.6*ear,0,1)*(.12+.88*fade);g=m*(1-scalp)*(y>.33)*(y<.60)*(np.abs(x-.5)<.24)
+    Image.fromarray((np.clip(np.stack([r,g,0*r],-1),0,1)*255).astype('u1')).resize((512,512),Image.LANCZOS).save(G+f'hair_{i}.png')
+def skinmap(): # tiling: RG pore and droplet slope, B droplet cover, A strand noise
+    rng=np.random.default_rng(4);N=1024;z=np.zeros((N,N));cov=np.zeros((N,N));y,x=np.mgrid[:N,:N]
+    for j in range(620):
+        cx,cy=rng.random(2)*N;r=rng.choice([2.2,3.2,4.5,6.5,9],p=[.36,.3,.2,.1,.04]);st=1+rng.random()*(1.6 if r>4 else .3);R=int(r*4)+2;yy,xx=np.mgrid[-R:R+1,-R:R+1];a_=rng.normal(0,.25);u=xx*np.cos(a_)+yy*np.sin(a_);v=(yy*np.cos(a_)-xx*np.sin(a_))/st;q=np.sqrt(np.clip(1-(u*u+v*v)/(r*r),0,1))
+        iy=(int(cy)+yy)%N;ix=(int(cx)+xx)%N;z[iy,ix]=np.maximum(z[iy,ix],q*r*.55);cov[iy,ix]=np.maximum(cov[iy,ix],q>0)
+    n1=rng.normal(size=(N,N));w_=lambda s_:gf(n1,s_,mode='wrap')/gf(n1,s_,mode='wrap').std();pore=np.minimum(w_(2.2),.4)*.35+w_(5)*.25;h=z+pore*(1-cov)
+    gx=(np.roll(h,-1,1)-np.roll(h,1,1))/2;gy=(np.roll(h,-1,0)-np.roll(h,1,0))/2;st=gf(rng.normal(size=(N,N)),1.3,mode='wrap');st=np.argsort(np.argsort(st.ravel())).reshape(N,N)/(N*N)
+    Image.fromarray((np.clip(np.stack([gx*.42+.5,gy*.42+.5,gf(cov,.7),st],-1),0,1)*255).astype('u1')).save(G+'skin.png')
+skinmap()
 lin=lambda c:(np.asarray(c,float)/255)**2.2
 bt=np.array(Image.open(RB+'Professions/Sports_Male_02/Textures/m301_body_color.tga').convert('RGB'));ref=np.median(lin(bt[1350:1650,120:420]).reshape(-1,3),0)
 for i,h in enumerate(HEADS):
     q,_=load(h,False);a=dict(q['head']);keep=a['p'][a['t']][:,:,1].min(1)>1.452;a['t']=a['t'][keep];a['p']=a['p'].copy();lowr=np.clip((1.535-a['p'][:,1])/.05,0,1);c=np.array([0,0,-.012]);a['p'][:,[0,2]]-=(a['p'][:,[0,2]]-c[[0,2]])*(lowr*.045)[:,None];parts.append(dict(name=f'Head{i}',**a))
-    T=RB+h+'/Textures/';im=Image.open(glob.glob(T+'*head_color.tga')[0]).convert('RGB');px=lin(np.array(im)[430:900,780:1270]).reshape(-1,3);l=px.sum(1);TONE.append((np.median(px[(l>np.percentile(l,30))],0)/ref).round(3).tolist());im.resize((1024,1024),Image.LANCZOS).save(G+f'head_{i}.jpg',quality=93)
-    n=Image.open(glob.glob(T+'*head_normal.tga')[0]).convert('RGB').resize((1024,1024),Image.LANCZOS)
+    T=RB+h+'/Textures/';im=Image.open(glob.glob(T+'*head_color.tga')[0]).convert('RGB');px=lin(np.array(im)[430:900,780:1270]).reshape(-1,3);l=px.sum(1);TONE.append((np.median(px[(l>np.percentile(l,30))],0)/ref).round(3).tolist());im.save(G+f'head_{i}.jpg',quality=91);hairmap(i,im)
+    n=Image.open(glob.glob(T+'*head_normal.tga')[0]).convert('RGB')
     n.save(G+f'head_{i}_nor.jpg',quality=92)
     if 'opacity' in q:
         parts.append(dict(name=f'Lock{i}',**q['opacity']));o=np.array(Image.open(glob.glob(T+'*opacity_color.tga')[0]).convert('RGBA'));Image.fromarray(o).resize((512,512),Image.LANCZOS).save(G+f'lock_{i}.png')
@@ -134,7 +152,7 @@ def loop(n,N=48): # one stride in one second, right toe furthest ahead at 0.10
 ST={}
 for k_,n in(('walk','m_walk_neutral_02'),('jog','m_run_neutral_01'),('run','m_run_fast_02')):
     S,r,q=loop(n);CL[k_+'-loop']=(S,r,1,48);ST[k_]=dict(stride=float(q),time=(len(Z[n+'_S'])-1)/30);J=pose(S,r);print(k_,ST[k_],'left ahead at',np.argmax(J[:,IX['toe.L'],2])/48)
-for k_,n,a,b in(('idle','m_idle_neutral_01',0,None),('idle2','m_idle_neutral_02',0,None),('stop','m_run_stop',0,None),('cheer','m_cheer_01',0,150)):
+for k_,n,a,b in(('idle','m_idle_neutral_01',0,None),('idle2','m_idle_neutral_02',0,None),('stop','m_run_stop',0,None),('cheer','m_cheer_01',38,190)):
     S,r=grab(n,a,b);h0=r[0]*[1,0,1];r=r-h0
     if k_=='stop':r[:,[0,2]]-=np.linspace(0,1,len(r))[:,None]*r[-1,[0,2]]
     if 'idle' in k_:S,r=S[:-1:2],r[:-1:2];CL[k_+'-loop']=(S,r,1,15)

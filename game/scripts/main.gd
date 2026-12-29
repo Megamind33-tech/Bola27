@@ -33,6 +33,10 @@ var demo := false
 var dice := RandomNumberGenerator.new()
 var _strike := {}
 var _target: Player
+var _scorer: Player
+var _hero: Player             ## in close-up after a goal
+var _lens: MeshInstance3D
+var _hero_on := false
 var _last := 0                 ## side that touched it last
 var _free := 0.0
 var _hold := 0.0               ## the new owner cannot be robbed at once
@@ -117,9 +121,20 @@ func post(p: Player) -> Vector3: ## where he belongs while play is elsewhere
 	var s: Vector2 = SHAPE[p.slot]; var f := fwd(p.side); var lift := 7.0 if _last == p.side else -4.0
 	return Vector3(clampf(sim.pos.x * 0.55 + (s.x + lift) * f, -46, 46), 0, clampf(34 + (sim.pos.z - 34) * 0.38 + s.y * f * (1.1 if _last == p.side else 0.8), 3, 65))
 
+func _close_up(on: bool) -> void: ## long-lens shot of the scorer, background out of focus
+	_hero_on = on; hud.visible = not on
+	if _lens == null: _lens = stage.lens(cam, 4.2)
+	_lens.visible = on
+	_combed = null
+	if _hero: _hero.groom(on); _hero.busy = false; _hero.cheer(on)
+	if on: _look_at = _hero.eyes()
+	else: _hero = null; _look_at = flat(sim.pos)
+
 func kick_off(s: int) -> void: restart(s, Vector3(0, 0, 34), true)
 
 func restart(s: int, at: Vector3, centre := false) -> void:
+	if _hero_on: _close_up(false)
+	_hero = null
 	sim = BallSim.new(); sim.pos = Vector3(at.x, BallSim.REST_Y, at.z); _strike = {}; _free = 0.0; _reset = 0.0; _next = {}; banner = ""; _target = null; _last = s; _shot_by = -1; _hold = 1.2
 	var taker := squad[s * 11 + 9] if centre else nearest(s, at)
 	for p in squad:
@@ -200,6 +215,7 @@ func _physics_process(dt: float) -> void:
 	_free = maxf(_free - dt, 0.0); _tackle = maxf(_tackle - dt, 0.0); _hold = maxf(_hold - dt, 0.0)
 	if _reset > 0.0:
 		_reset -= dt
+		if _hero and _reset < 4.2 and not _hero_on: _close_up(true)
 		if _reset <= 0.0:
 			if _next.is_empty(): kick_off(0)
 			else: restart(_next.side, _next.at, _next.get("centre", false))
@@ -310,7 +326,7 @@ func _dribble(dt: float) -> void:
 func _swing(dt: float) -> void:
 	_strike.t += dt; var k := clampf(_strike.t / _strike.lead, 0.0, 1.0); sim.pos = (_strike.from as Vector3).lerp(_strike.at, k * k * (3.0 - 2.0 * k)); sim.pos.y = BallSim.REST_Y
 	if k < 1.0: return
-	sounds.kick.play(); var v: Vector3 = _strike.v; var to: Player = _strike.to
+	_scorer = _strike.by; sounds.kick.play(); var v: Vector3 = _strike.v; var to: Player = _strike.to
 	sim.strike(v, _spin(v, _strike.curl, to))
 	owner_of_ball = null; _free = 0.30; _target = to; _last = _strike.by.side; _shot_by = _last if to == null else -1
 	if to: sim.rolling = true; sim.vel.y = 0.0
@@ -334,7 +350,7 @@ func _frame() -> void:
 		if absf(z) < 3.72: _post(Vector3(x * e, sim.pos.y - 2.5, 0))
 	if x > BallSim.R and x < 2.4 and absf(z) < 3.66 and sim.pos.y < 2.44:
 		if _reset <= 0.0:
-			var s := 0 if e > 0 else 1; score[s] += 1; sounds.goal.play(); _reset = 3.2; _next = {side = 1 - s, at = Vector3(0, 0, 34), centre = true}; _say("GOAL", "%s  %d'" % [CLUBS[s], int(clock / 60) + 1], s)
+			var s := 0 if e > 0 else 1; score[s] += 1; sounds.goal.play(); _reset = 5.2; _hero = _scorer if _scorer and _scorer.side == s else nearest(s, sim.pos); _next = {side = 1 - s, at = Vector3(0, 0, 34), centre = true}; _say("GOAL", "%s  %d'" % [CLUBS[s], int(clock / 60) + 1], s)
 		var back := lerpf(2.0, 0.95, clampf(sim.pos.y / 2.4, 0, 1)) - BallSim.R
 		if x > back:
 			var net: ShaderMaterial = stage.nets[0 if e < 0 else 1].material_override; var punch := clampf(absf(sim.vel.x) / 22.0, 0, 1)
@@ -365,13 +381,23 @@ func _sync() -> void:
 func _process(dt: float) -> void:
 	_camera(1.0 - exp(-4.5 * dt)); _pace_check(dt)
 
+var _combed: Player
+func _comb(p: Player) -> void: ## strand hair for the one player seen close up
+	if _combed: _combed.groom(false)
+	_combed = p
+	if p: p.groom(true)
+
 func _camera(k: float) -> void:
-	(stage.sides.far as Node3D).visible = view != "Broadcast"; var lawn := cam.position
+	if view != "Close" and _combed: _comb(null)
+	(stage.sides.far as Node3D).visible = view != "Broadcast" or _hero_on; var lawn := cam.position
+	if _hero_on: # from the front quarter, a little below the eyes, easing in
+		var e := _hero.eyes(); _look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := _hero.facing; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(cam.position, 0.0); return
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
 			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0), -41, 41); f.z = clampf(f.z, 12, 54); _look_at = _look_at.lerp(f, k)
 			cam.position = _look_at + Vector3(0, 12.5, 27); cam.look_at(_look_at + Vector3(0, 0.4, -4.0)); cam.fov = 31
 		"Close": # low tracking shot from the front quarter
+			if _combed != me: _comb(me)
 			_look_at = _look_at.lerp(me.position + Vector3(0, 1.0, 0), clampf(k * 2.5, 0, 1)); cam.position = _look_at + Vector3(3.4 * (1.0 if me.position.x < 45 else -1.0), -0.35, 4.4); cam.look_at(_look_at + Vector3(0, 0.05, 0)); cam.fov = 34; lawn = cam.position.lerp(_look_at, 0.72); lawn.y = 0.5
 		"Player":
 			_look_at = _look_at.lerp(me.position, clampf(k * 2.5, 0, 1)); var want := _look_at - me.facing * 6.5 + Vector3(0, 2.6, 0); cam.position = cam.position.lerp(want, k) if cam.position.distance_to(want) < 25.0 else want; cam.look_at(_look_at + me.facing * 5.0 + Vector3(0, 0.7, 0)); cam.fov = 48; lawn = cam.position
@@ -401,5 +427,5 @@ func _shots(dir: String) -> void:
 	for v in VIEWS: show_view(v); _look_at = flat(me.position if v != "Broadcast" else sim.pos) + (Vector3(0, 1, 0) if v == "Close" else Vector3.ZERO); await _grab(dir + "/" + t + v + ".png")
 	restart(0, Vector3(33, 0, 38)); show_view("Broadcast"); _look_at = sim.pos; hud.stick = Vector2(0.9, 0.1); _go(20); hud.power = 0.6; _press("west"); shoot(me, 0.6, 0.4); _go(17)
 	show_view("Close"); _look_at = me.position + Vector3(0, 1, 0); await _grab(dir + "/" + t + "Strike.png")
-	hud.power = 0.0; show_view("Broadcast"); _go(62); await _grab(dir + "/" + t + "Goal.png")
+	hud.power = 0.0; show_view("Broadcast"); _go(62); await _grab(dir + "/" + t + "Goal.png"); _go(130); await _grab(dir + "/" + t + "Scorer.png")
 	kick_off(1); hud.stick = Vector2(0.5, 0.2); _go(150); await _grab(dir + "/" + t + "Defend.png"); get_tree().quit()

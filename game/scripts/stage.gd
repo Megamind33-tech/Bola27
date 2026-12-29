@@ -242,3 +242,8 @@ func grow_blades(eye: Vector3, reach: float) -> void:
 
 func track_ball(p: Vector3) -> void:
 	for m in _live: m.set_shader_parameter("ball_pos", p)
+
+## Soft background for a close-up; focus is the distance to the player in metres.
+func lens(cam: Camera3D, focus: float) -> MeshInstance3D:
+	var q := QuadMesh.new(); q.size = Vector2.ONE; var m := MeshInstance3D.new(); m.mesh = q; m.position.z = -1.0; m.extra_cull_margin = 100.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var s := shader("lens", {focus = focus}); s.render_priority = 100; m.material_override = s; cam.add_child(m); return m

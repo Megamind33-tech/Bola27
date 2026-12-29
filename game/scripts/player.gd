@@ -7,6 +7,11 @@ var body: Skeleton3D
 var shade: MeshInstance3D
 var tree: AnimationTree
 var _rig: Node3D
+var _act: AnimationNodeAnimation
+var _head: MeshInstance3D
+var _face := 0
+var _short := false            ## same head, locks cut to a tight crop
+var _groomed := false
 var _extra: Array[MeshInstance3D] = []
 var _parts: Array[MeshInstance3D] = []
 
@@ -27,7 +32,7 @@ func _motion(anim: AnimationPlayer) -> void:
 	var space := AnimationNodeBlendSpace1D.new(); space.min_space = 0.0; space.max_space = 9.0; space.sync = true
 	for n in ["walk", "jog", "run"]: space.add_blend_point(clip.call(n), info.stride[n].stride / info.stride[n].time, -1, n)
 	b.add_node("gait", space); b.add_node("gait_at", AnimationNodeTimeSeek.new()); b.add_node("idle", clip.call("idle")); b.add_node("idle_at", AnimationNodeTimeSeek.new()); b.add_node("going", AnimationNodeBlend2.new())
-	b.add_node("act", clip.call("kick")); b.add_node("act_at", AnimationNodeTimeSeek.new()); b.add_node("acting", AnimationNodeBlend2.new())
+	_act = clip.call("kick"); b.add_node("act", _act); b.add_node("act_at", AnimationNodeTimeSeek.new()); b.add_node("acting", AnimationNodeBlend2.new())
 	b.connect_node("gait_at", 0, "gait"); b.connect_node("idle_at", 0, "idle"); b.connect_node("going", 0, "idle_at"); b.connect_node("going", 1, "gait_at")
 	b.connect_node("act_at", 0, "act"); b.connect_node("acting", 0, "going"); b.connect_node("acting", 1, "act_at"); b.connect_node("output", 0, "acting")
 	tree = AnimationTree.new(); tree.tree_root = b; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; anim.get_parent().add_child(tree); tree.anim_player = tree.get_path_to(anim); tree.root_node = NodePath(".."); tree.active = true
@@ -54,13 +59,26 @@ static func _mat(key: String, shader: String, p: Dictionary) -> ShaderMaterial:
 func dress(s: int, i: int, n: String, num: int) -> void:
 	side = s; slot = i; pname = n; number = num; var keeper := i == 0; var face: int = FACES[s][i]; var kit := s + 2 if keeper else s; var tone: Array = info.tones[face]; var deep := 0.82 if i > 7 else 1.0
 	var tall := 1.05 if keeper else 0.965 + fmod(i * 0.618 + s * 0.3, 1.0) * 0.075; var wide := tall * (0.97 + fmod(i * 0.377 + s * 0.21, 1.0) * 0.08); scale = Vector3(wide, tall, wide)
+	_face = face; _short = face == 1 and i > 7
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("b%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % kit), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[(i * 3 + s) % 5]})
-		elif name_ == "Head%d" % face: m.material_override = _mat("h%d_%s" % [face, deep], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), deep = deep})
-		elif name_ == "Lock%d" % face: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
+		elif name_ == "Head%d" % face: _head = m; m.material_override = _mat("h%d_%d" % [face, i], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_short)})
+		elif name_ == "Lock%d" % face and not _short: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
 	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0
+
+## Close-ups only: hair as fine layered strands, and full sweat.
+func groom(on: bool) -> void:
+	if on == _groomed: return
+	_groomed = on; var tight := _face in [4, 5] or _short; var base: ShaderMaterial = _head.material_override; base.next_pass = null
+	if not on or _face == 1 and not _short: return
+	var last := base
+	for k in 14:
+		var m := _mat("c%d_%s_%d" % [_face, _short, k], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex("hair_%d.png" % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 14.0, reach = 0.007 if _short else 0.017 if tight else 0.011, curl = 1.0 if tight else 0.15, dye = Vector3(.012, .009, .008) if _short else Vector3.ZERO})
+		last.next_pass = m; last = m
+
+func eyes() -> Vector3: return body.global_transform * body.get_bone_global_pose(body.find_bone("head")) * Vector3(0, 0.085, 0.07)
 
 ## One flattened copy of a low-detail body per floodlight direction.
 func light_from(dirs: Array) -> void:
@@ -106,12 +124,13 @@ static func stride(v: float) -> float:
 func _pose(dt: float) -> void:
 	_idle = fposmod(_idle + dt, 11.0)
 	tree.set("parameters/gait/blend_position", _gait); tree.set("parameters/gait_at/seek_request", phase); tree.set("parameters/idle_at/seek_request", _idle); tree.set("parameters/going/blend_amount", _going)
-	tree.set("parameters/act_at/seek_request", clampf(_t, 0.0, info.kick_len - 0.02)); tree.set("parameters/acting/blend_amount", smoothstep(0.0, 1.0, _acting)); tree.advance(0.0)
+	tree.set("parameters/act_at/seek_request", clampf(_t, 0.0, info.kick_len - 0.02 if not cheering else 4.9)); tree.set("parameters/acting/blend_amount", smoothstep(0.0, 1.0, _acting)); tree.advance(0.0)
 
 ## want: direction times speed in m/s.
 func move(want: Vector3, dt: float) -> void:
 	if diving > 0.0: _dive_step(dt); return
 	if busy: _strike_step(dt); return
+	if cheering: want = Vector3.ZERO; _acting = move_toward(_acting, 1.0, dt / 0.25 + dt / 0.24)
 	var before := pace; var top := want.length(); pace = move_toward(pace, top, (6.0 if top > pace else 9.0) * dt)
 	if top > 0.1: turn_to(want, 1.0 - exp(-lerpf(12.0, 5.5, clampf(pace / 8.0, 0, 1)) * dt))
 	settle(before, dt)
@@ -126,9 +145,14 @@ func settle(before: float, dt: float) -> void: ## feet follow the ground covered
 	if _acting > 0.0: _t += dt
 	_rig.rotation = Vector3(_lean.y, 0, -_lean.x); _pose(dt)
 
+var cheering := false
+func cheer(on: bool) -> void:
+	if on == cheering: return
+	cheering = on; _act.animation = "cheer" if on else "kick"; _t = 0.0; _acting = 0.0
+
 ## Starts the strike `lead` seconds before the foot meets the ball. Returns where the ball will be met.
 func strike(dir: Vector3, lead: float, rate := 1.0) -> Vector3:
-	busy = true; _rate = rate; _hit = info.hit; _t = _hit - lead * rate; _goal = dir; _drift = facing * pace * 0.55
+	cheer(false); busy = true; _rate = rate; _hit = info.hit; _t = _hit - lead * rate; _goal = dir; _drift = facing * pace * 0.55
 	var b := Basis(Vector3.UP, atan2(dir.x, dir.z)); var toe: Array = info.hit_toe
 	return position + b * (_root(_hit) - _root(_t)) + _drift * (1.0 - exp(-4.0 * lead)) / 4.0 + b * Vector3(toe[0], 0, toe[2] + 0.14)
 
