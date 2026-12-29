@@ -1,0 +1,52 @@
+extends SceneTree
+## godot --headless --path game -s tests/test_match.gd    Plays the real match scene with simulated fingers.
+var failed := 0
+var g: Node
+func check(ok: bool, label: String) -> void:
+	print("PASS " if ok else "FAIL ", label); if not ok: failed += 1
+func touch(i: int, p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = down; g.hud._input(e)
+func drag(i: int, p: Vector2) -> void:
+	var e := InputEventScreenDrag.new(); e.index = i; e.position = p; g.hud._input(e)
+func run(s: float) -> void: for i in int(s * 60): g._physics_process(1.0 / 60.0); g._camera(0.08)
+func away(x: float) -> void: for p in g.squad: if p.side == 1: p.position = Vector3(x, 0, 6 + g.squad.find(p))
+func _init() -> void: _run()
+func _run() -> void:
+	await process_frame
+	g = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(g); g.set_physics_process(false); g.set_process(false); await process_frame; await process_frame
+	var h: Control = g.hud; g.dice.seed = 1; check(h.size.x > 1000, "display fills the screen: %s" % h.size); away(-45)
+	var left := Vector2(260, h.size.y - 220)
+	touch(0, left, true); drag(0, left + Vector2(110, 0)); run(1.0)
+	check(g.me.position.x > 2.0, "stick right runs right: x %.1f" % g.me.position.x); check(absf(g.me.pace - 5.2) < 0.3, "running pace %.2f m/s" % g.me.pace)
+	var d: float = (g.sim.pos - g.me.position).length(); check(d < 1.3 and g.owner_of_ball == g.me, "the ball stays at his feet: %.2f m" % d)
+	touch(1, h.spot("east"), true); run(1.0); check(g.me.pace > 6.4, "sprint with a second finger: %.2f m/s" % g.me.pace); touch(1, h.spot("east"), false); check(h.stick.x > 0.8, "stick still held after sprint is let go")
+	for n in ["pass", "shot"]:
+		g.restart(0, Vector3(30, 0, 34)); away(-45); run(0.3); var by = g.me; if n == "pass": touch(1, h.spot("south"), true); touch(1, h.spot("south"), false)
+		else: g.shoot(g.me, 0.3, 0.0)
+		check(by.busy, n + " starts a strike"); var pre: Vector3
+		while not g._strike.is_empty(): pre = g._strike.at; g._physics_process(1.0 / 60.0)
+		var toe: Vector3 = by.body.global_transform * by.body.get_bone_global_pose(by.body.find_bone("toe.R") if by.body.find_bone("toe.R") >= 0 else by.body.find_bone("toe_R")).origin
+		var gap := Vector2(toe.x - pre.x, toe.z - pre.z).length(); check(gap < 0.30, n + ": the foot is on the ball at contact: %.2f m" % gap)
+		if n == "pass": touch(0, left, false); run(2.5); check(g.me != by and g.owner_of_ball == g.me, "the pass reaches a team mate, who you now control")
+	for c in [[36.0, 0.1, 0.0, true], [30.0, 0.8, 0.8, true], [24.0, 0.5, -0.8, true], [34.0, 1.0, 0.0, false]]:
+		g.score = [0, 0]; g.restart(0, Vector3(c[0], 0, 34)); away(-45); g.shoot(g.me, c[1], c[2]); run(2.0); check((g.score[0] == 1) == c[3], "from %d m, power %.1f, aim %.1f: %s" % [52 - c[0], c[1], c[2], "goal" if c[3] else "over the bar"])
+	g.score = [0, 0]; g.restart(0, Vector3(36, 0, 34)); away(-45); touch(2, h.spot("west"), true)
+	for i in 24: h._process(1.0 / 60.0)
+	check(is_equal_approx(h.power, 0.001 + 24 / 54.0) or h.power > 0.4, "holding Shoot builds power: %.2f" % h.power)
+	touch(2, h.spot("west"), false); check(g._strike.size() > 0, "letting go of Shoot strikes"); run(0.32); var v: float = g.sim.vel.length(); check(v > 18 and v < 32, "shot speed %.1f m/s" % v); run(1.4)
+	check(g.score == [1, 0], "a straight shot from 16 m scores: %s" % [g.score]); check(g.sim.pos.x < 54.9, "the net holds the ball: x %.2f" % g.sim.pos.x); run(3.0); check(g.owner_of_ball != null and g.owner_of_ball.side == 1 and g.banner == "", "the side that conceded kicks off")
+	check(not h.attacking, "buttons change to defending")
+	var one = g.me; touch(1, h.spot("north"), true); touch(1, h.spot("north"), false); check(g.me != one and g.me.side == 0, "Switch changes player")
+	g._hold = 0.0; g.me.position = g.sim.pos + Vector3(-0.8, 0, 0); g.dice.seed = 1; for i in 6: g._tackle = 0.0; g._hold = 0.0; if g.owner_of_ball.side == 1: g.tackle(g.me, 0.8)
+	check(g.owner_of_ball == g.me, "Tackle wins the ball")
+	g.owner_of_ball = null; g._strike = {}; g.sim.pos = Vector3(48, 1.0, 37.72); g.sim.strike(Vector3(20, 1, 0), Vector3.ZERO); g._free = 9.0; var back := false
+	for i in 30: g._physics_process(1.0 / 60.0); back = back or g.sim.vel.x < -2.0
+	check(back, "a shot against the post comes back out")
+	g.owner_of_ball = null; g._strike = {}; g._last = 0; g.sim.pos = Vector3(10, 0.2, 69); run(1.2); check(g._last == 1 and g._reset <= 0.0, "out of play goes to the other side")
+	g.score = [0, 0]; g.kick_off(1); touch(0, left, false); var bad := false; var shots := 0
+	for i in 60 * 120:
+		g._physics_process(1.0 / 60.0); if not g.sim.pos.is_finite() or absf(g.sim.pos.x) > 70: bad = true
+		if g._shot_by == 1: shots += 1
+	check(not bad, "two minutes of play stay sane, score %s" % [g.score]); check(shots > 0, "the other side attacks and shoots")
+	g._pause(); check(paused and g.menu.visible, "pause opens the menu"); g._swap_light(); await process_frame; check(not g.stage.night, "day and night switch"); g.show_view("Close"); g._pause(); check(not paused, "resume")
+	quit(failed)

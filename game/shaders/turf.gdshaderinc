@@ -9,6 +9,9 @@ float markings(vec2 p, vec2 aa) {
 	m = max(m, max(bar(r - 9.15, 0.06, ra), 1.0 - smoothstep(0.11, 0.11 + both, r)));
 	m = max(m, bar(q.x - 36.0, 0.06, aa.x) * step(q.y, 20.16)); m = max(m, bar(q.y - 20.16, 0.06, aa.y) * step(36.0, q.x));
 	m = max(m, bar(q.x - 47.0, 0.06, aa.x) * step(q.y, 9.16)); m = max(m, bar(q.y - 9.16, 0.06, aa.y) * step(47.0, q.x));
+	m = max(m, 1.0 - smoothstep(0.11, 0.11 + both, length(q - vec2(41.5, 0.0))));
+	vec2 k = q - vec2(41.5, 0.0); float kr = length(k); m = max(m, bar(kr - 9.15, 0.06, dot(abs(k) / max(kr, 0.01), aa)) * step(q.x, 36.0));
+	k = q - vec2(52.5, 34.0); kr = length(k); m = max(m, bar(kr - 1.0, 0.06, dot(abs(k) / max(kr, 0.01), aa)));
 	return m * step(q.x, 52.5 + aa.x) * step(q.y, 34.0 + aa.y);
 }
 float stripe(vec2 p, float aa) { float t = fract(p.x / 10.5); float w = aa / 10.5 + 0.004; return smoothstep(0.5 - w, 0.5 + w, t) - smoothstep(1.0 - w, 1.0, t) + 1.0 - smoothstep(0.0, w, t); }

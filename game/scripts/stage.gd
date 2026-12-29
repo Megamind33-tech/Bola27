@@ -1,7 +1,11 @@
 extends Node3D
 ## Builds the pitch, main stand, sky and sun from repeatable modules.
 const BAY := 8.0
+## Four stands from the same 8 m bay: [name, bays, transform]. The main stand is the local shape itself.
 const BAYS := 17
+var sides := {}
+var _at: Node3D
+var _n := 13
 const DATA := "res://assets/"
 const SUN_DIR := Vector3(-0.4384, 0.7408, 0.5091)
 var light_info: Dictionary
@@ -13,10 +17,18 @@ func _ready() -> void:
 	light_info = (load(DATA + "light.json") as JSON).data
 	if night: light_info = light_info.night
 	_stain = tex("stain.png")
-	_sky(); _pitch(); _stand(); _seats(); _boards()
-	if night: _flares()
+	_sky(); _pitch()
+	for s in [["main", 13, Transform3D()], ["far", 13, Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 68))],
+			["left", 9, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-55.5, 0, 34))], ["right", 9, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(55.5, 0, 34))]]:
+		_at = Node3D.new(); _at.transform = s[2]; _n = s[1]; add_child(_at); sides[s[0]] = _at
+		_stand(s[0] == "main"); _seats(); _boards(s[0] == "main")
+		if night: _flares()
+	_goals()
 
 func sun() -> Vector3: return Vector3(0.18, 0.88, 0.44).normalized() if night else SUN_DIR
+
+## Where shadows fall from: [direction to the light, darkness].
+func shadow_dirs() -> Array: return [[sun(), 0.42], [Vector3(-0.62, 0.75, -0.35).normalized(), 0.20]] if night else [[SUN_DIR, 0.62]]
 
 func tex(n: String) -> Texture2D: return load(DATA + "textures/" + n)
 
@@ -32,8 +44,8 @@ func shader(n: String, params: Dictionary) -> ShaderMaterial:
 	return m
 
 func _sky() -> void:
-	var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = tex("sky_night.exr" if night else "sky.exr"); sky.sky_material = pm
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = tex("sky_night.jpg" if night else "sky.jpg"); sky.sky_material = pm
+	pm.energy_multiplier = light_info.get("sky_gain", 1.0); sky.radiance_size = Sky.RADIANCE_SIZE_128
 	var e := Environment.new(); e.background_mode = Environment.BG_SKY; e.sky = sky
 	var k: Array = light_info.sky; var g := maxf(k[0], maxf(k[1], k[2]))
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -41,18 +53,24 @@ func _sky() -> void:
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.7 if night else 1.55
 	e.glow_enabled = true; e.glow_intensity = 0.55 if night else 0.2; e.glow_bloom = 0.04; e.glow_hdr_threshold = 1.3; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	e.fog_enabled = true; e.fog_light_color = Color(.30, .38, .50) if night else Color(.62, .72, .84); e.fog_light_energy = 0.35 if night else 0.8; e.fog_density = 0.0016; e.fog_sky_affect = 0.0; e.fog_aerial_perspective = 0.0
 	e.adjustment_enabled = true; e.adjustment_contrast = 1.10; e.adjustment_saturation = 1.18
 	var w := WorldEnvironment.new(); w.environment = e; add_child(w)
 	var s: Array = light_info.sun; g = maxf(s[0], maxf(s[1], s[2]))
 	var l := DirectionalLight3D.new(); l.light_color = Color(s[0] / g, s[1] / g, s[2] / g).linear_to_srgb(); l.light_energy = g
-	l.light_angular_distance = 0.5; l.shadow_enabled = true; l.shadow_blur = 0.7; l.shadow_bias = 0.02; l.shadow_normal_bias = 0.4
-	l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 45.0
+	l.light_angular_distance = 0.5; l.shadow_enabled = false # shadows are projected, see shadow.gdshader
 	add_child(l); l.look_at_from_position(sun(), Vector3.ZERO)
+	for r in ([[Vector3(-0.7, 0.45, -0.6), 0.55], [Vector3(0.75, 0.4, -0.55), 0.4]] if night else [[Vector3(0.6, 0.4, -0.6), 0.18]]): # rows of lamps behind the players, for edge light only
+		var b := DirectionalLight3D.new(); b.light_color = Color(0.86, 0.93, 1.0); b.light_energy = r[1]; b.light_cull_mask = 2; add_child(b); b.look_at_from_position(r[0], Vector3.ZERO)
 
 func _pitch() -> void:
-	var p := PlaneMesh.new(); p.size = Vector2(136, 80); p.subdivide_width = 16; p.subdivide_depth = 10
-	var m := MeshInstance3D.new(); m.mesh = p; m.position = Vector3(0, 0, 37.4); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var p := PlaneMesh.new(); p.size = Vector2(150, 108); p.subdivide_width = 16; p.subdivide_depth = 10
+	var m := MeshInstance3D.new(); m.mesh = p; m.position = Vector3(0, 0, 34); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var sm := shader("pitch", {turf = tex("turf.png"), stain_tex = _stain}); m.material_override = sm; _live.append(sm); add_child(m)
+
+const PAINT := {yellow = [.72, .42, .02, 0], steel = [.45, .46, .47, 1.0], steeldark = [.022, .024, .027, .4], steelwhite = [.72, .73, .72, .3],
+	green = [.008, .07, .038, .5], white = [.78, .78, .76, .3], panel = [.33, .32, .30, .1], dark = [.03, .03, .032, 0], turfmat = [.014, .055, .02, 0],
+	deck = [.55, .57, .57, .1], leather = [.012, .05, .03, .4], poly = [1.0, 1.06, 1.06, .4]}
 
 func _surface(n: String, lm: Texture2D) -> Material:
 	var base := {lightmap = lm, level = 0.72 if night else 1.0, stain_tex = _stain, sky_reflect = Vector3(.035, .045, .07) if night else Vector3(.3, .4, .55)}
@@ -61,15 +79,13 @@ func _surface(n: String, lm: Texture2D) -> Material:
 		"cast": base.merge({albedo_tex = tex("cast_col.jpg"), normal_tex = tex("cast_nor.jpg"), metres = 2.2, stain = 0.8, tint = Vector3(.86, .86, .84)})
 		"wall": base.merge({albedo_tex = tex("wall_col.jpg"), normal_tex = tex("wall_nor.jpg"), metres = 3.0, stain = 1.0, tint = Vector3(.95, .94, .9)})
 		"glass": return shader("glass", {})
-		"poly": base.merge({tint = Vector3(1.0, 1.06, 1.06), gloss = 0.4})
+		"painted": base.merge({painted = 1.0})
 		"lamp": return _glow(Color(1, .86, .66), 5.0 if not night else 3.0)
 		"flood": return _glow(Color(1, .97, .92), 9.0 if not night else 22.0)
 		"sign": return _glow(Color(.02, .45, .16), .7)
 		"ribbon": return shader("ribbon", {ads = tex("ribbon.png"), power = 1.6})
 		_:
-			var c: Array = {yellow = [.72, .42, .02, 0], steel = [.45, .46, .47, 1.0], steeldark = [.022, .024, .027, .4], steelwhite = [.72, .73, .72, .3],
-				green = [.008, .07, .038, .5], white = [.78, .78, .76, .3], panel = [.33, .32, .30, .1], dark = [.03, .03, .032, 0], turfmat = [.014, .055, .02, 0],
-				deck = [.55, .57, .57, .1], leather = [.012, .05, .03, .4]}.get(n, [1, 0, 1, 0])
+			var c: Array = PAINT.get(n, [1, 0, 1, 0])
 			base.merge({tint = Vector3(c[0], c[1], c[2]), gloss = c[3]})
 	return shader("stand", base)
 
@@ -79,32 +95,55 @@ func _glow(c: Color, e: float) -> StandardMaterial3D:
 	var g := maxf(x.r, maxf(x.g, x.b)); m.emission = Color(x.r / g, x.g / g, x.b / g).linear_to_srgb(); m.emission_energy_multiplier = g
 	return m
 
+## Plain painted surfaces are joined into one, so a bay needs 8 or 9 draws, not 19.
 func _dress(mesh: Mesh, lm: Texture2D) -> Mesh:
-	for i in mesh.get_surface_count(): mesh.surface_set_material(i, _surface(mesh.surface_get_material(i).resource_name, lm))
-	return mesh
+	var out := ArrayMesh.new(); var joint := []; joint.resize(Mesh.ARRAY_MAX); var idx := PackedInt32Array(); var col := PackedColorArray(); var at := 0
+	for i in mesh.get_surface_count():
+		var n: String = mesh.surface_get_material(i).resource_name; var a := mesh.surface_get_arrays(i)
+		if not PAINT.has(n):
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); out.surface_set_material(out.get_surface_count() - 1, _surface(n, lm)); continue
+		var k: int = a[Mesh.ARRAY_VERTEX].size(); var p: Array = PAINT[n]
+		for c in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+			if a[c] == null: a[c] = PackedVector2Array(); a[c].resize(k)
+			if joint[c] == null: joint[c] = a[c]
+			else: joint[c].append_array(a[c])
+		for v in k: col.append(Color(p[0], p[1], p[2], p[3]))
+		for v in a[Mesh.ARRAY_INDEX]: idx.append(v + at)
+		at += k
+	if at > 0:
+		joint[Mesh.ARRAY_COLOR] = col; joint[Mesh.ARRAY_INDEX] = idx; out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, joint); out.surface_set_material(out.get_surface_count() - 1, _surface("painted", lm))
+	return out
 
 func _put(mesh: Mesh, at: Vector3) -> MeshInstance3D:
-	var m := MeshInstance3D.new(); m.mesh = mesh; m.position = at; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); return m
+	var m := MeshInstance3D.new(); m.mesh = mesh; m.position = at; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(m); return m
 
 func _flat(v: float) -> Texture2D:
 	var i := Image.create(4, 4, false, Image.FORMAT_RGB8); var s := sqrt(v / 4.0); i.fill(Color(s, s, s)); return ImageTexture.create_from_image(i)
 
-func _stand() -> void:
-	var kinds: Array[Mesh] = [_dress(model("bay"), tex("light_bay_night.png" if night else "light_bay.png")), _dress(model("bay_vom"), tex("light_bay_vom_night.png" if night else "light_bay_vom.png"))]
-	for i in BAYS: _put(kinds[i % 2], Vector3((i - BAYS * 0.5) * BAY, 0, 0))
-	var side := _dress(model("end"), _flat(0.25 if night else 0.55)); _put(side, Vector3(-BAYS * BAY * 0.5 - 0.3, 0, 0)); _put(side, Vector3(BAYS * BAY * 0.5, 0, 0))
-	var dug := _dress(model("dugout"), _flat(0.8)); _put(dug, Vector3(-18.5, 0, 0)); _put(dug, Vector3(11.5, 0, 0))
+var _bays: Array[Mesh] = []
+var _end: Mesh
+func _stand(first: bool) -> void:
+	if _bays.is_empty():
+		_bays = [_dress(model("bay"), tex("light_bay_night.png" if night else "light_bay.png")), _dress(model("bay_vom"), tex("light_bay_vom_night.png" if night else "light_bay_vom.png"))]
+		_end = _dress(model("end"), _flat(0.25 if night else 0.55))
+	for k in 2:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _bays[k]; mm.instance_count = (_n + 1 - k) / 2
+		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i * 2 + k - _n * 0.5) * BAY, 0, 0)))
+		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(m)
+	_put(_end, Vector3(-_n * BAY * 0.5 - 0.3, 0, 0)); _put(_end, Vector3(_n * BAY * 0.5, 0, 0))
+	if first: var dug := _dress(model("dugout"), _flat(0.8)); _put(dug, Vector3(-18.5, 0, 0)); _put(dug, Vector3(11.5, 0, 0))
 
+var _lods: Array[Mesh] = []
 func _seats() -> void:
-	var rows: Array = (load(DATA + "seats.json") as JSON).data
-	var mats := shader("seat", {sun_dir = sun(), level = 0.72 if night else 1.0}); var lods: Array[Mesh] = []
-	for l in 3:
+	var rows: Array = (load(DATA + "seats.json") as JSON).data.slice((BAYS - _n) / 2, (BAYS + _n) / 2)
+	var mats := shader("seat", {sun_dir = sun(), level = 0.72 if night else 1.0}); var lods := _lods
+	if lods.is_empty(): for l in 3:
 		var m := model("seat%d" % l)
 		for s in m.get_surface_count():
 			var dark: bool = m.surface_get_material(s).resource_name != "seat"
 			m.surface_set_material(s, _surface("steeldark", _flat(0.6)) if dark else mats)
 		lods.append(m)
-	var ranges := [[0.0, 13.0], [13.0, 42.0], [42.0, 0.0]]
+	var ranges := [[0.0, 13.0], [13.0, 42.0], [42.0, 95.0]]
 	var o := 3 if night else 0
 	for bay: Array in rows:
 		_crowd(bay, o)
@@ -117,7 +156,7 @@ func _seats() -> void:
 				mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(s[3], s[4], 0)), Vector3(s[0], s[1], s[2]) - c))
 				mm.set_instance_color(i, Color(s[5], s[6], s[7])); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o]))
 			var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = c; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.visibility_range_begin = ranges[l][0]; n.visibility_range_end = ranges[l][1]; add_child(n)
+			n.visibility_range_begin = ranges[l][0]; n.visibility_range_end = ranges[l][1]; _at.add_child(n)
 
 ## About nine seats in ten are taken. Each fan is one card with its own clothes, skin, pose and baked light.
 func _crowd(bay: Array, o: int) -> void:
@@ -137,23 +176,41 @@ func _crowd(bay: Array, o: int) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tall, tall, 1)), Vector3(s[0] + r.randf_range(-.06, .06), s[1], s[2] + 0.22 + r.randf_range(-.05, .1)) - c))
 		mm.set_instance_color(i, k); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o], r.randf() * 0.999))
 	if _fan == null: _fan = shader("crowd", {atlas = tex("crowd.png"), level = 0.92 if night else 1.4})
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = _fan; n.position = c; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = _fan; n.position = c; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(n)
 var _fan: ShaderMaterial
 
 func _flares() -> void:
-	var q := QuadMesh.new(); q.size = Vector2(2, 2); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = BAYS * 2
-	for i in BAYS * 2:
-		mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i * 0.5 - BAYS * 0.5) * BAY + 2.0, 27.42, -10.0))); mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), 0, 0))
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = shader("flare", {}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = 20.0; add_child(n)
+	var q := QuadMesh.new(); q.size = Vector2(2, 2); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = _n * 2
+	for i in _n * 2:
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i * 0.5 - _n * 0.5) * BAY + 2.0, 27.42, -10.0))); mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), 0, 0))
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = shader("flare", {}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = 20.0; _at.add_child(n)
+	var b := QuadMesh.new(); b.size = Vector2(15, 24); b.center_offset = Vector3(0, -12, 0); var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.mesh = b; bm.instance_count = _n
+	for i in _n: bm.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3((i - _n * 0.5 + 0.5) * BAY, 27.4, -10.0)))
+	var h := MultiMeshInstance3D.new(); h.multimesh = bm; h.material_override = shader("beam", {}); h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(h)
 
-func _boards() -> void:
+func _boards(first: bool) -> void:
 	var m := model("board"); var ads := tex("ads.png"); var frame := _surface("steeldark", _flat(0.8))
-	for i in BAYS:
-		var x := (i - BAYS * 0.5) * BAY
-		if absf(x + 4) < 18 and absf(x + 4) > 5: continue
+	for i in _n:
+		var x := (i - _n * 0.5) * BAY
+		if first and absf(x + 4) < 18 and absf(x + 4) > 5: continue
 		var b := _put(m, Vector3(x, 0, 0))
 		for s in m.get_surface_count():
 			b.set_surface_override_material(s, shader("led", {ads = ads, row = float((i * 5) % 6)}) if m.surface_get_material(s).resource_name == "led" else frame)
+
+func _goals() -> void:
+	var white := StandardMaterial3D.new(); white.albedo_color = Color(.86, .87, .86); white.roughness = .35
+	for e in [-1.0, 1.0]:
+		var g := Node3D.new(); g.position = Vector3(52.5 * e, 0, 34); g.scale.x = e; add_child(g)
+		for b in [[Vector3(0, 1.22, -3.72), 2.44, Vector3.ZERO], [Vector3(0, 1.22, 3.72), 2.44, Vector3.ZERO], [Vector3(0, 2.50, 0), 7.56, Vector3(PI * .5, 0, 0)]]:
+			var c := CylinderMesh.new(); c.top_radius = .06; c.bottom_radius = .06; c.height = b[1]; c.radial_segments = 12; c.rings = 1
+			var m := MeshInstance3D.new(); m.mesh = c; m.position = b[0]; m.rotation = b[2]; m.material_override = white; m.layers = 3; g.add_child(m)
+		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var a := Vector3(0, 2.46, -3.7); var b := Vector3(1.0, 2.40, -3.7); var c := Vector3(2.1, 0, -3.7); var o := Vector3(0, 0, -3.7); var w := Vector3(0, 0, 7.4)
+		for q in [[a, b, b + w, a + w, 7.4, 1.0], [b, c, c + w, b + w, 7.4, 2.6], [o, c, b, a, 2.1, 2.4], [o + w, c + w, b + w, a + w, 2.1, 2.4]]:
+			var uv := [Vector2(0, 0), Vector2(0, q[5]), Vector2(q[4], q[5]), Vector2(q[4], 0)] if q[4] > 3 else [Vector2(0, 0), Vector2(q[4], 0), Vector2(1.0, q[5]), Vector2(0, q[5])]
+			for i in [0, 1, 2, 0, 2, 3]: st.set_uv(uv[i]); st.set_normal(Vector3.UP); st.add_vertex(q[i])
+		var n := MeshInstance3D.new(); n.mesh = st.commit(); n.material_override = shader("net", {}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.add_child(n); nets.append(n)
+var nets: Array[MeshInstance3D] = []
 
 var _blades: MultiMeshInstance3D
 func grow_blades(eye: Vector3, reach: float) -> void:

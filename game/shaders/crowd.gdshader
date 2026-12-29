@@ -1,6 +1,7 @@
 // Pre-rendered fan cards. Atlas: R shirt light, G skin light, B hair and trousers light, A coverage.
 shader_type spatial;
 render_mode unshaded, cull_disabled, alpha_to_coverage;
+#include "colour.gdshaderinc"
 uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
 uniform float level = 1.0;
 uniform float lively = 1.0;
@@ -22,7 +23,7 @@ void fragment() {
 	vec3 skin = mix(vec3(0.075, 0.034, 0.018), vec3(0.50, 0.29, 0.19), pow(fract(who.a * 5.0), 1.3));
 	vec3 low = mix(legs, hair, step(0.48, high));
 	vec3 c = who.rgb * a.r + skin * a.g + low * a.b;
-	ALBEDO = c * light * mix(0.35, 1.0, smoothstep(0.15, 0.6, high));
+	ALBEDO = to_out(c * light * mix(0.35, 1.0, smoothstep(0.15, 0.6, high)));
 	ALPHA = clamp((a.a - 0.5) / max(fwidth(a.a), 0.08) + 0.5, 0.0, 1.0);
 	ALPHA_SCISSOR_THRESHOLD = 0.35;
 }

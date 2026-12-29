@@ -1,8 +1,9 @@
 # Bola27
 
-A realistic football game for Android. First slice: one match ball, one main stand with a full crowd, one pitch, by floodlight or by day.
+A realistic football game for Android. Playable now: a four-a-side match in a four-sided stadium, by floodlight or by day, with touch controls, a broadcast camera, radar, stamina and an opposing side.
+Not in yet: goalkeepers, tackle and header animation, eleven-a-side, menus and franchise modes.
 
-- `game/` is the Godot 4.8 project (Mobile renderer). Open it, or run `godot --path game`.
+- `game/` is the Godot 4.8 project (Compatibility renderer, OpenGL ES 3). Open it, or run `godot --path game`.
 - `art/` holds the scripts that generate every model, texture and light bake (Blender 5.2 as a Python module).
 - `CREDITS.md` lists every outside asset and its licence.
 
@@ -10,16 +11,19 @@ A realistic football game for Android. First slice: one match ball, one main sta
 
     godot --headless --path game --import
     godot --headless --path game -s tests/test_ball.gd          # ball physics checks
-    godot --headless --path game -s tests/test_touch.gd         # swipe controls
-    godot --path game -- --shots=/some/folder                   # one picture per camera
+    godot --headless --path game -s tests/test_match.gd         # touch controls and match rules
+    godot --path game --fixed-fps 60 -- --shots=/some/folder    # match pictures, add --day for daylight
     godot --headless --path game --export-debug Android ../build/bola27.apk
 
 ## How the look is made
 
 The stand is a repeated 8 m bay. Its light is path-traced offline and stored in a second UV set, so phones only read a texture.
 Each seat carries its own paint and baked light. Each fan is one pre-rendered card with its own pose, clothes, skin and baked light.
-The main light is live for the ball and pitch only.
+The main light is live for the ball, pitch and players. Their shadows are flattened copies of a simple body, one per floodlight direction.
+Colour maths goes through `shaders/colour.gdshaderinc`, because the Compatibility renderer works in sRGB.
+Players move with recorded motion. Shirt and shorts cloth is simulated offline and stored as morph targets.
 Units are metres. In the game the near touchline is z = 0, the pitch runs to z = 68, and the stand is on the negative side.
 
 The `art/` scripts expect to run from one working folder in this order: fetch, ball_tex, ads, export (`0`, `1`, `n0`, `n1`, `misc`), crowd, pack. `pack.py` writes into `game/assets`.
 `crowd.py` needs MakeHuman's `base.obj`, `default.mhskel` and `default_weights.mhw` in `mh/`.
+Player scripts run in this order: bvh, measure, human, rig, clips, garment (`GK=shirt|shorts GC=run|kick`), kit_tex, player. `snd.py` makes the sounds and `sky8.py` the skies.
