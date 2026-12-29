@@ -67,6 +67,10 @@ inline int flickAsked_ms = 0;
 inline bool stepOver = false;
 struct Fooled { const void* man = nullptr; unsigned long until_ms = 0; };
 inline Fooled fooled[11];  // opponents who fell for it and stand flat-footed
+// Bola27: at a penalty the keeper dives at the ball he expects, which may not be the ball that was struck (see bridge/match_api.cpp)
+struct Imagined { bool on = false; const void* man = nullptr; float from[3], to[3]; unsigned long start = 0, end = 1; };
+inline Imagined imagined;
+inline bool seesImagined = false;
 const unsigned int ballPredictionSize_ms = 3000;
 const unsigned int cachedPredictions = 100;
 const unsigned int ballHistorySize = 401;

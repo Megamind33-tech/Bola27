@@ -1,15 +1,15 @@
 extends Control
 ## Broadcast-style match display with a pad-like touch layout. Everything is drawn here; `g` is the match.
 ## Four buttons in the arc of the right thumb, the most used ones nearest to it. Hold to weight a kick; flick Pass or Through up to loft it.
-## Without the ball: hold Press to close down and tackle, flick it up to hunt as a team, flick Switch up to bring the keeper out. Two quick taps on Dash knock the ball ahead.
+## Without the ball: hold Press to close down and tackle, flick it up to hunt as a team, hold Keeper (the Through button) to bring him out. Two quick taps on Dash knock the ball ahead.
 ## With the ball: flick Dash sideways for step-overs, up to lift the ball.
 signal pressed(slot: String)
 signal released(slot: String, power: float, flick: Vector2)
 signal dashed
-const SLOTS := {"south": Vector2(-0.98, 0.10), "west": Vector2(0.10, -1.02), "north": Vector2(-0.86, -0.92), "east": Vector2(0.06, 0.06)}
-const SIZE := {"south": 62.0, "west": 60.0, "north": 60.0, "east": 76.0}
-const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Dash"}
-const DEFEND := {"south": "Press", "west": "Slide", "north": "Switch", "east": "Dash"}
+const SLOTS := {"south": Vector2(-0.98, 0.10), "west": Vector2(0.10, -1.02), "north": Vector2(-0.86, -0.92), "east": Vector2(0.06, 0.06), "far": Vector2(-1.80, -0.36)}
+const SIZE := {"south": 62.0, "west": 60.0, "north": 60.0, "east": 76.0, "far": 54.0}
+const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Dash", "far": "Lob"}
+const DEFEND := {"south": "Press", "west": "Slide", "north": "Keeper", "east": "Dash", "far": "Switch"}
 const DARK := Color(0.035, 0.045, 0.06, 0.88)
 var bold: Font = load("res://assets/ui/BarlowCondensed-Bold.ttf")
 var body: Font = load("res://assets/ui/BarlowCondensed-Medium.ttf")
@@ -115,14 +115,22 @@ func _tag(p, c: Color, mine: bool) -> void:
 		draw_colored_polygon([a, a + Vector2(-9, -12), a + Vector2(9, -12)], c); draw_rect(Rect2(a + Vector2(-27, -20), Vector2(54, 5)), Color(0, 0, 0, 0.6)); draw_rect(Rect2(a + Vector2(-26, -19), Vector2(52 * p.stamina, 3)), Color(0.45, 0.9, 0.5) if p.stamina > 0.35 else Color(0.98, 0.45, 0.2))
 	draw_string_outline(bold, a + Vector2(-100, -26 if mine else -6), p.pname, HORIZONTAL_ALIGNMENT_CENTER, 200, px, 5, Color(0, 0, 0, 0.6)); _text(bold, a + Vector2(-100, -26 if mine else -6), 200, p.pname, px, Color.WHITE if mine else c)
 
+## Facing a penalty: the goal as his keeper guards it, and where he will go. Hold the stick there when the ball is struck.
+func _dive_pad() -> void:
+	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190); draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true); draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18))
+	var w := 330.0; var h := 110.0; var o := Vector2(size.x - w - 60 - safe, size.y - h - 70); draw_rect(Rect2(o - Vector2(18, 46), Vector2(w + 36, h + 64)), DARK); _text(bold, o + Vector2(0, -14), w, "Hold the stick where you will dive", 24)
+	draw_line(o + Vector2(0, h), o, Color.WHITE, 5); draw_line(o, o + Vector2(w, 0), Color.WHITE, 5); draw_line(o + Vector2(w, 0), o + Vector2(w, h), Color.WHITE, 5)
+	var d: Vector2i = g.dive(); var at := o + Vector2(w * (0.5 + d.x * 0.33), h * (0.30 if d.y > 0 else 0.72)); draw_rect(Rect2(at - Vector2(w / 6.0 - 4, h * 0.22), Vector2(w / 3.0 - 8, h * 0.44)), Color(1, 0.82, 0.2, 0.55)); draw_circle(at, 9, Color(1, 0.82, 0.2))
+
 func _pad() -> void:
 	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190)
 	draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true)
 	draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18)); draw_arc(c + stick * 104.0, 40, 0, TAU, 48, Color(1, 1, 1, 0.6 if on else 0.35), 2, true)
-	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0], "east": [0, 1, 3]} if attacking else {"south": [0], "north": [0]}
+	if g.facing_penalty(): _dive_pad(); return
+	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0], "east": [0, 1, 3]} if attacking else {"south": [0]}
 	if g.owner_of_ball == g.me:
-		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash"}; flicks = {}
-		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Dash"}; flicks = {}
+		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash", "far": "Throw"}; flicks = {}
+		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Dash", "far": "Kick"}; flicks = {}
 		elif g.set_piece == "corner": names.north = "Cross"; names.west = "Cross"; flicks = {}
 		elif g.set_piece == "goalkick": names.north = "Long"; names.west = "Long"; flicks = {}
 		elif g.clearing(g.me): names.west = "Clear"

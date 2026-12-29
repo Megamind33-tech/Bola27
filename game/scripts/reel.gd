@@ -10,6 +10,8 @@ static func ready(sk: Skeleton3D) -> void:
 	_list = (load("res://assets/athlete/moves.json") as JSON).data; _all = FileAccess.get_file_as_bytes("res://assets/athlete/moves.bin").to_float32_array()
 	var names: Array = _list.bones; for i in 21: _from.append(names.find(sk.get_bone_name(i)))
 
+static func of(i: int) -> int: return _from[i] ## place of our bone i in the recordings
+
 static func seconds(n: String) -> float: return float(_list[n].n) / RATE
 
 ## Lays clip `n` at time `t` over the skeleton with weight `w`; `from` skips the bones before it.

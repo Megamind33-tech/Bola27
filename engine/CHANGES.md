@@ -18,5 +18,8 @@ Changed in `src/`:
 - Two step-overs on request: your man slows, follows the path of a recorded footballer while the ball rolls between his feet, then pushes off to one side; opponents within 4 m may fall for it and stand still for a moment (`bridge/match_api.cpp`, `humancontroller.cpp`, `elizacontroller.cpp`, `gamedefines.hpp`).
 - The man a pass is meant for runs to it; volleys, a flick-up and pass weight (`humancontroller.cpp`, `humanoid.cpp`).
 - A light bump no longer takes back a pass or shot you have asked for while the ball is at your man's feet, and he can kick his way out of a light stumble (`match.cpp`, `humanoid.cpp`).
+- Penalties by Law 14: the keeper stays on his line until the kick; everyone else stays outside the area, behind the mark and 9.15 m away. You choose where your keeper dives, the other keeper has to guess, and a right guess can stop the ball (`mentalimage.cpp`, `gamedefines.hpp`, `elizacontroller.cpp`, `bridge/match_api.cpp`).
+- Opponents keep 9.15 m from kick-offs, free kicks and corners, 2 m from a throw-in and out of the area at a goal kick; nobody is offside straight from a goal kick (`bridge/match_api.cpp`, `referee.cpp`).
+- Formation posts, a substitution and a set piece can be asked for from the game (`player.cpp`, `referee.cpp`, `bridge/`).
 
 Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack.py <engine data folder> match.bin && gzip -9 match.bin`.

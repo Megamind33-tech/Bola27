@@ -65,6 +65,8 @@ class Referee {
 
     void PrepareSetPiece(e_GameMode setPiece);
 
+    // Bola27: training and shoot-outs ask for a set piece of their own
+    void Bola27Piece(e_GameMode piece, int team, Vector3 at, unsigned long now, int wait_ms);
     const RefereeBuffer &GetBuffer() { DO_VALIDATION; return buffer; };
 
     void AlterSetPiecePrepareTime(unsigned long newTime_ms);

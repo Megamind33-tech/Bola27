@@ -12,9 +12,9 @@ func _go() -> void:
 		var slide := []; var low := INF; var knee := INF; var old := {}; var planted := 0; var n := 240
 		for i in n:
 			p.move(Vector3(v, 0, 0), 1.0 / 60.0)
-			for s in ["_L", "_R"]:
+			for s in ["_L", "_R"]: # planted is down and staying down; a swinging toe only skims past
 				var t: Vector3 = at.call("toe" + s); low = minf(low, t.y)
-				if old.has(s) and t.y < 0.045 and old[s].y < 0.045: slide.append((t - old[s]).length() * 60.0); planted += 1
+				if old.has(s) and t.y < 0.045 and absf(t.y - old[s].y) * 60.0 < 0.25: slide.append((t - old[s]).length() * 60.0); planted += 1
 				old[s] = t
 				var h: Vector3 = at.call("thigh" + s); var k: Vector3 = at.call("shin" + s); var f: Vector3 = at.call("foot" + s); knee = minf(knee, (k - (h + f) * 0.5).dot(p.facing))
 		slide.sort(); var mid: float = slide[slide.size() / 2] if slide.size() else -1.0

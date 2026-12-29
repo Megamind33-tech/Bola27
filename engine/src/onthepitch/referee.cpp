@@ -250,7 +250,7 @@ void Referee::Process() {
     DO_VALIDATION;
     // check if set piece has been taken
     if (buffer.desiredSetPiece == e_GameMode_KickOff ||
-        (buffer.taker->TouchAnim() && !buffer.taker->TouchPending())) {
+        (buffer.taker && buffer.taker->TouchAnim() && !buffer.taker->TouchPending())) {
       DO_VALIDATION;
       buffer.active = false;
       match->StopSetPiece();
@@ -268,6 +268,13 @@ void Referee::Process() {
   }
 
   if (afterSetPieceRelaxTime_ms > 0) afterSetPieceRelaxTime_ms -= 10;
+}
+
+void Referee::Bola27Piece(e_GameMode piece, int team, Vector3 at, unsigned long now, int wait_ms) {
+  match->StopPlay(); match->StopSetPiece();
+  buffer.desiredSetPiece = piece; buffer.teamID = team; buffer.setpiece_team = match->GetTeam(team); buffer.restartPos = at; buffer.taker = 0; buffer.endPhase = false;
+  buffer.stopTime = now; buffer.prepareTime = now + 10; buffer.startTime = buffer.prepareTime + wait_ms; buffer.active = true;
+  foul.foulPlayer = 0; foul.foulType = 0; foul.advantage = false; foul.hasBeenProcessed = true;
 }
 
 void Referee::PrepareSetPiece(e_GameMode setPiece) {
@@ -352,6 +359,7 @@ void Referee::BallTouched() {
   if (match->IsInPlay() &&
       (buffer.active == false ||
        (buffer.active == true && buffer.desiredSetPiece != e_GameMode_ThrowIn &&
+        buffer.desiredSetPiece != e_GameMode_GoalKick &&  // Bola27: Law 11, no offside straight from a goal kick
         buffer.desiredSetPiece != e_GameMode_Corner))) {
     DO_VALIDATION;
     // check for offside players at moment of touch

@@ -160,7 +160,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
       actionCommand.useDesiredMovement = false;
       actionCommand.useDesiredLookAt = false;
       actionCommand.touchInfo.desiredDirection =
-          (Vector3(-team->GetDynamicSide() * pitchHalfW, boostrandom(-5, 5),
+          (Vector3(-team->GetDynamicSide() * pitchHalfW, (boostrandom(0, 1) < 0.12f ? 0.0f : boostrandom(0, 1) < 0.5f ? 1.0f : -1.0f) * boostrandom(1.7f, 3.5f),  // Bola27: into a corner, now and then down the middle
                    0) -
            CastPlayer()->GetPosition())
               .GetNormalized(Vector3(-team->GetDynamicSide(), 0, 0));

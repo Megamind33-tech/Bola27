@@ -9,11 +9,13 @@ var men: Array[Dictionary] = []
 var _n := 0
 static var _mats := {}
 
+const TRACK := -5.25          ## middle of the warm-up strip: behind the advertising boards, never in the game's way
 const Player := preload("res://scripts/player.gd")
 var warming: Array[Dictionary] = []
 
 func _ready() -> void:
 	var pack: PackedScene = load(DIR + "staff.glb")
+	for e: float in [-1.0, 1.0]: _strip(e)
 	for side in 2:
 		var x0: float = DUGOUTS[side]; var chairs := [0, 1, 3, 4] if side == 0 else [2, 4, 5, 8]; var staff := [["Track", 6], ["Physio", 8]] if side == 0 else [["Physio", 0], ["Suit2", 6], ["Track", 9]]
 		for i in 4: _sub(side, i, "sit%d" % ((i * 2 + side * 3) % 6), Vector3(x0 + 0.5 + chairs[i] * 0.665, 0.0, -5.93))
@@ -23,8 +25,16 @@ func _ready() -> void:
 		else: _man(pack, "Track", side, "cross", Vector3(x0 + 2.0, 0, -1.45), -0.4, false, 7)
 		for i in 3: # and three warming up on the track
 			var p := Player.new(); add_child(p); p.dress_sub(side, 4 + i % 2 + i / 2 * -4); var out := -1.0 if side == 0 else 1.0
-			p.position = Vector3(out * (26.0 + i * 6.0), 0, -2.37 - (i % 2) * 1.15); p.turn_to(Vector3(out, 0, 0), 1.0); warming.append({p = p, way = out, out = out, wait = 0.0, legs = i, lane = p.position.z})
+			p.position = Vector3(out * (28.0 + i * 6.0), 0, TRACK - 0.55 + (i % 2) * 1.10); p.turn_to(Vector3(out, 0, 0), 1.0); warming.append({p = p, way = out, out = out, wait = 0.0, legs = i, lane = p.position.z})
 		_front(x0, side)
+
+func _strip(e: float) -> void: ## red rubber with three white lanes, where the substitutes run
+	var st := ImmediateMesh.new(); st.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad := func(x0: float, x1: float, z0: float, z1: float, c: Color) -> void:
+		for v: Vector2 in [Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z0), Vector2(x1, z1), Vector2(x0, z1)]: st.surface_set_color(c); st.surface_set_normal(Vector3.UP); st.surface_add_vertex(Vector3(v.x, 0.012 if c.g < 0.5 else 0.016, v.y))
+	var a := minf(e * 23.0, e * 50.0); quad.call(a, a + 27.0, TRACK - 1.3, TRACK + 1.3, Color(0.42, 0.10, 0.06))
+	for z: float in [-1.22, 0.0, 1.22]: quad.call(a, a + 27.0, TRACK + z - 0.025, TRACK + z + 0.025, Color(0.85, 0.85, 0.82))
+	st.surface_end(); var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.95; var x := MeshInstance3D.new(); x.mesh = st; x.material_override = m; x.sorting_offset = -8.0; add_child(x)
 
 func _sub(side: int, i: int, clip: String, at: Vector3) -> void:
 	var p := Player.new(); add_child(p); p.dress_sub(side, i); Reel.ready(p.body); p.position = at; p.shade.visible = false

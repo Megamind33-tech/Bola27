@@ -20,12 +20,12 @@ func _run() -> void:
 		var way: Vector3 = goal if on else to + (Vector3(-1.5, 0, 0) if g.owner_of_ball and g.owner_of_ball.side == 1 else Vector3.ZERO); way = way.normalized(); drag(0, left + Vector2(way.x, way.z) * 110.0)
 		touch(1, h.spot("east"), true) if f % 240 == 0 else null
 		if f % 240 == 120: touch(1, h.spot("east"), false)
-		if held >= 0 and f >= let: touch(2, h.spot(["south", "west", "north"][held]), false); held = -1
+		if held >= 0 and f >= let: touch(2, h.spot(["south", "west", "far"][held]), false); held = -1
 		if wait <= 0 and held < 0:
 			if on and goal.length() < 24.0: held = 1; let = f + 16; wait = 60; n.shots += 1; touch(2, h.spot("west"), true)
 			elif on and (f % 45 == 0 or g.set_piece != ""): held = 0; let = f + 6; wait = 50; n.passes += 1; asked_by = me; asked_at = f; touch(2, h.spot("south"), true)
 			elif not on and not h.attacking and to.length() < 3.0 and f % 30 == 0: held = 1; let = f + 3; wait = 90; sliding = f; touch(2, h.spot("west"), true)
-			elif not on and not h.attacking and to.length() > 16.0: held = 2; let = f + 3; wait = 60; before = me if g.set_piece == "" else null; n.asked += int(before != null); touch(2, h.spot("north"), true)
+			elif not on and not h.attacking and to.length() > 16.0: held = 2; let = f + 3; wait = 60; before = me if g.set_piece == "" else null; n.asked += int(before != null); touch(2, h.spot("far"), true)
 		wait -= 1; h._process(1 / 60.0); g._physics_process(1 / 60.0); g._sync(); g._camera(0.08); steps += 1
 		if wait == 50 and before: # presses in open play only, judged once, a sixth of a second later
 			if g.set_piece != "": n.asked -= 1

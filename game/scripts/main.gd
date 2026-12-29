@@ -113,7 +113,7 @@ func _others() -> void:
 		else: cloths.append(Gear.assistant(p, i))
 	crew = Crew.new(); add_child(crew)
 	var q := PlaneMesh.new(); q.size = Vector2(0.92, 0.92); ring.mesh = q; ring.sorting_offset = -4.0; ring.material_override = stage.shader("ring", {}); add_child(ring)
-	add_child(screens); screens.setup(self); add_child(posts); Gear.corner_flags(posts)
+	add_child(screens); screens.setup(self); add_child(posts); Gear.corner_flags(posts, COLOURS[0], Color(0.95, 0.95, 0.93))
 
 func _exit_tree() -> void:
 	if core: core.stop(); core.free()
@@ -245,7 +245,7 @@ func over_way(flick: Vector2) -> int:
 ## before the ball arrives and plays it first time. Without the ball the buttons act at once.
 func _press(slot: String) -> void:
 	if hud.attacking: return
-	if slot == "north": _tap[SWITCH] = 0.05
+	if slot == "far": _tap[SWITCH] = 0.05
 	elif slot == "west": _tap[SLIDE] = 0.40
 
 func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
@@ -255,16 +255,16 @@ func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
 	if slot == "east" or _reset > 0.0: return
 	if not hud.attacking:
 		if up and slot == "south": _tap[TEAM_PRESS] = 3.5
-		elif up and slot == "north": _tap[KEEPER] = 2.0
 		return
 	if slot == "west": core.kick(SHOOT, power)
-	elif up or slot == "north" and set_piece in ["corner", "goalkick"] or slot == "west" and set_piece == "goalkick": core.kick(LOFT, power)
+	elif up or slot == "far" or slot == "north" and set_piece in ["corner", "goalkick"] or slot == "west" and set_piece == "goalkick": core.kick(LOFT, power)
 	else: core.kick(PASS if slot == "south" or set_piece == "throw" else THROUGH, power)
 
 func _thumbs(dt: float) -> void:
 	var go := wish(); var bits := 0
 	if hud.held("east"): bits |= SPRINT
 	if not hud.attacking and hud.held("south"): bits |= PRESS
+	if not hud.attacking and hud.held("north"): bits |= KEEPER
 	if go.length() > 0.05 and go.length() < 0.55 and not hud.held("east"): bits |= CLOSE
 	for b: int in _tap.keys():
 		bits |= b; _tap[b] -= dt
@@ -272,9 +272,15 @@ func _thumbs(dt: float) -> void:
 	if bits & SLIDE: # the engine listens to one defensive button at a time: let go of Press first
 		bits &= ~(PRESS | TEAM_PRESS)
 		if _tap.get(SLIDE, 0.0) > 0.35: bits &= ~SLIDE
-	core.input(go.x, -go.z, bits)
+	if facing_penalty(): var d := dive(); core.input(-1.0 if d.y > 0 else 0.0, float(d.x) * 0.9, 0) # to his side, high or low (see Decide in the engine)
+	else: core.input(go.x, -go.z, bits)
 	_waited = _waited + dt if s[10] > 0.5 and owner_of_ball == me and hud.power <= 0.0 else 0.0
 	if _waited > (3.0 if set_piece == "kickoff" else 7.0): _waited = 0.0; core.kick(LOFT if set_piece in ["corner", "goalkick"] else SHOOT if set_piece == "penalty" else PASS, 0.45) # a sleepy thumb does not stop the match
+
+## The other side has a penalty: you are the keeper until the ball is away. The camera stands behind the taker, so left on the stick is left on the screen.
+var _pen_left := 0.0
+func facing_penalty() -> bool: return _pen_left > 0.0 and not replaying() and _reset <= 0.0
+func dive() -> Vector2i: return Vector2i(0 if absf(hud.stick.x) < 0.35 else int(signf(hud.stick.x)), 1 if hud.stick.y < -0.38 else -1)
 
 # ---- each picture
 func _physics_process(dt: float) -> void:
@@ -285,6 +291,7 @@ func _physics_process(dt: float) -> void:
 		if _over <= 0.0: new_match()
 		return
 	if replaying(): _replay(dt); return
+	_pen_left = 1.3 if set_piece == "penalty" and int(s[12]) == 1 else maxf(_pen_left - dt, 0.0)
 	_thumbs(dt); core.run(dt); s = core.read(); _record(); _due_ += dt; _listen(); _mood_of_crowd(dt); _shot_age += dt
 	if not thrifty: _draw(); 
 	if _reset > 0.0:
@@ -542,6 +549,8 @@ func _camera(k: float) -> void:
 		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(cam.position, 0.0); return
 	if replaying(): # low behind the corner of the box, as a pitch-side camera sees it
 		_look_at = _look_at.lerp(sim.pos, clampf(k * 1.6, 0.0, 1.0)); cam.position = Vector3(_side * 57.0, 2.6, 34.0 + 23.0); cam.look_at(_look_at + Vector3(0, 0.6, 0)); cam.fov = clampf(rad_to_deg(2.0 * atan(4.0 / cam.position.distance_to(_look_at))), 9.0, 40.0); stage.grow_blades(cam.position, 0.0); return
+	if facing_penalty(): # behind the man who takes it, looking at our goal
+		cam.position = Vector3(-52.5 + 11.0 + 7.5, 2.35, 34.0 + 0.9); _look_at = flat(sim.pos); cam.look_at(Vector3(-52.5, 1.15, 34.0)); cam.fov = 34; stage.grow_blades(cam.position, 5.0 if _step_down < 2 else 0.0); return
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
 			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + 5.0 * smoothstep(22.0, 38.0, f.x), -41, 46.5); f.z = clampf(f.z, 10, 58); _look_at = _look_at.lerp(f, k)

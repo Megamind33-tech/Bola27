@@ -20,13 +20,13 @@ static GDExtensionPtrBuiltInMethod floats_resize, bytes_size, floats_size;
 struct Name { void* p = nullptr; Name(const char* s) { name_new(&p, s, false); } operator GDExtensionConstStringNamePtr() const { return &p; } GDExtensionStringNamePtr raw() { return &p; } };
 struct Pack { uint64_t d[2] = {0, 0}; };
 
-enum Call { DATA, BODY, TEAM, START, INPUT, RUN, READ, MOVE, STOP, KICK, TOSS };
+enum Call { DATA, BODY, TEAM, START, INPUT, RUN, READ, MOVE, STOP, KICK, TOSS, SHAPE, SWAP, PIECE };
 static double F(GDExtensionConstVariantPtr v) { double d = 0; to_float(&d, const_cast<void*>(v)); return d; }
 static int64_t I(GDExtensionConstVariantPtr v) { int64_t d = 0; to_int(&d, const_cast<void*>(v)); return d; }
 static int64_t Size(GDExtensionPtrBuiltInMethod m, Pack& a) { int64_t n = 0; m(&a, nullptr, &n, 0); return n; }
 
 static void call(void* what, GDExtensionClassInstancePtr, const GDExtensionConstVariantPtr* a, GDExtensionInt n, GDExtensionVariantPtr ret, GDExtensionCallError* e) {
-  static const int needs[] = {1, 1, 2, 5, 3, 1, 0, 1, 0, 2, 1};
+  static const int needs[] = {1, 1, 2, 5, 3, 1, 0, 1, 0, 2, 1, 2, 3, 5};
   int id = int(intptr_t(what));
   if (n != needs[id]) { e->error = n < needs[id] ? GDEXTENSION_CALL_ERROR_TOO_FEW_ARGUMENTS : GDEXTENSION_CALL_ERROR_TOO_MANY_ARGUMENTS; e->expected = needs[id]; return; }
   e->error = GDEXTENSION_CALL_OK;
@@ -41,6 +41,9 @@ static void call(void* what, GDExtensionClassInstancePtr, const GDExtensionConst
     case MOVE: { void* s = nullptr; string_new(&s, match_move(int(I(a[0])))); from_string(ret, &s); free_string(&s); break; }
     case TOSS: { Pack p; to_floats(&p, const_cast<void*>(a[0])); if (Size(floats_size, p) >= 6) match_toss(floats_at(&p, 0)); free_floats(&p); break; }
     case STOP: match_stop(); break;
+    case SHAPE: { Pack p; to_floats(&p, const_cast<void*>(a[1])); if (Size(floats_size, p) >= 33) match_shape(int(I(a[0])) & 1, floats_at(&p, 0)); free_floats(&p); break; }
+    case SWAP: { Pack p; to_floats(&p, const_cast<void*>(a[2])); int64_t k = I(a[1]); if (Size(floats_size, p) >= 23 && k >= 0 && k < 11) match_swap(int(I(a[0])) & 1, int(k), floats_at(&p, 0)); free_floats(&p); break; }
+    case PIECE: match_piece(int(I(a[0])), int(I(a[1])) & 1, float(F(a[2])), float(F(a[3])), float(F(a[4]))); break;
     case KICK: match_kick(unsigned(I(a[0])), float(F(a[1]))); break;
   }
 }
@@ -59,8 +62,8 @@ static void start(void*, GDExtensionInitializationLevel level) {
   Name cls("MatchCore"), parent("Object");
   GDExtensionClassCreationInfo4 c; memset(&c, 0, sizeof(c)); c.is_exposed = true; c.create_instance_func = create; c.free_instance_func = destroy;
   reg(lib, cls, parent, &c);
-  static const char* names[] = {"data", "body", "team", "start", "input", "run", "read", "move", "stop", "kick", "toss"};
-  for (int i = 0; i < 11; i++) {
+  static const char* names[] = {"data", "body", "team", "start", "input", "run", "read", "move", "stop", "kick", "toss", "shape", "swap", "piece"};
+  for (int i = 0; i < 14; i++) {
     Name n(names[i]); GDExtensionClassMethodInfo m; memset(&m, 0, sizeof(m)); m.name = n.raw(); m.method_userdata = (void*)intptr_t(i); m.call_func = call;
     m.method_flags = GDEXTENSION_METHOD_FLAG_NORMAL | GDEXTENSION_METHOD_FLAG_VARARG; m.has_return_value = i == READ || i == MOVE;
     Name none(""); void* hint = nullptr; string_new(&hint, "");

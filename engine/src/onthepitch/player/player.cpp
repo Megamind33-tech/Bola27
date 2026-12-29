@@ -302,7 +302,9 @@ void Player::Process() {
     desiredTimeToBall_ms = std::max(desiredTimeToBall_ms - 10, 0);
 
     if (ExternalControllerActive()) externalController->GetHumanController()->Process();
+    seesImagined = imagined.on && imagined.man == this;  // Bola27
     CastController()->Process();
+    seesImagined = false;
 
     if (match->IsInPlay()) {
       DO_VALIDATION;
@@ -321,7 +323,9 @@ void Player::Process() {
 
     Vector3 posBefore = CastHumanoid()->GetPosition();
 
+    seesImagined = imagined.on && imagined.man == this;
     CastHumanoid()->Process();
+    seesImagined = false;
 
     if (match->IsInPlay()) {
       Vector3 posAfter = CastHumanoid()->GetPosition();
