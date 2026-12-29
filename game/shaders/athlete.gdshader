@@ -15,12 +15,14 @@ uniform sampler2D skin_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float seed = 0.0;
 uniform float beat = 0.0; // stride 0..1
 uniform float flow = 0.0; // 0 standing, 1 sprinting
-varying vec3 w; varying float ao; varying float loose; varying float skin_;
+varying vec3 w; varying float ao; varying float loose; varying float skin_; varying float hidden;
 void vertex() {
 	ao = COLOR.r; loose = COLOR.g;
 	float t = beat * 6.2832; float ripple = sin(t * 2.0 + VERTEX.y * 17.0 + UV.x * 21.0) * 0.6 + sin(t * 2.0 - UV.y * 38.0 + seed * 9.0) * 0.4;
 	VERTEX += NORMAL * loose * loose * ripple * mix(0.001, 0.011, flow); // loose cloth beats with the stride
+	hidden = 1.0 - COLOR.a;
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) - vec4(0.0, 0.0, 0.05 * hidden, 0.0)); // skin carried on under the cloth stays behind it
 }
 void fragment() {
 	vec3 a = to_lin(texture(albedo_tex, UV).rgb); vec2 m = texture(mask_tex, UV).rg; skin_ = m.r; float cloth = (1.0 - m.r) * (1.0 - m.g);
@@ -36,16 +38,16 @@ void fragment() {
 	float grey = dot(a, vec3(0.3, 0.6, 0.1)); vec3 yarn = mix(vec3(grey), a, 0.88) * 0.70 + 0.006; yarn *= mix(1.0, 0.74 + 0.44 * fh, much * mix(0.8, 0.5, far)) * (0.93 + 0.14 * c2.a) * mix(1.0, 0.80 + 0.30 * knit, near);
 	// skin: blood under it is uneven, redder at knees and elbows, with pores that break up any shine
 	vec4 pore = texture(skin_tex, UV * 9.0); float blotch = texture(cloth_tex, UV * 2.3 + seed).a - 0.5; float fine = texture(skin_tex, UV * 26.0).a;
-	vec3 flesh = a * tone * 0.60; flesh *= 1.0 / (1.0 + 1.5 * flesh.g); flesh *= (vec3(1.0) + blotch * vec3(0.18, 0.40, 0.46)) * (0.86 + 0.28 * fine);
+	vec3 flesh = a * tone * 0.60; flesh *= 1.0 / (1.0 + 1.5 * flesh.g); flesh *= (vec3(1.0) + blotch * vec3(0.12, 0.22, 0.25)) * (0.86 + 0.28 * fine);
 	vec3 shoe = a * 0.86 * to_lin(boot) * 1.25; a = mix(mix(yarn, flesh, m.r), shoe, m.g);
 	vec3 n = texture(normal_tex, UV).xyz; n.xy = clamp(n.xy + (n.xy - 0.5) * cloth * 0.45 + fold * much * mix(0.50, 0.26, far) * vec2(1.0, -1.0) + (pore.xy - 0.5) * 0.30 * m.r * vec2(1.0, -1.0), 0.0, 1.0); NORMAL_MAP = n; NORMAL_MAP_DEPTH = 1.15;
 	float k = mix(0.38, 1.0, ao); if (!FRONT_FACING) { k *= 0.35; NORMAL = -NORMAL; }
-	ALBEDO = to_out(a * k * mix(0.42, 1.0, sunlit(w))); ROUGHNESS = mix(1.0, mix(0.62, 0.36, m.g), max(m.r, m.g)); SPECULAR = mix(0.0, mix(0.10 + 0.34 * fine, 0.40, m.g), max(m.r, m.g)) * ao; AO = ao;
+	ALBEDO = to_out(a * k * mix(0.42, 1.0, sunlit(w))); ROUGHNESS = mix(1.0, mix(0.72, 0.36, m.g), max(m.r, m.g)); SPECULAR = mix(0.0, mix(0.10 + 0.34 * fine, 0.40, m.g), max(m.r, m.g)) * ao; AO = ao * mix(0.62, 0.95, m.r);
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT); float wrap = mix(0.42, 0.17, skin_); /* cloth lets light through and round */ float at = mix(1.0, ATTENUATION, smoothstep(-0.05, 0.4, nl) * mix(0.72, 0.85, skin_));
 	vec3 d = clamp((vec3(nl) + mix(vec3(wrap), vec3(0.20, 0.15, 0.13), skin_)) / (1.0 + wrap), 0.0, 1.0) * at;
 	float fuzz = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 3.0) * (1.0 - step(0.01, SPECULAR_AMOUNT)) * 0.35; // light caught in the nap at the edge of the cloth
-	DIFFUSE_LIGHT += d * (1.0 + fuzz) / PI * LIGHT_COLOR;
+	DIFFUSE_LIGHT += mix(1.0, 0.80, skin_) * d * (1.0 + fuzz) / PI * LIGHT_COLOR;
 	vec3 h = normalize(VIEW + LIGHT); float e = 2.0 / pow(ROUGHNESS, 4.0); SPECULAR_LIGHT += pow(max(dot(NORMAL, h), 0.0), e) * (e + 2.0) / 8.0 * 0.04 * max(nl, 0.0) * at / PI * LIGHT_COLOR * SPECULAR_AMOUNT * 2.0;
 }

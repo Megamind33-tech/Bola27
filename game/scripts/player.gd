@@ -53,6 +53,10 @@ const FADED := [[3, 6, 8, 9], [1, 3, 4, 7, 8, 9]] ## slots with the fade, so no 
 const BOOTS := [Vector3(1.0, .28, .05), Vector3(.10, .10, .11), Vector3(.92, .94, .96), Vector3(.10, .42, .92), Vector3(.82, .95, .10)]
 const MARKS := [Vector3(.93, .94, .92), Vector3(.82, .66, .32), Vector3(.02, .02, .025), Vector3(.93, .92, .90)]
 
+## The kits: main, second, trim, sleeve, shorts, side stripe, pattern (see kit.gdshader). 0 home, 1 away, 2 and 3 the keepers, 4 referee, 5 and 6 warm-up bibs.
+const KITS := [["#04553a", "#e4e6e2", "#dd6420", "#04553a", "#04553a", "#e4e6e2", 0], ["#16224f", "#16224f", "#cdb57a", "#16224f", "#cdb57a", "#16224f", 6], ["#d9a210", "#d9a210", "#1d1d20", "#d9a210", "#1d1d20", "#d9a210", 5], ["#a02038", "#a02038", "#ece8e2", "#a02038", "#1a1820", "#a02038", 5], ["#57b0d2", "#57b0d2", "#101116", "#57b0d2", "#101116", "#101116", 5], ["#e6581a", "#e6581a", "#e4e6e2", "#04553a", "#04553a", "#e4e6e2", 5], ["#bdd622", "#bdd622", "#cdb57a", "#16224f", "#cdb57a", "#16224f", 5]]
+static func _kit(key: String, k: int, seed_: float, more := {}) -> ShaderMaterial:
+	var c: Array = KITS[k]; var p := {folds_tex = _tex("kit_nor.png"), cloth_tex = _tex("cloth.png"), knit_tex = _tex("knit.png"), main = Color(c[0]), second = Color(c[1]), trim = Color(c[2]), sleeve = Color(c[3]), shorts = Color(c[4]), shorts_side = Color(c[5]), pattern = c[6], weave = [2, 3, 1, 1, 0, 0, 0][k], seed = seed_}; p.merge(more); return _mat(key, "kit", p)
 static func _tex(n: String) -> Texture2D: return load(DIR + n)
 static func _mat(key: String, shader: String, p: Dictionary) -> ShaderMaterial:
 	if not _mats.has(key):
@@ -67,6 +71,7 @@ func dress_official(i: int) -> void:
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("ref%d" % i, "athlete", {albedo_tex = _tex("body_4.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = 0.21 + i * 0.3, tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[1]})
+		elif name_ == "Kit": m.material_override = _kit("rk%d" % i, 4, 0.21 + i * 0.3)
 		elif name_ == "Head%d" % face: _head = m; _look("cut", 0.0); m.material_override = _mat("hr%d" % face, "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = 1.0, cropped = 0.0, bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
 		elif name_ == "Lock%d" % face: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
@@ -78,6 +83,7 @@ func dress_sub(s: int, i: int) -> void:
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("sub%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % (5 + s)), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(0.13 + i * 0.3, 1.0), tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[(i + s * 2) % 5]})
+		elif name_ == "Kit": m.material_override = _kit("sk%d_%d" % [s, i], 5 + s, fmod(0.13 + i * 0.3, 1.0))
 		elif name_ == "Head%d" % face: _head = m; _look("cut", 0.0); m.material_override = _mat("hr%d" % face, "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = 1.0, cropped = 0.0, bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
 		elif name_ == "Lock%d" % face: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
@@ -132,6 +138,7 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
 		if name_ == "Body": m.material_override = _mat("b%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % kit), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(i * 0.377 + s * 0.5, 1.0), mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[(i * 3 + s) % 5]})
+		elif name_ == "Kit": m.material_override = _kit("k%d_%d" % [s, i], kit, fmod(i * 0.377 + s * 0.5, 1.0), {mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], front_tex = _tex("front_%d.png" % kit)})
 		elif name_ == "Head%d" % face: _head = m; _look("cut", float(_cut)); m.material_override = _mat("h%d_%d" % [face, i], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_cut), bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
 		elif name_ == "Lock%d" % face and not _cut: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
@@ -215,10 +222,14 @@ static func stride(v: float) -> float:
 	return lerpf(g.jog.stride, g.run.stride, (v - j) / (r - j)) if v < r else g.run.stride * (1.0 + (v - r) * 0.03)
 
 var _cloth: ShaderMaterial
+var _wear: ShaderMaterial
 func _pose(dt: float) -> void:
 	_idle = fposmod(_idle + dt, 660.0); feel(dt)
-	if _cloth == null: for m in _parts: if m.name == "Body": _cloth = m.material_override
-	if _cloth: _cloth.set_shader_parameter("beat", phase); _cloth.set_shader_parameter("flow", clampf(pace / 7.5, 0.0, 1.0))
+	if _cloth == null:
+		for m in _parts:
+			if m.name == "Body": _cloth = m.material_override
+			elif m.name == "Kit": _wear = m.material_override
+	if _cloth: for m in [_cloth, _wear]: m.set_shader_parameter("beat", phase); m.set_shader_parameter("flow", clampf(pace / 7.5, 0.0, 1.0))
 	tree.set("parameters/gait/blend_position", _gait); tree.set("parameters/gait_at/seek_request", phase); tree.set("parameters/idle_at/seek_request", fposmod(_idle, 11.0)); tree.set("parameters/going/blend_amount", _going)
 	tree.set("parameters/act_at/seek_request", clampf(_t, 0.0, info.moves[kind].len - 0.02 if info.moves.has(kind) else 4.9)); tree.set("parameters/acting/blend_amount", smoothstep(0.0, 1.0, _acting)); tree.advance(0.0)
 	if not cheering: _stand(dt)

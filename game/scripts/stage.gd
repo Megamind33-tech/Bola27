@@ -56,13 +56,13 @@ func _sky() -> void:
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.7 if night else 1.55
 	e.glow_enabled = true; e.glow_intensity = 0.55 if night else 0.2; e.glow_bloom = 0.04; e.glow_hdr_threshold = 1.3; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.fog_enabled = true; e.fog_light_color = Color(.30, .38, .50) if night else Color(.62, .72, .84); e.fog_light_energy = 0.35 if night else 0.5; e.fog_density = 0.0014; e.fog_sky_affect = 0.0; e.fog_aerial_perspective = 0.0
-	e.adjustment_enabled = true; e.adjustment_contrast = 1.14 if night else 1.24; e.adjustment_saturation = 1.10
+	e.adjustment_enabled = true; e.adjustment_contrast = 1.20 if night else 1.24; e.adjustment_saturation = 1.10
 	var w := WorldEnvironment.new(); w.environment = e; add_child(w)
 	var s: Array = light_info.sun; g = maxf(s[0], maxf(s[1], s[2]))
 	var l := DirectionalLight3D.new(); l.light_color = Color(s[0] / g, s[1] / g, s[2] / g).linear_to_srgb(); l.light_energy = g
 	l.light_angular_distance = 0.5; l.shadow_enabled = false # shadows are projected, see shadow.gdshader
 	add_child(l); l.look_at_from_position(sun(), Vector3.ZERO); l.light_cull_mask = 1
-	pl = l.duplicate() as DirectionalLight3D; pl.light_cull_mask = 2; pl.light_energy = g * (0.78 if night else 0.85); add_child(pl) # players only: arms, chin and shorts shade the body
+	pl = l.duplicate() as DirectionalLight3D; pl.light_cull_mask = 2; pl.light_energy = g * (1.05 if night else 1.0); add_child(pl) # players only: arms, chin and shorts shade the body
 	pl.shadow_enabled = true; pl.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; pl.directional_shadow_max_distance = 12.0; pl.directional_shadow_fade_start = 0.85; pl.shadow_bias = 0.05; pl.shadow_normal_bias = 2.0; pl.shadow_blur = 1.2
 	for r in ([[Vector3(-0.7, 0.45, -0.6), 0.55], [Vector3(0.75, 0.4, -0.55), 0.4]] if night else [[Vector3(0.6, 0.4, -0.6), 0.18]]): # rows of lamps behind the players, for edge light only
 		var b := DirectionalLight3D.new(); b.light_color = Color(0.86, 0.93, 1.0); b.light_energy = r[1]; b.light_cull_mask = 2; add_child(b); b.look_at_from_position(r[0], Vector3.ZERO)

@@ -12,6 +12,10 @@
 | FreeSans Bold (drawn onto the ball) | GNU FreeFont | GPL 3 with font exception |
 | Match engine: ball, player movement and decisions, referee, and the body movement of kicks, tackles, saves and throw-ins | [Google Research Football](https://github.com/google-research/football) 2.10.2, built on Gameplay Football by Bastiaan Konings Schuiling. Changed by us, see `engine/CHANGES.md` | Original engine: public domain (Unlicense). Google changes: Apache 2.0. See `engine/LICENSE-original-engine.txt` and `engine/LICENSE-Apache-2.0.txt` |
 | Bench staff, their clothes and idle movement (`game/assets/athlete/staff*`, `moves.bin`) | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | MIT |
+| Match kit: shirt and shorts cut (`art/kit_src/blank-football-kit.glb`), refitted and hung by our own cloth simulation (`art/kit.py`, `art/drape.cpp`) | [Blank Football Kit, Mint](https://mint.gg/free-3d-models/blank-football-kit) | CC0 1.0 |
+| Sports mesh of the kit (`game/assets/athlete/knit.png`) | [ambientCG Fabric070](https://ambientcg.com/view?id=Fabric070) | CC0 1.0 |
+| Barlow (menus) | Google Fonts | SIL OFL 1.1, see `game/assets/ui/OFL-Barlow.txt` |
+| Club and player facts behind the invented names (`game/data/clubs.json`, built by `art/clubs.py`): age, position, height, appearances, value | [transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets) | Repository states CC0 1.0. Ratings are our own |
 | Godot Engine 4.8 | godotengine.org | MIT |
 
 Night sky is recoloured from the same Poly Haven sky.
