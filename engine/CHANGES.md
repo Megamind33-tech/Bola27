@@ -14,6 +14,7 @@ Changed in `src/`:
 - The keeper dives at a hard ball flying at his goal even if a team mate touched it last (`playercontroller.cpp`).
 - Switch gives you another man on every press, and your choice holds for 1.2 seconds (`team.cpp`, `bridge/match_api.cpp`).
 - Your man listens to the stick wherever the ball is, and a pass or shot may cut short the end of a touch. A throw-in winds up over the head; men get up slowly from the ground (`humanoid.cpp`).
+- Your man can play a pass or shot 0.3 s after his last touch instead of 0.6 s, so he kicks out of a turn (`humanoid.cpp`).
 - The man a pass is meant for runs to it; volleys, a flick-up and pass weight (`humancontroller.cpp`, `humanoid.cpp`).
 - A light bump no longer takes back a pass or shot you have asked for while the ball is at your man's feet, and he can kick his way out of a light stumble (`match.cpp`, `humanoid.cpp`).
 
