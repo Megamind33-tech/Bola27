@@ -1,14 +1,14 @@
 extends Control
 ## Broadcast-style match display with a pad-like touch layout. Everything is drawn here; `g` is the match.
-## Four buttons in the arc of the right thumb, the most used ones nearest to it. Hold to weight a kick; flick Pass or Through up to loft it,
-## Shoot sideways to curl it or up to chip it, Press up to hunt as a team. Two quick taps on Dash give a burst.
+## Four buttons in the arc of the right thumb, the most used ones nearest to it. Hold to weight a kick; flick Pass or Through up to loft it.
+## Without the ball: hold Press to close down and tackle, flick it up to hunt as a team, flick Switch up to bring the keeper out. Two quick taps on Dash knock the ball ahead.
 signal pressed(slot: String)
 signal released(slot: String, power: float, flick: Vector2)
 signal dashed
 const SLOTS := {"south": Vector2(-0.98, 0.10), "west": Vector2(0.10, -1.02), "north": Vector2(-0.86, -0.92), "east": Vector2(0.06, 0.06)}
 const SIZE := {"south": 62.0, "west": 60.0, "north": 60.0, "east": 76.0}
 const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Dash"}
-const DEFEND := {"south": "Press", "west": "Tackle", "north": "Switch", "east": "Dash"}
+const DEFEND := {"south": "Press", "west": "Slide", "north": "Switch", "east": "Dash"}
 const DARK := Color(0.035, 0.045, 0.06, 0.88)
 var bold: Font = load("res://assets/ui/BarlowCondensed-Bold.ttf")
 var body: Font = load("res://assets/ui/BarlowCondensed-Medium.ttf")
@@ -120,13 +120,13 @@ func _pad() -> void:
 	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190)
 	draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true)
 	draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18)); draw_arc(c + stick * 104.0, 40, 0, TAU, 48, Color(1, 1, 1, 0.6 if on else 0.35), 2, true)
-	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0, -1], "north": [0, -1], "west": [0, -1, 1]} if attacking else {"south": [0]}
+	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0]} if attacking else {"south": [0], "north": [0]}
 	if g.owner_of_ball == g.me:
 		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash"}; flicks = {}
 		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Dash"}; flicks = {}
 		elif g.set_piece == "corner": names.north = "Cross"; names.west = "Cross"; flicks = {}
 		elif g.set_piece == "goalkick": names.north = "Long"; names.west = "Long"; flicks = {}
-		elif g.clearing(g.me): names.west = "Clear"; flicks.erase("west")
+		elif g.clearing(g.me): names.west = "Clear"
 	for n: String in SLOTS:
 		var p := spot(n); var d := held(n); var r: float = SIZE[n]; draw_circle(p, r, Color(1, 1, 1, 0.34) if d else Color(0.03, 0.05, 0.07, 0.46), true, -1.0, true); draw_arc(p, r, 0, TAU, 64, Color(1, 1, 1, 0.95 if d else 0.55), 2.5, true)
 		var px := 28 if n == "east" else 25; draw_string_outline(bold, p + Vector2(-r, px * 0.34), names[n], HORIZONTAL_ALIGNMENT_CENTER, r * 2, px, 4, Color(0, 0, 0, 0.4)); _text(bold, p + Vector2(-r, px * 0.34), r * 2, names[n], px, Color(1, 1, 1, 0.97))
