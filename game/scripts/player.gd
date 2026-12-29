@@ -82,6 +82,7 @@ func dress_sub(s: int, i: int) -> void:
 		elif name_ == "Lock%d" % face: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
 	_clock = i * 2.3; _idle = i * 1.1; phase = fmod(i * 0.37, 1.0)
+	if (slot + side) % 3 == 0: calm_ = 1.0; _ready_ = 0.0 # his ready stance is the restless one, on his toes for the ball: waiting by the line he just stands
 
 ## The right fist turned so its knuckles point along `f` and its thumb side along `t` (his own space); `w` 0..1.
 func _fist_to(f: Vector3, t: Vector3, w: float) -> void:
