@@ -305,7 +305,7 @@ func _show(dt: float) -> void:
 		if p.holding and p._hug > 0.0 and p.seen and p.grip.distance_to(sim.pos) < (1.2 if not p.thrower else 2.0): _carry = p.grip - sim.pos if dt <= 0.0 else _carry.lerp(p.grip - sim.pos, clampf(p._hug * p._hug, 0.0, 1.0)); hands = true
 	if not hands: _carry = _carry.move_toward(Vector3.ZERO, dt * 2.5) if _carry.length() < 1.2 else Vector3.ZERO
 	var ours := int(s[12]) == 0
-	if s[10] > 0.5 and ours and owner_of_ball == null and flat(me.position - sim.pos).length() < 2.5: owner_of_ball = me # he stands over it, waiting for you
+	if s[10] > 0.5 and ours and owner_of_ball == null and flat(me.position - sim.pos).length() < 3.5: owner_of_ball = me # he stands over it (a penalty taker three metres back), waiting for you
 	hud.attacking = ours if set_piece != "" else owner_of_ball.side == 0 if owner_of_ball else _last == 0
 	var inside := absf(sim.pos.z - 34.0) < 3.66 and sim.pos.y < 2.44
 	if absf(sim.pos.x) < 52.4 or absf(sim.pos.x) > 60.0: _netted = 0.0
