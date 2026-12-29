@@ -51,12 +51,15 @@ const FACES := [[3, 4, 1, 0, 7, 5, 2, 9, 4, 8, 6], [8, 6, 0, 10, 5, 4, 11, 3, 9,
 const DARKER := {8: 0.86} ## second use of a face gets its own skin tone
 const FADED := [[3, 6, 8, 9], [1, 3, 4, 7, 8, 9]] ## slots with the fade, so no two teammates sharing a face share a haircut
 const BOOTS := [Vector3(1.0, .28, .05), Vector3(.10, .10, .11), Vector3(.92, .94, .96), Vector3(.10, .42, .92), Vector3(.82, .95, .10)]
-const MARKS := [Vector3(.93, .94, .92), Vector3(.82, .66, .32), Vector3(.02, .02, .025), Vector3(.93, .92, .90)]
+const MARKS := [Vector3(.93, .94, .92), Vector3(.93, .94, .95), Vector3(.02, .02, .025), Vector3(.93, .92, .90)]
 
 ## The kits: main, second, trim, sleeve, shorts, side stripe, pattern (see kit.gdshader). 0 home, 1 away, 2 and 3 the keepers, 4 referee, 5 and 6 warm-up bibs.
-const KITS := [["#04553a", "#e4e6e2", "#dd6420", "#04553a", "#04553a", "#e4e6e2", 0], ["#16224f", "#16224f", "#cdb57a", "#16224f", "#cdb57a", "#16224f", 6], ["#d9a210", "#d9a210", "#1d1d20", "#d9a210", "#1d1d20", "#d9a210", 5], ["#a02038", "#a02038", "#ece8e2", "#a02038", "#1a1820", "#a02038", 5], ["#57b0d2", "#57b0d2", "#101116", "#57b0d2", "#101116", "#101116", 5], ["#e6581a", "#e6581a", "#e4e6e2", "#04553a", "#04553a", "#e4e6e2", 5], ["#bdd622", "#bdd622", "#cdb57a", "#16224f", "#cdb57a", "#16224f", 5]]
+const SOCKS := [["#ffffff", "#04603f", 1.0], ["#16265e", "#ffffff", 0.0], ["#d9a210", "#1d1d20", 0.0], ["#a02038", "#ffffff", 0.0], ["#101116", "#57b0d2", 0.0], ["#ffffff", "#04603f", 1.0], ["#16265e", "#ffffff", 0.0]] ## sock, trim, bands
+const GLOVES := [["#f4f6f4", "#1d1d20"], ["#d4f02a", "#16181c"]]
+static func _legs(k: int) -> Dictionary: return {sock = Color(SOCKS[k][0]), sock_trim = Color(SOCKS[k][1]), rings = SOCKS[k][2]}
+const KITS := [["#04603f", "#ffffff", "#ee6a1c", "#04603f", "#04603f", "#ffffff", 0], ["#16265e", "#16265e", "#ffffff", "#16265e", "#ffffff", "#16265e", 6], ["#d9a210", "#d9a210", "#1d1d20", "#d9a210", "#1d1d20", "#d9a210", 5], ["#a02038", "#a02038", "#ffffff", "#a02038", "#1a1820", "#a02038", 5], ["#57b0d2", "#57b0d2", "#101116", "#57b0d2", "#101116", "#101116", 5], ["#e6581a", "#e6581a", "#ffffff", "#04603f", "#04603f", "#ffffff", 5], ["#bdd622", "#bdd622", "#ffffff", "#16265e", "#ffffff", "#16265e", 5]]
 static func _kit(key: String, k: int, seed_: float, more := {}) -> ShaderMaterial:
-	var c: Array = KITS[k]; var p := {folds_tex = _tex("kit_nor.png"), cloth_tex = _tex("cloth.png"), knit_tex = _tex("knit.png"), main = Color(c[0]), second = Color(c[1]), trim = Color(c[2]), sleeve = Color(c[3]), shorts = Color(c[4]), shorts_side = Color(c[5]), pattern = c[6], weave = [2, 3, 1, 1, 0, 0, 0][k], seed = seed_}; p.merge(more); return _mat(key, "kit", p)
+	var c: Array = KITS[k]; var p := {folds_tex = _tex("kit_nor.png"), knit_tex = _tex("knit.png"), main = Color(c[0]), second = Color(c[1]), trim = Color(c[2]), sleeve = Color(c[3]), shorts = Color(c[4]), shorts_side = Color(c[5]), pattern = c[6], weave = [2, 3, 1, 1, 0, 0, 0][k], seed = seed_}; p.merge(more); return _mat(key, "kit", p)
 static func _tex(n: String) -> Texture2D: return load(DIR + n)
 static func _mat(key: String, shader: String, p: Dictionary) -> ShaderMaterial:
 	if not _mats.has(key):
@@ -70,8 +73,8 @@ func dress_official(i: int) -> void:
 	slot = 1 + i; side = 2; var face: int = [7, 2, 10][i]; var tone: Array = info.tones[face]; _face = face; _cut = false; scale = Vector3(0.98, 0.985 + i * 0.01, 0.98); calm_ = 1.0
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
-		if name_ == "Body": m.material_override = _mat("ref%d" % i, "athlete", {albedo_tex = _tex("body_4.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = 0.21 + i * 0.3, tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[1]})
-		elif name_ == "Kit": m.material_override = _kit("rk%d" % i, 4, 0.21 + i * 0.3)
+		if name_ == "Body": m.material_override = _mat("ref%d" % i, "athlete", {albedo_tex = _tex("body_4.jpg"), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = 0.21 + i * 0.3, tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[1]}.merged(_legs(4)))
+		elif name_ == "Kit": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _kit("rk%d" % i, 4, 0.21 + i * 0.3)
 		elif name_ == "Head%d" % face: _head = m; _look("cut", 0.0); m.material_override = _mat("hr%d" % face, "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = 1.0, cropped = 0.0, bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
 		elif name_ == "Lock%d" % face: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
@@ -82,8 +85,8 @@ func dress_sub(s: int, i: int) -> void:
 	slot = 1 + i; side = s; var face: int = [[10, 2, 7, 9, 5, 1], [0, 11, 4, 8, 3, 6]][s][i % 6]; var tone: Array = info.tones[face]; _face = face; _cut = false; var k := 0.97 + fmod(i * 0.618 + s * 0.4, 1.0) * 0.06; scale = Vector3(k, k, k)
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
-		if name_ == "Body": m.material_override = _mat("sub%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % (5 + s)), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(0.13 + i * 0.3, 1.0), tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[(i + s * 2) % 5]})
-		elif name_ == "Kit": m.material_override = _kit("sk%d_%d" % [s, i], 5 + s, fmod(0.13 + i * 0.3, 1.0))
+		if name_ == "Body": m.material_override = _mat("sub%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % (5 + s)), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(0.13 + i * 0.3, 1.0), tone = Vector3(tone[0], tone[1], tone[2]), boot = BOOTS[(i + s * 2) % 5]}.merged(_legs(5 + s)))
+		elif name_ == "Kit": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _kit("sk%d_%d" % [s, i], 5 + s, fmod(0.13 + i * 0.3, 1.0))
 		elif name_ == "Head%d" % face: _head = m; _look("cut", 0.0); m.material_override = _mat("hr%d" % face, "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex("hair_%d.png" % face), skin_tex = _tex("skin.png"), deep = 1.0, cropped = 0.0, bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
 		elif name_ == "Lock%d" % face: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
@@ -137,21 +140,36 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 	_face = face; _cut = i in FADED[s]
 	for m in _parts.duplicate():
 		var name_ := String(m.name)
-		if name_ == "Body": m.material_override = _mat("b%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % kit), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(i * 0.377 + s * 0.5, 1.0), mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[(i * 3 + s) % 5]})
-		elif name_ == "Kit": m.material_override = _kit("k%d_%d" % [s, i], kit, fmod(i * 0.377 + s * 0.5, 1.0), {mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], front_tex = _tex("front_%d.png" % kit)})
+		if name_ == "Body": m.material_override = _mat("b%d_%d" % [s, i], "athlete", {albedo_tex = _tex("body_%d.jpg" % kit), normal_tex = _tex("body_nor.jpg"), mask_tex = _tex("body_mask.png"), cloth_tex = _tex("cloth.png"), skin_tex = _tex("skin.png"), seed = fmod(i * 0.377 + s * 0.5, 1.0), mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], tone = Vector3(tone[0], tone[1], tone[2]) * deep, boot = BOOTS[(i * 3 + s) % 5]}.merged(_legs(kit)).merged({gloved = float(keeper), glove = Color(GLOVES[s][0]), glove_trim = Color(GLOVES[s][1])}))
+		elif name_ == "Kit": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _kit("k%d_%d" % [s, i], kit, fmod(i * 0.377 + s * 0.5, 1.0), {mark_tex = _tex("mark_%d_%d.png" % [s, i]), mark_colour = MARKS[kit], front_tex = _tex("front_%d.png" % kit), reach = 0.672 if keeper else 9.0})
+		elif name_ == "Long" and keeper: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _kit("w%d" % s, kit, 0.3)
 		elif name_ == "Head%d" % face: _head = m; _look("cut", float(_cut)); m.material_override = _mat("h%d_%d" % [face, i], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_cut), bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
 		elif name_ == "Lock%d" % face and not _cut: m.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(m); m.free()
 	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0; _clock = _idle; _clip = (i * 3 + s) % CALM.size()
 	_way = Vector3(sin(i * 2.4 + s) * 0.05, sin(i * 4.1 + s) * 0.06, sin(i * 1.3 + s * 2.0) * 0.02)
 
-## Close-ups only: hair as fine layered strands, and full sweat.
+static var _grown := {}
+var _locks: BoneAttachment3D
+func _flat(on: bool) -> void: ## the simple hair cards seen from afar
+	for m in _parts:
+		if String(m.name).begins_with("Lock"): m.visible = on
+func _grow() -> void: ## straight hair: locks of strands rooted in the scalp (art/hair.py)
+	var key := "locks_%d_%d" % [_face, int(_cut)]
+	if not _grown.has(key):
+		_grown[key] = load(DIR + key + ".res")
+	_locks = BoneAttachment3D.new(); body.add_child(_locks); _locks.bone_name = "head"; var m := MeshInstance3D.new(); m.mesh = _grown[key]; m.layers = _head.layers; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _mat("s" + key, "locks", {strand_tex = _tex("strands.png"), dye = _dye()}); _locks.add_child(m)
+
+## Close-ups only: hair, and full sweat.
 func groom(on: bool) -> void:
 	if on == _groomed: return
-	_groomed = on; var tight := _face in [4, 5] or _face == 1; var base: ShaderMaterial = _head.material_override; base.next_pass = null; base.set_shader_parameter("close", float(on))
+	_groomed = on; var tight := _face in [4, 5] or _face == 1; var base: ShaderMaterial = _head.material_override; base.next_pass = null; var strands := not (_face in [1, 4, 5]); base.set_shader_parameter("close", float(on and not strands))
+	if is_instance_valid(_locks): _locks.queue_free(); _locks = null
 	if not on:
+		_flat(true)
 		for k in LOOKS: _look(k, 0.0); _mood[k] = 0.0
 		return
+	if strands: _grow(); _flat(false); return
 	var last := base
 	for k in 16:
 		var m := _mat("c%d_%s_%d" % [_face, _cut, k], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 16.0, reach = (0.006 if tight else 0.012) if _cut else 0.007 if _face == 1 else 0.015 if tight else 0.010, curl = 1.0 if tight else 0.0, fading = float(_cut), dye = _dye()})
@@ -587,4 +605,5 @@ func _on_grass(k := 1.0) -> void:
 		var d := e - a; var l := d.length(); var y := maxf(0.06 - a.y, d.y); var fl := Vector3(d.x, 0, d.z + 0.08); fl = fl.normalized() * sqrt(maxf(l * l - y * y, 0.0)); var ua := fl + Vector3(0, y, 0); var g := h - e; var ll := g.length(); var y2 := maxf(0.05 - (a.y + ua.y), g.y); var f2 := Vector3(g.x, 0, g.z + 0.05).normalized() * sqrt(maxf(ll * ll - y2 * y2, 0.0)); var la := f2 + Vector3(0, y2, 0)
 		var q := body.get_bone_global_pose(c).basis.get_rotation_quaternion(); var q1 := q * _arc(_rest(c + 2), q.inverse() * ua); var q2 := q1 * _arc(_rest(c + 3), q1.inverse() * la); body.set_bone_pose_rotation(c + 1, q.inverse() * q1); body.set_bone_pose_rotation(c + 2, q1.inverse() * q2)
 
+func low() -> bool: return body.get_bone_global_pose(0).origin.y < 0.55 ## down on the grass: a tackle, a fall, a save
 func bone(n: String) -> Vector3: return body.global_transform * body.get_bone_global_pose(body.find_bone(n)).origin

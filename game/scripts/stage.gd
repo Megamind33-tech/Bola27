@@ -213,12 +213,37 @@ func _goals() -> void:
 		for b in [[Vector3(0, 1.22, -3.72), 2.44, Vector3.ZERO], [Vector3(0, 1.22, 3.72), 2.44, Vector3.ZERO], [Vector3(0, 2.50, 0), 7.56, Vector3(PI * .5, 0, 0)]]:
 			var c := CylinderMesh.new(); c.top_radius = .06; c.bottom_radius = .06; c.height = b[1]; c.radial_segments = 12; c.rings = 1
 			var m := MeshInstance3D.new(); m.mesh = c; m.position = b[0]; m.rotation = b[2]; m.material_override = white; m.layers = 3; g.add_child(m)
-		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var a := Vector3(0, 2.46, -3.7); var b := Vector3(1.0, 2.40, -3.7); var c := Vector3(2.1, 0, -3.7); var o := Vector3(0, 0, -3.7); var w := Vector3(0, 0, 7.4)
-		for q in [[a, b, b + w, a + w, 7.4, 1.0], [b, c, c + w, b + w, 7.4, 2.6], [o, c, b, a, 2.1, 2.4], [o + w, c + w, b + w, a + w, 2.1, 2.4]]:
-			var uv := [Vector2(0, 0), Vector2(0, q[5]), Vector2(q[4], q[5]), Vector2(q[4], 0)] if q[4] > 3 else [Vector2(0, 0), Vector2(q[4], 0), Vector2(1.0, q[5]), Vector2(0, q[5])]
-			for i in [0, 1, 2, 0, 2, 3]: st.set_uv(uv[i]); st.set_normal(Vector3.UP); st.add_vertex(q[i])
-		var n := MeshInstance3D.new(); n.mesh = st.commit(); n.material_override = shader("net", {}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g.add_child(n); nets.append(n)
+		var n := MeshInstance3D.new(); n.mesh = _netting(); n.material_override = shader("net", {}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = 0.6; g.add_child(n); nets.append(n)
+		var dark := StandardMaterial3D.new(); dark.albedo_color = Color(.16, .17, .18); dark.roughness = .6
+		for side_ in [-1.0, 1.0]: # the poles behind that hold the net up by its corners
+			var foot := Vector3(2.55, 0, 4.25 * side_); _rod(g, foot, foot + Vector3(0, 2.62, 0), .028, dark); _rod(g, foot + Vector3(0, 2.60, 0), Vector3(1.0, 2.42, 3.7 * side_), .005, white)
+func _rod(on: Node3D, from: Vector3, to: Vector3, r: float, look: Material) -> void:
+	var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = from.distance_to(to); c.radial_segments = 8; c.rings = 1
+	var m := MeshInstance3D.new(); m.mesh = c; m.material_override = look; m.layers = 3; on.add_child(m); var up := (to - from).normalized(); var x := up.cross(Vector3.FORWARD).normalized(); m.basis = Basis(x, up, x.cross(up)); m.position = (from + to) * 0.5
+## How deep the net is at this height.
+static func net_back(y: float) -> float: return 2.1 - 1.1 * clampf(y / 2.4, 0.0, 1.0)
+## Cloth, not glass: the roof sags, the back hangs in from the bar, the sides belly and the foot of it lies loose.
+func _netting() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var top := 2.44
+	for part in 4: # roof, back, left, right
+		var nu := 36 if part < 2 else 12; var nv := 6 if part == 0 else 14
+		var at: Array[Vector3] = []; var flat_: Array[Vector2] = []; var rim: Array[float] = []
+		for v in nv + 1:
+			for u in nu + 1:
+				var a := float(u) / nu; var b := float(v) / nv; var p: Vector3; var q: Vector2; var hang := sin(PI * a) * sin(PI * b)
+				if part == 0:
+					p = Vector3(b, top - 0.04 * b - 0.16 * hang - 0.02 * absf(sin(a * PI * 9.0)) * sin(PI * b), lerpf(-3.7, 3.7, a)); q = Vector2(a * 7.4, b); rim.append(minf(minf(a, 1 - a) * 7.4, minf(b, 1 - b)))
+				elif part == 1:
+					var y := (top - 0.04) * (1.0 - b); p = Vector3(net_back(y) - 0.13 * sin(PI * b) * (0.4 + 0.6 * sin(PI * a)) + 0.03 * sin(a * 40.0) * b * sin(PI * a) - 0.02 * absf(sin(a * PI * 9.0)) * (1.0 - b), y + 0.012 * b, lerpf(-3.7, 3.7, a)); q = Vector2(a * 7.4, b * 2.64 + 1.0); rim.append(minf(minf(a, 1 - a) * 7.4, minf(b, 1 - b) * 2.64))
+				else:
+					var y := lerpf(top, 0.012, b); var deep := net_back(y) - 0.04 * sin(PI * b) * 0.4 * 3.2; var e := -1.0 if part == 2 else 1.0
+					p = Vector3(deep * a, y - (0.04 * a * (1.0 - b)), e * (3.7 - 0.07 * hang + 0.025 * sin(a * 11.0) * b * sin(PI * a))); q = Vector2(deep * a, b * 2.44); rim.append(minf(minf(a, 1 - a) * deep, minf(b, 1 - b) * 2.44))
+				at.append(p); flat_.append(q)
+		for v in nv:
+			for u in nu:
+				var i := v * (nu + 1) + u
+				for k in [i, i + 1, i + nu + 2, i, i + nu + 2, i + nu + 1]: st.set_uv(flat_[k]); st.set_uv2(Vector2(rim[k], part)); st.set_normal([Vector3.UP, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][part]); st.add_vertex(at[k])
+	st.index(); return st.commit()
 var nets: Array[MeshInstance3D] = []
 
 var _blades: MultiMeshInstance3D

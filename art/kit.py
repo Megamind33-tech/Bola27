@@ -67,7 +67,13 @@ def simplify(P,F,n):
     open(TMP+'/a.bin','wb').write(np.array([len(P),F.size],'<u4').tobytes()+P.astype('<f4').tobytes()+F.astype('<u4').tobytes());print(subprocess.run(['node',HERE+'/simplify.mjs',MO,TMP+'/a.bin',TMP+'/b.bin',str(n)],capture_output=True,text=True).stdout.strip());F=np.fromfile(TMP+'/b.bin','<u4').reshape(-1,3).astype(int);u=np.unique(F);m=np.full(len(P),-1);m[u]=np.arange(len(u));return u,m[F]
 
 # ---- the body, and which of it is cloth
-body=mesh('Body');M=np.array(Image.open(OUT+'body_mask.png').convert('RGB'))/255.;q=np.clip((body['UV']*M.shape[0]).astype(int),0,M.shape[0]-1);mk=M[q[:,1],q[:,0]];cl=(mk[:,0]<.5)&(mk[:,1]<.5)&(body['P'][:,1]>.45);OP,ON=body['P'][cl],body['N'][cl];OW=body['W'][cl]
+body=mesh('Body')
+def muscle(b): # an athlete's limbs: fuller calf behind, thigh in front, upper arm and forearm, narrow at knee, ankle and wrist
+    P=b['P'];N0=b['N'].copy()
+    for s_ in 'LR':
+        for a,c,own,at,wide,amp,face in(('thigh_','shin_',('thigh_',),.42,.22,.09,[0,0,.45]),('shin_','foot_',('shin_',),.27,.15,.13,[0,0,-.8]),('uparm_','loarm_',('uparm_',),.52,.20,.09,[0,0,.3]),('loarm_','hand_',('loarm_',),.24,.18,.12,[0,0,.2])):
+            A=JT(a+s_);d=JT(c+s_)-A;L=np.linalg.norm(d);d=d/L;q=P-A;l=q@d/L;rv=q-(q@d)[:,None]*d;w=sum(b['W'][:,BN.index(o+s_)] for o in own);n=nrm(rv);k=amp*np.exp(-((l-at)/wide)**2)*(1+(n@np.array(face)))*w;P+=rv*k[:,None]
+muscle(body);M=np.array(Image.open(OUT+'body_mask.png').convert('RGB'))/255.;q=np.clip((body['UV']*M.shape[0]).astype(int),0,M.shape[0]-1);mk=M[q[:,1],q[:,0]];cl=(mk[:,0]<.5)&(mk[:,1]<.5)&(body['P'][:,1]>.45);OP,ON=body['P'][cl],body['N'][cl];OW=body['W'][cl]
 # ---- fit: heights by landmark, width by the shoulders, depth centred on his own trunk, sleeves swung out to his arms
 gj,gB=load(HERE+'/kit_src/blank-football-kit.glb');gp=gj['meshes'][0]['primitives'][0];P,F,_=weld(acc(gj,gB,gp['attributes']['POSITION']).astype(float),acc(gj,gB,gp['indices']).reshape(-1,3).astype(int),5)
 if (np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]])*P[F[:,0]]).sum()<0:F=F[:,::-1]
@@ -167,14 +173,42 @@ for a,b,l0,k0,k1 in(('uparm_L','loarm_L',-.02,1.12,1.50),('uparm_R','loarm_R',-.
     A=JT(a);d=JT(b)-A;L=np.linalg.norm(d);d/=L;own=bW[:,BN.index(a)]+bW[:,BN.index(b)]+bW[:,BN.index(('hand_' if 'arm' in a else 'foot_')+a[-1])];q=bP-A;l=q@d/L;sk=(~bC)&(own>.6)&(l>.6)&(l<.98);rv=q-(q@d)[:,None]*d;c=(rv[sk].max(0)+rv[sk].min(0))/2;rk=np.linalg.norm(rv[sk]-c,axis=1).mean();gone|=(own>.6)&(l>.28)
     e1=nrm(np.cross(d,[0,0,1.]));e2=np.cross(d,e1);ll,an=np.meshgrid(np.arange(l0,1.25,.006/L),np.linspace(0,2*np.pi,88)[:-1]);ll,an=ll.ravel(),an.ravel();o=np.cos(an)[:,None]*e1+np.sin(an)[:,None]*e2;u=np.clip(1-ll/.8,0,1);w=np.zeros((len(ll),21));w[:,BN.index(a)]=1;limb.append((A+d*(ll*L)[:,None]+c*(1-u)[:,None]+o*(rk*(k0+(k1-k0)*u)*(np.sqrt(np.clip(1-((.24-ll)/.27).clip(0)**2,.02,1)) if 'arm' in a else 1))[:,None],o,w));print(a,'limb radius',rk.round(3))
 bN=normals(bP,bF);inset=np.where(bC&(bP[:,1]>.85)&(np.abs(bP[:,0])<.19),.009,.001);cover=skin_points(bP-bN*inset[:,None],bN,bW,bF[(bP[bF][...,1].mean(1)>.40)&~gone[bF].any(1)],2);cover=tuple(np.concatenate(x) for x in zip(cover,*limb));print('cover',len(cover[0]))
+def own_(P,W,n): # elbows and knees never pull the cloth, and a sleeve belongs to its upper arm from the seam out
+    W=W.copy()
+    for s in 'LR':
+        for a,b in((('uparm_',('loarm_','hand_'))),('thigh_',('shin_','foot_','toe_'))):
+            for c in b:W[:,BN.index(a+s)]+=W[:,BN.index(c+s)];W[:,BN.index(c+s)]=0
+        else: # each leg of the shorts follows its own leg only
+            o='R' if s=='L' else 'L';k=ss(.775,.700,P[:,1])*(P[:,0]*np.sign(JT('thigh_'+s)[0])>0);g=W[:,BN.index('thigh_'+o)]*k;W[:,BN.index('thigh_'+o)]-=g;W[:,BN.index('thigh_'+s)]+=g
+        if n=='shirt':
+            S=JT('uparm_'+s);d=JT('loarm_'+s)-S;l=(P-S)@d/(d@d);k=ss(.02,.42,l)*ss(.185,.215,P[:,0]*np.sign(S[0]))*ss(1.10,1.16,P[:,1]);W=W*(1-k)[:,None];W[:,BN.index('uparm_'+s)]+=k
+    return lk(W)
+def taper(X): # cut for an athlete: full over the chest, closer at the waist
+    X=X.copy();y=X[:,1];k=(-.055*np.exp(-((y-1.03)/.10)**2)+.022*np.exp(-((y-1.30)/.09)**2))*ss(.235,.19,np.abs(X[:,0]));X[:,0]*=1+k;z=X[:,2];c=np.interp(y,[.8,1.,1.2,1.4],[z[(y>a-.03)&(y<a+.03)&(np.abs(X[:,0])<.2)].mean() for a in(.8,1.,1.2,1.38)]);X[:,2]=c+(z-c)*(1+k*.5);return X
+def calm_(X,R,F): # the open end of a sleeve is held by its hem: no deep flutes, an even edge, clear of the arm
+    X=X.copy();bd=np.unique(np.concatenate([l for l in loops(border(F))]))
+    for sg,s in((1,'L'),(-1,'R')):
+        S=JT('uparm_'+s);e=JT('loarm_'+s)-S;L=np.linalg.norm(e);e=e/L;e1=nrm(np.cross(e,[0,0,1.]));e2=np.cross(e,e1);lr=(R-S)@e/L;m=np.where((lr>.12)&(R[:,0]*sg>.2))[0];q=X[m]-S;l=q@e/L;xy=np.stack([q@e1,q@e2],1);end=l>np.quantile(l,.7);c=(xy[end].max(0)+xy[end].min(0))/2;v=xy-c;rad=np.linalg.norm(v,axis=1);t=np.arctan2(v[:,1],v[:,0])
+        rq=R[m]-S;rl=rq@e/L;rx=np.stack([rq@e1,rq@e2],1);rc=(rx[end].max(0)+rx[end].min(0))/2;rt=np.arctan2(*(rx-rc).T[::-1]) # every thread keeps its place round the arm as it was cut, so nothing folds over itself
+        H=np.stack([np.ones_like(rt),np.cos(rt),np.sin(rt),np.cos(2*rt),np.sin(2*rt)],1);A=np.concatenate([H,H*rl[:,None],H*rl[:,None]**2],1);fit=lambda y:A@np.linalg.lstsq(A,y,rcond=None)[0]
+        turn=np.angle(np.exp(1j*(t-rt)));to=c+np.stack([np.cos(rt+fit(turn)),np.sin(rt+fit(turn))],1)*fit(rad)[:,None];k=.92*ss(.20,.46,rl);nl=l+(fit(l)-l)*k;nx=xy+(to-xy)*k[:,None]
+        X[m]=S+(nl*L)[:,None]*e+nx@np.stack([e1,e2])
+    return X
+def calm_legs(X,R): # where the legs of the shorts rubbed together the cloth is bunched: laid smooth again on the inside of each thigh
+    X=X.copy()
+    for sg,s in((1,'L'),(-1,'R')):
+        m=np.where((R[:,1]<.735)&(R[:,0]*sg>0))[0];rx=R[m][:,[0,2]];rc=(rx.max(0)+rx.min(0))/2;rt=np.arctan2(*(rx-rc).T[::-1]);y=(R[m][:,1]-.63)/.1;xx=X[m][:,[0,2]];c=np.median(xx,0);v=xx-c;t=np.arctan2(v[:,1],v[:,0]);rad=np.linalg.norm(v,axis=1)
+        H=np.stack([np.ones_like(rt)]+[f(h*rt) for h in(1,2,3) for f in(np.cos,np.sin)],1);A=np.concatenate([H,H*y[:,None],H*y[:,None]**2],1);fit=lambda q:A@np.linalg.lstsq(A,q,rcond=None)[0];tt=rt+fit(np.angle(np.exp(1j*(t-rt))));to=np.c_[c+np.stack([np.cos(tt),np.sin(tt)],1)*(fit(rad)+.008)[:,None],fit(X[m][:,1])]
+        k=.95*ss(.728,.665,R[m][:,1])*ss(.115,.060,np.abs(R[m][:,0]));X[m]+=(to[:,[0,2,1]]-X[m])*k[:,None]
+    return X
 HI={};RS={};WT={};SIM={}
 for n,(P,F),h,sec,st in(('shorts',shorts,.0075,2.5,2e-5),('shirt',shirt,.0068,3.,2e-6)):
-    P,F=even(P,F,h);W=lk(np.concatenate([cloth_w(P[i:i+3000]) for i in range(0,len(P),3000)]));W=lk(lap(P,F,W,24));pin=np.zeros(len(P))
+    P,F=even(P,F,h);W=lk(np.concatenate([cloth_w(P[i:i+3000]) for i in range(0,len(P),3000)]));W=lk(lap(P,F,W,24));W=own_(P,W,n);pin=np.zeros(len(P))
     if n=='shorts':pin[P[:,1]>P[:,1].max()-.055]=.6
     else:pin[[i for l in loops(border(F)) if P[l].mean(0)[1]>1.38 and abs(P[l].mean(0)[0])<.05 for i in l if P[i,2]<neck[2]+.035]]=.25
     X=hang(P,F,W,pin,cover,sec,st,.975 if n=='shirt' else 1.);SIM[n]=(X,F)
     if n=='shorts':m=F[X[F][...,1].min(1)>.60];cover=tuple(np.r_[a,b] for a,b in zip(cover,skin_points(X,normals(X,F),W,m,1)))
-    HI[n]=(unbend(X,W),F);RS[n]=P;WT[n]=W
+    X=unbend(X,W);X=taper(X) if n=='shirt' else X;X=calm_(X,P,F) if n=='shirt' else calm_legs(X,P);HI[n]=(X,F);RS[n]=P;WT[n]=W
 LO={};IDX={}
 for n,c in(('shirt',4600),('shorts',1500)):u,F=simplify(*HI[n],c);LO[n]=(HI[n][0][u],F);IDX[n]=u;print(n,len(F),'tris, openings',[len(l) for l in loops(border(F))])
 def band(part,loop,P,N,rows,region,loose,ao): # collar, cuff, hem: rings swept from an opening
@@ -254,10 +288,21 @@ for sg,s in((1,'L'),(-1,'R')):
     E=edges(body,lambda p:p[1]>.5 and p[1]<.9 and p[0]*sg>0 and abs(p[0])<.25);print('leg edge',s,len(E));ax=JT('thigh_'+s)-JT('shin_'+s);ax=ax/ax[1];mid=body['P'][[a for a,b in E]].mean(0)
     extend(body,E,[(lambda p,ax=ax,c=mid:c+(p-c)*[.86,1,.80]+ax*.035-[0,0,.004],one('thigh_'+s),.7),(lambda p,ax=ax,c=mid:c+(p-c)*[.62,1,.55]+ax*.09-[0,0,.012],one('thigh_'+s),.45)])
 heads={}
+COL=np.concatenate([HI['shirt'][0][l] for l in loops(border(HI['shirt'][1])) if HI['shirt'][0][l].mean(0)[1]>1.38 and abs(HI['shirt'][0][l].mean(0)[0])<.05])
+CA=COL.mean(0);cth=lambda p:np.arctan2(p[:,0]-CA[0],p[:,2]-CA[2]);o_=np.argsort(cth(COL));CT,CY=cth(COL)[o_],COL[o_][:,1]
+above=lambda p:p[:,1]-np.interp(cth(p),np.r_[CT-2*np.pi,CT,CT+2*np.pi],np.tile(CY,3)) # height over the collar on that side of the neck
+def bare_off(h): # chest skin that no collar could ever show is taken away
+    P=h['P'];up=above(P);d,i=near(P,HI['shirt'][0],1);under=(up<-.003)&(d[:,0]<.05);h['C'][under,3]=np.minimum(h['C'][under,3],.5);drop(h,~(under&(up<-.030))[h['F']].all(1))
+def tuck(h,n0): # the photograph's own neck runs on down, mirrored; and it is held just inside the shirt, moving with it
+    o=np.arange(n0);up=above(h['P'][o]);z=ss(.006,-.008,up);zw=ss(.040,-.004,up)*ss(-.05,.0,h['P'][o][:,2]) # some heads were scanned with more chest
+    d,i=near(h['P'][o],HI['shirt'][0],1);d,i=d[:,0],i[:,0];N=hiN['shirt'][i];s_=((h['P'][o]-HI['shirt'][0][i])*N).sum(1);z=z*(d<.05);zw=np.maximum(z,zw*(d<.07));h['P'][o]+=N*(np.minimum(0,-.014-s_)*z)[:,None];h['W'][o]=h['W'][o]*(1-zw)[:,None]+WT['shirt'][i]*zw[:,None];h['C'][o,3]=np.where(up<.002,.5,h['C'][o,3])
+    n=(len(h['P'])-n0)//3;q=h['P'][n0:];base=h['UV'][n0:n0+n].copy()
+    for r_,dv in enumerate((.040,.075,.115)):h['UV'][n0+r_*n:n0+(r_+1)*n,1]=base[:,1]-dv
+    d,i=near(q,HI['shirt'][0],1);i=i[:,0];N=hiN['shirt'][i];s_=((q-HI['shirt'][0][i])*N).sum(1);row=np.repeat(np.arange(3),n);w=np.array([.0,.75,1.])[row]*(q[:,1]<1.52);h['P'][n0:]=q+N*(np.minimum(0,-.010-s_)*w)[:,None];h['W'][n0:]=h['W'][n0:]*(1-w)[:,None]+WT['shirt'][i]*w[:,None];h['C'][n0:,0]=np.array([1.,.9,.7])[row]*h['C'][n0:,0]/np.array([.8,.55,.3])[row];h['C'][n0:,3]=1-np.array([.25,.6,1.])[row]
 for m in j['meshes']:
     if m['name'].startswith('Head'):
-        h=mesh(m['name']);E=edges(h,lambda p:p[1]<1.60 and abs(p[0])<.10 and abs(p[2])<.10);c=h['P'][[a for a,b in E]].mean(0) if E else 0;mix=lambda f:(lambda W:W*(1-f)+one('chest')(W)*f)
-        extend(h,E,[(lambda p,c=c:p+(p-c)*[.10,0,.08]-[0,.022,0]+[0,0,.003],mix(.35),.8),(lambda p,c=c:p+(p-c)*[.34,0,.25]-[0,.050,0]+[0,0,.008],mix(.75),.55),(lambda p,c=c:p+(p-c)*[.75,0,.45]-[0,.095,0]+[0,0,.012],mix(1.),.3)]);heads[m['name']]=h;print(m['name'],'neck edge',len(E),end='; ')
+        h=mesh(m['name']);E=edges(h,lambda p:p[1]<1.60 and abs(p[0])<.10 and abs(p[2])<.10);c=h['P'][[a for a,b in E]].mean(0) if E else 0;n0=len(h['P']);mix=lambda f:(lambda W:W*(1-f)+one('chest')(W)*f)
+        extend(h,E,[(lambda p,c=c:p+(p-c)*[.10,0,.08]-[0,.022,0]+[0,0,.003],mix(.35),.8),(lambda p,c=c:p+(p-c)*[.34,0,.25]-[0,.050,0]+[0,0,.008],mix(.75),.55),(lambda p,c=c:p+(p-c)*[.75,0,.45]-[0,.095,0]+[0,0,.012],mix(1.),.3)]);tuck(h,n0);bare_off(h);heads[m['name']]=h;print(m['name'],'neck edge',len(E),end='; ')
 print()
 # ---- write
 BINS=[B[v.get('byteOffset',0):v.get('byteOffset',0)+v['byteLength']] for v in j['bufferViews']];views=[dict(v) for v in j['bufferViews']]
@@ -274,11 +319,39 @@ def attrs(m):
 def put(p,m):
     p['attributes']=attrs(m);p['indices']=add(m['F'].astype('<u2').ravel(),5123,'SCALAR',tg=34963)
     if m.get('T'):p['targets']=[dict(POSITION=add(x.astype('<f4'),5126,'VEC3',True),**({'NORMAL':add(m['TN'][i].astype('<f4'),5126,'VEC3')} if m['TN'] else {})) for i,x in enumerate(m['T'])]
+# ---- the keeper: long sleeves that carry on from the short ones, and where his gloves begin and which side is the palm
+LS=dict(P=[],F=[],UV=[],U2=[],W=[],A=[],L=[],R=[]);off=0
+for sg,s in((1,'L'),(-1,'R')):
+    S,E,Hd=JT('uparm_'+s),JT('loarm_'+s),JT('hand_'+s);X=HI['shirt'][0];M=RS['shirt'];u=E-S;Lu=np.linalg.norm(u);u=u/Lu;f=Hd-E;Lf=np.linalg.norm(f);f=f/Lf;m=(X[:,0]*sg>.2);l=(X-S)@u/Lu
+    ba=body['W'][:,[BN.index(x+s) for x in('uparm_','loarm_','hand_')]].sum(1)>.8;bp=body['P'][ba];NA=48;NR=46;th=np.linspace(-np.pi,np.pi,NA+1)
+    def fit(p,c,ax,h=.018): # an even oval round the points near this height
+        e1=nrm(np.cross(ax,[0,0,1.]))*sg;e2=np.cross(ax,e1);q=p-c;k=np.abs(q@ax)<h
+        if k.sum()<8:k=np.argsort(np.abs(q@ax))[:14]
+        xy=np.stack([q[k]@e1,q[k]@e2],1);o=(xy.max(0)+xy.min(0))/2;v=xy-o;t=np.arctan2(v[:,0],v[:,1]);H_=np.stack([np.ones_like(t),np.cos(2*t),np.sin(2*t)],1);return o,np.linalg.lstsq(H_,np.linalg.norm(v,axis=1),rcond=1e-3)[0]
+    l0=.66;path=np.linspace(0,1,NR);tot=(1-l0)*Lu+Lf-.022;lm=.735;sl=fit(X[m],S+u*lm*Lu,u,.012)
+    for r_,t in enumerate(path):
+        g=t*tot;up=g<(1-l0)*Lu;c=S+u*(l0*Lu+g) if up else E+f*(g-(1-l0)*Lu);b=ss((1-l0)*Lu-.05,(1-l0)*Lu+.05,g);ax=nrm(u*(1-b)+f*b);e1=nrm(np.cross(ax,[0,0,1.]))*sg;e2=np.cross(ax,e1);lu=(c-S)@u/Lu
+        fo,fc=fit(bp,c,ax);k=ss(.76,1.45,l0+g/Lu);fc=fc+np.array([.0125-.0100*ss(.55,1,t),0,0]);so=fit(X[m],c,ax,.012) if lu<lm-.01 else sl;o=so[0]*(1-k)+fo*k;co=(so[1]+[.0004,0,0])*(1-k)+fc*k;rad=co[0]+co[1]*np.cos(2*th)+co[2]*np.sin(2*th)
+        el=np.exp(-((g-(1-l0)*Lu)/.055)**2);wr=ss(.72,.97,t);rad=rad+(.0010*el+.0009*wr*(1-ss(.95,1,t))+.0008*ss(.2,.4,t))*np.sin(g*140+1.1*np.sin(th+sg)+.6*np.sin(2*th+1.+sg))
+        ring=c+(o[0]+rad*np.sin(th))[:,None]*e1+(o[1]+rad*np.cos(th))[:,None]*e2;W_=np.zeros((NA+1,21));W_[:,BN.index('uparm_'+s)]=1-b;W_[:,BN.index('loarm_'+s)]=b;W_[:,BN.index('hand_'+s)]=0;LS['P'].append(ring);LS['W'].append(W_);LS['U2'].append(np.stack([th,np.full(NA+1,.30+.43*t)],1));LS['A'].append(np.full(NA+1,1-.12*el));LS['L'].append(np.full(NA+1,.12))
+    ix=off+np.arange(NR*(NA+1)).reshape(NR,NA+1);a,b_,c_,d_=ix[:-1,:-1].ravel(),ix[:-1,1:].ravel(),ix[1:,:-1].ravel(),ix[1:,1:].ravel();Fq=np.r_[np.stack([a,b_,c_],1),np.stack([b_,d_,c_],1)];P_=np.concatenate(LS['P']);t0=Fq[len(Fq)//4];cx=(S+E)/2
+    n_=np.cross(P_[Fq[:,1]]-P_[Fq[:,0]],P_[Fq[:,2]]-P_[Fq[:,0]]);ce=P_[Fq].mean(1);ax_=S+np.clip((ce-S)@u,0,Lu)[:,None]*u;out=((ce-ax_)*n_).sum(1)[:NA].mean()
+    LS['F'].append(Fq if out>0 else Fq[:,::-1]);off+=NR*(NA+1)
+    d=(body['P']-Hd)@f;arm_=body['W'][:,[BN.index(x+s) for x in('loarm_','hand_')]].sum(1)>.5;body['C'][:,2]=np.where(arm_,np.clip((d+.10)/.30,.02,1),body['C'][:,2]*(np.abs(body['P'][:,0])<.2) if sg==1 else body['C'][:,2]);pd=np.array([-sg,-.25,0.]);pd=nrm(pd-(pd@f)*f);body['C'][arm_,1]=np.clip(.5+.5*(body['N'][arm_]@pd),0,1)
+for s in 'LR':u_=(body['W'][:,BN.index('uparm_'+s)]>.5)&(np.abs(body['P'][:,0])>.2);body['C'][u_,2]=.02
+low=~((body['C'][:,2]>0)&(np.abs(body['P'][:,0])>.2)&(body['P'][:,1]>.8));body['C'][low,2]=0
+LS={k:np.concatenate(v) for k,v in LS.items() if len(v)};nl=len(LS['P']);N_=normals(LS['P'],LS['F'])
+for q in range(0,nl,49):N_[q]=N_[q+48]=nrm(N_[q]+N_[q+48]) # no seam
+LS=dict(P=LS['P'],N=N_,UV=np.tile([[.985,.725]],(nl,1)),U2=LS['U2'],W=LS['W'],F=LS['F'],C=np.stack([LS['A'],LS['L'],np.full(nl,.4),np.ones(nl)],1));print('long sleeves',nl,len(LS['F']))
 put(prim('Body'),body)
 for n,h in heads.items():put(prim(n),h)
-K['C']=np.stack([K['A'],K['L'],K['R'],np.ones(len(K['A']))],1);bi=[i for i,m in enumerate(j['meshes']) if m['name']=='Body'][0];p=json.loads(json.dumps(prim('Body')));p.pop('targets',None);put(p,K);j['meshes'].append(dict(name='Kit',primitives=[p]));bn=[i for i,n in enumerate(j['nodes']) if n.get('mesh')==bi][0];j['nodes'].append(dict(name='Kit',mesh=len(j['meshes'])-1,skin=j['nodes'][bn]['skin']))
-if bn in par:j['nodes'][par[bn]]['children'].append(len(j['nodes'])-1)
-else:j['scenes'][0]['nodes'].append(len(j['nodes'])-1)
+al=np.zeros(len(K['A']))
+for s_,g_ in(('L',1),('R',-1)):S,E=JT('uparm_'+s_),JT('loarm_'+s_);m_=K['P'][:,0]*g_>.12;al[m_]=np.clip((K['P'][m_]-S)@(E-S)/((E-S)@(E-S))/2,0,1)
+K['C']=np.stack([K['A'],K['L'],K['R'],al],1);bi=[i for i,m in enumerate(j['meshes']) if m['name']=='Body'][0];p=json.loads(json.dumps(prim('Body')));p.pop('targets',None);bn=[i for i,n in enumerate(j['nodes']) if n.get('mesh')==bi][0]
+for nm,ob in(('Kit',K),('Long',LS)):
+    p=json.loads(json.dumps(p));put(p,ob);j['meshes'].append(dict(name=nm,primitives=[p]));j['nodes'].append(dict(name=nm,mesh=len(j['meshes'])-1,skin=j['nodes'][bn]['skin']))
+    if bn in par:j['nodes'][par[bn]]['children'].append(len(j['nodes'])-1)
+    else:j['scenes'][0]['nodes'].append(len(j['nodes'])-1)
 used={a for m in j['meshes'] for p in m['primitives'] for a in [*p['attributes'].values(),p['indices'],*[v for t in p.get('targets',[]) for v in t.values()]]}|{s['inverseBindMatrices'] for s in j['skins']}|{a for n in j.get('animations',[]) for s in n['samplers'] for a in(s['input'],s['output'])};ua=sorted(used);am={a:i for i,a in enumerate(ua)};uv_=sorted({j['accessors'][a]['bufferView'] for a in ua}|{i['bufferView'] for i in j.get('images',[]) if 'bufferView' in i});vm={v:i for i,v in enumerate(uv_)}
 j['accessors']=[dict(j['accessors'][a],bufferView=vm[j['accessors'][a]['bufferView']]) for a in ua]
 for m in j['meshes']:

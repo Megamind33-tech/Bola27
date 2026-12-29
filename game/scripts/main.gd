@@ -204,12 +204,16 @@ func nearest(side: int, to: Vector3, but: Player = null) -> Player:
 		if p.side == side and p.slot > 0 and p != but and flat(p.position - to).length() < d: d = flat(p.position - to).length(); best = p
 	return best
 
+func _clear(r: float) -> void: ## nobody else stands in the scorer's picture
+	for p in squad:
+		if p != _hero and flat(p.position - _hero.position).length() < r: p.visible = false
 func _close_up(on: bool) -> void: ## long-lens shot of the scorer, background out of focus
 	_hero_on = on; hud.visible = not on
 	if _lens == null: _lens = stage.lens(cam, 4.2)
 	_lens.visible = on
 	_combed = null
 	if _hero: _hero.groom(on); _hero.cheer(on)
+	if on: _clear(3.0)
 	if not on:
 		for p in squad: p.visible = true
 	_shot = Vector3.ZERO
@@ -308,6 +312,7 @@ func _show(dt: float) -> void:
 		p.stamina = s[at + 12]; p.resting = s[9] < 0.5; p.alert = clampf(1.15 - flat(p.position - sim.pos).length() / 26.0, 0.0, 1.0); p.thrower = set_piece == "throw" and s[at + 10] > 1.5
 		p.later = thrifty and _busy_ and (i % 2 == 0) == _even and p != me and flat(p.position - sim.pos).length() > 5.0; p.follow(s, at, dt, sim.pos)
 		if thrifty and dt > 0.0: p.seen = cam.is_position_in_frustum(p.position + Vector3(0, 0.9, 0)) or p == me or p == owner_of_ball or p.holding or flat(p.position - _look_at).length() < 12.0
+	if _hero_on and _hero: _clear(1.6)
 	for i in 3:
 		var at := HEAD + (22 + i) * PERSON; var p := officials[i]; p.visible = s[at] > 0.5 and not _hero_on; p.resting = false; p.alert = 0.2; p.follow(s, at, dt, sim.pos)
 	var shown := int(s[15]) if int(s[HEAD + 22 * PERSON + 5]) == Act.SPECIAL else 0; card.visible = shown > 1; whistle.visible = shown < 2; _signals(dt)
@@ -404,20 +409,77 @@ func _bulge() -> void: ## the net takes the ball
 func _input(e: InputEvent) -> void: # a tap ends the replay
 	if replaying() and (e is InputEventScreenTouch and e.pressed or e is InputEventMouseButton and e.pressed): _stop_replay(); get_viewport().set_input_as_handled()
 
-## Two upright men never stand inside each other: the one who is not playing the ball gives way.
+## Nobody stands inside anybody else, or inside a goalpost. The engine lets men overlap; here each is moved aside by what is missing.
+const BODY := 0.60                ## metres between two men's middles when they stand shoulder to shoulder
+const POST := 0.30                ## and between a man's trunk and the middle of a post
+func _apart(a: Player, at: Vector3, b: Player, bt: Vector3) -> Vector3:
+	var need := BODY; var d := flat(at - bt)
+	if a.low() or b.low(): # a man on the ground is as long as he is tall: keep off his trunk, not off his feet
+		var l := a if a.low() else b; var o := b if l == a else a; var lt := at if l == a else bt; var ot := bt if l == a else at
+		var from := lt + flat(l.bone("hips") - l.position); var to := lt + flat(l.bone("head") - l.position)
+		d = flat(ot - Geometry3D.get_closest_point_to_segment(ot, from, to)) * (-1.0 if l == a else 1.0); need = 0.42
+		if o.low(): need = 0.34
+	var gap := d.length()
+	if gap >= need: return Vector3.ZERO
+	return (d / gap if gap > 0.02 else a.facing.cross(Vector3.UP)) * (need - gap)
 func _room(dt: float) -> void:
-	var all := squad + officials; var push: Array[Vector3] = []; push.resize(all.size()); push.fill(Vector3.ZERO)
-	for i in all.size():
-		var a: Player = all[i]
-		for j in range(i + 1, all.size()):
-			var b: Player = all[j]; var d := a.position - b.position
-			if absf(d.x) > 0.6 or absf(d.z) > 0.6 or a._did > Act.HEADER + 1 or b._did > Act.HEADER + 1: continue
-			var l := d.length(); var short := 0.58 - l
-			if short <= 0.0: continue
-			var away := d / l if l > 0.02 else Vector3(1, 0, 0); var fa := 0.0 if a == owner_of_ball or a._did > 1 else 1.0; var fb := 0.0 if b == owner_of_ball or b._did > 1 else 1.0
-			if fa + fb > 0.0: push[i] += away * short * fa / (fa + fb); push[j] -= away * short * fb / (fa + fb)
-	for i in all.size():
-		var p: Player = all[i]; p.aside = p.aside.lerp(push[i], 1.0 - exp(-10.0 * dt)); p.position += p.aside
+	var all := squad + officials; var n := all.size(); var push: Array[Vector3] = []; push.resize(n); push.fill(Vector3.ZERO)
+	for turn in 2: # twice, so that making room for one man does not end inside another
+		for i in n:
+			var a: Player = all[i]
+			for j in range(i + 1, n):
+				var b: Player = all[j]
+				if absf(a.position.x - b.position.x) > 2.4 or absf(a.position.z - b.position.z) > 2.4: continue
+				var away := _apart(a, a.position + push[i], b, b.position + push[j])
+				if away == Vector3.ZERO: continue
+				var fa := 0.0 if a == owner_of_ball or a.low() else 0.15 if a._did > 1 else 1.0; var fb := 0.0 if b == owner_of_ball or b.low() else 0.15 if b._did > 1 else 1.0
+				if fa + fb <= 0.0: fa = 1.0; fb = 1.0
+				push[i] += away * fa / (fa + fb); push[j] -= away * fb / (fa + fb)
+	for i in n:
+		var p: Player = all[i]; push[i] += _posts(p, push[i]); p.aside = p.aside.move_toward(p.aside.lerp(push[i], 1.0 - exp(-22.0 * dt)), 4.0 * dt) if dt > 0.0 else push[i]; p.position += p.aside
+	_press_nets(dt)
+## In front of the post, as a keeper dives, never through it. The net gives where he leans on it, and holds him.
+const REACH := 0.28                ## how far the net gives before it stops a man
+var _pressed: Array = []           ## this picture: goal, where, which way, how deep
+func _posts(p: Player, moved: Vector3) -> Vector3:
+	if absf(p.position.x) < 49.5 or absf(p.position.z - 34.0) > 6.5: return Vector3.ZERO
+	var e := signf(p.position.x); var out := 0.0; var back := Vector3.ZERO; var trunk := _in_goal(p.bone("chest") + moved, e); var within: bool = absf(trunk.z) < 3.7 and trunk.x < stage.net_back(trunk.y)
+	for part: String in ["hips", "chest", "head", "hand_L", "hand_R", "loarm_L", "loarm_R", "foot_L", "foot_R"]:
+		var big := part in ["hips", "chest"]; var at := _in_goal(p.bone(part) + moved, e); var room := POST if big else 0.20 if part == "head" else 0.13
+		if at.y > 2.5: continue
+		if part.begins_with("hand"): at += (at - _in_goal(p.bone(part.replace("hand", "loarm")) + moved, e)).normalized() * 0.12 # to the fingers
+		var gap := absf(absf(at.z) - 3.72)
+		if gap < room and absf(at.x) < room: out = maxf(out, at.x + sqrt(room * room - gap * gap))
+		# the net: the side of it he is on is the side all of him stays on
+		var thick := 0.17 if big else 0.13 if part == "head" else 0.06; var deep: float = stage.net_back(at.y); var s_ := signf(at.z); var push := 0.0; var way := Vector3.ZERO; var where := at
+		if within:
+			if at.x > 0.0 and absf(at.z) + thick > 3.66: push = absf(at.z) + thick - 3.66; way = Vector3(0, 0, s_); where.z = 3.7 * s_
+			if at.x + thick - deep + 0.06 > push: push = at.x + thick - deep + 0.06; way = Vector3(1, 0, 0); where.x = deep
+		elif at.x > 0.0 and absf(at.z) < 3.72 + thick and at.x < deep + thick:
+			var a := 3.72 + thick - absf(at.z); var b: float = deep + thick - at.x
+			if a < b: push = a; way = Vector3(0, 0, -s_); where.z = 3.7 * s_
+			else: push = b; way = Vector3(-1, 0, 0); where.x = deep
+		if push <= 0.0: continue
+		_pressed.append([e, where, way, minf(push, 0.5)]); var over := push - (0.10 if big else REACH)
+		if over > 0.0:
+			var home := -way * over; back = Vector3(home.x if absf(home.x) > absf(back.x) else back.x, 0, home.z if absf(home.z) > absf(back.z) else back.z)
+	return Vector3(e * (back.x - out), 0, back.z)
+func _in_goal(at: Vector3, e: float) -> Vector3: return Vector3(at.x * e - 52.5, at.y, at.z - 34.0)
+func _press_nets(dt: float) -> void: ## tell both nets who is leaning on them; let go, they swing back
+	for k in 2:
+		var mine := _pressed.filter(func(q: Array) -> bool: return (q[0] > 0.0) == (k == 1)); mine.sort_custom(func(x: Array, y: Array) -> bool: return x[3] > y[3])
+		for old: Array in _held[k]:
+			if mine.size() < 6 and old[3] > 0.01 and not mine.any(func(q: Array) -> bool: return (q[1] as Vector3).distance_to(old[1]) < 0.4): mine.append([old[0], old[1], old[2], old[3] * exp(-9.0 * dt)])
+		if mine.is_empty() and (_held[k] as Array).is_empty(): continue
+		_held[k] = mine.slice(0, 6); var touch := PackedVector4Array(); var way := PackedVector3Array()
+		for i in 6:
+			if i < _held[k].size():
+				var q: Array = _held[k][i]; touch.append(Vector4(q[1].x, q[1].y, q[1].z, q[3])); way.append(q[2])
+			else:
+				touch.append(Vector4.ZERO); way.append(Vector3.ZERO)
+		var net: ShaderMaterial = stage.nets[k].material_override; net.set_shader_parameter("touch", touch); net.set_shader_parameter("way", way)
+	_pressed.clear()
+var _held: Array = [[], []]
 
 ## Boots on the ball, the whistle, the crowd and the scoreboard, all read from what the engine did.
 func _listen() -> void:
