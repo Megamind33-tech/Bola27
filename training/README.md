@@ -3,8 +3,8 @@
 A separate Godot 4.8 project. The match game in `../game` does not use it yet. It is built one stage at a time, and each stage is approved on a phone before the next begins:
 
 1. Running alone: stand, walk, jog, run, sprint, turn, start, stop
-2. **Running with the ball** (now)
-3. Kicking
+2. Running with the ball
+3. **Kicking** (now)
 4. Warming up
 5. Passing
 
@@ -17,7 +17,8 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 | `scripts/mover.gd` | Where he is and what he does next: pace, turning, which recording plays. Has no pictures, so a copy can be run ahead |
 | `scripts/runner.gd` | Shows him: plays the recordings the mover asks for |
 | `scripts/ball.gd` | The ball: skids, rolls and slows on grass. Only a boot moves it |
-| `scripts/touch.gd` | Every touch: runs him ahead to find the next step that can play the ball, and strikes it so that it is there on time |
+| `scripts/goal.gd` | The goal: posts, and a net that gives |
+| `scripts/touch.gd` | Every kick: picks the run-up that fits his stride, with either foot, and pushes the ball to where the boot will strike it. Every touch: runs him ahead to find the next step that can play the ball, and strikes it so that it is there on time |
 | `scripts/settle.gd` | Joins one recording to the next: joints keep their speed and ease into the new movement |
 | `scripts/plant.gd` | Keeps a landed boot where it landed, brings the swinging boot onto the ball, and stops it going into the ball |
 | `scripts/gaze.gd` | Turns the head and chest toward where he is going, and his eyes down to the ball |
@@ -27,6 +28,6 @@ Without a touch for 6 seconds he trains by himself.
 
 ## Work by others
 
-- Walking, running, sprinting, starts, stops and cuts: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for any use. The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Recordings 09_06, 16_21, 16_47, 16_51, 16_52, 104_53, 104_56. The trot, jog and full sprint are recording 09_06 played with less or more effort (`art/real.py`)
+- Walking, running, sprinting, starts, stops, cuts and kicks: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for any use. The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Recordings 10_06 and 11_01 (kicks; the left foot is the same kick mirrored), 09_06, 16_21, 16_47, 16_51, 16_52, 104_53, 104_56. The trot, jog and full sprint are recording 09_06 played with less or more effort (`art/real.py`)
 - Body, clothes, standing and turning on the spot: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), (c) 2020 Microsoft, MIT (`assets/LICENSE-Rocketbox.txt`)
 - Grass: [ambientCG Grass005](https://ambientcg.com/view?id=Grass005), CC0. Sky: Poly Haven, CC0

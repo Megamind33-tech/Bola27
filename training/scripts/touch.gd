@@ -1,5 +1,5 @@
 class_name Touch extends RefCounted
-## Running with the ball. At every touch he runs himself ahead in his mind, picks a step on which a boot will come through in front of him,
+## Running with the ball, and kicking it. At every touch he runs himself ahead in his mind, picks a step on which a boot will come through in front of him,
 ## and strikes the ball so that it is there at that moment. A new order from the stick takes effect on his next touch, as it must with a real ball.
 const FRONT := 0.19 ## from the ball of his foot to the middle of the ball
 var man
@@ -19,9 +19,34 @@ var _turn := false
 var _was_want := Vector2.ZERO
 var _was_sprint := false
 
+var asked := "" ## the kick he has been told to make: "side" or "hard"
+var power := 0.0
+var way := 0.0
+var prefer := -1 ## a foot he should use, or -1 for whichever comes right
+var away := -1.0 ## seconds since he kicked it away; -1 = it is his
+var kicks := 0
+var told := "" ## the last kick, for the panel
+var _snap_at := 0
+var missed := 0.0 ## how far the ball was from where the boot struck, at the last kick
+var _due := -1 ## ticks until a kick that is already lined up begins
+var _next := []
+
+## Kick where the stick points, or straight on.
+func ask(kind: String, p: float) -> void:
+	if away >= 0.0 or man.state == "kick": return
+	asked = kind; power = clampf(p, 0.0, 1.0); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; _due = -1; _was_want = Vector2(9, 9); if left < 0 or left > 8: _look_at = 0
+
+func mine() -> bool: return away < 0.0
+
+func reset() -> void: left = -1; asked = ""; away = -1.0; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+
+func _wish() -> Vector2: return Vector2(sin(way), cos(way)) * 0.85 if asked != "" else man.want
+
 func _init(m) -> void: man = m
 
 func look() -> float:
+	if man.state == "kick": return 0.95 if man.mind.run_up > 0 else 0.0
+	if away >= 0.0: return 0.0
 	if man.mind.want.length() < 0.12 and man.pace < 0.5: return 0.35 if man.state == "idle" else 0.0
 	return 0.75 if left >= 0 and left < 16 else 0.4
 
@@ -30,17 +55,92 @@ func _front(m: Mover) -> Vector3: return Vector3(sin(m.facing), 0, cos(m.facing)
 func _plan(n: int, f: int, at: Vector3, where: Vector3, tag: String) -> void: left = n; foot = f; toe = at; spot = Vector3(where.x, Ball.R, where.z); why = tag
 
 func tick() -> void:
-	var m: Mover = man.mind; var b: Ball = man.ball; var news: bool = man.want.distance_to(_was_want) > 0.15 or man.sprint != _was_sprint
-	if left < 0: # nothing planned: he does as he is told if the ball is still, or goes after it
-		m.want = man.want; m.sprint = man.sprint; _chase()
+	var m: Mover = man.mind; var b: Ball = man.ball
+	if away >= 0.0: # it is gone; he runs on without it
+		away += Mover.TICK; man.plant.kick_in = 9.0; m.want = man.want; m.sprint = man.sprint; m.tick(); b.tick(); return
+	if m.state == "kick":
+		foot = Mover.clips[m.act].foot; was_toe = m.toe(foot); m.want = man.want; m.sprint = man.sprint; m.tick(); b.tick(); now_toe = m.toe(foot); left = -1
+		if m.run_up > 0 or m.struck: man.plant.kick = foot; man.plant.kick_in = m.run_up * Mover.TICK if m.run_up < 9 else 9.0; man.plant.kick_off = Vector3.ZERO
+		else: man.plant.kick_in -= Mover.TICK
+		if m.struck: _shoot(m, b)
+		return
+	var wish := _wish(); var fast: bool = man.sprint and asked == ""; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != ""
+	if _due >= 0:
+		if _due == 0: m.kick(_next[0], _next[1], _next[2], way); left = -1; man.plant.kick_in = 9.0
+		_due -= 1
+	elif asked != "" and _snap_at <= 0 and _snap(m, b): pass
+	elif left < 0: # nothing planned: he does as he is told if the ball is still, or goes after it
+		m.want = wish; m.sprint = fast; _chase()
 	elif news and left > 8 and _look_at <= 0: _look_at = 6; _sooner()
-	_look_at -= 1; was_toe = m.toe(maxi(foot, 0)); m.tick(); b.tick(); now_toe = m.toe(maxi(foot, 0))
+	_look_at -= 1; _snap_at -= 1; was_toe = m.toe(maxi(foot, 0)); m.tick(); b.tick(); now_toe = m.toe(maxi(foot, 0))
 	if left >= 0: left -= 1
 	if left == 0: _strike()
 	_aim()
 
+func _shoot(m: Mover, b: Ball) -> void:
+	var hard := asked == "hard"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1
+	missed = Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length()
+	var speed := lerpf(17.0, 29.0, power) if hard else lerpf(8.0, 18.0, power); b.kick(way, speed, deg_to_rad(lerpf(4.0, 13.0, power) if hard else lerpf(0.5, 4.0, power)), inward * (0.06 if hard else 0.12))
+	told = "%s foot %s %d km/h" % ["left" if foot == 0 else "right", "shot" if hard else "side-foot", roundi(speed * 3.6)]
+
+## How well his legs and pace fit this moment of a kick recording; smaller is better.
+func _fit(m: Mover, clip: String, at: float) -> float:
+	var e := 0.0 if prefer < 0 or Mover.clips[clip].foot == prefer else 1.5
+	if m.state == "move": e += absf(wrapf(m.phase - Mover._meet(clip, at), -0.5, 0.5)) * 3.0 + absf(m.pace - Mover._at(clip, "pace", at) * 1.15) * 0.15
+	return e
+
+func _best(m: Mover) -> Array:
+	var got := []; var least := 9.0; var hit: float = Mover.clips["kick_" + asked].hit
+	for clip in ["kick_" + asked, "kick_" + asked + "_m"]:
+		var at := 0.0
+		while at < hit - 0.36:
+			var e := _fit(m, clip, at) + (hit - at) * 1.2; if e < least: least = e; got = [clip, at, least]
+			at += 1.0 / 32.0
+	return got
+
+func _quick() -> float: return lerpf(1.08, 1.3, power)
+
+## Runs a kick ahead: [ticks, where the ball has to be].
+func _rehearse(m: Mover, k: Array) -> Array:
+	m.kick(k[0], k[1], _quick(), way); var i := 0
+	while not m.struck and i < 90: m.tick(); i += 1
+	return [i, m.spot()]
+
+## Can he step straight into the kick with the ball rolling as it is?
+func _snap(m: Mover, b: Ball) -> bool:
+	_snap_at = 3; if m.state != "move" or absf(wrapf(way - m.facing, -PI, PI)) > 1.1: return false
+	var k := _best(m); if k[2] > 1.45: return false
+	var c := m.copy(); var r := _rehearse(c, k); var p := b.spot; var v := b.vel
+	for i in int(r[0]): v = v.normalized() * Ball._slow(v.length(), 0.0); p += v * Mover.TICK
+	var need: Vector3 = p - r[1]; need.y = 0.0; if need.length() > 0.32: return false
+	m.kick(k[0], k[1], _quick(), way); m.slide = need / m.n; left = -1; return true
+
+## At a touch: he pushes the ball to where the kick will find it, by a way on which his standing foot does not tread on it.
+func _line_up(b: Ball) -> bool:
+	var m: Mover = man.mind.copy(); var all := []; var boots := [PackedVector3Array(), PackedVector3Array()]
+	for j in 26:
+		if absf(wrapf(way - m.facing, -PI, PI)) < 1.1 and m.state == "move":
+			var k := _best(m); all.append([k[2] + j * 0.03, k, j, m.copy()])
+		m.tick(); boots[0].append(m.toe(0)); boots[1].append(m.toe(1))
+	if all.is_empty(): return false
+	all.sort_custom(func(x, y): return x[0] < y[0]); var least := 99.0; var pick := []; var push := Vector3.ZERO
+	for o: Array in all.slice(0, 8):
+		if o[0] > least: break
+		var m2: Mover = o[3]; var k: Array = o[1]; var path := [boots[0].slice(0, o[2]), boots[1].slice(0, o[2])]; m2.kick(k[0], k[1], _quick(), way); var n := 0
+		while not m2.struck and n < 90: m2.tick(); n += 1; path[0].append(m2.toe(0)); path[1].append(m2.toe(1))
+		var f: int = Mover.clips[k[0]].foot; var v := b.strike_for(m2.spot(), o[2] + n); var e: float = o[0]; var p := b.spot; var skid := (v - b.vel).length() * 0.5; var u := v
+		for i in path[0].size():
+			u = u.normalized() * Ball._slow(u.length(), skid); skid -= 3.5 * Ball.SLIDE * Mover.TICK; p += u * Mover.TICK
+			if i < 4: continue
+			for q in 2:
+				if q == f and i > path[0].size() - 10: continue
+				var d: Vector3 = path[q][i] - p; if d.y < 0.14: e += maxf(0.21 - Vector2(d.x, d.z).length(), 0.0) * 1.5
+		if e < least: least = e; pick = [k[0], k[1], _quick(), o[2]]; push = v
+	_next = pick; _due = pick[3]; b.strike(push); return true
+
 func _strike() -> void:
-	var b: Ball = man.ball; last = foot; count += 1; left = -1; man.plant.kick_in = 0.0; man.mind.want = man.want; man.mind.sprint = man.sprint; _was_want = man.want; _was_sprint = man.sprint
+	var b: Ball = man.ball; last = foot; count += 1; left = -1; man.plant.kick_in = 0.0; man.mind.want = _wish(); man.mind.sprint = man.sprint and asked == ""; _was_want = man.mind.want; _was_sprint = man.mind.sprint; man.mind.calm = asked != ""
+	if asked != "" and _line_up(b): return
 	var m: Mover = man.mind.copy(); var from := m.facing; var aim := atan2(m.want.x, m.want.y) if m.want.length() > 0.12 else m.facing; var bend := absf(wrapf(aim - m.facing, -PI, PI)); var stop := m.want.length() <= 0.12
 	if bend > 1.9 and m.pace < 1.3 and not stop and why != "roll": # he wants to go back the way he came: first he rolls it round to his side
 		var a := from + signf(wrapf(aim - from, -PI, PI)) * 1.45; for i in 26: m.tick()
@@ -82,12 +182,12 @@ func _sooner() -> void:
 
 ## No touch planned: find the first moment a boot can get to the ball on the way he wants to go; failing that, turn to it and fetch it.
 func _chase() -> void:
-	var m: Mover = man.mind; var b: Ball = man.ball; var gap := Vector3(b.spot.x - m.pos.x, 0, b.spot.z - m.pos.z); var pushing: bool = man.want.length() > 0.12
+	var m: Mover = man.mind; var b: Ball = man.ball; var gap := Vector3(b.spot.x - m.pos.x, 0, b.spot.z - m.pos.z); var pushing: bool = _wish().length() > 0.12
 	if not pushing and gap.length() < 0.9: return
 	lost += 1; var near := gap.length() < 1.0 and pushing
 	var lead := gap + b.vel * 0.4; var side := absf(wrapf(atan2(lead.x, lead.z) - m.facing, -PI, PI)); var fetch := Vector2(lead.x, lead.z).normalized() * (0.35 if side > 0.6 and gap.length() < 1.6 else clampf(gap.length() / 1.5, 0.45, 1.0))
 	if _look_at > 0: m.want = _go; return
-	_look_at = 3; _turn = not _turn; _go = man.want if near and _turn else fetch; m.want = _go; m.sprint = m.sprint and near
+	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn else fetch; m.want = _go; m.sprint = m.sprint and near
 	var c := m.copy(); var p := b.spot; var v := b.vel; var least := 9.0; var got := []
 	for i in 60:
 		c.tick(); v *= 1.0 - Ball.ROLL * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
@@ -104,5 +204,5 @@ func _chase() -> void:
 func _aim() -> void: # moves the swinging boot onto the ball, from the side it has to be struck
 	var pl = man.plant; if left < 0: pl.kick_in -= Mover.TICK; return
 	if left > 13: pl.kick_in = 9.0; return
-	var f := _front(man.mind); var to: Vector3 = Vector3(man.want.x, 0, man.want.y) if man.want.length() > 0.12 else f; var u := (f * 1.2 + to.normalized() * 0.8).normalized()
+	var f := _front(man.mind); var to: Vector3 = Vector3(_wish().x, 0, _wish().y) if _wish().length() > 0.12 else f; var u := (f * 1.2 + to.normalized() * 0.8).normalized()
 	pl.kick = foot; pl.kick_in = left * Mover.TICK; pl.kick_off = (spot - u * FRONT - toe).limit_length(0.24); pl.kick_off.y = clampf(0.085 - toe.y, -0.06, 0.08)

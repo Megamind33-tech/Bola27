@@ -6,7 +6,9 @@ const SLIDE := 4.4 ## while it still skids
 var spot := Vector3(0, R, 0)
 var vel := Vector3.ZERO
 var skid := 0.0 ## how much faster it moves than it turns
-var _hop := 0.0
+var _hop := 0.0 ## upward speed
+var curl := 0.0 ## how fast its spin bends its flight, radians a second
+var goal = null
 var _was := Vector3.ZERO
 var _mesh: Node3D
 
@@ -15,15 +17,27 @@ func _ready() -> void:
 	var mt := StandardMaterial3D.new(); mt.albedo_texture = load("res://assets/ball_col.jpg"); mt.normal_enabled = true; mt.normal_texture = load("res://assets/ball_nor.jpg"); mt.roughness = 0.45
 	for m: MeshInstance3D in _mesh.find_children("*", "MeshInstance3D", true, false): m.material_override = mt; m.lod_bias = 2.0
 
-func put(p: Vector3) -> void: spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0
+func put(p: Vector3) -> void:
+	spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
 
 static func _slow(v: float, s: float) -> float: return maxf(v - (SLIDE if s > 0.0 else ROLL + 0.013 * v * v) * Mover.TICK, 0.0)
 
 func tick() -> void:
-	_was = spot; var v := vel.length(); var n := _slow(v, skid); skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0); vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
-	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= 9.8 * Mover.TICK; spot.y = maxf(spot.y + _hop * Mover.TICK, R); if spot.y <= R: _hop = 0.0
+	_was = spot; var v := vel.length(); var up := spot.y > R + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
+	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0)
+	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
+	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= 0.985 if up else 0.93
+	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop) * Mover.TICK; spot.y += _hop * Mover.TICK
+	if spot.y <= R:
+		spot.y = R
+		if _hop < -1.2: _hop *= -0.55; vel *= 0.84; skid = vel.length() * 0.2
+		else: _hop = 0.0
+	if goal: goal.meet(self)
 
-func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; _hop = clampf(d * 0.12, 0.0, 0.55)
+## A real kick: speed along the ground way, and lift.
+func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; spot.y = maxf(spot.y, R)
+
+func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; curl = 0.0; _hop = clampf(d * 0.12, 0.0, 0.55)
 
 ## How far it gets in n ticks if struck to v0.
 func _reach(v0: float, dir: Vector3, n: int) -> float:

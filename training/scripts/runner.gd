@@ -4,7 +4,7 @@ class_name Runner extends Node3D
 
 const GAITS := Mover.GAITS
 const REST := Mover.REST
-const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch
@@ -66,13 +66,14 @@ func _stride(v: float) -> float: return Mover.stride(v)
 
 func step(dt: float) -> void:
 	if position != _shown: mind.pos += position - _shown; _was_pos = mind.pos # someone moved him by hand
-	mind.ball = ball != null; var before := pace; var was := state; _left += dt
+	mind.ball = ball != null and touch.mine(); var before := pace; var was := state; _left += dt
 	while _left >= Mover.TICK - 0.00001:
 		_left -= Mover.TICK; _was_pos = mind.pos; _was_facing = mind.facing
 		if ball: touch.tick()
 		else: mind.want = want; mind.sprint = sprint; mind.tick()
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
-	plant.ball = ball
+	plant.ball = ball if ball and touch.mine() else null
+	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
 	if ball: ball.show_at(k); plant.expect = touch.was_toe.lerp(touch.now_toe, k)
 	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); tree.set("parameters/pick/transition_request", mind.act)
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
@@ -80,4 +81,4 @@ func step(dt: float) -> void:
 	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.6 * clampf(pace / 4.0, 0.25, 1.0), -0.3, 0.3), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
 	_pitch = lerpf(_pitch, gain * 0.022, 1.0 - exp(-7.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
-	gaze.yaw = lerpf(gaze.yaw, clampf(off, -1.0, 1.0) if state != "rest" else 0.0, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, touch.look() if ball else 0.0, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)
+	gaze.yaw = lerpf(gaze.yaw, clampf(off, -1.0, 1.0) if state != "rest" and state != "kick" else 0.0, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, touch.look() if ball else 0.0, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)

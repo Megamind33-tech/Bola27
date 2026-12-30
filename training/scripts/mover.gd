@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush"]
 var want := Vector2.ZERO
 var sprint := false
 var ball := false ## he has the ball: a little slower, shorter quicker steps
@@ -34,6 +34,13 @@ var gait := 0.0
 var ahead := 0.0 ## how far his phase or recording moved in the last tick
 var tap := -1 ## the foot that can play a ball in this tick, or -1
 var off := 0.0
+var calm := false ## about to kick: he shortens his run
+var n := 0 ## ticks from the start of a kick to the strike, and how many are left
+var run_up := 0
+var twist := 0.0 ## turned and moved each tick so that the strike goes the right way and meets the ball
+var slide := Vector3.ZERO
+var rush := 0.0 ## what he brings from his run
+var struck := false ## the boot met the ball in this tick
 # for the pictures:
 var serial := 0
 var fade := 0.0
@@ -61,9 +68,16 @@ func copy() -> Mover:
 	return m
 
 func _go(to: String, f: float) -> void:
-	state = to if to in ["idle", "move"] else ("rest" if to in REST else to.trim_suffix("_m").trim_suffix("_b").trim_suffix("_90").trim_suffix("_180")); act = to; still = 0.0; fade = f; serial += 1; ahead = 0.0
+	state = to if to in ["idle", "move"] else "kick" if to.begins_with("kick") else ("rest" if to in REST else to.trim_suffix("_m").trim_suffix("_b").trim_suffix("_90").trim_suffix("_180")); act = to; still = 0.0; fade = f; serial += 1; ahead = 0.0
 
 func _enter(clip: String, at: float, f: float, quick := 1.0, w := 1.0) -> void: t = at; fast = quick; warp = w; _go(clip, f)
+
+## Starts a kick at a moment of its recording. way: the direction the ball should leave.
+func kick(clip: String, at: float, quick: float, way: float) -> void:
+	var c: Dictionary = clips[clip]; var v := pace; _enter(clip, at, 0.3, quick); n = maxi(roundi((c.hit - at) / quick / TICK), 1); run_up = n; fast = (c.hit - at) / (n * TICK); twist = wrapf(way - facing - c.aim, -PI, PI) / n; slide = Vector3.ZERO; rush = clampf(v - _at(clip, "pace", at) * quick, -0.5, 2.2); turn = 0.0
+
+## The middle of the ball at the strike, if this tick is the strike.
+func spot() -> Vector3: var a: Array = clips[act].spot; return pos + Basis(Vector3.UP, facing) * Vector3(a[0], 0, a[2])
 
 func move_from(p: float, f: float) -> void: phase = fposmod(p, 1.0); _go("move", f)
 
@@ -98,7 +112,7 @@ func _feel() -> void: # did a boot just reach the front?
 		for i in GAITS.size(): if gait >= paces[i] - 0.01: g = GAITS[i]
 		for f in 2:
 			for s: float in taps[g][f]: if fposmod(phase - s, 1.0) < ahead: tap = f
-	elif taps.has(act) and not act.begins_with("turn"):
+	elif taps.has(act) and not act.begins_with("turn") and state != "kick":
 		for f in 2:
 			for s: float in taps[act][f]: if t >= s and t - ahead < s: tap = f
 
@@ -119,8 +133,9 @@ func _follow(dt: float) -> void:
 func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, 1.15)
 
 func tick() -> void:
-	var dt := TICK; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
+	var dt := TICK; struck = false; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
 	var top := TOP_BALL if ball else TOP; var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
+	if calm: goal = minf(goal, 3.6)
 	match state:
 		"idle", "rest":
 			pace = move_toward(pace, 0.0, dt * 3.0); go = pace * dt; still += dt; t += dt
@@ -148,6 +163,13 @@ func tick() -> void:
 		"cut":
 			_follow(dt); var left: float = clips[act].face[-1] - _at(act, "face", t)
 			if t > clips[act].length - 0.12 or absf(left) < 0.2 or (goal == 0.0 and t > 0.6): move_from(_meet(act, t), 0.28)
+		"kick":
+			if run_up > 0:
+				facing += twist; var k := float(run_up) / n; pos += slide + Vector3(sin(facing), 0, cos(facing)) * rush * k * k * dt; run_up -= 1; struck = run_up == 0
+			_follow(dt); var over: float = t - clips[act].hit
+			if run_up == 0 and over > (0.42 if goal > 0.0 else 0.75): 
+				if goal > 0.0: pace = maxf(pace, 0.9); running = false; move_from(0.3 if clips[act].foot == 1 else 0.8, 0.35)
+				elif t > clips[act].length - 0.15: _go("idle", 0.45)
 		"move":
 			rest += dt; steer = 8.0; var sharp := absf(off) > 0.95 and pace > 1.9 and (goal == 0.0 or goal > 1.6)
 			if sharp: # brake into the turn, and take it on the foot that can push him round
@@ -168,5 +190,5 @@ func tick() -> void:
 				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
 	# he can only bend his run as hard as his boots grip
 	var grip := minf(minf(8.0 / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
-	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + turn * dt, -PI, PI)
+	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state != "kick" else 0.0), -PI, PI)
 	pos += Vector3(sin(facing), 0, cos(facing)) * go; _feel()

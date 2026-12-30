@@ -4,6 +4,7 @@ var toes := [Vector3.ZERO, Vector3.ZERO] ## where the toes ended up, in the worl
 var down := [false, false]
 var ball = null ## the ball, if there is one: a boot stops against it and never goes in
 var _back := [0.0, 0.0]
+var _round := [0.0, 0.0]
 var _raw := [Vector3.ZERO, Vector3.ZERO]
 var _hold := [Vector3.ZERO, Vector3.ZERO]
 var _off := [Vector3.ZERO, Vector3.ZERO]
@@ -13,6 +14,8 @@ var ahead := Vector3(0, 0, 1) ## his front, in the skeleton's own directions
 var kick := -1 ## the foot swinging at the ball, how far its path is moved to meet it, and how soon (seconds; below 0 = just struck)
 var kick_off := Vector3.ZERO
 var kick_in := 9.0
+var strike := false ## a real kick: this boot goes through the ball
+var swing := false ## its last swing, when nothing may hold it back
 var expect := Vector3.ZERO ## where the plan thinks this toe is now; leaning and blending put the real one a little off
 const REACH := 0.17
 func reset() -> void: _new = true
@@ -35,7 +38,11 @@ func _process_modification_with_delta(dt: float) -> void:
 			else: _off[i] *= exp(-13.0 * dt)
 		else: _off[i].y = 0.0
 		down[i] = on; var o: Vector3 = _off[i]; o.y = maxf(0.006 - toe.y, o.y)
-		var f := to_world.basis.orthonormalized() * ahead; var hold := _clear(toe + o, f, _back[i] > 0.01) if ball else 0.0; _back[i] = lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)); o -= f * _back[i]
+		var f := to_world.basis.orthonormalized() * ahead; var hold := _clear(toe + o, f, _back[i] > 0.01) if ball and not (strike and i == kick and swing) else 0.0; _back[i] = lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)); o -= f * _back[i]
+		var away := 0.0; var out := f.cross(Vector3.UP) * (1.0 if i == 1 else -1.0)
+		if ball and strike and i != kick: # the standing foot steps round the ball, not through it
+			var d: Vector3 = toe + o - ball.position; away = maxf(0.21 - d.dot(out), 0.0) * (1.0 - smoothstep(0.14, 0.55, absf(d.dot(f))))
+		_round[i] = lerpf(_round[i], away, 1.0 - exp(-28.0 * dt)); o += out * _round[i]
 		toes[i] = toe + o
 		if o.length_squared() < 0.000004: continue
 		_bend(sk, id, to_sk.basis * o)
@@ -47,11 +54,17 @@ func _clear(p: Vector3, f: Vector3, held: bool) -> float:
 	var need := 0.09 + sqrt(0.0121 - h * h); var d := Vector3(b.x - p.x, 0, b.z - p.z); var on := d.dot(f); var side := absf(d.cross(f).y)
 	return 0.0 if side >= need or on < (-0.2 if held else -0.02) else clampf(sqrt(need * need - side * side) - on, 0.0, 0.3)
 
+## A leg comes to full stretch gently, or the knee would snap straight.
+func _ease(want: float, full: float, was: float) -> float:
+	var free := full * 0.965; var give := full * 0.034
+	return maxf(free + give * (1.0 - exp(-(want - free) / give)), minf(want, was)) if want > free else want
+
 func _bend(sk: Skeleton3D, id: Array, shift: Vector3) -> void:
 	var hip := sk.get_bone_global_pose(id[0]); var knee := sk.get_bone_global_pose(id[1]); var ankle := sk.get_bone_global_pose(id[2]); var toe := sk.get_bone_global_pose(id[3])
-	var a := hip.origin; var b := knee.origin; var c := ankle.origin; var l1 := a.distance_to(b); var l2 := b.distance_to(c); var t := c + shift; var d := t - a; var len := minf(d.length(), maxf((l1 + l2) * 0.998, a.distance_to(c))); d = d.normalized(); t = a + d * len
+	var a := hip.origin; var b := knee.origin; var c := ankle.origin; var l1 := a.distance_to(b); var l2 := b.distance_to(c); var t := c + shift; var d := t - a; var len := _ease(d.length(), l1 + l2, a.distance_to(c)); d = d.normalized(); t = a + d * len
 	var front: Vector3 = hip.basis.orthonormalized() * (sk.get_bone_global_rest(id[0]).basis.orthonormalized().inverse() * ahead) # a nearly straight knee still knows which way it bends
-	var was := (c - a).normalized(); var side := (b - a) - (b - a).dot(was) * was + front * 0.04; side -= side.dot(d) * d; if side.length_squared() < 1e-8: return
+	var was := (c - a).normalized(); var side := (b - a) - (b - a).dot(was) * was; side += front * (4.0 - minf(side.dot(front), 0.0)); # (the skeleton is in centimetres)
+	side -= side.dot(d) * d; if side.length_squared() < 1e-8: return
 	side = side.normalized(); var x := (l1 * l1 - l2 * l2 + len * len) / (2.0 * len); var b2 := a + d * x + side * sqrt(maxf(l1 * l1 - x * x, 0.0))
 	hip.basis = Basis(Quaternion((b - a).normalized(), (b2 - a).normalized())) * hip.basis; knee.basis = Basis(Quaternion((c - b).normalized(), (t - b2).normalized())) * knee.basis
 	knee.origin = b2; toe.origin += t - c; ankle.origin = t

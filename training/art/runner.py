@@ -10,6 +10,8 @@ XYZ=R+'/Assets/Animations/all_animations_max_motextr_xyz/m_%s.max.fbx'
 # real people: CMU file, first and last frame. half: one step, mirrored into two. early: a run that turns; he faces his first direction.
 LOOP=dict(walk=dict(f='16_47',a=137,b=270),walk_fast=dict(f='16_21',a=101,b=214),trot=dict(f='09_06',a=23,b=112,effort=-.9),jog=dict(f='09_06',a=23,b=112,effort=-.4),run=dict(f='09_06',a=23,b=112),dash=dict(f='09_06',a=23,b=112,effort=1.))
 ONCE=dict(run_start=dict(f='104_53',a=92,b=264),run_stop=dict(f='104_56',a=57,b=240),cut=dict(f='16_51',a=18,b=165,early=14),cut_b=dict(f='16_52',a=15,b=152,early=14))
+KICK=dict(kick_side=dict(f='10_06',a=318,b=525,early=70),kick_hard=dict(f='11_01',a=314,b=530,early=70)) # early: he faces the way he runs up
+ONCE.update(KICK)
 TURN=dict(turn_90='turn_left_90',turn_180='turn_left_180',turn_90_m='turn_right_90',turn_180_m='turn_right_180')
 IDLE=dict(idle='idle_neutral_01',idle_look='idle_look_around_01',idle_breathe='idle_breathe_01',idle_leg='idle_shake_leg_01',idle_arms='idle_shake_arms_01',idle_stretch='idle_stretch_arms_01',idle_neck='idle_roll_head_01')
 PACE=dict(trot=(2.2,1.83),jog=(2.8,2.2),dash=(6.4,3.36)) # m/s and metres a stride where these two are used
@@ -75,6 +77,7 @@ for n,c in {**LOOP,**ONCE}.items():
         o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]
     clips[n]=(fr,120)
 for n in list(ONCE):clips[n+'_m']=mirrored(*clips[n]);ONCE[n+'_m']=ONCE[n]
+for n in list(KICK):KICK[n+'_m']=KICK[n]
 CYC=32;OUTFPS=32;sc.render.fps=OUTFPS;poses={}
 for n in clips:
     fr,fps=clips[n];N=len(fr);T=(N-1)/fps;loop=n in LOOP;H=np.array([f['Bip01 Pelvis'].translation[:] for f in fr]);v=(H[-1]-H[0])/T;v[2]=0;tm=np.arange(N)/fps
@@ -110,6 +113,10 @@ for n in clips:
             if not par[b]:pb.location=L[k,i];pb.keyframe_insert('location',frame=k)
     meta[n]=dict(length=round(T,4),speed=round(float(np.hypot(*v[:2])),3),stride=round(float(np.hypot(*v[:2])*T),4),loop=loop)
     if n not in IDLE:meta[n]['toe']=[[[round(float(c),3) for c in q[i]] for q in TO] for i in (0,1)]
+    if n in KICK: # the strike: when the boot is fastest, which way it sends the ball, and where the middle of the ball then is
+        x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;v[:,2]=0;sp=np.linalg.norm(v,axis=1);k=int(sp.argmax());d=v[k]/sp[k]
+        c=tp[k]*.55+an[k]*.45+d*.165;r0=np.array([np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,j]) for j in (0,1)])
+        meta[n].update(hit=round(k/fps,4),foot=0 if x=='L' else 1,aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(sp[k]),2),spot=[round(float(c[0]-r0[0]),3),round(float(tp[k,2]),3),round(float(-(c[1]-r0[1])),3)]);print('KICK',n,{q:meta[n][q] for q in('hit','foot','aim','speed_hit','spot')})
     if n in PACE:meta[n]['speed'],meta[n]['stride']=PACE[n]
     if n in ONCE or n in TURN:meta[n]['face']=[round(float(x),4) for x in face];meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]
     tr=a.animation_data.nla_tracks.new();tr.name=n;tr.strips.new(n,0,act).name=n;a.animation_data.action=None
