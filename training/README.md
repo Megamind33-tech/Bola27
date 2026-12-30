@@ -23,7 +23,7 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 | `scripts/quality.gd` | On a phone: draws the picture smaller or larger to keep the frame rate |
 | `scripts/warmup.gd` | The warm-up: cones, the list of exercises, and going from one to the next |
 | `scripts/goal.gd` | The goal: posts, and a net that gives |
-| `scripts/touch.gd` | Every kick: picks the run-up that fits his stride, with either foot, and pushes the ball to where the boot will strike it. Every touch: runs him ahead to find the next step that can play the ball, and strikes it so that it is there on time. Every pass: weighted to reach the team mate at a pace he can take, and taken with the open inside of the foot |
+| `scripts/touch.gd` | Every kick: picks the run-up that fits his stride, with either foot, and pushes the ball to where the boot will strike it. Every touch: runs him ahead to find the next step that can play the ball, and strikes it so that it is there on time. Every pass: weighted to reach the team mate at a pace he can take, and taken with the open inside of the foot. How fast he turns is a skill: the player's (SKILL button) and the thumb's timing |
 | `scripts/settle.gd` | Joins one recording to the next: joints keep their speed and ease into the new movement |
 | `scripts/plant.gd` | Keeps a landed boot where it landed, brings the swinging boot onto the ball, and stops it going into the ball |
 | `scripts/gaze.gd` | Turns the head and chest toward where he is going, and his eyes down to the ball |

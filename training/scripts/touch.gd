@@ -19,6 +19,12 @@ var _turn := false
 var _was_want := Vector2.ZERO
 var _was_sprint := false
 
+# turning with the ball is a skill: his, and that of the thumb
+var graded := "" ## how the last turn was timed, for the screen
+var grades := 0
+var _bent := false
+var heavy := 0.0 ## 0..1: this turn was asked at a sprint, and the ball will run away from him
+
 var asked := "" ## the kick he has been told to make: "side" or "hard"
 var power := 0.0
 var way := 0.0
@@ -85,6 +91,7 @@ func tick() -> void:
 		return
 	if asked != "" and to and _due < 0: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
 	var wish := _wish(); var fast: bool = man.sprint and asked == "" or asked != "" and b.spot.distance_to(m.pos) > 2.2; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != "" and b.spot.distance_to(m.pos) < 2.2
+	if asked == "" and _due < 0: _grade(m, wish)
 	if _due >= 0:
 		if _due == 0: m.kick(_next[0], _next[1], _next[2], way); left = -1; man.plant.kick_in = 9.0
 		_due -= 1
@@ -105,6 +112,16 @@ func _nudge(m: Mover, b: Ball) -> void:
 		var d := Vector3(b.spot.x - at.x, 0, b.spot.z - at.z); var n := d.length(); if n > 0.18 or n < 0.02 or d.dot(_front(m)) < 0.0: continue
 		var by := d / n * minf(0.18 - n, 0.025); b.spot += by
 		if left > 0: spot += by # and he meets it there
+
+## The moment for a turn is just before his boot meets the ball: then that very touch takes it the new way.
+## Asked in the middle of a sprint, only a good dribbler keeps it close.
+func _grade(m: Mover, wish: Vector2) -> void:
+	var off := absf(wrapf(atan2(wish.x, wish.y) - m.facing, -PI, PI)) if wish.length() > 0.12 else 0.0
+	if off < 0.35: _bent = false; return
+	if off < 0.7 or _bent or m.pace < 1.9 or m.state != "move" or left < 0: return
+	_bent = true; grades += 1; var s := left * Mover.TICK; m.timing = smoothstep(0.02, 0.05, s) * (1.0 - smoothstep(0.2, 0.32, s))
+	heavy = smoothstep(4.4, 5.4, m.pace) * clampf(1.15 - m.skill * 0.75 - m.timing * 0.55, 0.0, 1.0)
+	graded = "HEAVY TOUCH" if heavy > 0.45 else "PERFECT TURN" if m.timing > 0.85 else "GOOD TURN" if m.timing > 0.3 else "TOO EARLY" if s >= 0.2 else "TOO LATE"
 
 func _shoot(m: Mover, b: Ball) -> void:
 	var hard := asked == "hard"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1
@@ -171,14 +188,16 @@ func _line_up(b: Ball) -> bool:
 	_next = pick; _due = pick[3]; b.strike(push); return true
 
 func _strike() -> void:
+	if Vector2(now_toe.x - man.ball.spot.x, now_toe.z - man.ball.spot.z).length() > 0.8: left = -1; return # something stopped it (the net, the edge): no touch without a boot, he has to go back for it
 	var b: Ball = man.ball; last = foot; count += 1; left = -1; man.plant.kick_in = 0.0; man.mind.want = _wish(); man.mind.sprint = man.sprint and asked == ""; _was_want = man.mind.want; _was_sprint = man.mind.sprint; man.mind.calm = asked != ""
 	if asked != "" and _line_up(b): return
 	var m: Mover = man.mind.copy(); var from := m.facing; var aim := atan2(m.want.x, m.want.y) if m.want.length() > 0.12 else m.facing; var bend := absf(wrapf(aim - m.facing, -PI, PI)); var stop := m.want.length() <= 0.12
 	if bend > 1.9 and m.pace < 1.3 and not stop and why != "roll": # he wants to go back the way he came: first he rolls it round to his side
 		var a := from + signf(wrapf(aim - from, -PI, PI)) * 1.45; for i in 26: m.tick()
 		var p := m.pos + Vector3(sin(a), 0, cos(a)) * 0.5; var f := 0 if m.toe(0).distance_to(p) < m.toe(1).distance_to(p) else 1; b.strike(b.strike_for(p, 26)); _plan(26, f, m.toe(f), p, "roll"); return
+	if bend < 0.3: man.mind.timing = 0.0; m.timing = 0.0; heavy = 0.0
 	var swing := (now_toe - was_toe) / Mover.TICK # the ball has to leave faster than the boot that struck it, or he would tread on it
-	var often := 0.36 if stop or bend > 0.3 else (lerpf(0.5, 0.85, clampf((m.pace - 2.0) / 2.2, 0.0, 1.0)) + 0.7 * smoothstep(4.3, 5.6, m.pace)) * (randf_range(0.72, 1.32) if m.pace > 2.4 else 1.0); var other := randf() < 0.4 and m.pace > 2.4; var best := 9.0; var pick := []; var boots := PackedVector3Array()
+	var often := 0.36 + 0.4 * heavy if stop or bend > 0.3 else (lerpf(0.5, 1.0 - 0.45 * m.skill if m.pace < 4.6 else 0.85, clampf((m.pace - 2.0) / 2.2, 0.0, 1.0)) + (0.66 - 0.26 * m.skill) * smoothstep(4.3, 5.6, m.pace)) * (randf_range(0.72, 1.32) if m.pace > 2.4 else 1.0); var other := randf() < 0.4 and m.pace > 2.4; var best := 9.0; var pick := []; var boots := PackedVector3Array()
 	for i in 125:
 		m.tick(); var s := (i + 1) * Mover.TICK; if i % 3 == 0: boots.append(m.toe(0)); boots.append(m.toe(1))
 		if stop and m.state == "idle" and m.pace < 0.3: # the last touch: it rolls out in front of him and stops there
@@ -208,9 +227,9 @@ func _sooner() -> void:
 	var m: Mover = man.mind.copy(); var b: Ball = man.ball; var p := b.spot; var v := b.vel
 	for i in left - 1:
 		m.tick(); v *= 1.0 - Ball.ROLL * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
-		if m.tap >= 0 and i >= 7:
+		if m.tap >= 0 and i >= (5 if m.skill > 0.7 else 7):
 			var at := m.toe(m.tap); var need := p - (at + _front(m) * FRONT); need.y = 0.0
-			if need.length() < 0.27: _plan(i + 1, m.tap, at, p, "sooner"); return
+			if need.length() < 0.25 + 0.09 * m.skill: _plan(i + 1, m.tap, at, p, "sooner"); return
 
 ## No touch planned: find the first moment a boot can get to the ball on the way he wants to go; failing that, turn to it and fetch it.
 func _chase() -> void:

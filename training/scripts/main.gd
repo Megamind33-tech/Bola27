@@ -35,6 +35,10 @@ var info := Label.new()
 var ring: Panel
 var knob: Panel
 var _buttons := {}
+var word := Label.new() ## says how the last turn was timed
+var _said := 0
+const GIFTS := [60, 75, 90]
+var _gift := 1
 const VIEWS := ["Shot", "Side", "Match", "Behind", "Front", "Warm-up", "Pass"]
 const FEET := ["ANY FOOT", "LEFT", "RIGHT"]
 ## a training run: seconds, direction in degrees (0 = right, 90 = up the pitch), push, sprint
@@ -91,10 +95,11 @@ func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(full)
 	info.position = Vector2(24, 16); info.add_theme_font_size_override("font_size", 24); info.add_theme_constant_override("outline_size", 6); info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); full.add_child(info)
 	ring = Panel.new(); ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.2), 95)); knob = Panel.new(); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.4), 40)); full.add_child(ring); full.add_child(knob)
-	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76]]:
+	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76]]:
 		var p := Panel.new(); p.size = Vector2(150, d[2]); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if d[1].y < 0 else Control.PRESET_TOP_RIGHT); p.position = d[1]; p.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.3), int(d[2] / 2.0))); full.add_child(p)
 		p.offset_left = d[1].x; p.offset_top = d[1].y; p.offset_right = d[1].x + 150; p.offset_bottom = d[1].y + d[2]
 		var l := Label.new(); l.text = d[0]; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); p.add_child(l); _buttons[d[0]] = p; p.set_meta("label", l); if d[0] == "FOOT": l.text = FEET[0]
+	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 120; word.add_theme_font_size_override("font_size", 44); word.add_theme_constant_override("outline_size", 10); word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); word.modulate.a = 0.0; full.add_child(word); _rate()
 	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar)
 
 func _input(e: InputEvent) -> void:
@@ -108,6 +113,7 @@ func _input(e: InputEvent) -> void:
 						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _buttons[b].set_meta("by", e.index)
 					elif b == "FOOT": var f: int = (man.touch.prefer + 2) % 3; man.touch.prefer = f - 1; (_buttons[b].get_meta("label") as Label).text = FEET[f]
 					elif b == "WARM UP": _warm_up()
+					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate()
 					elif b == "CAMERA": view = (view + 1) % VIEWS.size()
 					elif b == "BALL": give(man.ball == null)
 					else: slow = 0.25 if slow == 1.0 else 1.0
@@ -120,6 +126,9 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag and e.index == _stick:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
 		_thumb = d; man.want = d.rotated(_view_turn()); _idle = 0.0
+
+## How good he is on the ball, out of 100. It decides how quickly he gets round, how close he keeps it, and how much good timing is worth.
+func _rate() -> void: man.mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0); (_buttons["SKILL"].get_meta("label") as Label).text = "SKILL %d" % GIFTS[_gift]
 
 func _warm_up() -> void:
 	if warm.on: warm.skip()
@@ -210,4 +219,7 @@ func _process(dt: float) -> void:
 	if _since > 0.5:
 		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")]; _since = 0.0; _worst = 0.0
 	var h := get_viewport().get_visible_rect().size; var c := _from if _stick >= 0 else Vector2(170, h.y - 170); ring.position = c - ring.size / 2; knob.position = c + (man.want.rotated(-_view_turn()) * 85.0 if _idle < 6.0 else Vector2.ZERO) - knob.size / 2
+	if man.touch.grades != _said: # only for the thumb, not while he trains by himself
+		_said = man.touch.grades; if _idle < 6.0: word.text = man.touch.graded; word.modulate = Color(1.0, 0.45, 0.35) if man.touch.heavy > 0.45 else (Color(0.5, 1.0, 0.5) if man.mind.timing > 0.3 else Color(1.0, 0.9, 0.5))
+	word.modulate.a = maxf(word.modulate.a - dt * 0.8, 0.0)
 	bar.visible = _hold != ""; if _hold != "": var r: Rect2 = _buttons[_hold].get_global_rect(); bar.position = r.position + Vector2(0, -22); bar.size = Vector2(maxf(_charge * r.size.x, 12.0), 12)

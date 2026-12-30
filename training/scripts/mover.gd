@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing"]
 var want := Vector2.ZERO
 var sprint := false
 var ball := false ## he has the ball: a little slower, shorter quicker steps
@@ -42,10 +42,15 @@ var slide := Vector3.ZERO
 var again := 0 ## repetitions still to do of a warm-up exercise
 var rush := 0.0 ## what he brings from his run
 var flow := 0.0 ## after a shot: seconds of jogging on that his run still has in it
+var skill := 0.5 ## how good he is on the ball, 0 = ordinary, 1 = one of the best
+var timing := 0.0 ## how well this turn was timed with the thumb, 0..1
 var struck := false ## the boot met the ball in this tick
 # for the pictures:
 var serial := 0
 var fade := 0.0
+
+## How quickly he gets round with the ball: his own gift, and what the thumb adds to it. The better he is, the more good timing brings.
+func nimble() -> float: return clampf(skill * 0.55 + timing * (0.25 + 0.2 * skill), 0.0, 1.0) if ball else 0.0
 
 static func read() -> void:
 	if not clips.is_empty(): return
@@ -150,7 +155,7 @@ func tick() -> void:
 		"idle", "rest":
 			pace = move_toward(pace, 0.0, dt * 3.0); go = pace * dt; still += dt; t += dt
 			if goal > 0.0 and absf(off) > 0.8:
-				var big := absf(off) > 2.2; _enter(("turn_180" if big else "turn_90") + ("" if off >= 0.0 else "_m"), 0.12, 0.15, 2.0 if goal > 2.0 else 1.5, clampf(absf(off) / (PI if big else PI / 2), 0.5, 1.5))
+				var big := absf(off) > 2.2; _enter(("turn_180" if big else "turn_90") + ("" if off >= 0.0 else "_m"), 0.12, 0.15, (2.0 if goal > 2.0 else 1.5) * (1.0 + 0.25 * nimble()), clampf(absf(off) / (PI if big else PI / 2), 0.5, 1.5))
 			elif goal > 2.0: _start()
 			elif goal > 0.0: pace = 0.55; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
 			elif state == "rest" and t > clips[act].length - 0.5: _go("idle", 0.45)
@@ -171,8 +176,10 @@ func tick() -> void:
 			elif goal > 0.0 and pace <= 1.2: pace = 0.0; _go("idle", 0.2)
 			elif t > clips[act].length - 0.25: _go("idle", 0.4)
 		"cut":
+			if pace < 3.4: fast = maxf(fast, move_toward(fast, 1.0 + 0.9 * nimble(), dt * 4.0 * nimble()))
+			elif t > 0.1: fast = maxf(fast - dt * 1.5, 1.0) # a nimble man comes round quicker, but he brakes first like any other
 			_follow(dt); var left: float = clips[act].face[-1] - _at(act, "face", t)
-			if t > clips[act].length - 0.12 or absf(left) < 0.2 or (goal == 0.0 and t > 0.6): move_from(_meet(act, t), 0.28)
+			if t > clips[act].length - 0.12 or absf(left) < lerpf(0.2, 0.5, nimble()) or (goal == 0.0 and t > 0.6): move_from(_meet(act, t), 0.28)
 		"kick":
 			if run_up > 0:
 				facing += twist; var k := float(run_up) / n; pos += slide + Vector3(sin(facing), 0, cos(facing)) * rush * k * k * dt; run_up -= 1; struck = run_up == 0
@@ -190,12 +197,12 @@ func tick() -> void:
 			rest += dt; steer = 8.0; var sharp := absf(off) > 0.95 and pace > 1.9 and (goal == 0.0 or goal > 1.6)
 			if sharp: # brake into the turn, and take it on the foot that can push him round
 				wait += dt; goal = 2.7; steer = 0.0 if rest > 0.3 else 3.0
-				if pace < 3.9 and rest > 0.3:
-					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / 0.5, 0.0, 1.0)))
+				if pace < lerpf(3.9, 4.4, nimble()) and rest > 0.3:
+					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / lerpf(0.5, 0.2, nimble()), 0.0, 1.0)))
 					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 1.5))
 			else: wait = 0.0
 			if state == "move":
-				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 if sharp else (5.0 if pace > 3.3 else 3.0))))
+				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 + 4.0 * nimble() if sharp else (5.0 if pace > 3.3 else 3.0))))
 				if goal == 0.0 and before > 1.9:
 					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
 					if not c.is_empty(): _enter(c[0], c[1], 0.28, 1.1)
@@ -205,6 +212,6 @@ func tick() -> void:
 				_pick()
 				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
 	# he can only bend his run as hard as his boots grip
-	var grip := minf(minf(8.0 / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
+	var grip := minf(minf((8.0 + 3.0 * nimble()) / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
 	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state != "kick" else 0.0), -PI, PI)
 	pos += Vector3(sin(facing), 0, cos(facing)) * go; _feel()
