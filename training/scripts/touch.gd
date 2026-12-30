@@ -491,8 +491,8 @@ func _chase() -> void:
 	if not pushing and gap.length() < 0.9: return
 	lost += 1; var near := gap.length() < 1.0 and pushing
 	var lead := gap + b.vel * 0.4; var side := absf(wrapf(atan2(lead.x, lead.z) - m.facing, -PI, PI)); var fetch := Vector2(lead.x, lead.z).normalized() * (0.35 if side > 0.6 and gap.length() < 1.6 else clampf(gap.length() / 1.5, 0.45, 1.0))
-	if _look_at > 0: m.want = _go; m.sprint = m.sprint and near or gap.length() > 2.6; return
-	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn else fetch; m.want = _go; m.sprint = m.sprint and near or gap.length() > 2.6
+	if _look_at > 0: m.want = _go; m.sprint = m.sprint and near or gap.length() > 2.6 or man.job != null and man.sprint and gap.length() > 1.3; return
+	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn else fetch; m.want = _go; m.sprint = m.sprint and near or gap.length() > 2.6 or man.job != null and man.sprint and gap.length() > 1.3
 	var c := m.copy(); var p := b.spot; var v := b.vel; var least := 9.0; var got := []; var quick_: bool = man.job != null and v.length() > 2.2; var arm := 0.6 if quick_ else 0.42 # in a match he stretches for a ball that runs across him
 	for i in 60:
 		c.tick(); v *= 1.0 - Ball.ROLL * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
@@ -516,10 +516,10 @@ func _aim() -> void: # moves the swinging boot onto the ball, from the side it h
 
 ## Where to send a pass and how hard: [direction, speed, seconds]. A man on the move gets it in front of him.
 func _lead(b: Ball) -> Array:
-	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := lerpf(3.4, 6.5, power) if man.job == null else lerpf(4.6, 8.2, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
+	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := lerpf(3.4, 6.5, power) if man.job == null else lerpf(6.0, 10.0, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
 	for i in 3:
 		gap = m.pos + run * minf(late, 1.6) - b.spot; gap.y = 0.0; var d := maxf(gap.length() - CATCH, 1.0); v = sqrt((arrive * arrive + 77.0) * exp(0.026 * d) - 77.0) / 0.885; late = d / ((v * 0.9 + arrive) * 0.5) + (0.25 if asked != "" else 0.0)
-	return [atan2(gap.x, gap.z), clampf(v, 4.0, 19.0 if man.job == null else 23.0), late]
+	return [atan2(gap.x, gap.z), clampf(v, 4.0, 19.0 if man.job == null else 25.0), late]
 
 func expect() -> void:
 	reset(); _again = 0; coming = true; lost = 0; var b: Ball = man.ball; high = b.spot.y > 0.5 or b._hop > 2.0

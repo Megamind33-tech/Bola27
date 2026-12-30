@@ -19,6 +19,8 @@ var _left := 0
 var _goals := 0
 var holds := false
 var _since := 0.0
+var bold := 0.0 ## how far he dares to come out: somebody is through, alone
+var claims := false ## in a match: he gets to this loose ball before anybody else
 var _task := "" ## what he does with a ball he has: "", "hold", "roll", "play"
 var _at := Vector3.ZERO
 
@@ -31,8 +33,8 @@ func stop() -> void:
 	me.mind.gloves = false; me.grab.hands = [0.0, 0.0]; me = null; _task = ""
 
 ## Where he stands for a ball at p: on the line from it to the middle of the goal, further out the further away it is, but never so far that it can go over him.
-static func stand(p: Vector3) -> Vector3:
-	var g := Vector3(LINE, 0, 0); var d := Vector3(p.x, 0, p.z) - g; var out := clampf(d.length() * 0.075, 0.5, 2.0); var at := g + d.normalized() * out; at.z = clampf(at.z, -2.9, 2.9); at.x = minf(at.x, LINE - 0.45); return at
+static func stand(p: Vector3, bold := 0.0) -> Vector3:
+	var g := Vector3(LINE, 0, 0); var d := Vector3(p.x, 0, p.z) - g; var out := lerpf(clampf(d.length() * 0.075, 0.5, 2.0), clampf(d.length() * 0.42, 0.5, 5.5), bold); var at := g + d.normalized() * out; at.z = clampf(at.z, -2.9 - bold, 2.9 + bold); at.x = minf(at.x, LINE - 0.45); return at
 
 ## The flight of the shot at him: [ticks until it reaches the plane this far in front of him, where it is then].
 static func _cross(way: PackedVector3Array, x: float) -> int: # the first moment it is past x; later it may come back off the edge of the ground
@@ -98,7 +100,7 @@ func _tick(dt: float) -> void:
 	if h.length() > (3.2 if b.spot.x > LINE - 30.0 and b.vel.length() > 0.5 else 1.8): m._go("idle", 0.3); return
 	_step(h.z, 0.6); if me.state == "gk_ready" and absf(h.x) > 0.05: m.pos.x += clampf(h.x, -0.5, 0.5) * dt # shuffles out or back
 
-func _home(b: Ball) -> Vector3: var h := stand(b.spot) - me.position; h.y = 0.0; return h
+func _home(b: Ball) -> Vector3: var h := stand(b.spot, bold) - me.position; h.y = 0.0; return h
 func _faces(b: Ball) -> float: var o := b.spot - me.position; return absf(wrapf(atan2(o.x, o.z) - me.facing, -PI, PI))
 
 func _step(z: float, least: float) -> void:
@@ -203,6 +205,7 @@ func _let_go(b: Ball) -> void:
 
 ## Is this ball his to fetch? In his net, lying about near his goal, or gone past it, and nobody else nearer.
 func _mine(b: Ball) -> bool:
+	if claims and not b.held and b.vel.length() < 6.0 and b.spot.x < LINE - 0.1: return true
 	var man: Runner = main.man; if b.held or not b.visible or man.ball == b and (man.touch.mine() or man.touch.coming or man.touch.away < 0.5): return false
 	if b.spot.x > LINE - 0.1: return b.vel.length() < 7.0
 	var mine := me.position.distance_to(b.spot); return b.vel.length() < 4.5 and b.vel.x > -3.0 and b.spot.x > LINE - 16.0 and absf(b.spot.z) < 19.0 and mine + 1.5 < man.position.distance_to(b.spot)

@@ -7,6 +7,7 @@ func _go() -> void:
 	var clock := Time.get_ticks_usec(); if a.size() > 2 and a[2] == "thrift": Runner.thrift = true
 	for t in int(float(a[0]) * 60):
 		await process_frame
+		if m.phase == "over" and m._t > 2.0: print("FULL TIME after %.0f s" % (t / 60.0)); break
 		if thumb:
 			m.idle = 0.0; if t % 40 == 0: m.hud._thumb = Vector2.from_angle(rg.randf() * TAU) if rg.randf() < 0.5 else Vector2(m.sides[0].dir, rg.randf_range(-0.5, 0.5)).normalized()
 			if t % 57 == 0: # through the real buttons

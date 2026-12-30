@@ -187,6 +187,14 @@ func _race() -> void:
 			var d := maxf(pos.distance_to(flat(p)) - 0.5, 0.0); var need := (0.0 if d < 0.3 else slow) + d / 5.7
 			if need <= i * Mover.TICK + 0.02 or i == 144 and absf(p.x) < L and absf(p.z) < B: j.when = maxf(i * Mover.TICK, need); j.there = p; break
 		if j.when < t: t = j.when; best = r
+	for s in sides: # is it the goalkeeper's?
+		var k := s.keeper; k.claims = false; if k.me == null or not k._plan.is_empty(): continue
+		for i in range(0, 150, 6):
+			var p := _road[i]; if absf(p.z) > 15.0 or p.x * -s.dir < L - 13.0 or p.y > 0.6 or absf(p.x) > L - 0.2: continue
+			if flat(p - k.me.position).length() / 4.2 + 0.4 < i * Mover.TICK + 0.05 or i == 144 and v < 3.0: k.claims = maxf(i * Mover.TICK, flat(p - k.me.position).length() / 4.2 + 0.4) < t - 0.15 and last != s.men[0].job.side; break
+		if k.claims:
+			if holder: holder.touch.reset(); holder.ball = null; holder = null
+			return
 	if best == null or best == holder: return
 	if v > 15.0 and t < 0.45: return # too hard to be taken like that: it goes by, or hits him
 	if holder and (holder.state in ["kick", "thigh", "chest", "head", "nod", "volley", "bike"] or holder.touch.trap > -99 and holder.job.side == best.job.side or holder.job.when < t + 0.22): return
@@ -335,6 +343,7 @@ func _think(dt: float) -> void:
 	for i in 2:
 		var s := sides[i]; var kc := s.kc; kc.man = holder if holder else _nearest(ball.spot)
 		if s.keeper.me:
+			var out := holder != null and holder.job.side != i and has(holder) and holder.position.x * s.dir < -30.0 and absf(holder.position.z) < 14.0 and not s.men.any(func(q): return q.job.no > 0 and q.position.distance_to(holder.position) < 2.5 or q.job.no > 0 and q.position.x * s.dir < holder.position.x * s.dir - 0.5 and absf(q.position.z - holder.position.z * 0.6) < 3.5); s.keeper.bold = move_toward(s.keeper.bold, 1.0 if out else 0.0, dt * 1.6)
 			if s.keeper.holds: kc.man = _outlet(s) if s.keeper._send == "" or _sent == null else _sent; _sent = kc.man
 			if phase in ["play", "set", "dead"] or s.keeper.holds: s.keeper.tick(dt)
 			else: s.gk.want = Vector2.ZERO
@@ -391,7 +400,7 @@ func _decide(r: Runner) -> void:
 			if r.touch.asked == "": r.touch.ask("side", 0.35, of(r).men[[10, 6, 5].pick_random()])
 		elif has(r): _play(r)
 		elif r.touch.coming or r.touch.away >= 0.0: r.want = Vector2.ZERO; r.sprint = false; _early(r)
-		else: var d := flat(ball.spot + ball.vel * 0.3 - r.position); r.want = d.normalized(); r.sprint = d.length() > 2.0
+		else: var d := flat(ball.spot + ball.vel * 0.3 - r.position); r.want = d.normalized(); r.sprint = d.length() > 1.2
 		return
 	var at := _home(r, s); var ours: bool = holder != null and holder.job.side == j.side; j.fast = false; j.mark = null
 	if ours and phase == "play" and holder != r:

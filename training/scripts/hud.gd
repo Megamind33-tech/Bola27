@@ -50,7 +50,7 @@ func tick(dt: float) -> void:
 	var live: bool = game.phase in ["kickoff", "play", "dead", "set"]; ring.visible = live; knob.visible = live; map.visible = live
 	var names := WITH if _ours() else WITHOUT
 	for k in WITH: keys[k][1].text = names[k]; keys[k][0].visible = names[k] != "" and live
-	keys["AGAIN"][0].visible = game.phase == "over"; map.queue_redraw()
+	keys["AGAIN"][0].visible = game.phase == "over"; if Engine.get_process_frames() % 3 == 0: map.queue_redraw()
 	var h := full.size; var at := _from if _stick >= 0 else Vector2(180, h.y - 175); ring.position = at - ring.size / 2; knob.position = at + _thumb * 85.0 - knob.size / 2
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)
 	bar.visible = _hold != ""; if _hold != "": var r: Rect2 = keys[_hold][0].get_global_rect(); bar.position = r.position + Vector2(0, -20); bar.size = Vector2(maxf(_charge * r.size.x, 12.0), 12)
