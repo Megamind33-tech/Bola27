@@ -19,8 +19,8 @@ f60=lambda x,o:(x-o)/60
 ONCE['step']=dict(f='rohr_skills.npz',a=784,b=970);ONCE['roll']=dict(f='rohr_skills.npz',a=420,b=544)
 TRAVEL=dict(step=(.75,0.,[[(f60(382,392),f60(407,392)),(f60(437,392),f60(457,392)),(f60(490,392),f60(505,392))],[(f60(403,392),f60(432,392)),(f60(459,392),f60(484,392))]]),
     roll=(.45,.62,[[(f60(206,210),f60(258,210)),(f60(282,210),f60(300,210))],[(f60(196,210),f60(212,210)),(f60(262,210),f60(284,210))]]))
-# high balls: the thigh that takes one down and the bicycle kick are Cosindra library motions, getting up off his back is a real man (CMU 77_18)
-AIR=dict(thigh=dict(f='cos_thigh.npz',a=4,b=164),bike=dict(f='cos_bike.npz',a=40,b=350),rise=dict(f='77_18',a=100,b=550));ONCE.update(AIR)
+# high balls: the thigh that takes one down and the bicycle kick are Cosindra library motions, getting up off his back is a real man (CMU 77_18 and 114_02)
+AIR=dict(thigh=dict(f='cos_thigh.npz',a=4,b=164),bike=dict(f='cos_bike.npz',a=40,b=350),rise=dict(f='77_18',a=100,b=240));ONCE.update(AIR);RISE_HANDS=[('L',44,76,0,0),('R',100,122,0,0),('L',122,230,1,.1),('R',152,218,1,0)]
 # warming up: again = the frames between which one repetition can be done again
 WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
     warm_knees=dict(f='14_20',a=924,b=1596,again=(1079,1343)),warm_squat=dict(f='86_02',a=1010,b=1850),warm_legs=dict(f='42_01',a=546,b=1104,again=(786,842)),warm_jacks=dict(f='14_20',a=6,b=462,again=(157,300)),warm_shuffle=dict(f='102_28',a=6,b=700))
@@ -100,10 +100,12 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
     if n=='thigh':fr=quick.skip(fr,30,62,12)
     if n in AIR:
         if n=='bike':fr=quick.scissor(fr,[(0,0),(.43,.43),(.6,.69),(.87,.71),(1.2,1.2),(2.6,2.6)])
+        if n=='rise': # over on to his side as one man did it (his hips would not stand the rest), then up over hands and one knee as another did, mirrored and quicker than he was
+            up=real.carry(f'{CMU}/114_02.bvh',600,1310,RW,B,par,hands['_run'],0,0.,True);up,_=mirrored(up,120);up=quick.tempo(up,[(0,0),(.35,75),(.55,125),(.95,245),(1.2,285),(1.5,405),(1.9,480),(2.1,520),(2.65,625),(3.0,690),(3.1,705)])
+            fr=quick.onto(fr,up,70,14,40)
         fr=lie(fr,n)
-        if n=='rise': # his forearm lies on the grass, then the hand beside him takes his weight, last the other hand helps him up; the wait on his elbow is shortened
-            fr=quick.palms(fr,[('L',44,168,0),('L',206,336,0),('R',326,372,-.1)],RW,SK,.55*(1-quick.ramp(np.arange(len(fr)),372,430)));fr=quick.skip(fr,90,132,36)
-        if n=='bike':fr=quick.palms(fr,[],RW,SK,.55*quick.ramp(np.arange(len(fr)),130,175))
+        if n=='rise':fr=quick.palms(fr,RISE_HANDS,RW,SK,.55*(1-quick.ramp(np.arange(len(fr)),330,390)),par)
+        if n=='bike':fr=quick.palms(fr,[],RW,SK,.55*quick.ramp(np.arange(len(fr)),130,175),par)
     if n in TRAVEL:fr=quick.stride(fr,*TRAVEL[n])
     if c.get('half'):
         o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]

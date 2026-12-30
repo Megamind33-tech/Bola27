@@ -244,8 +244,8 @@ func tick() -> void:
 			elif t > clips[act].length - 0.1: _go("idle", 0.45)
 		"rise":
 			_follow(dt); pace = 0.0
-			if goal > 0.0 and t > 2.95: pace = 0.6; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.4)
-			elif t > 2.95: _go("idle", 0.6) # he straightens up with his feet where they are
+			if goal > 0.0 and t > clips[act].length - 0.3: pace = 0.6; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.4)
+			elif t > clips[act].length - 0.1: _go("idle", 0.5)
 		"warm":
 			_follow(dt); pace = 0.0; var c: Dictionary = clips[act]
 			if goal > 0.0: pace = 0.5; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.45)

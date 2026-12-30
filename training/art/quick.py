@@ -76,23 +76,60 @@ def scissor(fr,knots,fps=120):
         for b in LEG:b=b.replace(' R ',' L ');f[b]=m@g[b]
         out.append(f)
     return out
-def palms(fr,holds,rest,skin,loose,fps=120):
-    """hands that carry his weight: the palm lies open and flat on the grass and stays on its spot while elbow and wrist give way. holds: (side, from frame, to frame, how much further to his left than recorded);
+TOP=['Bip01 '+x for x in('Spine','Spine1','Spine2')]
+def lean(f,deg,axis,par):
+    """his back bends by so much about an axis, a third at each joint; he keeps looking where he looked"""
+    f=dict(f);head=f['Bip01 Head'].to_quaternion()
+    for t in TOP:
+        o=f[t].translation.copy();M=Matrix.Translation(o)@Matrix.Rotation(np.radians(deg/3),4,Vector(axis))@Matrix.Translation(-o)
+        for b in f:
+            q=b
+            while q and q!=t:q=par[q]
+            if q==t:f[b]=M@f[b]
+    m=f['Bip01 Head'];o=m.translation.copy();q=m.to_quaternion();d=(q.slerp(head if q.dot(head)>=0 else -head,.6)@q.inverted()).to_matrix().to_4x4();M=Matrix.Translation(o)@d@Matrix.Translation(-o)
+    for b in f:
+        q=b
+        while q and q!='Bip01 Head':q=par[q]
+        if q:f[b]=M@f[b]
+    return f
+def palms(fr,holds,rest,skin,loose,par,fps=120):
+    """hands that carry his weight: the palm lies open and flat on the grass and stays on its spot while elbow and wrist give way. holds: (side, from frame, to frame, does he push himself up on it, how much further ahead it stands);
     rest: the body's world rest matrices (there the hands are open); skin: {bone: points}; loose: how open his fingers are when they rest on nothing, for every frame"""
-    v3=lambda m:np.array(m.translation[:]);unit=lambda v:v/np.linalg.norm(v);n=len(fr);fr=[dict(f) for f in fr];slerp=lambda u,v,k:u.slerp(v if u.dot(v)>=0 else -v,k)
+    v3=lambda m:np.array(m.translation[:]);unit=lambda v:v/np.linalg.norm(v);n=len(fr);fr=[dict(f) for f in fr];slerp=lambda u,v,k:u.slerp(v if u.dot(v)>=0 else -v,k);PLAN={}
     for s in 'LR':
         U,A,H=(f'Bip01 {s} {x}' for x in('UpperArm','Forearm','Hand'));F=[b for b in rest if b.startswith(f'Bip01 {s} Finger')];open_={b:rest[H].inverted()@rest[b] for b in F};at=lambda q:v3(rest[f'Bip01 {s} Finger{q}'])
         ahead=unit((at(1)+at(2)+at(3)+at(4))/4-v3(rest[H]));down=np.cross(ahead,at(1)-at(4));down=unit(down*np.sign(down@np.array([-1. if s=='L' else 1.,0,-1.])));level=np.stack([ahead,np.cross(down,ahead),down],1) # his palm as it is in the rest pose, where the arms hang at a slant
-        local={b:skin[b] for b in [H]+F if b in skin}
-        W=np.zeros(n);G=np.zeros((n,3));Q=[None]*n
-        flat=np.array([(rest[b]@Vector(p))[:] for b in [H]+F if b in skin for p in skin[b]])-v3(rest[H]);thick=float(np.percentile(flat@down,97))
-        for a,b,by in [h[1:] for h in holds if h[0]==s]:
-            w=np.array([v3(fr[i][H]) for i in range(a,b+1)]);spot=np.median(w,0);spot[0]+=by;spot[2]=thick+.002;arm=np.mean([v3(fr[i][H])-v3(fr[i][A]) for i in range(a,b+1)],0);out=np.mean([v3(fr[i][H])-v3(fr[i]['Bip01 Pelvis']) for i in range(a,b+1)],0);way=arm[:2]/np.linalg.norm(arm)+.6*out[:2]/np.linalg.norm(out[:2]);way/=np.linalg.norm(way)
-            w3=np.array([way[0],way[1],0]);d3=np.array([0,0,-1.]);r=Matrix((np.stack([w3,np.cross(d3,w3),d3],1)@level.T).tolist())@rest[H].to_quaternion().to_matrix()
+        flat=np.array([(rest[b]@Vector(p))[:] for b in [H]+F if b in skin for p in skin[b]])-v3(rest[H]);thick=float(np.percentile(flat@down,97));W=np.zeros(n);G=np.zeros((n,3));Q=[None]*n;push=np.zeros(n)
+        for a,b,on,far in [h[1:] for h in holds if h[0]==s]:
+            w=np.array([v3(fr[i][H]) for i in range(a,b+1)]);spot=np.median(w,0);spot[2]=thick+.002;c=(a+b)//2
+            if on:sh=np.mean([v3(fr[i][U]) for i in range(a,b+1)],0);spot[:2]=spot[:2]*.35+sh[:2]*.65 # a hand that carries stands under its shoulder
+            if on:way=np.mean([v3(fr[i]['Bip01 Neck'])-v3(fr[i]['Bip01 Pelvis']) for i in range(a,b+1)],0)[:2];way=unit(way);z=.5 if s=='L' else -.5;way=np.array([way[0]*np.cos(z)-way[1]*np.sin(z),way[0]*np.sin(z)+way[1]*np.cos(z)]) # fingers ahead and a little out
+            else:way=unit(np.mean([v3(fr[i][H])-v3(fr[i][A]) for i in range(a,b+1)],0)[:2])
+            spot[:2]+=way*far
+            w3=np.array([way[0],way[1],0]);d3=np.array([0,0,-1.]);m=Matrix((np.stack([w3,np.cross(d3,w3),d3],1)@level.T).tolist())@rest[H].to_quaternion().to_matrix()
             for i in range(max(a-22,0),min(b+23,n)):
                 k=ramp(i,a-22,a) if i<a else 1-ramp(i,b,b+22)
-                if k>W[i]:W[i]=k;G[i]=spot;Q[i]=r.to_quaternion()
+                if k>W[i]:W[i]=k;G[i]=spot;Q[i]=m.to_quaternion();push[i]=k*on
             print('PALM',s,a,b,'spot',spot.round(2),'he let it slide %.2f m'%np.linalg.norm((w-w.mean(0))[:,:2],axis=1).max(),'wrist height %.3f'%thick)
+        PLAN[s]=(W,G,Q,push)
+    # he leans over his hands until his arms reach the ground, elbows just off straight
+    bend=np.zeros(n);AX=[None]*n
+    for i,f in enumerate(fr):
+        if not any(PLAN[s][3][i]>0 for s in 'LR'):continue
+        t=v3(f['Bip01 Neck'])-v3(f['Bip01 Pelvis']);ax=unit(np.array([-t[1],t[0],0.]));AX[i]=ax
+        for deg in range(0,46):
+            g=lean(f,deg,ax,par) if deg else f;ok=True
+            for s in 'LR':
+                if PLAN[s][3][i]>.5:u,e,c=(v3(g[f'Bip01 {s} {x}']) for x in('UpperArm','Forearm','Hand'));ok&=np.linalg.norm(PLAN[s][1][i]-u)<=.985*(np.linalg.norm(e-u)+np.linalg.norm(c-e))
+            if ok:break
+        bend[i]=deg
+    bend=np.minimum(bend,30);bend=np.array([bend[max(0,i-5):i+6].max() for i in range(n)]);w=np.hanning(33)[1:-1];w/=w.sum();bend=np.convolve(np.pad(bend,15,'edge'),w,'valid');last=None
+    for i in range(n):
+        if bend[i]>.2:
+            t=v3(fr[i]['Bip01 Neck'])-v3(fr[i]['Bip01 Pelvis']);ax=AX[i] if AX[i] is not None else unit(np.array([-t[1],t[0],0.]));fr[i]=lean(fr[i],float(bend[i]),ax,par)
+    if holds:print('PALM leans at most %.0f degrees'%bend.max())
+    for s in 'LR':
+        W,G,Q,_=PLAN[s];U,A,H=(f'Bip01 {s} {x}' for x in('UpperArm','Forearm','Hand'));F=[b for b in rest if b.startswith(f'Bip01 {s} Finger')];open_={b:rest[H].inverted()@rest[b] for b in F};local={b:skin[b] for b in [H]+F if b in skin}
         short=0
         for i,f in enumerate(fr):
             k=W[i];h,e,c=v3(f[U]),v3(f[A]),v3(f[H]);q=f[H].to_quaternion();loc={b:f[H].inverted()@f[b] for b in F};sc=f[H].to_scale()
@@ -110,3 +147,10 @@ def palms(fr,holds,rest,skin,loose,fps=120):
             for b in F:f[b]=f[H]@Matrix.LocRotScale(loc[b].translation.lerp(open_[b].translation,w),slerp(loc[b].to_quaternion(),open_[b].to_quaternion(),w),loc[b].to_scale())
         print('PALM',s,'out of reach by at most %.3f'%short)
     return fr
+def tempo(fr,knots,fps=120):
+    """the same recording at another pace: knots = (second, frame of the recording)"""
+    n=int(knots[-1][0]*fps)+1;return [between(fr,x) for x in path(knots,n,fps)]
+def onto(fr,gr,a,b,n):
+    """from frame a on the first recording turns into the second, from its frame b, over n frames; the second is first laid where the first man lies, pointing the way he points"""
+    up=lambda f:(f['Bip01 Neck'].translation-f['Bip01 Pelvis'].translation);m=a+n//2;q=b+n//2;u,v=up(fr[m]),up(gr[q]);t=float(np.arctan2(u[1],u[0])-np.arctan2(v[1],v[0]));R=Matrix.Rotation(t,4,'Z');c=fr[m]['Bip01 Pelvis'].translation-R@gr[q]['Bip01 Pelvis'].translation;c[2]=0
+    M=Matrix.Translation(c)@R;print('ONTO turned by %.0f degrees'%np.degrees(t));return skip(fr[:a+n]+[{x:M@w for x,w in f.items()} for f in gr[b:]],a,a+n,n)
