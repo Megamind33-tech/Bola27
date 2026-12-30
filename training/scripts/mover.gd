@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry"]
 var want := Vector2.ZERO
 var sprint := false
 var ball := false ## he has the ball: a little slower, shorter quicker steps
@@ -45,6 +45,7 @@ var flow := 0.0 ## after a shot: seconds of jogging on that his run still has in
 var skill := 0.5 ## how good he is on the ball, 0 = ordinary, 1 = one of the best
 var timing := 0.0 ## how well this turn was timed with the thumb, 0..1
 var way0 := 0.0 ## a drag-back: the way he came
+var hurry := false ## told to kick a ball that is running ahead of him: he goes after it flat out
 var brake := false ## he stops himself out of a sprint, straight ahead, for a drag-back
 var hold := 0 ## ticks he still brakes after his sole has come down on the ball
 var lead := Vector3.ZERO ## how far he will still slide on while he brakes: his standing foot reaches that far ahead
@@ -164,7 +165,7 @@ func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0,
 
 func tick() -> void:
 	var dt := TICK; struck = false; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
-	var top := TOP_BALL if ball else TOP; var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
+	var top := TOP_BALL if ball and not hurry else TOP; var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
 	if calm: goal = minf(goal, 3.6)
 	if goal > 0.0 and state == "move": flow = 0.0
 	elif flow > 0.0 and state == "move": flow -= dt; goal = 1.6

@@ -60,10 +60,21 @@ func ask(kind: String, p: float, mate = null) -> void:
 	if away >= 0.0 or man.state == "kick": return
 	asked = kind; power = clampf(p, 0.0, 1.0); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; to = mate; _lead_at = 0; if to: way = _lead(man.ball)[0]
 	_due = -1; _was_want = Vector2(9, 9); if left < 0 or left > 8: _look_at = 0
+	if left > 24 and man.state == "move" and man.mind.pace > 4.6: _hurry()
+
+## He has pushed it a long way and now he is to kick it: running flat out, which step gets a boot to it first?
+func _hurry() -> void:
+	var c: Mover = man.mind.copy(); c.hurry = true; var p: Vector3 = man.ball.spot; var v: Vector3 = man.ball.vel; var least := 0.34; var got := []
+	for i in left - 6:
+		c.tick(); v = v.normalized() * Ball._slow(v.length(), 0.0); p += v * Mover.TICK
+		if c.tap < 0 or i < 6: continue
+		var at := c.toe(c.tap); var need := p - (at + _front(c) * FRONT); need.y = 0.0
+		if need.length() < least: got = [i + 1, c.tap, at, p]; break
+	if not got.is_empty(): man.mind.hurry = true; _plan(got[0], got[1], got[2], got[3], "hurry")
 
 func mine() -> bool: return away < 0.0 and not coming
 
-func reset() -> void: _pull = -1; _set = -1; man.mind.brake = false; man.plant.sole = false; left = -1; asked = ""; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+func reset() -> void: _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
 func _wish() -> Vector2:
 	if asked == "": return man.want
@@ -101,8 +112,9 @@ func tick() -> void:
 		else: man.plant.kick_in -= Mover.TICK
 		if m.struck: _shoot(m, b)
 		return
+	if m.hurry and (asked == "" or b.vel.length() < 4.0): m.hurry = false
 	if asked != "" and to and _due < 0: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
-	var wish := _wish(); var fast: bool = man.sprint and asked == "" or asked != "" and b.spot.distance_to(m.pos) > 2.2; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != "" and b.spot.distance_to(m.pos) < 2.2
+	var wish := _wish(); var fast: bool = man.sprint and asked == "" or asked != "" and b.spot.distance_to(m.pos) > 2.2; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != "" and b.spot.distance_to(m.pos) < 2.2 and b.vel.length() < 3.6 # a ball he pushed at a sprint has to be run down first: slowing now would let it get away
 	if asked == "" and _due < 0: _grade(m, wish)
 	if asked == "" and _due < 0 and _drag(m, b, wish): _dragging(m, b); return
 	if _due >= 0:
@@ -264,7 +276,7 @@ func _line_up(b: Ball) -> bool:
 
 func _strike() -> void:
 	if Vector2(now_toe.x - man.ball.spot.x, now_toe.z - man.ball.spot.z).length() > 0.8: left = -1; return # something stopped it (the net, the edge): no touch without a boot, he has to go back for it
-	var b: Ball = man.ball; last = foot; count += 1; left = -1; man.plant.kick_in = 0.0; man.mind.want = _wish(); man.mind.sprint = man.sprint and asked == ""; _was_want = man.mind.want; _was_sprint = man.mind.sprint; man.mind.calm = asked != ""
+	var b: Ball = man.ball; last = foot; count += 1; left = -1; man.mind.hurry = false; man.plant.kick_in = 0.0; man.mind.want = _wish(); man.mind.sprint = man.sprint and asked == ""; _was_want = man.mind.want; _was_sprint = man.mind.sprint; man.mind.calm = asked != ""
 	if asked != "" and _line_up(b): return
 	if asked == "" and man.mind.pace > 4.6 and _able(man.mind, _wish()): _settle(man.mind, b); return
 	var m: Mover = man.mind.copy(); var from := m.facing; var aim := atan2(m.want.x, m.want.y) if m.want.length() > 0.12 else m.facing; var bend := absf(wrapf(aim - m.facing, -PI, PI)); var stop := m.want.length() <= 0.12
