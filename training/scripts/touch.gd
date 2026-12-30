@@ -35,6 +35,13 @@ var asked := "" ## the kick he has been told to make: "side" or "hard"
 var power := 0.0
 var straight := Vector2.ZERO ## for a pass to the side or behind he does not turn: he runs on this way and plays it as he goes
 var _asked_for := 0 ## ticks
+enum {SAFE = -1, MIXED = 0, FLAIR = 1}
+## The moves he has. Every one stands beside the plain way of doing the same thing, which he always keeps: without the quick side-foot or the heel
+## he turns and faces his pass, without the drag-back he takes the ball round with small touches. New moves are added here, none is taken away for another.
+const MOVES := {"quick": "Quick side-foot pass", "heel": "Heel pass", "drag": "Drag-back", "drag_sprint": "Drag-back at a sprint"}
+var has := {"quick": true, "heel": true, "drag": true, "drag_sprint": true}
+var _turns := false ## he has made up his mind to turn and face this pass
+var style := MIXED ## his habit: SAFE turns and faces his pass, FLAIR plays it as he runs, MIXED does what suits the moment
 var way := 0.0
 var prefer := -1 ## a foot he should use, or -1 for whichever comes right
 var away := -1.0 ## seconds since he kicked it away; -1 = it is his
@@ -56,12 +63,22 @@ var _then := []
 var _roll := Vector3.ZERO
 var _lead_at := 0
 
+## A pass to the side or behind him: does he play it as he goes, or turn and face it first? The thumb comes first: at a sprint there is no time to
+## turn, and a gentle push means take your time. Otherwise it is his own habit, and then how fast he goes, how far round it is and how hard it has to be hit.
+func on_the_run(off: float, rush: bool) -> bool:
+	if not has["quick" if absf(off) < 1.9 else "heel"]: return false
+	if rush or man.mind.pace > 4.6: return true
+	if man.want.length() > 0.12 and man.want.length() < 0.5: return false
+	var u: float = 0.4 * style + (clampf(man.mind.pace / 3.0, 0.0, 1.0) - 0.5) * 0.3 + (0.05 if absf(off) < 1.9 else -0.2) + (man.mind.skill - 0.5) * 0.15
+	return u - smoothstep(0.55, 0.9, power) * 0.3 > 0.0
+
 ## Kick where the stick points, or straight on, or to a team mate.
-func ask(kind: String, p: float, mate = null) -> void:
-	if coming: _then = [kind, p, mate]; return # as soon as he has it under control
+func ask(kind: String, p: float, mate = null, rush := false) -> void:
+	if coming: _then = [kind, p, mate, rush]; return # as soon as he has it under control
 	if away >= 0.0 or man.state == "kick": return
 	asked = kind; power = clampf(p, 0.0, 1.0); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; to = mate; _lead_at = 0; if to: way = _lead(man.ball)[0]
-	_asked_for = 0; straight = Vector2(sin(man.mind.facing), cos(man.mind.facing)) if kind == "side" and absf(wrapf(way - man.mind.facing, -PI, PI)) > 1.1 and man.state in ["idle", "rest", "move", "run_start"] else Vector2.ZERO
+	_asked_for = 0; straight = Vector2(sin(man.mind.facing), cos(man.mind.facing)) if kind == "side" and absf(wrapf(way - man.mind.facing, -PI, PI)) > 1.1 and man.state in ["idle", "rest", "move", "run_start"] and on_the_run(wrapf(way - man.mind.facing, -PI, PI), rush) else Vector2.ZERO
+	_turns = kind == "side" and straight == Vector2.ZERO
 	_due = -1; _was_want = Vector2(9, 9); if left < 0 or left > 8: _look_at = 0
 	if left > 24 and man.state == "move" and man.mind.pace > 4.6: _hurry()
 
@@ -155,10 +172,11 @@ func _grade(m: Mover, wish: Vector2) -> void:
 
 ## Told to go back the way he came, with the ball near the right foot at the right time: can he drag it back? An ordinary player only if the thumb was well timed.
 func _drag(m: Mover, b: Ball, wish: Vector2) -> bool:
-	if left < 2 or left > 17 or not _able(m, wish) or m.pace > 5.2: return false
+	if left < 2 or left > 17 or not has.drag or not _able(m, wish) or m.pace > 5.2: return false
 	return _sole(m, b, wish, [foot], range(maxi(left - 2, 9), maxi(left, 4) + 8))
 
-func _able(m: Mover, wish: Vector2) -> bool: return m.state == "move" and m.pace > 2.2 and wish.length() > 0.3 and m.nimble() > 0.3 and heavy < 0.5 and absf(wrapf(atan2(wish.x, wish.y) - m.facing, -PI, PI)) > 2.2
+## A gentle push takes the ball round with small touches; a full one, if he has the move, drags it back.
+func _able(m: Mover, wish: Vector2) -> bool: return m.state == "move" and m.pace > 2.2 and wish.length() > 0.55 and m.nimble() > 0.3 and heavy < 0.5 and absf(wrapf(atan2(wish.x, wish.y) - m.facing, -PI, PI)) > 2.2
 
 ## Which foot, and how many ticks from now, lets him brake most evenly? If one will do, he begins.
 func _sole(m: Mover, b: Ball, wish: Vector2, feet: Array, when: Array) -> bool:
@@ -218,6 +236,7 @@ func _dragging(m: Mover, b: Ball) -> void:
 func _shoot(m: Mover, b: Ball) -> void:
 	var hard := asked == "hard"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1
 	var how := "heel" if "heel" in m.act else "quick side-foot" if "wide" in m.act else "side-foot"; straight = Vector2.ZERO
+	if how != "side-foot" and not hard: way += randfn(0.0, 1.0) * (1.0 - 0.8 * m.skill) * (0.055 if how == "heel" else 0.03) # he did not look at it for long
 	missed = Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length()
 	if to: # weighted so that it reaches him at a pace he can take
 		var l := _lead(b); way += clampf(wrapf(l[0] - way, -PI, PI), -0.25, 0.25); var hit: float = minf(l[1], 12.0) if how == "heel" else l[1]; b.kick(way, hit, 0.006, 0.0); passed = to; told = "%s %s pass %d km/h" % ["left" if foot == 0 else "right", "foot" if how == "side-foot" else how, roundi(hit * 3.6)]; return
@@ -235,8 +254,8 @@ func _fit(m: Mover, clip: String, at: float) -> float:
 func _ways(m: Mover) -> Array:
 	var o := wrapf(way - m.facing, -PI, PI); var side := "" if o > 0.0 else "_m"; var got := []
 	if absf(o) < 1.1: got.append_array(["kick_" + asked, "kick_" + asked + "_m"])
-	if asked == "side" and absf(o) > 0.7 and absf(o) < 1.95 and m.state == "move": got.append("kick_wide" + side)
-	if asked == "side" and absf(o) > 1.9 and m.state == "move" and m.pace < 4.4: got.append_array(["kick_heel", "kick_heel_m"])
+	if asked == "side" and not _turns and has.quick and absf(o) > 0.7 and absf(o) < 1.95 and m.state == "move": got.append("kick_wide" + side)
+	if asked == "side" and not _turns and has.heel and absf(o) > 1.9 and m.state == "move" and m.pace < 4.4: got.append_array(["kick_heel", "kick_heel_m"])
 	return got
 
 func _best(m: Mover) -> Array:
@@ -292,7 +311,7 @@ func _strike() -> void:
 	if Vector2(now_toe.x - man.ball.spot.x, now_toe.z - man.ball.spot.z).length() > 0.8: left = -1; return # something stopped it (the net, the edge): no touch without a boot, he has to go back for it
 	var b: Ball = man.ball; last = foot; count += 1; left = -1; man.mind.hurry = false; man.plant.kick_in = 0.0; man.mind.want = _wish(); man.mind.sprint = man.sprint and asked == ""; _was_want = man.mind.want; _was_sprint = man.mind.sprint; man.mind.calm = asked != ""
 	if asked != "" and _line_up(b): return
-	if asked == "" and man.mind.pace > 4.6 and _able(man.mind, _wish()): _settle(man.mind, b); return
+	if asked == "" and man.mind.pace > 4.6 and has.drag_sprint and _able(man.mind, _wish()): _settle(man.mind, b); return
 	var m: Mover = man.mind.copy(); var from := m.facing; var aim := atan2(m.want.x, m.want.y) if m.want.length() > 0.12 else m.facing; var bend := absf(wrapf(aim - m.facing, -PI, PI)); var stop := m.want.length() <= 0.12
 	if bend > 1.9 and m.pace < 1.3 and not stop and why != "roll": # he wants to go back the way he came: first he rolls it round to his side
 		var a := from + signf(wrapf(aim - from, -PI, PI)) * 1.45; for i in 26: m.tick()
@@ -423,4 +442,4 @@ func _face(m: Mover, b: Ball, rate: float) -> void:
 	var off := wrapf(atan2(d.x, d.z) - m.facing, -PI, PI); m.facing = wrapf(m.facing + clampf(off * 0.12, -rate * Mover.TICK, rate * Mover.TICK), -PI, PI)
 
 func _done() -> void:
-	var t := _then; reset(); if not t.is_empty(): ask(t[0], t[1], t[2])
+	var t := _then; reset(); if not t.is_empty(): ask(t[0], t[1], t[2], t[3])

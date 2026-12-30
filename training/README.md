@@ -10,6 +10,8 @@ A separate Godot 4.8 project. The match game in `../game` does not use it yet. I
 
 Rules: plain training clothes and grass only; real recorded movement; at least 30 frames a second on the test phone (Helio G85).
 
+**Moves stand side by side.** A new move never replaces an older one that is sound football. Each man has his own set (`Touch.has`, listed in `Touch.MOVES`) and his own habit (`Touch.style`: safe, mixed, flair); then the situation and the thumb decide. To add a move: put it in `MOVES`, ask `has` where it is chosen, and leave the plain way as it was.
+
 | File | What it does |
 | --- | --- |
 | `art/runner.py` | Packs the body and all recordings into `assets/runner.glb` with Blender's Python module. Takes out the travel, lines strides up by foot, mirrors starts, stops and cuts |

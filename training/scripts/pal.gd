@@ -5,6 +5,7 @@ var other: Runner
 var _wait := 0.6
 var _spot = null
 var _had := false
+var _tried := false
 var _first := false ## he has already decided what to do with the ball that is coming
 
 func _init(a: Runner, b: Runner) -> void: me = a; other = b
@@ -15,9 +16,12 @@ func tick(dt: float, loose: Ball) -> void:
 	if me.state == "warm": return
 	var to := _flat(other.position - me.position); var tc := me.touch
 	if me.ball and tc.mine():
-		if not _had: _had = true; _wait = randf_range(0.15, 0.7)
+		if not _had: _had = true; _tried = false; _wait = randf_range(0.15, 0.7)
 		if tc.asked != "" or me.state == "kick": me.want = Vector2.ZERO; return
 		_wait -= dt; var off := absf(wrapf(atan2(to.x, to.y) - me.facing, -PI, PI))
+		if off > 1.1 and tc.style == Touch.FLAIR and not _tried: # some do not bring it round: they just play it
+			if _wait > 0.0: me.want = Vector2(sin(me.facing), cos(me.facing)) * 0.4; return
+			_tried = true; if _waits() and to.length() > 6.0 and to.length() < 13.0 and other.state != "warm" and randf() < 0.6: me.want = Vector2.ZERO; tc.ask("side", randf_range(0.1, 0.4), other, true); return
 		if off > 0.8: me.want = to.normalized() * 0.4; return # brings it round first
 		me.want = Vector2.ZERO
 		if _wait <= 0.0 and (to.length() > 8.0 or _wait < -3.0) and (_waits() or _wait < -4.0) and other.state != "warm": tc.ask("side", randf_range(0.1, 0.5), other)

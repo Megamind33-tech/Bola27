@@ -17,6 +17,12 @@ var drill := "pass" ## what he does by himself: "pass" with his team mate, "warm
 var bare := false ## the ball was taken away on purpose
 var _hold := ""
 var _charge := 0.0
+var _sheet := Panel.new() ## the list of his moves
+var _rows := {}
+const OWNER := "user://player.cfg" ## what the owner of this player chose for him
+var _rush := false ## he was sprinting when PASS was pressed
+var _ran := 9.0 ## seconds since SPRINT was let go: one thumb does both
+const STYLES := ["SAFE", "MIXED", "FLAIR"]
 var _turns := 0
 var _gone := {}
 var bar := Panel.new()
@@ -50,7 +56,7 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
 	add_child(Pitch.new(-sun.basis.z))
 	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
-	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
+	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; mate.touch.style = Touch.FLAIR; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
 	for i in 6: # balls laid out for shooting
 		var b := Ball.new(); b.goal = goal; add_child(b); balls.append(b); homes.append(Vector3((41.0 if mate else 25.0) - 1.2 * (i % 2), 0, -10.0 + 4.0 * i)); b.put(homes[i])
 	add_child(warm); if drill == "warm": man.position = Vector3(10, 0, 5.5)
@@ -59,7 +65,7 @@ func _ready() -> void:
 	Pitch.cast(man); if mate: Pitch.cast(mate)
 	Pitch.cast(goal); for b in balls: Pitch.cast(b)
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
-	cam.fov = 34; add_child(cam); _panel(); _look = man.position + Vector3.UP
+	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP
 
 func give(on: bool) -> void:
 	bare = not on; man.touch.reset(); if mate and mate.ball: mate.touch.reset(); mate.ball = null
@@ -95,25 +101,36 @@ func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(full)
 	info.position = Vector2(24, 16); info.add_theme_font_size_override("font_size", 24); info.add_theme_constant_override("outline_size", 6); info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); full.add_child(info)
 	ring = Panel.new(); ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.2), 95)); knob = Panel.new(); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.4), 40)); full.add_child(ring); full.add_child(knob)
-	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76]]:
+	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76]]:
 		var p := Panel.new(); p.size = Vector2(150, d[2]); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if d[1].y < 0 else Control.PRESET_TOP_RIGHT); p.position = d[1]; p.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.3), int(d[2] / 2.0))); full.add_child(p)
 		p.offset_left = d[1].x; p.offset_top = d[1].y; p.offset_right = d[1].x + 150; p.offset_bottom = d[1].y + d[2]
 		var l := Label.new(); l.text = d[0]; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); p.add_child(l); _buttons[d[0]] = p; p.set_meta("label", l); if d[0] == "FOOT": l.text = FEET[0]
 	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 120; word.add_theme_font_size_override("font_size", 44); word.add_theme_constant_override("outline_size", 10); word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); word.modulate.a = 0.0; full.add_child(word); _rate()
+	_sheet.set_anchors_preset(Control.PRESET_CENTER_TOP); _sheet.offset_left = -270; _sheet.offset_right = 270; _sheet.offset_top = 210; _sheet.offset_bottom = 290 + 86 * Touch.MOVES.size(); _sheet.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.88), 24)); _sheet.visible = false; full.add_child(_sheet)
+	var head := Label.new(); head.text = "HIS MOVES"; head.position = Vector2(30, 18); head.add_theme_font_size_override("font_size", 28); _sheet.add_child(head)
+	for k: String in Touch.MOVES:
+		var p := Panel.new(); p.position = Vector2(20, 66 + 86 * _rows.size()); p.size = Vector2(500, 76); _sheet.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 24; l.offset_right = -24; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 26); l.text = Touch.MOVES[k]; p.add_child(l)
+		var on := l.duplicate() as Label; on.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; p.add_child(on); p.set_meta("on", on); _rows[k] = p
 	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar)
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		_idle = 0.0
 		if e.pressed:
+			if _sheet.visible: # his moves: a touch on one switches it, a touch anywhere else closes the list
+				for k in _rows:
+					if (_rows[k] as Panel).get_global_rect().has_point(e.position): man.touch.has[k] = not man.touch.has[k]; _show_moves(); _save(); return
+				_sheet.visible = false; return
 			for b in _buttons:
 				if (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
 					elif b == "SHOOT" or b == "PASS":
-						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _buttons[b].set_meta("by", e.index)
+						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; _buttons[b].set_meta("by", e.index)
 					elif b == "FOOT": var f: int = (man.touch.prefer + 2) % 3; man.touch.prefer = f - 1; (_buttons[b].get_meta("label") as Label).text = FEET[f]
 					elif b == "WARM UP": _warm_up()
-					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate()
+					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate(); _save()
+					elif b == "STYLE": man.touch.style = (man.touch.style + 2) % 3 - 1; _rate(); _save()
+					elif b == "MOVES": _sheet.visible = true; _show_moves()
 					elif b == "CAMERA": view = (view + 1) % VIEWS.size()
 					elif b == "BALL": give(man.ball == null)
 					else: slow = 0.25 if slow == 1.0 else 1.0
@@ -121,14 +138,26 @@ func _input(e: InputEvent) -> void:
 			if _stick < 0 and e.position.x < get_viewport().get_visible_rect().size.x * 0.55: _stick = e.index; _from = e.position; _thumb = Vector2.ZERO; _leave(); man.want = Vector2.ZERO
 		else:
 			if e.index == _stick: _stick = -1; man.want = Vector2.ZERO
-			if _buttons["SPRINT"].get_meta("by", -1) == e.index: man.sprint = false; _buttons["SPRINT"].set_meta("by", -1)
+			if _buttons["SPRINT"].get_meta("by", -1) == e.index: man.sprint = false; _ran = 0.0; _buttons["SPRINT"].set_meta("by", -1)
 			if _hold != "" and _buttons[_hold].get_meta("by", -1) == e.index: _buttons[_hold].set_meta("by", -1); _kick("hard" if _hold == "SHOOT" else "side", _charge); _hold = ""
 	elif e is InputEventScreenDrag and e.index == _stick:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
 		_thumb = d; man.want = d.rotated(_view_turn()); _idle = 0.0
 
+func _show_moves() -> void:
+	for k: String in _rows: var on: bool = man.touch.has[k]; (_rows[k] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if on else Color(1, 1, 1, 0.08), 20)); (_rows[k].get_meta("on") as Label).text = "ON" if on else "OFF"
+
+func _save() -> void:
+	if not OS.has_feature("mobile"): return
+	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", man.touch.style); c.set_value("player", "moves", man.touch.has); c.save(OWNER)
+
+func _load() -> void:
+	var c := ConfigFile.new(); if not OS.has_feature("mobile") or c.load(OWNER) != OK: return
+	_gift = clampi(int(c.get_value("player", "gift", _gift)), 0, GIFTS.size() - 1); man.touch.style = clampi(int(c.get_value("player", "style", 0)), -1, 1); var had: Dictionary = c.get_value("player", "moves", {})
+	for k: String in man.touch.has: man.touch.has[k] = bool(had.get(k, true))
+
 ## How good he is on the ball, out of 100. It decides how quickly he gets round, how close he keeps it, and how much good timing is worth.
-func _rate() -> void: man.mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0); (_buttons["SKILL"].get_meta("label") as Label).text = "SKILL %d" % GIFTS[_gift]
+func _rate() -> void: man.mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0); (_buttons["SKILL"].get_meta("label") as Label).text = "SKILL %d" % GIFTS[_gift]; var st: Label = _buttons["STYLE"].get_meta("label"); st.text = "STYLE\n" + STYLES[man.touch.style + 1]
 
 func _warm_up() -> void:
 	if warm.on: warm.skip()
@@ -144,8 +173,8 @@ func _view_turn() -> float: var f := -cam.global_basis.z; return atan2(f.x, -f.z
 ## Kicks where the stick points. A shot that would only just miss is brought inside the post.
 func _kick(kind: String, p: float) -> void:
 	if kind == "side" and mate:
-		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask(kind, p, mate); return
-	man.touch.ask(kind, p); if kind != "hard" or man.touch.asked == "": return
+		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask(kind, p, mate, _rush); return
+	man.touch.ask(kind, p, null, _rush); if kind != "hard" or man.touch.asked == "": return
 	var d := Vector2(goal.position.x - man.position.x, 0); if d.x < 3.0: return
 	var low := atan2(d.x, -Goal.W + 0.5 - man.position.z); var high := atan2(d.x, Goal.W - 0.5 - man.position.z); var w: float = man.touch.way; var c := clampf(w, minf(low, high), maxf(low, high)); if absf(w - c) < 0.3: man.touch.way = c
 
@@ -196,6 +225,7 @@ func tick(dt: float) -> void:
 	var t0 := Time.get_ticks_usec(); man.step(dt); if mate: mate.step(dt); _apart()
 	_tend(dt); _cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	for r: Runner in ([man, mate] if mate else [man]): var p := r.position; if absf(p.x) > 60 or absf(p.z) > 42: r.position = Vector3(clampf(p.x, -60, 60), 0, clampf(p.z, -42, 42))
+	_ran += dt
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)
 	var see := Vector3.ZERO; if man.ball and not man.touch.mine() and view != 1: see = (ball.position - man.position).limit_length(12.0) * 0.18 * clampf(man.touch.away * 3.0, 0.0, 1.0)
 	# the view stays put under a held stick, or he would run in circles
