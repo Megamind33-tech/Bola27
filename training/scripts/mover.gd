@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake"]
 var want := Vector2.ZERO
 var sprint := false
 var ball := false ## he has the ball: a little slower, shorter quicker steps
@@ -45,6 +45,7 @@ var flow := 0.0 ## after a shot: seconds of jogging on that his run still has in
 var skill := 0.5 ## how good he is on the ball, 0 = ordinary, 1 = one of the best
 var timing := 0.0 ## how well this turn was timed with the thumb, 0..1
 var way0 := 0.0 ## a drag-back: the way he came
+var brake := false ## he stops himself out of a sprint, straight ahead, for a drag-back
 var hold := 0 ## ticks he still brakes after his sole has come down on the ball
 var lead := Vector3.ZERO ## how far he will still slide on while he brakes: his standing foot reaches that far ahead
 var glide := Vector3.ZERO ## his speed over and above the recording's when he begins to brake
@@ -219,14 +220,15 @@ func tick() -> void:
 			elif t > c.length - 0.3: _go("idle", 0.5)
 		"move":
 			rest += dt; steer = 8.0; var sharp := absf(off) > 0.95 and pace > 1.9 and (goal == 0.0 or goal > 1.6)
-			if sharp: # brake into the turn, and take it on the foot that can push him round
+			if brake: goal = 2.6; steer = 0.0; wait = 0.0
+			elif sharp: # brake into the turn, and take it on the foot that can push him round
 				wait += dt; goal = 2.7; steer = 0.0 if rest > 0.3 else 3.0
 				if pace < lerpf(3.9, 4.4, nimble()) and rest > 0.3:
 					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / lerpf(0.5, 0.2, nimble()), 0.0, 1.0)))
 					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 1.5))
 			else: wait = 0.0
 			if state == "move":
-				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 + 4.0 * nimble() if sharp else (5.0 if pace > 3.3 else 3.0))))
+				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 + 4.0 * nimble() if sharp or brake else (5.0 if pace > 3.3 else 3.0))))
 				if goal == 0.0 and before > 1.9:
 					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
 					if not c.is_empty(): _enter(c[0], c[1], 0.28, 1.1)
