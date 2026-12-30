@@ -243,7 +243,7 @@ static func _draw_round(c: Dictionary, a: Array) -> void:
 		for i in big.size(): b += [small[i], big[i]]
 	else: _shuffle(b)
 	for i in range(0, n, 2):
-		if n == 2: _tie(c, weekend(41) - 1 if c.land != "England" else weekend(40) - 7 + 7, b[0], b[1], r, {n = true, ko = true})
+		if n == 2: _tie(c, weekend(41) - 1 if c.land != "England" else weekend(41), b[0], b[1], r, {n = true, ko = true})
 		elif n == 4 and 2 in c.two: _two_legs(c, b[i], b[i + 1], midweek(slot), midweek(slot + 3 if slot + 3 < 31 else 36), r)
 		else: _tie(c, midweek(slot) - (1 if i % 4 == 0 else 0), b[i], b[i + 1], r, {ko = true})
 	c.step += 1
@@ -379,7 +379,12 @@ static func _after_day() -> void:
 		if c.kind == "league" or c.won >= 0 or c.ties.is_empty() or not (c.ties as Array).any(func(t: Dictionary) -> bool: return int(t.d) == int(w.day)): continue
 		if (c.ties as Array).any(func(t: Dictionary) -> bool: return t.s.is_empty()): continue
 		var at: int = c.ties.size(); _next_round(c)
-		for k in range(at, c.ties.size()): _book(c, c.ties[k])
+		for k in range(at, c.ties.size()):
+			var t: Dictionary = c.ties[k]
+			for j in 4: # nobody plays twice in a day
+				if not cal.get(int(t.d), []).any(func(q: Array) -> bool: return int(q[1].a) in [int(t.a), int(t.b)] or int(q[1].b) in [int(t.a), int(t.b)]): break
+				t.d = int(t.d) + 1
+			_book(c, t)
 static func _next_round(c: Dictionary) -> void:
 	var through: Array = []
 	for t: Dictionary in c.ties: if t.r == c.stage and (t.has("ko") or t.get("leg", 0) == 2): through.append(winner(c, t))
@@ -404,7 +409,7 @@ static func _next_round(c: Dictionary) -> void:
 				var a: Array = []; var b: Array = []
 				for g: Array in c.groups: var q := ranking(c, g); a.append(q[0]); b.append(q[1])
 				b.reverse(); c.stage = "Quarter-final"; for k in 4: _two_legs(c, b[k], a[k], midweek(33), midweek(34), "Quarter-final")
-			elif through.size() > 1: var n := through.size(); var r := _round_name(n); c.stage = r; for k in range(0, n, 2): _two_legs(c, through[k], through[k + 1], midweek(37) if n == 4 else weekend(40), midweek(38) if n == 4 else weekend(41), r)
+			elif through.size() > 1: var n := through.size(); var r := _round_name(n); c.stage = r; for k in range(0, n, 2): _two_legs(c, through[k], through[k + 1], midweek(37) if n == 4 else midweek(40), midweek(38) if n == 4 else weekend(41) + 1, r)
 		"world": _world_round(c, through)
 static func w_prize(c: Dictionary) -> float: return 1.0 if c.name == "Champions Trophy" else 0.25
 static func _crowned(c: Dictionary, i: int) -> void:
@@ -455,8 +460,8 @@ static func _month() -> void:
 ## Men grow by playing and by training, never by buying: how much is left in him, his age, his minutes this month, how he played, and the coaches he works with. After thirty the legs go first.
 static func grow(m: Dictionary, i: int) -> void:
 	var mins := minf(float(m.get("month", 0)) / 360.0, 1.0); var c: Dictionary = w.clubs[i]; var teach := float(c.get("teach", 0.0)) + (float(c.power) - 60.0) * 0.004; var gap := maxf(0.0, float(m.cap) - float(m.all)); m.month = 0
-	var young: float = 1.0 if m.age <= 19 else 0.8 if m.age <= 21 else 0.55 if m.age <= 23 else 0.32 if m.age <= 26 else 0.14 if m.age <= 29 else 0.0; var form := clampf((float(m.get("last", 6.6)) - 6.0) * 0.35, -0.1, 0.6) if mins > 0 else 0.0
-	m.xp = float(m.get("xp", 0.0)) + (minf(gap, 14.0) * 0.036 + 0.03) * young * (0.22 + 0.95 * mins + form * 0.4 + teach) * (0.0 if int(m.get("hurt", -1)) > int(w.day) else 1.0)
+	var young: float = (1.0 if m.age <= 19 else 0.95 if m.age <= 21 else 0.80 if m.age <= 23 else 0.55 if m.age <= 26 else 0.28 if m.age <= 29 else 0.0) * (0.62 if m.get("yours", false) else 1.0); var form := clampf((float(m.get("last", 6.6)) - 6.0) * 0.35, -0.1, 0.6) if mins > 0 else 0.0
+	m.xp = float(m.get("xp", 0.0)) + (minf(gap, 14.0) * 0.036 + 0.03) * young * (0.34 + 0.95 * mins + form * 0.4 + teach) * (0.0 if int(m.get("hurt", -1)) > int(w.day) else 1.0)
 	if m.age >= 31: m.xp -= (0.03 + 0.035 * (m.age - 31)) * (0.65 if m.pos == "GK" and m.age < 36 else 1.0) * (1.15 - 0.4 * mins)
 	while m.xp >= 1.0 and m.all < m.cap: m.xp -= 1.0; _step(m, 1)
 	while m.xp <= -1.0: m.xp += 1.0; _step(m, -1)
@@ -484,13 +489,17 @@ static func bid(name_: String, fee: float, swap: String = "", buyer := -1) -> Di
 	if f.is_empty(): return {ok = false, say = "He has left that club."}
 	var i: int = f[0]; var m: Dictionary = f[1]; var given := 0.0
 	if window() == "" : return {ok = false, say = "The window is closed. He can only move when it opens."}
+	if m.has("loan"): return {ok = false, say = "He is only on loan there."}
 	if fee > float(w.clubs[b].cash): return {ok = false, say = "We cannot pay that. We have %s." % money(w.clubs[b].cash)}
 	if w.clubs[i].men.size() <= 18: return {ok = false, say = "%s have too few players to let anybody go." % w.clubs[i].name}
 	if swap != "":
 		var s := find(swap)
 		if s.is_empty() or int(s[0]) != b: return {ok = false, say = "That man is not ours to offer."}
+		if s[1].has("loan"): return {ok = false, say = "He is only on loan with us."}
+		if -fee > float(w.clubs[i].cash): return {ok = false, say = "%s cannot pay that much back." % w.clubs[i].name}
 		given = worth(s[1]) * 1e6 * (0.95 if float(s[1].all) > float(w.clubs[i].power) - 5.0 else 0.55) # worth less to them if he would not play
 	var want := ask(m, i); var total := fee + given
+	if total > want * 1.15 and given > want and fee > -given + want: return {ok = true, say = "%s accept at once: he is worth more. You could ask for up to %s back." % [w.clubs[i].name, money(given - want)], want = want}
 	if total >= want: return {ok = true, say = "%s accept." % w.clubs[i].name, want = want}
 	if total >= want * 0.72: return {ok = false, say = "%s want %s%s." % [w.clubs[i].name, money(maxf(want - given, 0.0)), " on top of him" if swap != "" else ""], want = want - given}
 	return {ok = false, say = "%s will not discuss that." % w.clubs[i].name, want = -1.0}
@@ -514,18 +523,57 @@ static func move(name_: String, to: int, fee: float, wage: float, years: int, sw
 	if swap != "" and not f.is_empty(): var s := find(swap); w.clubs[to].men.erase(s[1]); s[1].num = 0; s[1].until = int(w.season) + 3; w.clubs[f[0]].men.append(s[1]); _number(w.clubs[f[0]]); _byname[swap] = [f[0], s[1]]
 	w.log.push_front([date_text(-1, true), name_, w.clubs[f[0]].name if not f.is_empty() else "Free agent", w.clubs[to].name, fee, swap]); if w.log.size() > 200: w.log.resize(200)
 	if fee > 4e7 or to == you_club() or not f.is_empty() and int(f[0]) == you_club(): news("transfer", "%s join%s %s" % [name_, "s", w.clubs[to].name], ("%s from %s" % [money(fee), w.clubs[f[0]].name] if fee > 0 else "No fee was paid") + (", with %s going the other way." % swap if swap != "" else "."), to, m); if to == you_club() and m.all >= float(w.clubs[to].power): w.media.append({kind = "unveil", man = name_, day = int(w.day)})
+## On loan until the end of the season: he plays there, and his own club keeps him.
+static func loan(name_: String, to: int) -> bool:
+	squad(to); var f := find(name_)
+	if f.is_empty() or window() == "" or f[1].has("loan") or f[1].get("yours", false) or w.clubs[f[0]].men.size() <= 18 or w.clubs[to].men.size() >= 29 or int(f[0]) == to: return false
+	var m: Dictionary = f[1]; var a: Dictionary = w.clubs[f[0]]; a.men.erase(m); m.loan = int(f[0]); m.num = 0; m.erase("listed"); w.clubs[to].men.append(m); _number(w.clubs[to]); _byname[name_] = [to, m]
+	w.log.push_front([date_text(-1, true), name_, a.name, w.clubs[to].name, 0.0, "on loan"]); if w.log.size() > 200: w.log.resize(200)
+	if to == you_club() or int(f[0]) == you_club(): news("transfer", "%s joins %s on loan" % [name_, w.clubs[to].name], "He goes back to %s in June." % a.name, to, m)
+	return true
+static func loan_to(m: Dictionary) -> int: ## a club where he would play
+	var best := -1; var d := 99.0; var at := you_club()
+	for i in w.clubs.size():
+		var c: Dictionary = w.clubs[i]; var v := absf(float(c.power) - float(m.all) + 1.0) + rng.randf() * 2.0
+		if i != at and not c.men.is_empty() and c.men.size() < 27 and v < d: d = v; best = i
+	return best if d < 6.0 else -1
+static func may_borrow(m: Dictionary) -> String: ## "" when his club lets him go for a season
+	var f := find(m.name); if f.is_empty() or m.has("loan"): return "He cannot be borrowed."
+	if window() == "": return "The window is closed."
+	var c: Dictionary = w.clubs[f[0]]; var better: int = c.men.filter(func(x: Dictionary) -> bool: return x.all > m.all).size()
+	if better < 13 or c.men.size() <= 20: return "%s need him themselves." % c.name
+	return "He would rather stay and fight for his place." if float(mine().power) < float(m.all) - 9.0 else "" if mine().men.size() < 29 else "Our squad is full."
+static func _loans_home() -> void:
+	for i in w.clubs.size():
+		for m: Dictionary in w.clubs[i].men.filter(func(x: Dictionary) -> bool: return x.has("loan")): var to: int = m.loan; m.erase("loan"); w.clubs[i].men.erase(m); m.num = 0; w.clubs[to].men.append(m); _byname[m.name] = [to, m]
+static func _small_market() -> void:
+	if you_club() >= 0 and w.you.kind == "coach": # men you put up for sale are shown around
+		for m: Dictionary in mine().men:
+			if not m.get("listed", false) or m.has("loan") or rng.randf() > 0.09: continue
+			var fee := ask(m, you_club()) * rng.randf_range(0.7, 1.08); var near: Array = range(w.clubs.size()).filter(func(i: int) -> bool: var c: Dictionary = w.clubs[i]; return i != you_club() and not c.men.is_empty() and c.men.size() < 28 and float(c.cash) > fee and float(c.power) > float(m.all) - 9.0 and float(c.power) < float(m.all) + 7.0)
+			if not near.is_empty(): _offer_for(m, _one(near), fee)
+	w.free.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.all > y.all)
+	for m: Dictionary in w.free.slice(0, 40): # free men find a club: the better, the sooner
+		if m.get("yours", false) or rng.randf() > 0.12: continue
+		var near: Array = range(w.clubs.size()).filter(func(i: int) -> bool: var c: Dictionary = w.clubs[i]; return i != you_club() and not c.men.is_empty() and c.men.size() < 27 and float(c.power) > float(m.all) - 7.0 - (6.0 if m.all > 78 else 0.0) and float(c.power) < float(m.all) + 5.0)
+		if not near.is_empty(): move(m.name, _one(near), 0.0, float(wage_for(m)), 1 + rng.randi() % 3)
+	for k in 6: # boys go where they can play
+		var i: int = rng.randi() % w.clubs.size(); var c: Dictionary = w.clubs[i]; if i == you_club() or c.men.size() < 24: continue
+		var m: Dictionary = _one(c.men)
+		if m.age <= 22 and float(m.all) < float(c.power) - 5.0 and not m.has("loan") and m.pos != "GK": var to := loan_to(m); if to >= 0 and to != i: loan(m.name, to)
 static func _market() -> void:
-	for k in 16:
+	_small_market()
+	for k in 34:
 		var b: int = rng.randi() % w.clubs.size(); var c: Dictionary = w.clubs[b]
 		if b == you_club() or c.men.is_empty() or c.men.size() > 27: continue
 		var posts: Array = Fixture.FORMS[c.plays]; var xi: Array = Fixture.pick(c.men, c.plays).slice(0, 11); var weak := 1; var low := 99.0
 		for q in 11: var v := Fixture.suits(xi[q], posts[q][3]) + rng.randf_range(-3, 3); if v < low: low = v; weak = q
 		var pos: String = posts[weak][3]; var best: Array = []; var top := low + 0.5
-		for n in 60:
+		for n in 150:
 			var i: int = rng.randi() % w.clubs.size(); var s: Dictionary = w.clubs[i]
 			if i == b or s.men.size() <= 20: continue
 			var m: Dictionary = _one(s.men)
-			if m.pos != pos or m.all <= top or m.all > float(c.power) + 7.0 or ask(m, i) > float(c.cash) * 0.6 or m.get("yours", false): continue
+			if m.pos != pos or m.all <= top or m.all > float(c.power) + 7.0 or m.get("yours", false) or m.has("loan") or ask(m, i) > float(c.cash) * 0.6: continue
 			top = m.all; best = [m, i]
 		if best.is_empty(): continue
 		var fee := ask(best[0], best[1])
@@ -541,7 +589,7 @@ static func answer(o: Dictionary, yes: bool) -> void:
 
 # ---- the end of a season: who goes up and down, contracts, birthdays, retirements, and boys from the academy
 static func _season_over() -> void:
-	var done := {}
+	_loans_home(); var done := {}
 	for land: String in LANDS:
 		var l: Dictionary = LANDS[land]; var top: Dictionary = w.comps.filter(func(c: Dictionary) -> bool: return c.name == l.top)[0]; var low: Dictionary = w.comps.filter(func(c: Dictionary) -> bool: return c.name == l.low)[0]; var a := ranking(top); var b := ranking(low); var n: int = l.down
 		var up: Array = b.slice(0, 2); var down: Array = a.slice(a.size() - n)
@@ -562,6 +610,7 @@ static func _season_over() -> void:
 		if i != you_club() and float(c.cash) > room: c.cash = room + (float(c.cash) - room) * 0.35 # owners take profit, grounds and training pitches cost money
 		c.cash = maxf(float(c.cash), room * 0.15) if i != you_club() else c.cash
 		for m: Dictionary in c.men.duplicate():
+			if m.age <= 28 and int(m.get("app", 0)) >= 15 and rate(m) > 6.7: m.cap = mini(95, int(m.cap) + rng.randi() % (4 if m.age <= 23 else 3)) # a good season shows there is more in him
 			m.age = int(m.age) + 1; m.career = m.get("career", []) + [[int(w.season), c.name, int(m.get("app", 0)), int(m.get("g", 0)), int(m.get("as", 0)), snappedf(float(m.get("rat", 0.0)) / maxf(1.0, float(m.get("app", 0))), 0.01)]]
 			if m.has("hurt"): m.hurt = int(m.hurt) - 364; if m.hurt <= 0: m.erase("hurt")
 			m.fresh = 100.0
@@ -578,7 +627,7 @@ static func _season_over() -> void:
 		if c.men.is_empty(): continue
 		for pos: String in ["GK", "CB", "CB", "RB", "LB", "CM", "CM", "DM", "RW", "LW", "CF"]:
 			if c.men.size() < 21 or c.men.filter(func(m: Dictionary) -> bool: return m.pos == pos).is_empty(): c.men.append(person(pos, float(c.power) - rng.randf_range(2, 9), 18 + rng.randi() % 9, c.land)); c.men[-1].wage = wage_for(c.men[-1]); c.men[-1].until = int(w.season) + 3; _byname[c.men[-1].name] = [i, c.men[-1]]
-		while c.men.size() > 30: var o: Array = c.men.filter(func(m: Dictionary) -> bool: return not m.get("yours", false)); o.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.cap < y.cap); c.men.erase(o[0]); w.free.append(o[0])
+		while c.men.size() > (30 if i == you_club() else 25): var o: Array = c.men.filter(func(m: Dictionary) -> bool: return not m.get("yours", false)); o.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.cap + x.all < y.cap + y.all); c.men.erase(o[0]); w.free.append(o[0])
 		_number(c)
 	w.start = int(w.start) + 364; if int(Time.get_date_dict_from_unix_time(int(w.start) * 86400).day) < 4: w.start += 7
 	_new_season()
@@ -623,7 +672,7 @@ static func _targets() -> void:
 		if c.kind == "league" and you_club() in c.clubs: var k := _ranked(c.clubs).find(you_club()) + 1; w.you.want = clampi(k + 1, 1, c.clubs.size() - (int(LANDS[c.land].down) if LANDS.has(c.land) else 2)); w.you.league = c.name
 static func _board(c: Dictionary, t: Dictionary, s: int) -> void:
 	if w.you.kind != "coach": return
-	var me_: float = power(you_club()); var foe := power(int(t.b if s == 0 else t.a)); var hope := 1.0 / (1.0 + exp(-(me_ - foe + (2.0 if s == 0 else -2.0)) * 0.13)); var got := 1.0 if winner_side(t) == s else 0.5 if winner_side(t) < 0 else 0.0; trust((got - hope) * (7.0 if c.kind == "league" else 5.0)); w.you.played = int(w.you.get("played", 0)) + 1; w.you.wins = int(w.you.get("wins", 0)) + int(got == 1.0)
+	var me_: float = power(you_club()); var foe := power(int(t.b if s == 0 else t.a)); var hope := 1.0 / (1.0 + exp(-(me_ - foe + (2.0 if s == 0 else -2.0)) * 0.13)); var got := 1.0 if winner_side(t) == s else 0.5 if winner_side(t) < 0 else 0.0; var run: String = mine().get("form", ""); var bad := run.length() - run.replace("L", "").length(); trust((got - hope) * (8.5 if c.kind == "league" else 5.0) - (2.5 * (bad - 2) if got == 0.0 and bad > 2 else 0.0) - (1.0 if absi(t.s[0] - t.s[1]) > 2 and got == 0.0 else 0.0)); w.you.played = int(w.you.get("played", 0)) + 1; w.you.wins = int(w.you.get("wins", 0)) + int(got == 1.0)
 	if float(w.you.trust) < 12.0 and int(w.you.get("games_here", 0)) > 6: sacked("results")
 	w.you.games_here = int(w.you.get("games_here", 0)) + 1
 static func winner_side(t: Dictionary) -> int: return -1 if t.s[0] == t.s[1] and not t.has("p") else 0 if t.s[0] > t.s[1] or t.has("p") and t.p[0] > t.p[1] else 1
@@ -676,7 +725,10 @@ static func _manager_news() -> void:
 static func _judged() -> void:
 	if w.you.kind != "coach" or you_club() < 0: return
 	var d := int(w.you.get("want", 10)) - int(w.you.get("finish", 10)); trust(d * 4.0); w.you.fame = clampf(float(w.you.get("fame", 40.0)) + d * 1.6 + 2.0, 0.0, 100.0)
-	if float(w.you.trust) < 30.0: sacked("season")
+	var down := false
+	for c: Dictionary in w.comps:
+		if c.kind == "league" and you_club() in c.clubs and c.tier == 0 and LANDS.has(c.land): down = int(w.you.get("finish", 1)) > c.clubs.size() - int(LANDS[c.land].down)
+	if float(w.you.trust) < 30.0 or down and float(w.you.trust) < 70.0: sacked("season")
 
 # ---- hooks filled by career.gd: the press, the paparazzi, your own player's story, the national teams
 static var story: GDScript

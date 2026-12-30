@@ -38,3 +38,6 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 ## Laws (0.10.0)
 - `referee.cpp`: the man who takes a kick or a throw may not play the ball twice (Laws 8, 13 to 17); a kick-off waits for its taker like any other kick, so it is passed first time.
 - `match.cpp`: no goal straight from a throw-in, nor into a side's own goal from its own restart; it becomes a goal kick or a corner.
+
+## Kick-off (0.11.0)
+- `bridge/match_api.cpp` `KickOffWaits`: until the ball is kicked everybody but the taker stays in his own half and the other side stays out of the circle (Law 8). The other side also holds off until the pass reaches a second player, or for 2.5 seconds at most: this part is our own rule, not the Law's.

@@ -224,6 +224,26 @@ static void Decide(Match* m) {
   imagined.start = m->GetActualTime_ms(); imagined.end = imagined.start + 330;
   if (pen.by == 0) for (float* v : {imagined.from, imagined.to}) { v[0] = -v[0]; v[1] = -v[1]; }  // the other team sees the pitch turned round
 }
+extern Player* Bola27Once; extern int Bola27Piece_; extern unsigned long Bola27At;
+/// Law 8, and stricter at the wish of the owner: everybody stays in his own half until the ball is kicked, and nobody of the other side goes for it before a second man of the side that kicks off has it.
+static void KickOffWaits(Match* m, const RefereeBuffer& ref) {
+  bool waiting = ref.active && ref.desiredSetPiece == e_GameMode_KickOff && m->GetActualTime_ms() >= ref.prepareTime, passing = !waiting && Bola27Once && Bola27Piece_ == e_GameMode_KickOff && m->IsInPlay() && m->GetActualTime_ms() < Bola27At + 2500;
+  if (!waiting && !passing) return;
+  int by = waiting ? ref.teamID : Bola27Once->GetTeamID();
+  for (int side = 0; side < 2; side++) {
+    if (passing && side == by) continue;
+    std::vector<Player*> all; m->GetTeam(side)->GetAllPlayers(all); float s = side ? -1.0f : 1.0f, own = side ? 1.0f : -1.0f;  // which end is his, seen from above
+    for (Player* p : all) {
+      if (!p->IsActive() || (waiting && p == ref.taker)) continue;
+      Vector3 at = p->GetPosition() * s, to = at; at.coords[2] = to.coords[2] = 0;
+      if (to.coords[0] * own < 0.3f) to.coords[0] = own * 0.3f;
+      float d = to.GetLength(); if (side != by && d < 9.15f) to = to.GetNormalized(Vector3(own, 0, 0)) * 9.15f;
+      if (to.coords[0] * own < 0.3f) to.coords[0] = own * 0.3f;
+      Vector3 off = to - at; float l = off.GetLength(); if (l < 0.001f) continue;
+      p->OffsetPosition(off * std::fmin(1.0f, 0.12f / l) * s);
+    }
+  }
+}
 /// Law 14: until the ball is struck the keeper stays on his goal line, between the posts, and everyone else outside the area, behind the mark and 9.15 m away.
 /// Laws 8, 13, 15, 16, 17: the side without the ball keeps 9.15 m off a kick-off, free kick or corner, 2 m off a throw-in, and out of the area at a goal kick.
 /// They walk back rather than jump there; the keeper is simply not let off his line.
@@ -296,7 +316,7 @@ static void Aim(Match* m) {
   }
 }
 static void Penalty() {
-  Match* m = match(); const RefereeBuffer& ref = m->GetReferee()->GetBuffer(); Distances(m, ref);
+  Match* m = match(); const RefereeBuffer& ref = m->GetReferee()->GetBuffer(); KickOffWaits(m, ref); Distances(m, ref);
   if (ref.active && ref.desiredSetPiece == e_GameMode_Penalty) { pen.waiting = true; pen.by = ref.teamID; pen.struck = 0; pen.stops = false; imagined.on = false; return; }
   if (pen.waiting && m->IsInPlay()) {  // struck: for a moment he only sees it leave the spot
     if (pen.by == 0 && played && std::fabs(m->GetBall()->GetMovement().coords[0]) > 4.0f) Aim(m);

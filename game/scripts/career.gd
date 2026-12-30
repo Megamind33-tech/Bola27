@@ -56,12 +56,34 @@ static func ready_match() -> Dictionary:
 	if W.w.you.kind == "player":
 		var slot: int = -1
 		for i in 11: if Fixture.sides[0].men[i].name == W.w.you.man: slot = i
-		if slot < 1: return {ok = false, why = _why_not()}
+		if slot < 1:
+			var on := _off_the_bench()
+			if on < 0: return {ok = false, why = _why_not()}
+			slot = on
 		Fixture.only = slot
 	return {ok = true, why = ""}
+## On the bench: the coach decides once a match whether and when you come on, by how much he trusts you. The hour before is played on paper.
+static func _off_the_bench() -> int:
+	var y: Dictionary = W.w.you; var us: Dictionary = Fixture.sides[0]; var at: int = us.men.find_custom(func(m: Dictionary) -> bool: return m.name == y.man)
+	if at < 0: # a boy the coach likes gets the last seat on the bench
+		if int(me().get("out", 0)): return -1
+		us.men.append(me()); at = us.men.size() - 1
+	if at < 11 or int(us.men[at].get("out", 0)): return -1
+	if int(y.get("bench", {}).get("day", -1)) != int(W.w.day): y.bench = {day = int(W.w.day), minute = W.rng.randi_range(55, 76) if W.rng.randf() < clampf(0.62 + (float(y.trust) - 45.0) * 0.012, 0.3, 0.92) else -1}
+	if int(y.bench.minute) < 0: return -1
+	var posts: Array = Fixture.FORMS[us.form]; var slot := 1; var top := -999.0; var me_: Dictionary = us.men[at]
+	for k in range(1, 11):
+		var v := Fixture.suits(me_, posts[k][3]) - 0.4 * Fixture.suits(us.men[k], posts[k][3])
+		if v > top: top = v; slot = k
+	if not y.bench.has("score"):
+		var d: float = (W.power(int(y.club)) - Fixture.sides[1].men.slice(0, 11).reduce(func(a: float, m: Dictionary) -> float: return a + float(m.all), 0.0) / 11.0) + (1.9 if Fixture.host == 0 else -1.9); y.bench.score = [0, 0]; y.bench.goals = []
+		for k in 2:
+			y.bench.score[k] = W._poisson(1.36 * exp((d if k == 0 else -d) * 0.055) * float(y.bench.minute) / 90.0)
+			for j in int(y.bench.score[k]): var x: Dictionary = W._scorer(Fixture.sides[k].men); y.bench.goals.append([k, x.name, "%d'" % W.rng.randi_range(1, int(y.bench.minute) - 1), false, ""])
+	var out: Dictionary = us.men[slot]; us.men[slot] = me_; us.men[at] = out; Fixture.from = {minute = y.bench.minute, score = y.bench.score, goals = y.bench.goals, out = out.name, on = me_.name}; return slot
 static func _why_not() -> String:
 	var m := me()
-	return "You are injured: %s. Back around %s." % [m.get("ail", "a knock"), W.date_text(mini(int(m.get("hurt", W.w.day)), 363))] if int(m.get("hurt", -1)) > int(W.w.day) else "You are banned for this match." if int(m.get("ban", 0)) > 0 else "The coach leaves you out of the eleven today."
+	return "You are injured: %s. Back around %s." % [m.get("ail", "a knock"), W.date_text(mini(int(m.get("hurt", W.w.day)), 363))] if int(m.get("hurt", -1)) > int(W.w.day) else "You are banned for this match." if int(m.get("ban", 0)) > 0 else "You stay on the bench today." if int(W.w.you.get("bench", {}).get("day", -1)) == int(W.w.day) else "The coach leaves you out today."
 static func eleven(i: int) -> Array:
 	var c: Dictionary = W.w.clubs[i]; var want: Array = c.get("eleven", []); var posts: Array = Fixture.FORMS[c.plays]; var a: Array = []; var used := {}; var fit: Array = c.men.filter(func(m: Dictionary) -> bool: return not int(m.get("out", 0)))
 	for k in 11:
@@ -111,7 +133,7 @@ const PLANS := {"Rest": [0.0, 6.0], "Normal": [1.0, 0.0], "Hard": [1.7, -7.0]}
 static func earned() -> float: return (float(W.w.you.trust) - 30.0) * 0.15 ## points on your rating when the coach picks: good weeks and good matches win a place
 static func _my_week(m: Dictionary) -> void:
 	var y: Dictionary = W.w.you; var p: Array = PLANS[y.get("plan", "Normal")]; m.fresh = clampf(float(m.get("fresh", 100.0)) + p[1], 20.0, 100.0)
-	m.xp = float(m.get("xp", 0.0)) + float(p[0]) * clampf(float(m.cap) - float(m.all), 0.0, 14.0) * 0.0045 * (1.0 if m.age < 24 else 0.5 if m.age < 29 else 0.15) * (0.0 if int(m.get("hurt", -1)) > int(W.w.day) else 1.0)
+	m.xp = float(m.get("xp", 0.0)) + float(p[0]) * clampf(float(m.cap) - float(m.all), 0.0, 14.0) * 0.0022 * (1.0 if m.age < 24 else 0.5 if m.age < 29 else 0.15) * (0.0 if int(m.get("hurt", -1)) > int(W.w.day) else 1.0)
 	if float(m.fresh) < 45.0 and W.rng.randf() < 0.10 and not m.has("hurt"): W._hurt(int(y.club), m)
 	y.trust = clampf(float(y.trust) + float(p[0]) * 0.5 - 0.3, 0.0, 100.0); y.fame = clampf(float(y.fame) + (float(m.all) - 58.0) * 0.012 + float(m.get("g", 0)) * 0.01 - 0.05, 0.0, 100.0); m.trusted = earned()
 static func _scouts(m: Dictionary) -> void:
@@ -135,7 +157,7 @@ static func match_news(c: Dictionary, t: Dictionary, r: Dictionary) -> void:
 	if t.r == "Final" or W.rng.randf() < 0.14: W.w.media.append({kind = "pundits", day = int(W.w.day), a = a.name, b = b.name, score = "%d-%d" % [t.s[0], t.s[1]], goals = r.goals.map(func(x: Array) -> Array: return [x[1], x[2]]).slice(0, 4), won = f > g, lost = f < g})
 static func _my_match(r: Dictionary, f: int, g: int) -> void:
 	var m := me(); var y: Dictionary = W.w.you; if m.is_empty() or not m.has("last"): return
-	var got: int = r.goals.filter(func(x: Array) -> bool: return x[1] == m.name).size(); y.trust = clampf(float(y.trust) + (float(m.last) - 6.5) * 4.0 + got * 2.0, 0.0, 100.0); y.fame = clampf(float(y.fame) + got * 0.8 + (float(m.last) - 6.8) * 0.4, 0.0, 100.0); m.trusted = earned()
+	var got: int = r.goals.filter(func(x: Array) -> bool: return x[1] == m.name).size(); y.trust = clampf(float(y.trust) + (float(m.last) - 6.25) * 4.0 + got * 2.0, 0.0, 100.0); y.fame = clampf(float(y.fame) + got * 0.8 + (float(m.last) - 6.8) * 0.4, 0.0, 100.0); m.trusted = earned()
 	if got >= 3: W.news("match", "%s takes the match ball home" % m.name, "%d goals in one afternoon." % got, int(y.club), m)
 
 ## Questions and what the answers do: [question, [[answer, board, team mood, fame], ...]]

@@ -95,7 +95,7 @@ var menu := PanelContainer.new()
 var sounds := {}
 
 func _ready() -> void:
-	Fixture.ready(); Player._mats.clear(); Fixture.print_kits(self)
+	Fixture.ready(); Player._mats.clear(); Player.choose_referee([Fixture.sides[0].kit.main, Fixture.sides[1].kit.main, Fixture.sides[0].kit.second, Fixture.sides[1].kit.second].slice(0, 2)); Fixture.print_kits(self)
 	for i in 2: CLUBS[i] = Fixture.sides[i].club.short; COLOURS[i] = Fixture.sides[i].kit.main
 	if Fixture.far(COLOURS[0], COLOURS[1]) < 0.3: COLOURS[1] = Fixture.sides[1].kit.second
 	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage)
@@ -139,6 +139,7 @@ func new_match(human := true, seed_ := 0) -> void:
 	s = core.read(); _before.clear()
 	for p in squad: p.cheer(false); _before.append([0, 0])
 	_show(0.0); _look_at = flat(sim.pos)
+	if not Fixture.from.is_empty() and human: _come_on(Fixture.from)
 var _whistle := 0.0             ## seconds until the referee starts it
 
 ## A side as the engine wants it: post (-9 keeps the one core.shape gave), height, then 22 abilities from 0 to 1.
@@ -174,7 +175,7 @@ func _ui() -> void:
 	(col.get_node("Camera") as Button).pressed.connect(func(): show_view(VIEWS[(VIEWS.find(view) + 1) % VIEWS.size()]))
 	(col.get_node("Light") as Button).pressed.connect(_swap_light)
 	(col.get_node("Restart") as Button).pressed.connect(func(): new_match(); _pause()); (col.get_node("Restart") as Button).visible = Fixture.home == ""
-	(col.get_node("Team") as Button).pressed.connect(func(): _pause(); get_tree().paused = true; report.open("team")); (col.get_node("Leave") as Button).pressed.connect(_leave); (col.get_node("Leave") as Button).visible = Fixture.home != ""; report.g = self; layer.add_child(report)
+	(col.get_node("Team") as Button).pressed.connect(func(): _pause(); get_tree().paused = true; report.open("team")); (col.get_node("Leave") as Button).pressed.connect(_leave); (col.get_node("Leave") as Button).visible = Fixture.home != ""; (col.get_node("Leave") as Button).text = "Leave match" if Fixture.kind != "career" else "Give up: lose 0-3" if Fixture.only < 0 else "Come off now"; report.g = self; layer.add_child(report)
 	readout.add_theme_font_override("font", hud.body); readout.add_theme_font_size_override("font_size", 20); readout.modulate.a = 0.6; col.add_child(readout); _label()
 
 func _button(t: String, w: float) -> Button:
@@ -219,7 +220,7 @@ func _clear(r: float) -> void: ## nobody else stands in the scorer's picture
 		if p != _hero and not p in _joy and flat(p.position - _hero.position).length() < r: p.visible = false
 ## Three team-mates come running from behind to share it: one at each shoulder and one a step back.
 var _joy: Array[Player] = []
-const SPOTS := [Vector2(0.95, 0.55), Vector2(-0.85, 0.75), Vector2(0.45, 2.5)] ## to his side, behind him
+const SPOTS := [Vector2(1.05, 0.45), Vector2(-1.15, 0.55), Vector2(-2.15, 1.3)] ## to his side, behind him
 func _gather() -> void:
 	var men := squad.filter(func(p: Player) -> bool: return p.side == _hero.side and p.slot > 0 and p != _hero and s[HEAD + squad.find(p) * PERSON] > 0.5)
 	men.sort_custom(func(a: Player, b: Player) -> bool: return flat(a.position - _hero.position).length() < flat(b.position - _hero.position).length())
@@ -621,7 +622,26 @@ func bring_on(side: int, slot: int) -> void:
 	if _combed == old: _combed = null
 	old.queue_free(); _tape.clear(); _goal_at = -1
 
-func _leave() -> void: Fixture.result = {}; get_tree().paused = false; get_tree().change_scene_to_file(Fixture.home)
+## Joined on the way: the first hour has been played on paper, your man stands on the touchline and the fourth official holds up his number.
+func _come_on(f: Dictionary) -> void:
+	log.period = 1; log.began = clock - (float(f.minute) - 45.0) * 60.0; log.goals = (f.goals as Array).duplicate(true); log.changes[0] = [[f.out, f.on, "%d'" % int(f.minute)]]; log.off[f.out] = true; log.windows[0] = 1
+	for k in 2: score[k] = int(f.score[k]); _extra[k] = int(s[7 + k]) - score[k]
+	turn_round(true); core.piece(5, 0, -4.0, 34.0, 2.0); _say("SUBSTITUTION", "%s for %s" % [Fixture.surname(f.on), Fixture.surname(f.out)], 0, 4.0)
+## Nobody walks away from a career match and plays it again. A coach who takes his team off loses three-nil or by more; a player who comes off reads the rest in the paper.
+func _leave() -> void:
+	if Fixture.kind == "career" and not log.over:
+		get_tree().paused = false; var pens: Array = []
+		if Fixture.only < 0:
+			if score[0] - score[1] > -3: score = [0, 3]; log.goals = []
+		else:
+			var left := maxf(0.0, 90.0 - log.at() / 60.0) if log.period < 2 else 0.0
+			for k in 2:
+				for j in preload("res://scripts/world.gd")._poisson(1.36 * left / 90.0): score[k] += 1; log.goals.append([k, (Fixture.sides[k].men[randi_range(7, 10)] as Dictionary).name, "%d'" % randi_range(90 - int(left), 90), false, ""])
+		if Fixture.must_win and log.level(): pens = [0, 1] if Fixture.only < 0 or randf() < 0.5 else [4, 3]
+		log.over = true; finish()
+		if not pens.is_empty(): Fixture.result.pens = pens
+		return
+	Fixture.result = {}; get_tree().paused = false; get_tree().change_scene_to_file(Fixture.home)
 func finish() -> void:
 	var won := -1 if score[0] == score[1] else 0 if score[0] > score[1] else 1
 	if not log.kicks.is_empty(): won = log.settled()

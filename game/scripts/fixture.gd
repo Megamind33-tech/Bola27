@@ -59,7 +59,7 @@ static func kit(main: Color, second: Color, pattern: int, seed_: int) -> Diction
 
 ## Home wears its own colours. Away changes when the referee could not tell the two apart.
 static func set_up(a: Dictionary, b: Dictionary, form_a := "", form_b := "", men_a: Array = [], men_b: Array = []) -> void:
-	sides = []; result = {}; host = 0; only = -1; agg = [0, 0]
+	sides = []; result = {}; host = 0; only = -1; from = {}; agg = [0, 0]
 	for s in 2:
 		var c: Dictionary = [a, b][s]; var form: String = [form_a, form_b][s] if [form_a, form_b][s] != "" else c.get("plays", "4-3-3"); var men: Array = [men_a, men_b][s]
 		if men.size() < 11: men = pick(c.men, form)
@@ -88,6 +88,7 @@ static func ready() -> void: ## started without a menu (tests): two clubs all th
 static func surname(n: String) -> String: return n.substr(n.find(" ") + 1)
 static var host := 0              ## whose ground it is: the side under the thumbs always plays as side 0 of the engine
 static var agg := [0, 0]          ## goals of the first leg
+static var from := {}             ## the match is joined on the way: {minute, score, goals, out, on}
 static var only := -1             ## a career as a player: the one man under the thumbs
 static func host_side() -> Dictionary: return sides[host]
 static var venue := {}            ## another ground than the home club's, when it is chosen

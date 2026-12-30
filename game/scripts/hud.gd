@@ -150,7 +150,8 @@ func _pad() -> void:
 	if g.at_penalty(): return
 	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0], "east": [0, 1, 3]} if attacking else {"south": [0]}
 	if g.owner_of_ball == g.me:
-		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash", "far": "Throw"}; flicks = {}
+		if g.set_piece == "kickoff": names = {"south": "Pass"}; flicks = {}
+		elif g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash", "far": "Throw"}; flicks = {}
 		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Dash", "far": "Kick"}; flicks = {}
 		elif g.set_piece == "corner": names.north = "Cross"; names.west = "Cross"; flicks = {}
 		elif g.set_piece == "goalkick": names.north = "Long"; names.west = "Long"; flicks = {}

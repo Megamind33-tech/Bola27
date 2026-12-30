@@ -182,11 +182,18 @@ func _cclub() -> void:
 	var m: Dictionary = f[1]; var x := 64 + w + 20; var pw := size.x - x - 64; card_of(m, x, 172, pw, 370)
 	if W.w.you.kind == "coach" and int(f[0]) == W.you_club():
 		var y := 556.0; var bw := (pw - 12) / 2.0; text(Vector2(x, y + 26), "Works on", 22, Color.WHITE, body); button(Rect2(x + 110, y - 6, pw - 110, 50), m.get("drill", "Balanced"), _drill.bind(m), false)
-		button(Rect2(x, y + 60, bw, 56), "Take off the list" if m.get("listed", false) else "Put up for sale", _list_him.bind(m), false); button(Rect2(x + bw + 12, y + 60, bw, 56), "New contract", _talk.bind(m, true)); button(Rect2(x, y + 128, bw, 56), "Release", _release.bind(m), false)
+		button(Rect2(x, y + 60, bw, 56), "Take off the list" if m.get("listed", false) else "Put up for sale", _list_him.bind(m), false); button(Rect2(x + bw + 12, y + 60, bw, 56), "New contract", _talk.bind(m, true)); button(Rect2(x, y + 128, bw, 56), "Release", _release.bind(m), false); button(Rect2(x + bw + 12, y + 128, bw, 56), "Send on loan", _lend.bind(m), false)
 	_foot("hub", note)
 func _drill(m: Dictionary) -> void: var k: Array = W.DRILLS.keys(); m.drill = k[(k.find(m.get("drill", "Balanced")) + 1) % k.size()]
 func _list_him(m: Dictionary) -> void: m.listed = not m.get("listed", false)
+func _lend(m: Dictionary) -> void:
+	if W.window() == "": note = "The window is closed."; return
+	var to := W.loan_to(m); note = "%s goes to %s until June." % [m.name, W.w.clubs[to].name] if to >= 0 and W.loan(m.name, to) else "Nobody can take him now."; sel = ""; W.save()
+func _borrow(m: Dictionary) -> void:
+	var no := W.may_borrow(m); if no == "" and not W.loan(m.name, W.you_club()): no = "It cannot be done today."
+	note = no if no != "" else "%s is ours until June." % m.name; if no == "": sel = ""; found_key = ""; W.save()
 func _release(m: Dictionary) -> void: ## he is paid what his contract still holds, as the law asks
+	if m.has("loan"): note = "He belongs to %s." % W.w.clubs[m.loan].name; return
 	var c := W.mine(); var due := float(m.get("wage", 0)) * 52.0 * maxf(0.5, int(m.until) - int(W.w.season) - 0.5) * 0.6
 	if note != "Tap Release again: it costs %s." % W.money(due): note = "Tap Release again: it costs %s." % W.money(due); return
 	if c.men.size() <= 18: note = "You need at least eighteen players."; return
@@ -240,7 +247,7 @@ func _market() -> void:
 	if tab == 2:
 		var o: Dictionary = W.w.offers.filter(func(z: Dictionary) -> bool: return z.man == m.name)[0]; text(Vector2(x, y + 24), "%s offer %s" % [W.w.clubs[o.club].name, W.money(o.fee)], 27, Color.WHITE, bold, pw); button(Rect2(x, y + 48, bw, 56), "Sell", func() -> void: W.answer(o, true); found_key = ""; sel = ""); button(Rect2(x + bw + 12, y + 48, bw, 56), "Refuse", func() -> void: W.answer(o, false); found_key = ""; sel = "", false); button(Rect2(x, y + 116, pw, 56), "Ask for more", _raise.bind(o), false)
 	elif deal.get("man", "") == m.name: _talks(m, x, y, pw)
-	else: text(Vector2(x, y + 22), W.w.clubs[f[0]].name if not f.is_empty() else "Without a club", 25, Color.WHITE); button(Rect2(x, y + 44, pw, 58), "Open talks", _talk.bind(m, false))
+	else: text(Vector2(x, y + 22), W.w.clubs[f[0]].name if not f.is_empty() else "Without a club", 25, Color.WHITE); button(Rect2(x, y + 44, pw, 58), "Open talks", _talk.bind(m, false)); if not f.is_empty(): button(Rect2(x, y + 114, pw, 56), "Ask for him on loan", _borrow.bind(m), false)
 	_foot("hub", note)
 func _raise(o: Dictionary) -> void:
 	if W.rng.randf() < 0.5: o.fee = snappedf(float(o.fee) * 1.12, 5e4); note = "They go up to %s." % W.money(o.fee)
@@ -253,14 +260,14 @@ func _renew() -> void:
 	var x := size.x * 0.28; var w := size.x * 0.44; card_of(f[1], x, 172, w, 370); _talks(f[1], x, 556, w); _foot("cclub", note)
 func step_box(r: Rect2, label: String, value: String, k: String, by: float) -> void:
 	pill(r, Color(0.03, 0.07, 0.16, 0.96), 8); text(r.position + Vector2(66, 24), label, 18, Color(SHEET, 0.7), body); text(r.position + Vector2(66, 50), value, 26, Color.WHITE, bold, r.size.x - 130)
-	for s: float in [-1.0, 1.0]: var c := Vector2(r.position.x + 32 if s < 0 else r.end.x - 32, r.get_center().y); draw_circle(c, 22, BLUE, true, -1, true); mid(c + Vector2(-20, 11), 40, "+" if s > 0 else "-", 34, Color.WHITE); zone(Rect2(c - Vector2(34, 32), Vector2(68, 64)), func() -> void: deal[k] = maxf(1.0 if k == "years" else 0.0, float(deal[k]) + s * by); deal.say = "")
+	for s: float in [-1.0, 1.0]: var c := Vector2(r.position.x + 32 if s < 0 else r.end.x - 32, r.get_center().y); draw_circle(c, 22, BLUE, true, -1, true); mid(c + Vector2(-20, 11), 40, "+" if s > 0 else "-", 34, Color.WHITE); zone(Rect2(c - Vector2(34, 32), Vector2(68, 64)), func() -> void: deal[k] = maxf(1.0 if k == "years" else -1e9 if k == "fee" and deal.swap != "" else 0.0, float(deal[k]) + s * by); deal.say = "")
 func _talks(m: Dictionary, x: float, y: float, w: float) -> void: ## first the clubs, then the man
 	var bw := (w - 12) / 2.0
 	if deal.step == 0:
-		var worth := float(m.value) * 1e6; step_box(Rect2(x, y, bw, 60), "Fee", W.money(deal.fee), "fee", snappedf(maxf(5e4, worth * 0.05), 5e4)); pill(Rect2(x + bw + 12, y, bw, 60), Color(0.03, 0.07, 0.16, 0.96), 8); text(Vector2(x + bw + 28, y + 24), "Player in exchange (tap)", 18, Color(SHEET, 0.7), body); text(Vector2(x + bw + 28, y + 50), deal.swap if deal.swap != "" else "None", 24, Color.WHITE, bold, bw - 30); zone(Rect2(x + bw + 12, y, bw, 60), _next_swap); button(Rect2(x, y + 70, w, 54), "Make the bid", _bid)
+		var worth := float(m.value) * 1e6; step_box(Rect2(x, y, bw, 60), "Fee" if float(deal.fee) >= 0.0 else "They pay you", W.money(absf(deal.fee)), "fee", snappedf(maxf(5e4, worth * 0.05), 5e4)); pill(Rect2(x + bw + 12, y, bw, 60), Color(0.03, 0.07, 0.16, 0.96), 8); text(Vector2(x + bw + 28, y + 24), "Player in exchange (tap)", 18, Color(SHEET, 0.7), body); text(Vector2(x + bw + 28, y + 50), deal.swap if deal.swap != "" else "None", 24, Color.WHITE, bold, bw - 30); zone(Rect2(x + bw + 12, y, bw, 60), _next_swap); button(Rect2(x, y + 70, w, 54), "Make the bid", _bid)
 	else: step_box(Rect2(x, y, bw, 60), "Wage a week", W.money(deal.wage), "wage", snappedf(maxf(100.0, float(W.wage_for(m)) * 0.05), 100.0)); step_box(Rect2(x + bw + 12, y, bw, 60), "Years", str(int(deal.years)), "years", 1.0); button(Rect2(x, y + 70, w, 54), "Offer the contract", _sign)
 	if deal.say != "": text(Vector2(x, y + 154), deal.say, 25, GOLD, bold, w)
-func _next_swap() -> void: var a: Array = [""] + W.mine().men.map(func(m: Dictionary) -> String: return m.name); deal.swap = a[(a.find(deal.swap) + 1) % a.size()]; deal.say = ""
+func _next_swap() -> void: var a: Array = [""] + W.mine().men.map(func(m: Dictionary) -> String: return m.name); deal.swap = a[(a.find(deal.swap) + 1) % a.size()]; deal.say = ""; if deal.swap == "": deal.fee = maxf(0.0, float(deal.fee))
 func _bid() -> void:
 	var r := W.bid(deal.man, float(deal.fee), deal.swap); deal.say = r.say; deal.end += 1
 	if r.ok: deal.step = 1; deal.say = r.say + " Now his own terms."

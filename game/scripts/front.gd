@@ -97,7 +97,7 @@ func strength(c: Dictionary, line: int) -> int:
 
 func face(m: Dictionary, r: Rect2) -> void: ## head and shoulders, in his own club's shirt
 	var n := pic_name(m); draw_texture_rect(pic("shirt_%s.webp" % n), r, false, shirt_of(m)); draw_texture_rect(pic("man_%s.webp" % n), r, false)
-func pic_name(m: Dictionary) -> String: return "%d%s" % [int(m.look[0]), "d" if float(m.look[1]) < 0.62 else ""]
+func pic_name(m: Dictionary) -> String: return "%d%s" % [preload("res://scripts/player.gd").wears(m), "d" if float(m.look[1]) < 0.62 and not preload("res://scripts/player.gd").wears(m) in [4, 16, 17] else ""]
 var _shirts := {}
 func shirt_of(m: Dictionary) -> Color:
 	if m.get("pos", "") == "GK": return Color("#e8c12c")
