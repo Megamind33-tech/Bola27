@@ -35,6 +35,8 @@
 #include "../../../systems/graphics/graphics_scene.hpp"
 #include "../../../systems/graphics/graphics_system.hpp"
 
+extern float bola_through_weight;  // Bola27: AIfunctions.cpp
+
 constexpr bool animSmoothing = true;
 constexpr float cheatFactor = 0.5f;
 constexpr bool useContinuousBallCheck = true;
@@ -535,7 +537,7 @@ void Humanoid::Process() {
         if (ours_ && currentAnim.functionType != e_FunctionType_HighPass) {
           // Bola27: the thumb's ball along the grass has the weight for the distance and stays down, so the man it is meant for can stop it
           float far = 60.0f * std::pow(ballPower / 1.8f, 1.0f / 1.4f);
-          touchVec = ballDirection.Get2D().GetNormalized(0) * Bola27Weight(far) + Vector3(0, 0, 1.4f + far * 0.04f);
+          touchVec = ballDirection.Get2D().GetNormalized(0) * (currentAnim.functionType == e_FunctionType_LongPass && bola_through_weight > 0.0f ? bola_through_weight : Bola27Weight(far)) + Vector3(0, 0, 1.4f + far * 0.04f);
         }
 
         if (_PassFiddlingEnabled()) {

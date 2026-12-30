@@ -61,3 +61,6 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 - `AIfunctions.cpp`: the thumb's pass picks the man by the direction first, then by whether anyone can cut the ball out, and is played to where he gets it first. `humanoid.cpp`, `gamedefines.hpp`: its weight follows from the distance. Keepers keep the original choice.
 - `humancontroller.cpp`: a dive called while the shot is on its way counts until the ball is there; a stick held the right way makes the keeper shuffle across square to the ball.
 - `elizacontroller.cpp`: the computer's men take a half chance they used to pass up, and think of a shot from range more often: with weight they no longer shake a defender off in one step, and their shots had fallen by a third.
+
+## Through balls (0.15.1)
+- `AIfunctions.cpp`, `humanoid.cpp`: the thumb's through ball settles the place, the weight of the kick and the runner's arrival together. He has to turn and get up to speed first, the ball slows on the grass as it really does in this engine, men in an offside place are avoided, and with no room ahead it is played into his stride. 82 of 100 reach a team-mate in the measuring program instead of 64.

@@ -1041,7 +1041,6 @@ static float Bola27Risk(const std::vector<Player*> &them, const Vector3 &from, c
 static Player *Bola27Target(Player *player, e_FunctionType passType, const Vector3 &from, const Vector3 &pointed, float wanted, const std::vector<Player*> &mates, Vector3 &aim) {
   std::vector<Player*> them; player->GetTeam()->Opponent()->GetActivePlayers(them);
   Vector3 up(-player->GetTeam()->GetDynamicSide(), 0, 0); Player *best = 0; float least = 1000.0f;
-  bool through = passType == e_FunctionType_LongPass;
   for (Player *mate : mates) {
     if (mate == player) continue;
     Vector3 at = mate->GetPosition(), run = mate->GetMovement(); float distance = (at - from).GetLength();
@@ -1052,15 +1051,75 @@ static Player *Bola27Target(Player *player, e_FunctionType passType, const Vecto
     if (cost > least) continue;
     float time = Bola27Travel(passType, distance);
     for (int ahead = 0; ahead < 4; ahead++) for (int side = -1; side <= 1; side++) {
-      Vector3 to = at + run * (time * (through ? 0.75f : 0.25f + 0.25f * ahead));
+      Vector3 to = at + run * (time * (0.25f + 0.25f * ahead));
       Vector3 lane = (to - from).GetNormalized(up), across(-lane.coords[1], lane.coords[0], 0);
-      if (through) to += up * (2.0f + ahead * 2.5f) + Vector3(0, side * 2.5f, 0);
-      else to += across * (side * (passType == e_FunctionType_HighPass ? 1.5f : 0.9f));
+      to += across * (side * (passType == e_FunctionType_HighPass ? 1.5f : 0.9f));
       if (std::fabs(to.coords[0]) > pitchHalfW - 2.0f || std::fabs(to.coords[1]) > pitchHalfH - 1.0f) continue;
       float gets = std::max(0.0f, (to - (at + run * 0.25f)).GetLength() - 0.6f) / 6.6f + 0.1f;  // when he can be there himself
       float reach = Bola27Travel(passType, (to - from).GetLength()), late = std::max(0.0f, gets - reach);
-      float sum = cost + 1.1f * Bola27Risk(them, from, to, passType, std::max(gets, reach)) + late * 0.35f + 0.012f * (std::fabs(float(side)) + (through ? 3 - ahead : std::fabs(ahead - 1.5f)));
+      float sum = cost + 1.1f * Bola27Risk(them, from, to, passType, std::max(gets, reach)) + late * 0.35f + 0.012f * (std::fabs(float(side)) + std::fabs(ahead - 1.5f));
       if (sum < least) { least = sum; best = mate; aim = to; }
+    }
+  }
+  return best;
+}
+
+// Bola27: the through ball. Where it goes, how hard it is struck and when the runner is there are settled together: he has to turn and get up to speed first,
+// and the ball should come to him at a pace he can take with him. With no room ahead of him it is played into his stride.
+float bola_through_weight = 0.0f;  // how hard, for the boot that is about to meet the ball (humanoid.cpp)
+static const int rolls = 7;
+static float Bola27RollSpeed(int k) { return 9.0f + 2.2f * k; }
+struct Bola27Rolls {  // when a ball along the grass passes every half metre, and how fast it still is
+  float time[rolls][101], speed[rolls][101];
+  Bola27Rolls() {
+    for (int k = 0; k < rolls; k++) {
+      float v = Bola27RollSpeed(k), x = 0.0f, t = 0.0f; int n = 0;
+      while (n < 101) {
+        while (n < 101 && x >= n * 0.5f) { time[k][n] = t; speed[k][n] = v; n++; }
+        v -= (t < 0.3f ? 0.02f * v * v : 0.055f * v * v + 1.4f) * 0.02f; t += 0.02f; x += std::max(v, 0.0f) * 0.02f;
+        if (v < 1.5f) { while (n < 101) { time[k][n] = 99.0f; speed[k][n] = 0.0f; n++; } }
+      }
+    }
+  }
+};
+static Player *Bola27Through(Player *player, const Vector3 &from, const Vector3 &pointed, float wanted, const std::vector<Player*> &mates, Vector3 &aim) {
+  static const Bola27Rolls roll;
+  std::vector<Player*> them; player->GetTeam()->Opponent()->GetActivePlayers(them);
+  float forward = -player->GetTeam()->GetDynamicSide(); Vector3 up(forward, 0, 0); Player *best = 0; float least = 1000.0f;
+  float last = 0.0f, second = 0.0f;  // the offside line: the last man but one, the ball or halfway, whichever is furthest up
+  for (Player *o : them) { float x = o->GetPosition().coords[0] * forward; if (x > last) { second = last; last = x; } else if (x > second) second = x; }
+  float line = std::max(second, from.coords[0] * forward);
+  for (Player *mate : mates) {
+    if (mate == player) continue;
+    Vector3 at = mate->GetPosition(), run = mate->GetMovement(); float distance = (at - from).GetLength();
+    if (distance < 2.0f) continue;
+    float angle = std::fabs(float((at + run * 0.4f - from).GetNormalized(0).GetAngle2D(pointed)));
+    float cost = angle * (1.0f + angle * 0.5f) + std::fabs(distance - wanted) / 35.0f * 0.45f;
+    if (mate->GetFormationEntry().role == e_PlayerRole_GK) cost += 0.4f;
+    if (at.coords[0] * forward > line + 0.3f) cost += 0.6f;
+    if (cost > least) continue;
+    for (int ahead = 0; ahead < 6; ahead++) for (int side = -1; side <= 1; side++) {
+      Vector3 to = at + run * 0.45f + up * (ahead * 2.0f) + Vector3(0, side * (ahead ? 2.2f : 0.9f), 0);
+      if (std::fabs(to.coords[0]) > pitchHalfW - 2.5f || std::fabs(to.coords[1]) > pitchHalfH - 1.5f) continue;
+      Vector3 lane = to - from; float far = lane.GetLength(); if (far < 3.0f || far > 45.0f) continue;
+      Vector3 way = to - at; float go = way.GetLength(); float swing = (way.GetNormalized(0) * std::min(6.6f, 2.0f + go * 1.5f) - run).GetLength();
+      float gets = 0.12f + std::max(0.0f, go - 0.7f) / 6.6f + swing * swing / 130.0f;
+      for (int k = 0; k < rolls; k++) {
+        int end = int(far * 2.0f); float comes = roll.time[k][end], pace = roll.speed[k][end]; if (comes > 4.0f) continue;
+        float risk = 0.0f, meet = std::max(comes, gets);
+        for (Player *o : them) {
+          Vector3 man = o->GetPosition() + o->GetMovement() * 0.22f;
+          for (int i = 3; i <= end + 3; i += 3) {
+            int j = std::min(i, end); float ball = j == end ? meet : roll.time[k][j];
+            float there = std::max(0.0f, (man - (from + lane * (j * 0.5f / far))).GetLength() - 0.8f) / 6.2f + 0.12f;
+            // 1 is a ball he would lose; above that, one with no hope at all
+            risk = std::max(risk, clamp((0.4f - (there - ball)) / 0.6f, 0.0f, 2.0f));
+          }
+        }
+        float past = std::max(0.0f, gets - comes), waits = std::max(0.0f, comes - gets);
+        float sum = cost + 1.2f * risk + past * 0.9f + waits * 0.12f + std::max(0.0f, pace - 8.0f) * 0.05f + 0.02f * std::fabs(float(side)) + 0.05f * std::max(0, 3 - ahead);
+        if (sum < least) { least = sum; best = mate; aim = to; bola_through_weight = Bola27RollSpeed(k); }
+      }
     }
   }
   return best;
@@ -1128,7 +1187,7 @@ void AI_GetPass(Player *player, e_FunctionType passType,
     autoTarget = forcedTargetPlayer->GetPosition() +
                  forcedTargetPlayer->GetMovement() * passDuration; // correct for pass duration
 
-  } else if (Player *man = player->ExternalControllerActive() && player->GetFormationEntry().role != e_PlayerRole_GK ? Bola27Target(player, passType, playerPos, inputDirection, clamp(inputPower * 60.0f, 1.0f, 100.0f), players, autoTarget) : 0) {
+  } else if (Player *man = player->ExternalControllerActive() && player->GetFormationEntry().role != e_PlayerRole_GK ? (passType == e_FunctionType_LongPass ? Bola27Through(player, playerPos, inputDirection, clamp(inputPower * 60.0f, 1.0f, 100.0f), players, autoTarget) : Bola27Target(player, passType, playerPos, inputDirection, clamp(inputPower * 60.0f, 1.0f, 100.0f), players, autoTarget)) : 0) {
     bestTargetPlayer = man;
   } else {
     float bestRating = 10000;
