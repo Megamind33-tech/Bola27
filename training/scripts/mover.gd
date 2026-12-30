@@ -188,7 +188,7 @@ func _feel() -> void: # did a boot just reach the front?
 		for i in GAITS.size(): if gait >= paces[i] - 0.01: g = GAITS[i]
 		for f in 2:
 			for s: float in taps[g][f]: if fposmod(phase - s, 1.0) < ahead: tap = f
-	elif taps.has(act) and not act.begins_with("turn") and state != "kick" and state != "drag" and state != "warm" and state != "step" and state not in ["roll", "thigh", "chest", "head", "nod", "bike", "rise", "slide", "down", "flail", "flailb", "hop", "poke", "block", "hook"] and not act.begins_with("gk"):
+	elif taps.has(act) and not act.begins_with("turn") and state != "kick" and state != "drag" and state != "warm" and state != "step" and state not in ["roll", "thigh", "chest", "head", "nod", "volley", "bike", "rise", "slide", "down", "flail", "flailb", "hop", "poke", "block", "hook"] and not act.begins_with("gk"):
 		for f in 2:
 			for s: float in taps[act][f]: if t >= s and t - ahead < s: tap = f
 
@@ -282,12 +282,12 @@ func tick() -> void:
 				elif not gloves: _go("idle", 0.25); return
 				else: keep("gk_ready", 0.0, 0.2)
 			_follow(dt)
-		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low":
+		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "gk_pick":
 			if run_up > 0: var u := 1.0 - float(run_up) / n; pos += slide * (_push(u + 1.0 / n) - _push(u)); run_up -= 1; struck = run_up == 0
 			elif fast > 0.0: fast = move_toward(fast, 1.0, dt * 2.0)
 			_follow(dt); pace = 0.0
 			if t > clips[act].length - 0.2 or fast < 0.0 and t < 0.12: keep("gk_ready", 0.0, 0.35)
-		"thigh", "chest", "head", "nod", "bike":
+		"thigh", "chest", "head", "nod", "volley", "bike":
 			if run_up > 0:
 				facing += twist; var u := 1.0 - float(run_up) / n; var k := 1.0 - u; pos += slide * (_on(u + 1.0 / n) - _on(u)) + Vector3(sin(facing), 0, cos(facing)) * rush * k * k * dt; run_up -= 1; struck = run_up == 0
 			elif state != "thigh": fast = move_toward(fast, 1.2, dt)
@@ -329,5 +329,5 @@ func tick() -> void:
 				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
 	# he can only bend his run as hard as his boots grip
 	var grip := minf(minf((8.0 + 3.0 * nimble()) / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
-	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state not in ["kick", "thigh", "chest", "head", "nod", "bike", "rise"] and not state.begins_with("gk") else 0.0), -PI, PI)
+	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state not in ["kick", "thigh", "chest", "head", "nod", "volley", "bike", "rise"] and not state.begins_with("gk") else 0.0), -PI, PI)
 	pos += Vector3(sin(facing), 0, cos(facing)) * go; _feel()

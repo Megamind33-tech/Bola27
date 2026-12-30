@@ -57,6 +57,16 @@ func lob(p: Vector3, lift: float) -> float:
 		else: b = v
 	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return b
 
+## The lift that takes it, hit this hard, through height h so far away; if it cannot get up there, the best it can do.
+func rise(speed: float, far: float, h: float) -> float:
+	var a := -0.35; var b := 0.75; var was := [spot, vel, skid, _hop, curl, _was]
+	for i in 11:
+		var l := (a + b) / 2.0; spot = was[0]; kick(0.0, speed, l, 0.0); var k := 0; var y0 := spot.y
+		while spot.z - was[0].z < far and k < 200 and not (_hop < 0.0 and spot.y <= R + 0.13): y0 = spot.y; _move(); k += 1
+		if spot.z - was[0].z < far or spot.y < h: a = l
+		else: b = l
+	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return a
+
 ## A real kick: speed along the ground way, and lift.
 func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; spot.y = maxf(spot.y, R)
 

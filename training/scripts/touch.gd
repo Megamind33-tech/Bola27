@@ -38,8 +38,8 @@ var _asked_for := 0 ## ticks
 enum {SAFE = -1, MIXED = 0, FLAIR = 1}
 ## The moves he has. Every one stands beside the plain way of doing the same thing, which he always keeps: without the quick side-foot or the heel
 ## he turns and faces his pass, without the drag-back he takes the ball round with small touches. New moves are added here, none is taken away for another.
-const MOVES := {"quick": "Quick side-foot pass", "heel": "Heel pass", "drag": "Drag-back", "drag_sprint": "Drag-back at a sprint", "step": "Step-over", "double": "Double step-over", "roll": "Sole roll", "thigh": "Thigh control", "chest": "Chest control", "head": "Head control", "nod": "Headers", "bike": "Bicycle kick"}
-var has := {"quick": true, "heel": true, "drag": true, "drag_sprint": true, "step": true, "double": true, "roll": true, "thigh": true, "chest": true, "head": true, "nod": true, "bike": true}
+const MOVES := {"quick": "Quick side-foot pass", "heel": "Heel pass", "drag": "Drag-back", "drag_sprint": "Drag-back at a sprint", "step": "Step-over", "double": "Double step-over", "roll": "Sole roll", "thigh": "Thigh control", "chest": "Chest control", "head": "Head control", "nod": "Headers", "volley": "Volley", "bike": "Bicycle kick"}
+var has := {"quick": true, "heel": true, "drag": true, "drag_sprint": true, "step": true, "double": true, "roll": true, "thigh": true, "chest": true, "head": true, "nod": true, "volley": true, "bike": true}
 var _turns := false ## he has made up his mind to turn and face this pass
 var style := MIXED ## his habit: SAFE turns and faces his pass, FLAIR plays it as he runs, MIXED does what suits the moment
 var way := 0.0
@@ -358,10 +358,16 @@ func _shoot(m: Mover, b: Ball) -> void:
 	if to: # weighted so that it reaches him at a pace he can take
 		var l := _lead(b); way += clampf(wrapf(l[0] - way, -PI, PI), -0.25, 0.25); var hit: float = (minf(l[1], 12.0) if how == "heel" else l[1]) * weight; b.kick(way + wide, hit, 0.006 + up * 0.1, 0.0); passed = to; told = "%s %s pass %d km/h" % ["left" if foot == 0 else "right", "foot" if how == "side-foot" else how, roundi(hit * 3.6)]; return
 	m.flow = 0.9 if hard else 0.5
+	if lofted and b.goal and sin(way) > 0.6 and b.goal.position.x - b.spot.x < 26.0 and b.goal.position.x - b.spot.x > 5.0 and absf(b.spot.z + (b.goal.position.x - b.spot.x) / tan(way)) < 4.2: # a chip: over the goalkeeper, and down under the bar
+		var g: float = (b.goal.position.x - b.spot.x) / sin(way); var l := deg_to_rad(lerpf(33.0, 47.0, power)); var hit := b.lob(b.spot + Vector3(0, lerpf(0.6, 1.9, power), g), l) * weight
+		b.kick(way + wide, hit, l, 0.0); told = "%s foot chip %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
 	if lofted: var hit := weight * lerpf(9.0, 21.0, power); var lift := deg_to_rad(lerpf(48.0, 38.0, power)); b.kick(way + wide, hit, lift, 0.0); told = "%s foot high ball %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
+	if hard: # full power, and as high as he was told
+		var fast := weight * lerpf(20.0, lerpf(27.0, 35.0, c.of("power")), power); b.kick(way + wide, fast, _aim_high(b, fast, power, 0.55 * (1.0 - c.of(art)) + 0.5 * hurt) + up * 0.5, inward * 0.06)
+		told = "%s foot shot %d km/h" % ["left" if foot == 0 else "right", roundi(fast * 3.6)] + (", OFF BALANCE" if off_balance > 0.45 else ""); return
 	if not hard: up *= 0.15 # a pass stays down: his poor balance costs it pace and direction
-	var speed := weight * lerpf(17.0, lerpf(24.0, 32.0, c.of("power")), power) if hard else lerpf(6.0, 12.0, power) if how == "heel" else lerpf(8.0, 16.0, power); b.kick(way + wide, speed, up + deg_to_rad((lerpf(4.0, 13.0, power) + randfn(0.0, 3.0) * (1.0 - c.of(art))) if hard else 0.4), inward * (0.06 if hard else 0.12))
-	told = "%s foot %s %d km/h" % ["left" if foot == 0 else "right", "shot" if hard else how, roundi(speed * 3.6)] + (", OFF BALANCE" if off_balance > 0.45 else "")
+	var speed := weight * lerpf(6.0, 12.0, power) if how == "heel" else lerpf(8.0, 16.0, power); b.kick(way + wide, speed, up + deg_to_rad(0.4), inward * 0.12)
+	told = "%s foot %s %d km/h" % ["left" if foot == 0 else "right", how, roundi(speed * 3.6)] + (", OFF BALANCE" if off_balance > 0.45 else "")
 
 func able() -> Able: return man.able
 
@@ -531,8 +537,8 @@ var _air_at := 0
 var _top := 0 ## when it is highest
 var _took := -1 ## ticks since it came down on his thigh
 var _no := {} ## moves he can no longer get to
-const QUICK := {"thigh": 1.0, "chest": 1.18, "head": 1.12, "nod": 1.1, "bike": 1.12}
-const FAR := {"thigh": 0.42, "chest": 0.45, "head": 0.42, "nod": 0.6, "bike": 0.75} ## how far he can still shift while he goes up for it
+const QUICK := {"thigh": 1.0, "chest": 1.18, "head": 1.12, "nod": 1.1, "volley": 1.0, "bike": 1.12}
+const FAR := {"thigh": 0.42, "chest": 0.45, "head": 0.42, "nod": 0.6, "volley": 0.55, "bike": 0.75} ## how far he can still shift while he goes up for it
 
 ## The moments of its flight at which it is at the height of his thigh, his chest, his forehead; and what he feels like doing.
 var _when := {}
@@ -547,7 +553,7 @@ func _judge() -> void:
 			var e := absf(_air[i].y - h - 0.02)
 			if e < 0.08: l.append(i)
 			if i > _top and _air[i].y < 0.2: break # after that it bounces: he will see
-		_when[k] = l; _taste[k] = randf_range(0.0, 0.5) + (0.25 if k == _used else 0.0) + (0.2 if k == "thigh" else 0.0)
+		_when[k] = l; _taste[k] = randf_range(0.0, 0.5) + (0.25 if k == _used else 0.0) + (0.2 if k == "thigh" else (-1.3 if man.ball.goal and man.ball.goal.position.distance_to(man.position) > 11.0 else -0.3) if k == "volley" else 0.0) # from further out a header is no shot
 
 ## Where he has to be for it: [ticks, clip, gap, face, foot], or [] if there is no such moment left.
 func _meet_it(m: Mover, kind: String, aim) -> Array:
@@ -557,9 +563,10 @@ func _meet_it(m: Mover, kind: String, aim) -> Array:
 		if ticks <= need - 5 or i >= _air.size(): continue
 		var came := _air[i] - _air[i - 1]; var meet := atan2(-came.x, -came.z) if Vector2(came.x, came.z).length() > 0.02 else m.facing
 		for s in 2:
-			if prefer >= 0 and s != prefer and kind in ["thigh", "bike"]: continue
+			if prefer >= 0 and s != prefer and kind in ["thigh", "bike", "volley"]: continue
 			var k := kind + ("" if s == 1 else "_m"); var f := meet
 			if kind == "bike": f = meet + clampf(wrapf(way - Mover.clips[k].aim - meet, -PI, PI), -0.6, 0.6)
+			elif kind == "volley" and aim != null: f = meet + clampf(wrapf(aim - Mover.clips[k].aim - meet, -PI, PI), -1.35, 1.35)
 			elif aim != null: f = meet + clampf(wrapf(aim - meet, -PI, PI), -0.8, 0.8)
 			var a: Array = Mover.clips[k].spot; var g := _air[i] - Basis(Vector3.UP, f) * Vector3(a[0] + Mover._at(k, "side", Mover.clips[k].hit), 0, a[2] + Mover._at(k, "road", Mover.clips[k].hit)) - m.pos; g.y = 0.0
 			var late := maxf(g.length() - 0.35 - maxf((ticks - need) * Mover.TICK - (0.12 if m.pace < 0.8 else 0.0), 0.0) * (2.4 if m.pace < 0.8 else 3.6), 0.0); var e := g.length() + 3.0 * late + (0.12 if s == 0 else 0.0)
@@ -570,11 +577,12 @@ func _meet_it(m: Mover, kind: String, aim) -> Array:
 ## or strikes it over his own head if he is told to shoot and the goal is behind him.
 func _under_it(m: Mover, b: Ball) -> void:
 	man.plant.kick_in = 9.0; m.sprint = false; m.want = Vector2.ZERO; left = -1
-	if m.state in ["thigh", "chest", "head", "nod", "bike"]:
+	if m.state in ["thigh", "chest", "head", "nod", "volley", "bike"]:
 		if _took >= 0: m.want = man.want
 		m.tick(); b.tick(); _air_at += 1
 		if m.struck: _used = m.state
 		if m.struck and m.state == "bike": _overhead(m, b)
+		elif m.struck and m.state == "volley": _volley(m, b)
 		elif m.struck and (m.state == "nod" or m.state == "head" and _on_with_it()): _head_on(m, b)
 		elif m.struck:
 			var out := _front(m); if man.want.length() > 0.3: out = out.rotated(Vector3.UP, clampf(wrapf(atan2(man.want.x, man.want.y) - m.facing, -PI, PI), -1.2, 1.2)) # he turns it the way he wants to go
@@ -590,7 +598,7 @@ func _under_it(m: Mover, b: Ball) -> void:
 	if _kind == "" or _no.has(_kind) or _told_was != _then.size() or _air_at % 9 == 0 and m.state != "gk_side":
 		_told_was = _then.size(); _kind = _choose(m, aim)
 	if _kind != "":
-		var g := _meet_it(m, _kind, aim if _kind in ["nod", "head"] and _on_with_it() else null)
+		var g := _meet_it(m, _kind, aim if _kind in ["nod", "head", "volley"] and _on_with_it() else null)
 		if g.is_empty(): _no[_kind] = true
 		else:
 			var ticks: int = g[0]; var clip: String = g[1]; var gap: Vector3 = g[2]; var face: float = g[3]; var need: int = g[5]
@@ -604,7 +612,7 @@ func _under_it(m: Mover, b: Ball) -> void:
 			else:
 				var free := maxf((ticks - need) * Mover.TICK, 0.05); var d := Vector2(gap.x, gap.z); var back := absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI)) > 1.9
 				var own := Vector3(cos(m.facing), 0, -sin(m.facing)).dot(gap); var on_ := _front(m).dot(gap)
-				var sees: bool = absf(wrapf(face - m.facing, -PI, PI)) < 1.0 and d.length() < 2.8 and m.pace < 2.4 and (man.want.length() < 0.3 or free < 0.9)
+				var sees: bool = absf(wrapf(face - m.facing, -PI, PI)) < (1.6 if _kind == "volley" else 1.0) and d.length() < 2.8 and m.pace < 2.4 and (man.want.length() < 0.3 or free < 0.9)
 				if m.back or sees and on_ < -0.3 and -on_ >= absf(own) and m.state in ["idle", "rest", "move"]: # backwards, his eyes on the ball
 					if not m.back: m.back = true; m.pace = 0.3; if m.state != "move": m.running = false; m.move_from(0.25, 0.28)
 					m.want = -Vector2(sin(m.facing), cos(m.facing)) * _push(clampf(-on_ / maxf(free, 0.2), 0.6, 2.2)) if on_ < -0.12 else Vector2.ZERO; m.facing += clampf(wrapf(face - m.facing, -PI, PI) * 0.1, -2.0 * Mover.TICK, 2.0 * Mover.TICK)
@@ -637,7 +645,7 @@ var _again := 0
 var _told_was := 0
 
 ## Has he been told to play it on at once, and which way?
-func _on_with_it() -> bool: return has.nod and not _then.is_empty() and (_then[0] == "hard" or _then[0] == "side")
+func _on_with_it() -> bool: return not _then.is_empty() and (_then[0] == "hard" and (has.nod or has.volley or has.bike) or _then[0] == "side" and has.nod)
 func _heading(m: Mover):
 	if _then.is_empty(): return null
 	if _then.size() > 4 and _then[4] != null: return _then[4]
@@ -649,7 +657,7 @@ func _choose(m: Mover, aim) -> String:
 	if _on_with_it():
 		var o := absf(wrapf(aim - meet, -PI, PI))
 		if _then[0] == "hard" and has.bike and o > PI - 0.8: way = aim; list = ["bike"]
-		elif o < 1.4: list = ["nod", "head"]
+		elif o < 1.6: list = ["volley", "nod", "head"] if _then[0] == "hard" else ["nod", "head"]
 	for round_ in 2:
 		var best := ""; var least := 99.0
 		for k: String in list:
@@ -670,6 +678,19 @@ func _head_on(m: Mover, b: Ball) -> void:
 		var p: Vector3 = mate.mind.pos + _front(mate.mind) * mate.mind.pace * 0.6; var d := Vector2(p.x - b.spot.x, p.z - b.spot.z); d = d.limit_length(maxf(d.length() - 0.5, 1.0)); speed = minf(b.lob(Vector3(b.spot.x + d.x, 0.5, b.spot.z + d.y), 0.14), 13.0); b.kick(way, speed, 0.14, 0.0); passed = mate
 	else: speed = lerpf(6.0, 12.0, power); b.kick(way, speed, 0.1, 0.0)
 	last = foot; count += 1; kicks += 1; coming = false; high = false; _then = []; asked = ""; away = 0.0; graded = "HEADER"; grades += 1; told = "header %s %d km/h" % ["at goal" if hard else "pass", roundi(speed * 3.6)]
+
+## On the volley: with the laces, before it touches the ground.
+func _volley(m: Mover, b: Ball) -> void:
+	var a: Array = Mover.clips[m.act].spot; b.spot.y = lerpf(b.spot.y, a[1], 0.7); var art := able().of("volleys"); power = _then[1] if not _then.is_empty() else 0.5; var on: float = m.facing + Mover.clips[m.act].aim; var to_: float = _heading(m) if not _then.is_empty() else on
+	way = on + clampf(wrapf(to_ - on, -PI, PI), -0.45, 0.45) + randfn(0.0, 0.12) * (1.0 - 0.75 * art); var speed := lerpf(20.0, lerpf(26.0, 33.0, able().of("power")), power); var l := _aim_high(b, speed, power, 0.7 * (1.0 - art))
+	b.kick(way, speed, l, 0.0); last = foot; count += 1; kicks += 1; coming = false; high = false; _then = []; asked = ""; away = 0.0; graded = "VOLLEY"; grades += 1; m.flow = 0.7; told = "%s foot VOLLEY %d km/h" % ["left" if foot == 0 else "right", roundi(speed * 3.6)]
+
+## The longer SHOOT is held, the higher it goes in: along the grass, waist high, under the bar; held to the end it may go over.
+const UP := [0.12, 0.45, 0.95, 1.5, 2.0, 2.3]
+func _aim_high(b: Ball, speed: float, p: float, off: float) -> float:
+	var x := clampf(p, 0.0, 1.0) * 5.0; var i := mini(int(x), 4); var h: float = lerpf(UP[i], UP[i + 1], x - i) + randfn(0.0, 1.0) * off; var far := 20.0
+	if b.goal: var g: Vector3 = b.goal.position - b.spot; var ahead := sin(way); if g.x > 1.0 and ahead > 0.3: far = clampf(g.x / ahead, 5.0, 32.0)
+	return b.rise(speed, far, maxf(h, Ball.R))
 
 var _land := Vector3.ZERO
 ## How far to push the stick to go that fast.

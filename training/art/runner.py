@@ -26,9 +26,13 @@ AIR.update(down=dict(f='mix_soccer_trip.npz',a=0,b=190),flail=dict(f='kim_stumbl
 AIR.update(poke=dict(f='rohr_def1.npz',a=552,b=720),block=dict(f='rohr_def2.npz',a=858,b=1006),hook=dict(f='rohr_def2.npz',a=480,b=580))
 # the goalkeeper: a flying save, two catches, a scoop and the side-step are Mixamo recordings; a leap, a foot save, a smother and his stance are Anderson Rohr's
 GK=dict(gk_dive=dict(f='mix_soccer_tackle_1.npz',a=0,b=275),gk_catch=dict(f='mix_goalkeeper_catch.npz',a=0,b=150),gk_jump=dict(f='mix_goalkeeper_catch_1.npz',a=0,b=324),gk_scoop=dict(f='mix_goalkeeper_scoop.npz',a=0,b=306),gk_side=dict(f='mix_goalkeeper_sidestep.npz',a=0,b=62),
-    gk_leap=dict(f='rohr_gk1.npz',a=558,b=738),gk_kick=dict(f='rohr_gk2.npz',a=342,b=516),gk_low=dict(f='rohr_gk3.npz',a=774,b=1050),gk_ready=dict(f='rohr_gk3.npz',a=360,b=720))
+    gk_leap=dict(f='rohr_gk1.npz',a=558,b=738),gk_kick=dict(f='rohr_gk2.npz',a=342,b=516),gk_low=dict(f='rohr_gk3.npz',a=774,b=1050),gk_ready=dict(f='rohr_gk3.npz',a=76,b=226))
 # taking a ball down on his chest, and on his forehead, and a jumping header: Mixamo recordings
-AIR.update(chest=dict(f='mix_header_soccerball_1.npz',a=42,b=282),head=dict(f='mix_header_soccerball.npz',a=36,b=210),nod=dict(f='mix_soccer_header.npz',a=60,b=252));BODYHIT=dict(chest=.70,head=.57,nod=.68)
+AIR.update(chest=dict(f='mix_header_soccerball_1.npz',a=42,b=282),head=dict(f='mix_header_soccerball.npz',a=36,b=210),nod=dict(f='mix_soccer_header.npz',a=60,b=252));
+# a volley: the shot of a Mixamo footballer, met on the way up, before the ball is down
+AIR.update(volley=dict(f='mix_soccer_penalty_kick.npz',a=60,b=180));BODYHIT=dict(chest=.70,head=.57,nod=.68)
+# he picks a ball up, and throws it out: made with Kimodo from a sentence each
+GK.update(gk_pick=dict(f='kim_pick_1.npz',a=54,b=396),gk_throw=dict(f='kim_throw_1.npz',a=132,b=372))
 AIR.update(GK);ONCE.update(AIR);DOWN=(162,85,28);RISE_HANDS=[('L',44,76,0,0),('R',100,122,0,0),('L',122,230,1,.1),('R',152,218,1,0)]
 # the sliding tackle, and up again out of it, is a Mixamo recording
 # warming up: again = the frames between which one repetition can be done again
@@ -185,7 +189,9 @@ for n in clips:
         x=n.removesuffix('_m');k=round(BODYHIT[x]*fps);f=fr[k];P0=lambda b:np.array(f['Bip01 '+b].translation[:]);l=P0('L Thigh')-P0('R Thigh');fw=np.array([l[1],-l[0],0]);fw/=np.linalg.norm(fw)
         p0=(P0('Spine2')*.45+P0('Neck')*.55) if x=='chest' else P0('Head');u=P0('Neck')-P0('Spine2') if x=='chest' else P0('Head')-P0('Neck');u/=np.linalg.norm(u);g=fw-(fw@u)*u;g/=np.linalg.norm(g);d=g if x=='chest' else g*.5+u*.87 if x=='head' else g*.75+u*.66;d/=np.linalg.norm(d)
         S=np.vstack([P@np.array(f[b])[:3,:3].T+np.array(f[b].translation[:]) for b,P in SK.items() if ('Spine' in b if x=='chest' else 'Head' in b)])-p0;t=S@d;near=np.linalg.norm(S-np.outer(t,d),axis=1)<(.09 if x=='chest' else .07);skin=float(t[near].max());c=p0+d*(skin+.11);print('BODYHIT',n,'skin',round(skin,3),'dir',d.round(2))
-    if n.removesuffix('_m') in ('thigh','bike','chest','head','nod'):
+    if n.startswith('volley'): # met with the laces while the boot is still rising
+        x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;k=int(np.where((tp[:,2]>.27)&(v[:,2]>0),np.hypot(v[:,0],v[:,1]),0).argmax());d=v[k]/np.linalg.norm(v[k]);c=tp[k]*.55+an[k]*.45+d*.165;meta[n].update(aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(np.linalg.norm(v[k])),2))
+    if n.removesuffix('_m') in ('thigh','bike','chest','head','nod','volley'):
         r0=[np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,j]) for j in (0,1)];meta[n].update(hit=round(k/fps,4),foot=0 if n.endswith('_m') else 1,spot=[round(float(c[0]-r0[0]),3),round(float(c[2]),3),round(float(-(c[1]-r0[1])),3)]);print('AIR',n,{q:meta[n].get(q) for q in('hit','aim','speed_hit','spot')})
     if 'again' in WARM.get(n,{}):meta[n]['again']=[round((x-WARM[n]['a'])/120,4) for x in WARM[n]['again']]
     if n in PACE:meta[n]['speed'],meta[n]['stride']=PACE[n]
