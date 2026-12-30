@@ -91,4 +91,6 @@ func step(dt: float) -> void:
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state != "rest" and state != "kick" and state != "warm" else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and (state != "kick" or mind.run_up == 0):
 		var d := watch.position - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); if absf(o) < 2.0: see = clampf(o, -1.1, 1.1); down = minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
+	plant.alert = 0.0 if state not in ["idle", "rest"] or watch == null or pace > 0.3 else (1.0 if touch.coming else (0.4 if ball and touch.mine() else 0.6))
+	gaze.stoop = lerpf(gaze.stoop, maxf(0.35 * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
 	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)

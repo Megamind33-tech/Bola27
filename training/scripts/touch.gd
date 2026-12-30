@@ -53,7 +53,11 @@ func mine() -> bool: return away < 0.0 and not coming
 
 func reset() -> void: left = -1; asked = ""; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
-func _wish() -> Vector2: return Vector2(sin(way), cos(way)) * 0.85 if asked != "" else man.want
+func _wish() -> Vector2:
+	if asked == "": return man.want
+	return Vector2(sin(way), cos(way)) * (0.34 if asked == "side" and man.mind.pace < 1.9 and _near() else 0.85) # he strolls into a pass from standing
+
+func _near() -> bool: var d: Vector3 = man.ball.spot - man.mind.pos; return Vector2(d.x, d.z).length() < 1.6
 
 func _init(m) -> void: man = m
 
@@ -242,13 +246,13 @@ func _receive(m: Mover, b: Ball) -> void:
 		if trap > 0: b.tick()
 		else:
 			if trap == 0: _roll = b.vel.normalized(); last = foot; traps += 1; b.skid = 0.0; b._hop = 0.0; b.curl = 0.0
-			b.vel = _roll * 1.5 * maxf(1.0 + trap / 14.0, 0.0); b.tick()
+			b.vel = _roll * 1.5 * maxf(1.0 + trap / 12.0, 0.0); b.tick()
 		var p := b.spot; var v := b.vel; var s := b.skid
 		for i in maxi(trap, 0): v = v.normalized() * Ball._slow(v.length(), s); s -= 3.5 * Ball.SLIDE * Mover.TICK; p += Vector3(v.x, 0, v.z) * Mover.TICK
 		var u := -(b.vel.normalized() if trap > 0 else _roll); pl.trap_at = Vector3(p.x, 0, p.z) - Vector3(u.x, 0, u.z) * (Ball.R + 0.045)
 		if trap > 0: var q := minf(trap * Mover.TICK, 0.15); pl.trap_at += Vector3(u.x, 0, u.z) * 1.5 * (q - q * q / 0.3) # the foot is already drawing back when the ball comes
-		if trap <= -15: pl.trap_on = false
-		if trap <= -20 and (man.want.length() > 0.12 or not _then.is_empty()) or trap <= -30: _done()
+		if trap <= -11: pl.trap_on = false
+		if trap <= -14 and (man.want.length() > 0.12 or not _then.is_empty()) or trap <= -26: _done()
 		return
 	var gap := b.spot - m.pos; gap.y = 0.0
 	if man.want.length() > 0.12: # the thumb says which way he takes it; he runs to meet it by himself, unless he is told to sprint
