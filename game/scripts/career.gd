@@ -30,6 +30,10 @@ static func _born(more: Dictionary) -> void:
 	var near: Array = range(W.w.clubs.size()).filter(func(i: int) -> bool: var c: Dictionary = W.w.clubs[i]; return absf(float(c.power) - 63.0) < 4.5 and (c.land == land or not (W.LANDS.has(land) or W.AFRICA.has(land))) and c.league != "Lower leagues")
 	if near.size() < 3: near = range(W.w.clubs.size()).filter(func(i: int) -> bool: return absf(float(W.w.clubs[i].power) - 63.0) < 3.0)
 	W._shuffle(near); y.offers = []
+	if m.pos == "GK": # there is one goal to stand in, so he looks for a club that needs him there
+		near = near.slice(0, 12); var best := {}
+		for i: int in near: W.squad(i); best[i] = (W.w.clubs[i].men as Array).reduce(func(a: float, x: Dictionary) -> float: return maxf(a, float(x.all)) if x.pos == "GK" else a, 0.0)
+		near.sort_custom(func(a: int, b: int) -> bool: return best[a] < best[b])
 	for i: int in near.slice(0, 3): y.offers.append({club = i, wage = 900 + W.rng.randi() % 9 * 100, years = 2 + W.rng.randi() % 2, fee = 0.0, until = 400})
 	W.news("scout", "Scouts watch %s" % m.name, "Three clubs saw him in a youth match on Sunday and want him to sign.", -1, m); W.save()
 static func me() -> Dictionary:
@@ -57,7 +61,11 @@ static func ready_match() -> Dictionary:
 	if W.w.you.kind == "player":
 		var slot: int = -1
 		for i in 11: if Fixture.sides[0].men[i].name == W.w.you.man: slot = i
-		if slot < 1:
+		if slot < 0 and me().get("pos", "") == "GK" and not n and c.kind != "league" and t.get("r", "") != "Final" and not int(me().get("out", 0)) and float(W.w.you.trust) >= 35.0: # the second goalkeeper has the cup matches
+			var us: Array = Fixture.sides[0].men; var at := us.find_custom(func(m: Dictionary) -> bool: return m.name == W.w.you.man); var first: Dictionary = us[0]; us[0] = me(); slot = 0
+			if at > 0: us[at] = first
+			else: us.append(first)
+		if slot < 0:
 			var on := _off_the_bench()
 			if on < 0: return {ok = false, why = _why_not()}
 			slot = on
@@ -70,10 +78,11 @@ static func _off_the_bench() -> int:
 		if int(me().get("out", 0)): return -1
 		us.men.append(me()); at = us.men.size() - 1
 	if at < 11 or int(us.men[at].get("out", 0)): return -1
-	if int(y.get("bench", {}).get("day", -1)) != int(W.w.day): y.bench = {day = int(W.w.day), minute = W.rng.randi_range(55, 76) if W.rng.randf() < clampf(0.62 + (float(y.trust) - 45.0) * 0.012, 0.3, 0.92) else -1}
+	if int(y.get("bench", {}).get("day", -1)) != int(W.w.day): y.bench = {day = int(W.w.day), minute = W.rng.randi_range(55, 76) if W.rng.randf() < clampf(0.62 + (float(y.trust) - 45.0) * 0.012, 0.3, 0.92) * (0.35 if me().pos == "GK" else 1.0) else -1} # a goalkeeper comes on when the first one is hurt
 	if int(y.bench.minute) < 0: return -1
 	var posts: Array = Fixture.FORMS[us.form]; var slot := 1; var top := -999.0; var me_: Dictionary = us.men[at]
-	for k in range(1, 11):
+	if me_.pos == "GK": slot = 0
+	for k in range(1, 11) if me_.pos != "GK" else []:
 		var v := Fixture.suits(me_, posts[k][3]) - 0.4 * Fixture.suits(us.men[k], posts[k][3])
 		if v > top: top = v; slot = k
 	if not y.bench.has("score"):
@@ -113,8 +122,8 @@ static func ready_practice() -> void:
 	if ours: Fixture.set_up(c, b, "", "", first)
 	else: Fixture.set_up(b, c, "", "", [], first)
 	if not me().is_empty():
-		for i in range(1, 11): if Fixture.sides[0].men[i].name == W.w.you.man: Fixture.only = i
-		if Fixture.only < 0: Fixture.sides[0].men[9] = me(); Fixture.only = 9 # he always gets his game
+		for i in 11: if Fixture.sides[0].men[i].name == W.w.you.man: Fixture.only = i
+		if Fixture.only < 0: var i := 0 if me().pos == "GK" else 9; Fixture.sides[0].men[i] = me(); Fixture.only = i # he always gets his game
 	W.w.you.practised = int(W.w.day)
 static func finish_practice() -> void:
 	var r: Dictionary = Fixture.result; Fixture.result = {}; if r.is_empty(): return
@@ -130,6 +139,7 @@ static func finish_match() -> void:
 	var r: Dictionary = Fixture.result.duplicate(true); Fixture.result = {}; var q := W.your_tie(); var n := false
 	if q.is_empty(): q = nation_tie(); n = true
 	if q.is_empty() or r.is_empty(): return
+	if Fixture.only == 0: r.saves = maxi(int(r.n.target[1]) - int(r.score[1]), 0)
 	var men := [Fixture.sides[0].men, Fixture.sides[1].men]
 	if Fixture.host == 1: # you were the visitors: turn everything back to home and away
 		men.reverse(); (r.score as Array).reverse(); (r.changes as Array).reverse(); (r.pens as Array).reverse(); r.share = 100 - int(r.share)
@@ -184,6 +194,7 @@ static func match_news(c: Dictionary, t: Dictionary, r: Dictionary) -> void:
 static func _my_match(r: Dictionary, f: int, g: int) -> void:
 	var m := me(); var y: Dictionary = W.w.you; if m.is_empty() or not m.has("last"): return
 	var got: int = r.goals.filter(func(x: Array) -> bool: return x[1] == m.name).size(); y.trust = clampf(float(y.trust) + (float(m.last) - 6.25) * 4.0 + got * 2.0, 0.0, 100.0); y.fame = clampf(float(y.fame) + got * 0.8 + (float(m.last) - 6.8) * 0.4, 0.0, 100.0); m.trusted = earned()
+	if m.pos == "GK" and int(r.get("saves", 0)) >= 5: W.news("match", "%s keeps them out" % m.name, "%d saves, and %s." % [int(r.saves), "nothing past him" if g == 0 else "beaten once" if g == 1 else "beaten %d times" % g], int(y.club), m)
 	if got >= 3: W.news("match", "%s takes the match ball home" % m.name, "%d goals in one afternoon." % got, int(y.club), m)
 
 ## Questions and what the answers do: [question, [[answer, board, team mood, fame], ...]]

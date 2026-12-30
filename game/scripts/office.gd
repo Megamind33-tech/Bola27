@@ -5,7 +5,7 @@ const C := preload("res://scripts/career.gd")
 const Media := preload("res://scripts/media.gd")
 const PATHS := [["Coach", "Take a job at any club. The board can also dismiss you.", "coach"], ["Owner", "Buy a club. Hire, fire, trade and pick the team.", "owner"], ["Founder", "Your own name, badge and colours, from the bottom of the second league.", "founder"]]
 const TILES := [["Squad", 4], ["Team", 1], ["Market", 0], ["Tables", 2], ["Calendar", 1], ["Staff", 5], ["News", 3], ["Office", 2]]
-var form := {path = 0, land = 0, face = 0, pos = 9, foot = 0, cm = 180, a = 0, b = 9, pat = 5, badge = 0}
+var form := {path = 0, land = 0, face = 0, pos = 10, foot = 0, cm = 180, a = 0, b = 9, pat = 5, badge = 0}
 var name_box := LineEdit.new()
 var club_box := LineEdit.new()
 var running := 0               ## days still to go by
@@ -81,7 +81,9 @@ func _path(i: int) -> void:
 	if form.path == i: _chosen()
 	form.path = i
 func _chosen() -> void: side = 0; go("who")
-func _cycle(k: String, n: int, d := 1) -> void: form[k] = posmod(int(form[k]) + d, n)
+func _cycle(k: String, n: int, d := 1) -> void:
+	form[k] = posmod(int(form[k]) + d, n)
+	if k == "pos" and SPOTS[form.pos] == "GK" and form.cm < 186: form.cm = 190
 func _field(y: float, label: String, value: String, k: String, n: int) -> void:
 	var x := size.x * 0.52; text(Vector2(x, y - 8), label, 22, Color(SHEET, 0.75), body); pill(Rect2(x, y, 520, 56), Color(0.33, 0.36, 0.60, 0.8), 8); mid(Vector2(x + 60, y + 39), 400, value, 30, Color.WHITE)
 	for s: int in [-1, 1]: var c := Vector2(x + (30 if s < 0 else 490), y + 28); draw_polyline(PackedVector2Array([c + Vector2(-6 * s, -10), c + Vector2(6 * s, 0), c + Vector2(-6 * s, 10)]), CYAN, 4, true); zone(Rect2(x if s < 0 else x + 260, y - 4, 260, 64), _cycle.bind(k, n, s))
@@ -102,17 +104,17 @@ func _who() -> void: ## coach, owner or founder
 	_foot("start"); _go_on("Begin", _begin)
 func _begin() -> void:
 	var p: String = PATHS[form.path][2]; var id: int = pick[0]; note = "Building the world"; C.start(p, name_box.text.strip_edges() if name_box.text.strip_edges() != "" else "The Coach", id, {nation = lands()[form.land] if form.path == 2 else clubs[id].land, club = club_box.text, a = W.INKS[form.a], b = W.INKS[form.b], pattern = form.pat, shape = form.badge}); loaded = true; trial = false; Fixture.clubs = []; clubs = Fixture.all(); go("hub")
-const SPOTS := ["RB", "CB", "LB", "DM", "CM", "AM", "RM", "LM", "RW", "CF", "LW"]
+const SPOTS := ["GK", "RB", "CB", "LB", "DM", "CM", "AM", "RM", "LM", "RW", "CF", "LW"]
 func homes() -> Array: return ["England", "Spain", "France", "Germany", "Italy", "Zambia", "Nigeria", "Morocco", "Egypt", "South Africa", "Ghana", "Senegal", "Ivory Coast", "Cameroon", "DR Congo", "Tanzania", "Mali", "Algeria", "Tunisia", "Brazil", "Argentina", "Portugal", "Netherlands", "Belgium", "Japan", "United States"]
 const FACES := [[0, 1.0], [2, 1.0], [3, 1.0], [6, 1.0], [7, 1.0], [8, 1.0], [9, 1.0], [10, 1.0], [11, 1.0], [4, 1.0], [16, 1.0], [12, 0.44], [14, 0.44], [15, 0.44], [18, 0.44], [22, 0.44], [1, 1.0], [5, 1.0], [12, 1.0], [14, 1.0], [15, 1.0], [18, 1.0], [19, 1.0], [20, 1.0], [21, 1.0], [22, 1.0]]
 func _born() -> void: ## your own player
-	_dark(); text(Vector2(64, 74), "Player Career", 46, Color.WHITE); text(Vector2(64, 112), "Seventeen, raw, and three clubs were watching on Sunday. Outfield posts only: keepers are not playable yet.", 24, Color(SHEET, 0.8), body); var x := size.x * 0.52; text(Vector2(x, 182), "Your name", 22, Color(SHEET, 0.75), body)
-	_field(300, "Country", homes()[form.land % homes().size()], "land", homes().size()); _field(400, "Position", SPOTS[form.pos % 11], "pos", 11); _field(500, "Strong foot", ["Right", "Left"][form.foot % 2], "foot", 2); _field(600, "Height", "%d cm" % form.cm, "cm", 400); form.cm = clampi(form.cm, 164, 199); _field(700, "Face", "%d of %d" % [int(form.face) % FACES.size() + 1, FACES.size()], "face", FACES.size())
+	_dark(); text(Vector2(64, 74), "Player Career", 46, Color.WHITE); text(Vector2(64, 112), "Seventeen, raw, and three clubs were watching on Sunday. Any post on the pitch, in goal too.", 24, Color(SHEET, 0.8), body); var x := size.x * 0.52; text(Vector2(x, 182), "Your name", 22, Color(SHEET, 0.75), body)
+	_field(300, "Country", homes()[form.land % homes().size()], "land", homes().size()); _field(400, "Position", SPOTS[form.pos % SPOTS.size()], "pos", SPOTS.size()); _field(500, "Strong foot", ["Right", "Left"][form.foot % 2], "foot", 2); _field(600, "Height", "%d cm" % form.cm, "cm", 400); form.cm = clampi(form.cm, 164, 199); _field(700, "Face", "%d of %d" % [int(form.face) % FACES.size() + 1, FACES.size()], "face", FACES.size())
 	var f: Array = FACES[int(form.face) % FACES.size()]; draw_circle(Vector2(size.x * 0.27, 440), 236, Color(0.33, 0.36, 0.60, 0.45), true, -1, true); face({look = f}, Rect2(size.x * 0.27 - 220, 210, 440, 440))
 	_foot("home"); _go_on("Begin", _begin_player)
 	if W.has_save(): _choice(Vector2(size.x - 64 - 300 - 336, size.y - 76), 320, "Continue saved career", _enter)
 func _begin_player() -> void:
-	var f: Array = FACES[int(form.face) % FACES.size()]; C.start("player", name_box.text.strip_edges() if name_box.text.strip_edges().contains(" ") else "Junior " + name_box.text.strip_edges(), -1, {nation = homes()[form.land % homes().size()], pos = SPOTS[form.pos % 11], foot = ["Right", "Left"][form.foot % 2], cm = form.cm, look = f[0], tone = f[1]}); loaded = true; trial = false; Fixture.clubs = []; clubs = Fixture.all(); go("offers")
+	var f: Array = FACES[int(form.face) % FACES.size()]; C.start("player", name_box.text.strip_edges() if name_box.text.strip_edges().contains(" ") else "Junior " + name_box.text.strip_edges(), -1, {nation = homes()[form.land % homes().size()], pos = SPOTS[form.pos % SPOTS.size()], foot = ["Right", "Left"][form.foot % 2], cm = form.cm, look = f[0], tone = f[1]}); loaded = true; trial = false; Fixture.clubs = []; clubs = Fixture.all(); go("offers")
 
 # ---- the desk
 func head(t: String, on := -1) -> void: ## name and money on top, the tiles below it
@@ -176,7 +178,7 @@ func card_of(m: Dictionary, x: float, y: float, w: float, h: float) -> void: ## 
 	var six := ["pace", "shooting", "passing", "dribbling", "defending", "physical"]; var lab := ["Reach", "Reflexes", "Kicking", "Handling", "Positioning", "Physical"] if m.pos == "GK" else ["Pace", "Shooting", "Passing", "Dribbling", "Defending", "Physical"]
 	for i in 6: var v := int(m.six[six[i]]); var c := Vector2(x + 18 + (i % 3) * (w - 24) / 3.0, y + 184 + (i / 3) * 58); text(c, lab[i], 20, Color(SHEET, 0.7), body); text(c + Vector2(0, 30), str(v), 29, Color.WHITE); box(Rect2(c + Vector2(42, 16), Vector2((w - 24) / 3.0 - 64, 7)), Color(SHEET, 0.18)); box(Rect2(c + Vector2(42, 16), Vector2(((w - 24) / 3.0 - 64) * v / 99.0, 7)), Color("#36c86a") if v >= 80 else GOLD if v >= 65 else Color("#ef6a4a"))
 	var st := "Fit" if int(m.get("hurt", -1)) <= int(W.w.day) else "Out with %s until %s" % [m.get("ail", "a knock"), W.date_text(mini(int(m.hurt), 363))]; if int(m.get("ban", 0)) > 0: st = "Banned for %d" % int(m.ban)
-	text(Vector2(x + 18, y + 318), "%s   Energy %d   Mood %d" % [st, int(m.get("fresh", 100)), int(m.get("mood", 60))], 21, SHEET, body, w - 30); text(Vector2(x + 18, y + 348), "This season: %d games, %d goals, %d assists, mark %.2f" % [int(m.get("app", 0)), int(m.get("g", 0)), int(m.get("as", 0)), W.rate(m)], 21, SHEET, body, w - 30)
+	text(Vector2(x + 18, y + 318), "%s   Energy %d   Mood %d" % [st, int(m.get("fresh", 100)), int(m.get("mood", 60))], 21, SHEET, body, w - 30); text(Vector2(x + 18, y + 348), ("This season: %d games, %d without a goal against%s, mark %.2f" % [int(m.get("app", 0)), int(m.get("cs", 0)), ", %d saves" % int(m.sv) if m.has("sv") else "", W.rate(m)] if m.pos == "GK" else "This season: %d games, %d goals, %d assists, mark %.2f" % [int(m.get("app", 0)), int(m.get("g", 0)), int(m.get("as", 0)), W.rate(m)]), 21, SHEET, body, w - 30)
 func button(r: Rect2, t: String, f: Callable, main := true) -> void: pill(r, BLUE if main else Color("#4b5378")); mid(Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 10), r.size.x, t, 27, Color.WHITE); zone(r.grow(4), f)
 func _cclub() -> void:
 	if W.you_club() < 0: go("hub"); return

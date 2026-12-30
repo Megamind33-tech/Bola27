@@ -176,7 +176,7 @@ static func _new_season() -> void:
 	if story and not w.nations.is_empty(): story.qualifying()
 	for i in w.clubs.size():
 		var c: Dictionary = w.clubs[i]; c.hope = power(i); c.season_cash = c.cash
-		for m: Dictionary in c.men: m.app = 0; m.g = 0; m.lg = 0; m.as = 0; m.yc = 0; m.rc = 0; m.rat = 0.0; m.mins = 0
+		for m: Dictionary in c.men: m.app = 0; m.g = 0; m.lg = 0; m.as = 0; m.yc = 0; m.rc = 0; m.rat = 0.0; m.mins = 0; m.cs = 0; m.erase("sv")
 	_index(); _targets()
 ## The season opens with champions against cup winners; in Spain and Italy four clubs play for it in the winter.
 static func _super_cup(land: String, l: Dictionary) -> void:
@@ -416,6 +416,8 @@ static func record(c: Dictionary, t: Dictionary, r: Dictionary, men: Array) -> v
 		for m: Dictionary in q.men: if int(m.get("ban", 0)) > 0 and (c.kind == "league" or m.get("ban_all", false)): m.ban = int(m.ban) - 1
 		for m: Dictionary in on + came:
 			var full := m in on; var mins := 90 if full else 25; var mark := 6.4 + (0.45 if f > g else -0.35 if f < g else 0.0) + rng.randfn(0.0, 0.45) + (0.5 if g == 0 and Fixture.LINE[m.pos] <= 1 else -0.18 * g if Fixture.LINE[m.pos] <= 1 else 0.0)
+			if m.pos == "GK" and full: m.cs = int(m.get("cs", 0)) + int(g == 0)
+			if m.get("yours", false) and r.has("saves"): mark += 0.22 * int(r.saves); m.sv = int(m.get("sv", 0)) + int(r.saves)
 			for x: Array in r.goals: if int(x[0]) == s and not x[3]: mark += 1.0 if x[1] == m.name else 0.6 if x[4] == m.name else 0.0; m.g = int(m.get("g", 0)) + int(x[1] == m.name); m.lg = int(m.get("lg", 0)) + int(x[1] == m.name and c.kind == "league"); m.as = int(m.get("as", 0)) + int(x[4] == m.name)
 			for x: Array in r.cards:
 				if x[1] != m.name: continue

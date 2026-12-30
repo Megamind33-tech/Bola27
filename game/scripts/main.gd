@@ -28,6 +28,7 @@ const KEEPER := 1024
 const FLICK := 2048
 const OVER_RIGHT := 4096        ## step-overs, right foot first: he leaves to his left
 const OVER_LEFT := 8192
+const DIVE := 32768 ## the goalkeeper under the thumbs goes for it now
 const CALL := 16384 ## one man under the thumbs asks a team-mate for the ball
 const PIECES := ["", "kickoff", "goalkick", "free", "corner", "throw", "penalty"] ## as the engine numbers them, less one
 const TITLES := {kickoff = "KICK-OFF", goalkick = "GOAL KICK", free = "FREE KICK", corner = "CORNER", throw = "THROW-IN", penalty = "PENALTY"}
@@ -108,7 +109,7 @@ func _ready() -> void:
 		var a := AudioStreamPlayer.new(); a.stream = load("res://assets/sound/%s.ogg" % n); a.volume_db = LEVELS[n]; a.max_polyphony = 2; add_child(a); sounds[n] = a
 	(sounds.crowd.stream as AudioStreamOggVorbis).loop = true; sounds.crowd.play()
 	_shadows(); cam.near = 0.05; cam.far = 400.0; add_child(cam); cam.make_current()
-	_ui(); core = ClassDB.instantiate("MatchCore"); core.data(FileAccess.get_file_as_bytes("res://assets/match.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)); core.body(squad[0].bones()); new_match(); show_view("Broadcast")
+	_ui(); core = ClassDB.instantiate("MatchCore"); core.data(FileAccess.get_file_as_bytes("res://assets/match.bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)); core.body(squad[0].bones()); new_match(); show_view("Player" if Fixture.only == 0 else "Broadcast")
 	if Fixture.kind == "penalty": log.period = 4; shoot_out()
 
 func _dress_man(p: Player, side: int, i: int) -> void:
@@ -279,6 +280,9 @@ func over_way(flick: Vector2) -> int:
 func _press(slot: String) -> void:
 	if hud.attacking: return
 	if Fixture.only >= 0 and slot == "far": return
+	if Fixture.only == 0:
+		if slot == "west": _tap[DIVE] = 0.02
+		return
 	if slot == "far": _tap[SWITCH] = 0.05
 	elif slot == "west": _tap[SLIDE] = 0.40
 
@@ -300,7 +304,9 @@ func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
 func _thumbs(dt: float) -> void:
 	var go := wish(); var bits := 0
 	if hud.held("east"): bits |= SPRINT
-	if not hud.attacking and hud.held("south"): bits |= PRESS
+	if Fixture.only == 0: # off his line, but never up the pitch after the ball
+		if not hud.attacking and hud.held("south") and sim.pos.x < -28.0 and flat(sim.pos - me.position).length() < 24.0: bits |= PRESS
+	elif not hud.attacking and hud.held("south"): bits |= PRESS
 	if not hud.attacking and hud.held("north") and Fixture.only < 0: bits |= KEEPER
 	if go.length() > 0.05 and go.length() < 0.55 and not hud.held("east"): bits |= CLOSE
 	for b: int in _tap.keys():
@@ -383,7 +389,7 @@ func _show(dt: float) -> void:
 	if not hands: _carry = _carry.move_toward(Vector3.ZERO, dt * 2.5) if _carry.length() < 1.2 else Vector3.ZERO
 	var ours := int(s[12]) == 0
 	if s[10] > 0.5 and ours and owner_of_ball == null and flat(me.position - sim.pos).length() < 3.5: owner_of_ball = me # he stands over it (a penalty taker three metres back), waiting for you
-	var now_ := ours if set_piece != "" else owner_of_ball.side == 0 if owner_of_ball else _last == 0 # the buttons change their meaning only once the ball is really won, and never under a thumb
+	var now_ := ours if set_piece != "" else owner_of_ball.side == 0 if owner_of_ball else _last == 0 and Fixture.only != 0 # the buttons change their meaning only once the ball is really won, and never under a thumb
 	_turned = _turned + dt if now_ != hud.attacking else 0.0
 	if _turned > (0.05 if set_piece != "" else 0.30) and hud.busy() == false or _turned > 1.2: hud.attacking = now_; _turned = 0.0
 	var inside := absf(sim.pos.z - 34.0) < 3.66 and sim.pos.y < 2.44
@@ -747,7 +753,8 @@ func _camera(k: float) -> void:
 		"Player":
 			var at := me.position; var ball_ := flat(sim.pos); var aim: Vector3
 			if owner_side() == 0 and owner_of_ball == me or replaying(): # on the ball: up the pitch, leaning the way he runs
-				var up := flat(goal_of(1) - at).normalized(); var run := flat(me.facing); aim = up + run * 0.55 if up.dot(run) > -0.2 else up
+				var up := flat(goal_of(0) - at).normalized(); var run := flat(me.facing); aim = up + run * 0.55 if up.dot(run) > -0.2 else up
+			elif Fixture.only == 0 and me.slot == 0: aim = Vector3.RIGHT.rotated(Vector3.UP, clampf(Vector3.RIGHT.signed_angle_to(ball_ - at, Vector3.UP), -0.95, 0.95)) if (ball_ - at).length() > 2.0 else _way # a goalkeeper sees the pitch from his own goal, never his goal from the pitch
 			else: aim = ball_ - at if (ball_ - at).length() > 3.0 else _way # off the ball: he and the ball both in the picture
 			aim = flat(aim).normalized() if aim.length() > 0.01 else _way; var step := -log(maxf(1.0 - k, 0.00001)) / 4.5
 			if k >= 1.0: _way = aim; _look_at = at; _behind = me

@@ -2,6 +2,7 @@ extends Control
 ## Broadcast-style match display with a pad-like touch layout. Everything is drawn here; `g` is the match.
 ## Four buttons in the arc of the right thumb, the most used ones nearest to it. Hold to weight a kick; flick Pass or Through up to loft it.
 ## Without the ball: hold Press to close down and tackle, flick it up to hunt as a team, hold Keeper (the Through button) to bring him out. Two quick taps on Dash knock the ball ahead.
+## A career goalkeeper: he holds his angle by himself, Dive (with the stick to the side) makes the save, Rush brings him off his line.
 ## With the ball: flick Dash sideways for step-overs, up to lift the ball.
 signal pressed(slot: String)
 signal released(slot: String, power: float, flick: Vector2)
@@ -11,6 +12,7 @@ const SLOTS := {"south": Vector2(-0.98, 0.10), "west": Vector2(0.10, -1.02), "no
 const SIZE := {"south": 62.0, "west": 60.0, "north": 60.0, "east": 76.0, "far": 54.0}
 const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Dash", "far": "Lob"}
 const DEFEND := {"south": "Press", "west": "Slide", "north": "Keeper", "east": "Dash", "far": "Switch"}
+const KEEPS := {"south": "Rush", "west": "Dive", "east": "Dash"} ## the goalkeeper of a career as one
 const DARK := Color(0.035, 0.045, 0.06, 0.88)
 var bold: Font = load("res://assets/ui/BarlowCondensed-Bold.ttf")
 var body: Font = load("res://assets/ui/BarlowCondensed-Medium.ttf")
@@ -159,6 +161,7 @@ func _pad() -> void:
 		elif g.clearing(g.me): names.west = "Clear"
 	if Fixture.only >= 0: # one man: he cannot be switched or send the keeper out, but he can shout for the ball
 		if not attacking: names.erase("far"); names.erase("north")
+		if not attacking and Fixture.only == 0: names = KEEPS; flicks = {}
 		elif g.calling(): names = {"south": "Call", "east": "Dash"}; flicks = {}
 	for n: String in SLOTS:
 		if not names.has(n): continue
@@ -166,5 +169,5 @@ func _pad() -> void:
 		var px := 28 if n == "east" else 25; draw_string_outline(bold, p + Vector2(-r, px * 0.34), names[n], HORIZONTAL_ALIGNMENT_CENTER, r * 2, px, 4, Color(0, 0, 0, 0.4)); _text(bold, p + Vector2(-r, px * 0.34), r * 2, names[n], px, Color(1, 1, 1, 0.97))
 		for k in flicks.get(n, []): # small arrows: this button can be flicked that way
 			var v := Vector2(0, -1).rotated(k * PI * 0.5); var side := Vector2(-v.y, v.x); var t := p + v * (r - 9.0); draw_colored_polygon([t + v * 5, t - v * 3 + side * 6, t - v * 3 - side * 6], Color(1, 1, 1, 0.8))
-	if attacking and g.owner_of_ball == g.me and g.set_piece == "" and g.tricks < 2 and not g.crossing(g.me): _text(bold, spot("south") + Vector2(-350, 8), 280, "Flick Dash sideways: step-over", 20, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
+	if attacking and g.owner_of_ball == g.me and g.set_piece == "" and g.tricks < 2 and not g.me.holding and g.me.slot > 0 and not g.crossing(g.me): _text(bold, spot("south") + Vector2(-350, 8), 280, "Flick Dash sideways: step-over", 20, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
 	if attacking and g.owner_of_ball == g.me and g.set_piece == "" and g.crossing(g.me): _text(bold, spot("south") + Vector2(-230, 8), 160, "Flick up to cross", 20, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
