@@ -4,10 +4,11 @@ class_name Runner extends Node3D
 
 const GAITS := Mover.GAITS
 const REST := Mover.REST
-const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "step", "step_m", "roll", "roll_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "kick_wide", "kick_wide_m", "kick_heel", "kick_heel_m", "thigh", "thigh_m", "bike", "bike_m", "rise", "rise_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "step", "step_m", "roll", "roll_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "kick_wide", "kick_wide_m", "kick_heel", "kick_heel_m", "thigh", "thigh_m", "bike", "bike_m", "rise", "rise_m", "slide", "slide_m", "down", "down_m", "flailb", "flailb_m", "flail", "flail_m", "hop", "hop_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch
+var able := Able.new() ## what he is good at
 var looks := "" ## "mate" = the other man
 var watch: Ball ## the ball in play, which he keeps an eye on when it is not at his feet
 var want := Vector2.ZERO ## where the stick points, length 0..1 (x = right, y = toward the camera)
@@ -86,6 +87,8 @@ func step(dt: float) -> void:
 	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
 	if state == "kick": # how hard he swings goes with the power; a side-foot is only leaned into
 		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = lerpf(0.5, 1.0, touch.power) if "hard" in mind.act else (0.0 if touch.to or touch.passed or "heel" in mind.act or "wide" in mind.act else 0.35 * touch.power)
+		swing.strain = mind.strain() if mind.run_up > 0 else swing.strain; swing.falls = 1.0 if mind.twist > 0.0 else -1.0
+		if mind.struck and swing.strain > 0.3: _fall += 0.9 * swing.strain
 	else: swing.over += dt
 	var mine: bool = ball != null and touch.mine(); swing.carry = move_toward(swing.carry, smoothstep(1.0, 2.5, pace) if mine and state == "move" else 0.0, dt * 3.0)
 	if mine and touch.left >= 0 and touch.left < 10 and (swing.tap > 0.15 or swing.tap < 0.0): swing.tap = -touch.left * Mover.TICK; swing.tap_foot = touch.foot
@@ -109,6 +112,8 @@ func step(dt: float) -> void:
 # --- his weight
 signal step_down(foot: int, hard: float)
 var _sink := 0.0
+## Something took his footing: his knees give and his arms go out.
+func stumble(much: float) -> void: _fall += 1.2 * much; swing.strain = much; swing.over = 0.0; swing.foot = randi() % 2
 var _fall := 0.0 ## how fast his hips are going down over his feet
 var _felt := 0.0
 var _speed_was := 0.0

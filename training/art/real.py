@@ -43,7 +43,7 @@ def rohr(path):
     """a recording read by ../../art/rko.py, laid out like a Carnegie Mellon one: 120 frames a second, the same joint names"""
     z=np.load(path);B=[str(x) for x in z['B']];U=dict(Hips='pelvis',LowerBack='spine_01',Spine='spine_02',Spine1='spine_04',Neck1='neck_01',Head='head')
     for s,t in (('Left','_l'),('Right','_r')):U.update({s+'UpLeg':'thigh'+t,s+'Leg':'calf'+t,s+'Foot':'foot'+t,s+'ToeBase':'ball'+t,s+'Shoulder':'clavicle'+t,s+'Arm':'upperarm'+t,s+'ForeArm':'lowerarm'+t,s+'Hand':'hand'+t})
-    j=[B.index(b) for b in U.values()];n=len(z['S']);t=np.arange(0,(n-1)*2+1)/2*z['fps']/60;i=np.minimum(t.astype(int),n-2);k=t-i;mix=lambda A,k:A[i]*(1-k)+A[i+1]*k
+    j=[B.index(b) for b in U.values()];n=len(z['S']);t=np.arange(0,int(round((n-1)*120/z['fps']))+1)/2*z['fps']/60;i=np.minimum(t.astype(int),n-2);k=t-i;mix=lambda A,k:A[i]*(1-k)+A[i+1]*k
     W=mix(z['S'][:,j],k[:,None,None,None]);u,_,v=np.linalg.svd(W);names=list(U);off=np.zeros((len(names),3))
     for a,b in [(s+x,s+y) for s in ('Left','Right') for x,y in (('UpLeg','Leg'),('Leg','Foot'),('Foot','ToeBase'),('Arm','ForeArm'),('ForeArm','Hand'))]:off[names.index(b)]=z['P0'][B.index(U[b])]-z['P0'][B.index(U[a])]
     return dict(names=names,ix={a:q for q,a in enumerate(names)},P=mix(z['P'][:,j],k[:,None,None]),W=u@v,off=off,n=len(t))

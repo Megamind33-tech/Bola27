@@ -12,6 +12,8 @@ var sounds := Sounds.new()
 var mate: Runner
 var pals: Array[Pal] = []
 var cross := Cross.new(self)
+var duel := Duel.new(self)
+var duelling := false ## one against one: his team mate runs with the ball and he takes it off him
 var high := false ## high balls instead of passes along the ground
 var _line := 0.0 ## the way from him to his team mate, for the camera
 var _free := 0.0 ## seconds the ball has been nobody's
@@ -89,10 +91,10 @@ func _tend(dt: float) -> void:
 		for r: Runner in [man, mate]:
 			if r.touch.passed and r.touch.away > 0.08: var to: Runner = r.touch.passed; r.touch.reset(); r.ball = null; to.ball = ball; to.touch.expect(); _free = 0.0
 		var held := man.ball != null and man.touch.away < 0.0 or mate.ball != null and mate.touch.away < 0.0 or man.touch.passed != null or mate.touch.passed != null; _free = 0.0 if held else _free + dt
-		if _free > 0.45 and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
+		if _free > 0.45 and not duelling and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
 			if man.ball == ball: man.ball = null; man.touch.reset()
 			mate.ball = ball; mate.touch.reset(); _free = 0.0
-	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh"]: return
+	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh", "slide"] or duelling and _idle > 6.0: return
 	for b in balls:
 		var d := b.spot - man.position; d.y = 0.0
 		if mate and b == mate.ball: continue
@@ -130,6 +132,7 @@ func _input(e: InputEvent) -> void:
 			for b in _buttons:
 				if (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
+					elif b == "SHOOT" and duelling and man.ball == null: duel.slide()
 					elif b == "SHOOT" and high and (man.ball == null or man.touch.high): _kick("hard", 0.6) # told now, struck when it comes down
 					elif b == "SHOOT" or b == "PASS":
 						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; _buttons[b].set_meta("by", e.index)
@@ -137,7 +140,10 @@ func _input(e: InputEvent) -> void:
 						if man.ball: man.touch.trick()
 					elif b == "FOOT": var f: int = (man.touch.prefer + 2) % 3; man.touch.prefer = f - 1; (_buttons[b].get_meta("label") as Label).text = FEET[f]
 					elif b == "WARM UP": _warm_up()
-					elif b == "BALLS": _balls(not high)
+					elif b == "BALLS":
+						if high: _balls(false); _duel(true)
+						elif duelling: _duel(false)
+						else: _balls(true)
 					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate(); _save()
 					elif b == "STYLE": man.touch.style = (man.touch.style + 2) % 3 - 1; _rate(); _save()
 					elif b == "MOVES": _sheet.visible = true; _show_moves()
@@ -180,7 +186,17 @@ func _balls(on: bool) -> void:
 	if on: ball.put(mate.position + Vector3(sin(mate.facing), 0, cos(mate.facing)) * 0.5); mate.ball = ball; cross._wait = 1.2
 	else: give(true)
 
+## Tackling: the other man runs with the ball.
+func _duel(on: bool) -> void:
+	if mate == null or on == duelling: return
+	_leave(); duelling = on; (_buttons["BALLS"].get_meta("label") as Label).text = "TACKLES" if on else "LOW\nPASSES"; _hold = ""; bare = false; view = 2 if on else 6
+	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
+	man.position = Vector3(4, 0, 8) if on else Vector3(23, 0, 3); mate.position = Vector3(-14, 0, 0) if on else Vector3(34, 0, -1); mate.facing = PI / 2 if on else -PI / 2; man.facing = -PI / 2 if on else PI / 2; _look = man.position + Vector3.UP; _line = man.facing; ball = balls[0] if on else balls[3]
+	if on: ball.put(mate.position + Vector3(0.6, 0, 0)); mate.ball = ball; duel._goes = 1.0; duel._lane = 0.0; duel._rest = 0.0
+	else: give(true)
+
 func _warm_up() -> void:
+	if duelling: _duel(false)
 	if high: _balls(false)
 	if warm.on: warm.skip()
 	elif man.state != "kick": give(false); ball.put(homes[balls.find(ball)]); ball.visible = true; warm.start(man); view = 5
@@ -236,23 +252,27 @@ func _loose(r: Runner) -> Ball:
 	return ball if r.position.distance_to(ball.spot) <= (mate if r == man else man).position.distance_to(ball.spot) else null
 
 func _apart() -> void: # they do not walk through each other
+	if duelling and man.state == "slide": return # he goes over him
 	var d := mate.position - man.position; d.y = 0.0; var l := d.length(); if l < 0.62 and l > 0.01: d *= (0.62 - l) / l * 0.3; mate.position += d; man.position -= d
 
 func tick(dt: float) -> void:
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0
 	if _stick >= 0: man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 	elif drill == "warm" and _idle > 20.0 and not warm.on and _idle < 90.0: _idle = 100.0; _warm_up()
+	elif duelling: pass
 	elif high and _idle > 6.0: cross.meet(dt)
 	elif drill == "pass" and _idle > 6.0 and not warm.on: pals[0].tick(dt, _loose(man))
 	elif drill in ["shoot", "run"] and _idle > 6.0: _rehearse(dt)
 	if mate:
-		if high: cross.feed(dt)
+		if duelling: duel.tick(dt, _idle <= 6.0)
+		elif high: cross.feed(dt)
 		else: pals[1].tick(dt, _loose(mate))
 		man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch
 		if warm._doing and _warmed != warm.next and mate.state in ["idle", "rest"] and mate.pace < 0.1: _warmed = warm.next; mate.mind.warm(warm.LIST[warm.next][0], warm.LIST[warm.next][2]) # his team mate does the same
 		elif not warm.on: _warmed = -1; if mate.state == "warm": mate.mind._go("idle", 0.7)
 	warm.tick(dt)
 	var t0 := Time.get_ticks_usec(); man.step(dt); if mate: mate.step(dt); _apart()
+	if duelling: duel.meet()
 	_tend(dt); _cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	for r: Runner in ([man, mate] if mate else [man]): var p := r.position; if absf(p.x) > 60 or absf(p.z) > 42: r.position = Vector3(clampf(p.x, -60, 60), 0, clampf(p.z, -42, 42))
 	_ran += dt

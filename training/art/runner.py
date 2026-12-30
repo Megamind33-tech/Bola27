@@ -20,7 +20,9 @@ ONCE['step']=dict(f='rohr_skills.npz',a=784,b=970);ONCE['roll']=dict(f='rohr_ski
 TRAVEL=dict(step=(.75,0.,[[(f60(382,392),f60(407,392)),(f60(437,392),f60(457,392)),(f60(490,392),f60(505,392))],[(f60(403,392),f60(432,392)),(f60(459,392),f60(484,392))]]),
     roll=(.45,.62,[[(f60(206,210),f60(258,210)),(f60(282,210),f60(300,210))],[(f60(196,210),f60(212,210)),(f60(262,210),f60(284,210))]]))
 # high balls: the thigh that takes one down and the bicycle kick are Cosindra library motions, getting up off his back is a real man (CMU 77_18 and 114_02)
-AIR=dict(thigh=dict(f='cos_thigh.npz',a=4,b=164),bike=dict(f='cos_bike.npz',a=40,b=350),rise=dict(f='77_18',a=100,b=240));ONCE.update(AIR);RISE_HANDS=[('L',44,76,0,0),('R',100,122,0,0),('L',122,230,1,.1),('R',152,218,1,0)]
+AIR=dict(thigh=dict(f='cos_thigh.npz',a=4,b=164),bike=dict(f='cos_bike.npz',a=40,b=350),rise=dict(f='77_18',a=100,b=240));AIR['slide']=dict(f='mix_soccer_tackle.npz',a=0,b=210);# tripped: a Mixamo footballer goes down over his shoulder; near falls: made with Kimodo from a sentence; the hop over a man on the ground: Carnegie Mellon
+AIR.update(down=dict(f='mix_soccer_trip.npz',a=0,b=190),flail=dict(f='kim_stumble_2.npz',a=300,b=440),flailb=dict(f='kim_trip_2.npz',a=316,b=590),hop=dict(f='127_28',a=36,b=196));ONCE.update(AIR);DOWN=(162,85,28);RISE_HANDS=[('L',44,76,0,0),('R',100,122,0,0),('L',122,230,1,.1),('R',152,218,1,0)]
+# the sliding tackle, and up again out of it, is a Mixamo recording
 # warming up: again = the frames between which one repetition can be done again
 WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
     warm_knees=dict(f='14_20',a=924,b=1596,again=(1079,1343)),warm_squat=dict(f='86_02',a=1010,b=1850),warm_legs=dict(f='42_01',a=546,b=1104,again=(786,842)),warm_jacks=dict(f='14_20',a=6,b=462,again=(157,300)),warm_shuffle=dict(f='102_28',a=6,b=700))
@@ -91,14 +93,19 @@ for m in ms:
 SK={b:np.array([p for q,p in SK if q==b]) for b in {q for q,_ in SK}}
 def lie(fr,n):
     """on the ground with his back, seat or hands he lies on it: neither above nor in it"""
-    low=np.array([min(float((P@np.array(f[b])[2,:3]+f[b].translation.z).min()) for b,P in SK.items() if n!='rise' or not re.search('Hand|Finger',b)) for f in fr])+.012;up=-low if n=='rise' else np.maximum(-low,0)
+    low=np.array([min(float((P@np.array(f[b])[2,:3]+f[b].translation.z).min()) for b,P in SK.items() if n not in('rise','down') or not re.search('Hand|Finger|Forearm',b)) for f in fr])+.012;up=-low if n=='rise' else np.maximum(-low,0)
     if n!='rise':up=np.array([up[max(0,i-8):i+9].max() for i in range(len(up))])
+    if n.startswith('down'):h=np.array([f['Bip01 Pelvis'].translation.z for f in fr]);w=np.clip((.62-h)/.16,0,1);up=np.where(low<0,-low,-low*w) # once he is down he lies on the grass, not above it
     w=np.hanning(33)[1:-1];w/=w.sum();up=np.convolve(np.pad(up,15,'edge'),w,'valid');print('REAL lies',n,'moved %.3f to %.3f'%(up.min(),up.max()))
     return real.touch_grass([{b:Matrix.Translation((0,0,float(u)))@m for b,m in f.items()} for f,u in zip(fr,up)])
 for n,c in {**LOOP,**ONCE,**WARM}.items():
     fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM or n in TRAVEL or n in AIR)
     if n=='thigh':fr=quick.skip(fr,30,62,12)
+    if n in('slide','down','flail','flailb','hop'): # laid along the way he runs, not the way his hips are twisted in the first frame
+        d=fr[100]['Bip01 Pelvis'].translation-fr[0]['Bip01 Pelvis'].translation;R0=Matrix.Rotation(-float(np.arctan2(d[0],-d[1])),4,'Z');fr=[{b:R0@m for b,m in f.items()} for f in fr]
     if n in AIR:
+        if n=='down': # gets up as the man who slid does, seen in a mirror: that one lies as he does
+            up,_=mirrored(clips['slide'][0],120);fr=quick.onto(fr,up,DOWN[0],DOWN[1],DOWN[2])
         if n=='bike':fr=quick.scissor(fr,[(0,0),(.43,.43),(.6,.69),(.87,.71),(1.2,1.2),(2.6,2.6)])
         if n=='rise': # over on to his side as one man did it (his hips would not stand the rest), then up over hands and one knee as another did, mirrored and quicker than he was
             up=real.carry(f'{CMU}/114_02.bvh',600,1310,RW,B,par,hands['_run'],0,0.,True);up,_=mirrored(up,120);up=quick.tempo(up,[(0,0),(.35,75),(.55,125),(.95,245),(1.2,285),(1.5,405),(1.9,480),(2.1,520),(2.65,625),(3.0,690),(3.1,705)])

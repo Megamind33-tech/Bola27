@@ -4,6 +4,8 @@ extends SkeletonModifier3D
 var over := 9.0 ## seconds since the strike; below 0 = before it
 var foot := 1
 var force := 0.0 ## 0 = nothing added, 1 = as hard as he can
+var strain := 0.0 ## 0..1: how far out of position he is for this kick
+var falls := 1.0 ## the side he is twisting to
 var side := Vector3.RIGHT ## his left-right axis, in the skeleton's own directions
 var ahead := Vector3(0, 0, 1)
 # running with the ball:
@@ -17,6 +19,7 @@ static func hump(x: float, a: float, b: float, c: float, d: float) -> float: ret
 
 func _process_modification_with_delta(_d: float) -> void:
 	var sk := get_skeleton(); if carry > 0.01: _dribble(sk)
+	if strain > 0.05 and over > -0.4 and over < 0.95: _off_balance(sk)
 	if force < 0.01 or over > 0.6 or over < -0.5: return
 	var s := "Bip01 %s " % ["L", "R"][foot]
 	var chest := hump(over, -0.3, -0.05, 0.12, 0.5) * 0.12 * force # each of three joints
@@ -28,6 +31,16 @@ func _process_modification_with_delta(_d: float) -> void:
 	var hip := _at(sk, s + "Thigh"); var knee := _at(sk, s + "Calf"); var ankle := _at(sk, s + "Foot")
 	var bent := (knee - hip).angle_to(ankle - knee); _turn(sk, s + "Calf", 0.3 * back - maxf(bent - 0.2, 0.0) * 0.8 * through)
 	_turn(sk, s + "Foot", 0.5 * hump(over, -0.16, -0.04, 0.1, 0.36) * force)
+
+## A kick he was not set for: he falls away from it, his arms fly out to save him, and he needs a moment to get his body back over his feet.
+func _off_balance(sk: Skeleton3D) -> void:
+	var w := hump(over, -0.3, 0.02, 0.2, 0.9) * strain; var after := hump(over, 0.1, 0.32, 0.4, 0.9) * strain; var away := 1.0 if foot == 1 else -1.0 # over the standing leg
+	for b in ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2"]:
+		var i := _bone(sk, b); var g := sk.get_bone_global_pose(i); g.basis = Basis(ahead, -away * 0.13 * w) * Basis(side, -0.11 * w + 0.17 * after) * g.basis; sk.set_bone_global_pose(i, g)
+	_turn(sk, "Bip01 Head", 0.2 * w - 0.3 * after)
+	for i in 2:
+		var arm := _bone(sk, "Bip01 %s UpperArm" % ["L", "R"][i]); var g := sk.get_bone_global_pose(arm); g.basis = Basis(ahead, (0.75 if i != foot else 0.5) * w * (1.0 if i == 0 else -1.0)) * g.basis; sk.set_bone_global_pose(arm, g)
+		var fore := _bone(sk, "Bip01 %s Forearm" % ["L", "R"][i]); g = sk.get_bone_global_pose(fore); g.basis = Basis(ahead, 0.35 * w * (1.0 if i == 0 else -1.0)) * g.basis; sk.set_bone_global_pose(fore, g)
 
 func _dribble(sk: Skeleton3D) -> void:
 	var push := hump(tap, -0.14, -0.02, 0.02, 0.16) * carry
