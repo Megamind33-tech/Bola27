@@ -85,7 +85,7 @@ static func _number(c: Dictionary) -> void:
 		else: got[int(m.num)] = true
 	for m: Dictionary in c.men:
 		if int(m.num) == 0:
-			for n: int in ({"GK": [1, 12, 13, 31], "RB": [2], "LB": [3], "CB": [4, 5, 6], "DM": [6, 16], "CM": [8, 14, 18], "AM": [10, 20], "RW": [7, 17], "LW": [11, 21], "CF": [9, 19]}.get(m.pos, []) as Array) + range(22, 99): if not got.has(n): m.num = n; got[n] = true; break
+			for n: int in ({"GK": [1, 12, 13, 31], "RB": [2, 22, 20], "LB": [3, 23, 21], "CB": [4, 5, 15, 6, 25], "DM": [6, 16, 28], "CM": [8, 14, 18, 26], "AM": [10, 20, 27], "RW": [7, 17, 19], "LW": [11, 21, 29], "CF": [9, 19, 18, 30]}.get(m.pos, []) as Array) + range(12, 99): if not got.has(n): m.num = n; got[n] = true; break
 static func person(pos: String, level: float, age: int, nation := "") -> Dictionary:
 	if nation == "": nation = _one(["Brazil", "Argentina", "France", "Nigeria", "Senegal", "Portugal", "Croatia", "Serbia", "Ghana", "Morocco", "Netherlands", "Japan", "Colombia", "Ivory Coast", "Mali", "Denmark"])
 	var pool: Array = _names.get(nation, []) if _names.has(nation) and _names[nation] is Array and _names[nation][0].size() > 14 else _names["any"]; var n := ""; var tries := 0

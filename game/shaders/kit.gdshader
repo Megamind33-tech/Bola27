@@ -67,6 +67,7 @@ void fragment() {
 	float grey = dot(a, vec3(0.3, 0.6, 0.1)); vec3 yarn = mix(vec3(grey), a, 0.96) * mix(0.80, 0.84, smoothstep(0.5, 0.9, grey)) + 0.004;
 	yarn *= mix(1.0, 0.62 + 0.55 * knit.b, near) * (1.0 - 0.35 * seam) * (1.0 + 0.10 * ribs);
 	float k = mix(0.30, 1.0, ao) * mix(0.45, 1.0, clamp(cavity, 0.0, 1.0)); if (!FRONT_FACING) k *= 0.30;
+	{ float top = max(yarn.r, max(yarn.g, yarn.b)), low = min(yarn.r, min(yarn.g, yarn.b)); yarn *= min(1.0, mix(0.90, 0.40, smoothstep(0.35, 0.85, 1.0 - low / max(top, 0.001))) / max(top, 0.001)); } // a strong dye takes in light: a red shirt in the sun stays red
 	ALBEDO = to_out(yarn * k * mix(0.42, 1.0, sunlit(w))); ROUGHNESS = 0.85; SPECULAR = 0.04 * ao; AO = ao * 0.62 * cavity;
 }
 void light() {

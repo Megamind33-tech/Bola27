@@ -229,14 +229,14 @@ def heads(men): # in one squad the same head comes back as seldom as it can: eve
         g=random.Random(hashlib.sha256(("head"+m["name"]).encode()).hexdigest()); k=W.get(LAND.get(m["nation"],m["nation"]),"ng" if m["nation"] in("Tanzania","DR Congo","South Africa","Uganda") else "sl"); w=ODDS.get(k,[5,1,2,5,1,1,3,0,5,5,5,5])
         o=[((h+12*f,0),w[h]*(.7 if f else 1)*(.45 if h in (1,5) else 1)) for h in range(12) for f in (0,1) if not (f and h in (1,5,11)) and w[h]]+[((h,1),DARK.get(k,0)) for h in (12,14,15,18,22) if k in DARK]
         (n,d)=g.choices([x for x,_ in o],[q/(1+6*used[x]+(2*used[(x[0]+12)%24,x[1]]))**2 for x,q in o])[0]; used[n,d]+=1; m["look"]=[n,round(g.uniform(.34,.60) if d else g.uniform(.80,1.16),2)]
-def shirts(men): # a number each: the real one where it is known, then the lowest free one that suits
+USUAL={"GK":[1,12,13,31,32],"RB":[2,22,20,24],"LB":[3,23,33,21],"CB":[4,5,15,6,14,25,26],"DM":[6,16,28,4],"CM":[8,14,18,20,26,27],"RM":[7,17,27],"LM":[11,17,21],"AM":[10,20,21,27],"RW":[7,17,19,27],"LW":[11,21,29,24],"CF":[9,19,18,29,30]}
+def shirts(men): # a number each: the real one where it is known, then the usual ones for his place, the best man choosing first
     got=set()
     for m in sorted(men,key=lambda m:-m["value"]):
         if not m["num"] or m["num"] in got: m["num"]=0
         got.add(m["num"])
-    for m in men:
-        if not m["num"]:
-            m["num"]=next(n for n in {"GK":[1,12,13,31,32]}.get(m["pos"],[])+list(range(2,99)) if n not in got); got.add(m["num"])
+    for m in sorted(men,key=lambda m:-m["all"]):
+        if not m["num"]: m["num"]=next(n for n in USUAL[m["pos"]]+list(range(12,99)) if n not in got); got.add(m["num"])
 out=[];by=collections.defaultdict(list)
 for r in P:
     if r["last_season"]>="2025": by[r["current_club_id"]].append(r)

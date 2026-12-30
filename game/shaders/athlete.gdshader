@@ -51,6 +51,7 @@ void fragment() {
 	// skin: blood under it is uneven, redder at knees and elbows, with pores that break up any shine
 	vec4 pore = texture(skin_tex, UV * 9.0); float blotch = texture(cloth_tex, UV * 2.3 + seed).a - 0.5; float fine = texture(skin_tex, UV * 26.0).a;
 	vec3 flesh = mix(a, to_lin(vec3(0.76, 0.54, 0.43)), 0.50) * tone * 0.60; // the photograph's own light and grime kept low flesh *= 1.0 / (1.0 + 1.5 * flesh.g); flesh *= (vec3(1.0) + blotch * vec3(0.12, 0.22, 0.25)) * (0.86 + 0.28 * fine);
+	{ float top = max(yarn.r, max(yarn.g, yarn.b)), low = min(yarn.r, min(yarn.g, yarn.b)); yarn *= min(1.0, mix(0.90, 0.40, smoothstep(0.35, 0.85, 1.0 - low / max(top, 0.001))) / max(top, 0.001)); } // a strong dye takes in light: a red shirt in the sun stays red
 	vec3 shoe = a * 0.86 * to_lin(boot) * 1.25; a = mix(mix(yarn, flesh, m.r), shoe, m.g);
 	float g = gloved * smoothstep(0.170, 0.180, down); float inside = smoothstep(0.52, 0.60, palm);
 	vec3 latex = to_lin(glove) * (0.90 + 0.10 * fine); vec3 backing = mix(to_lin(glove), to_lin(glove_trim), max(smoothstep(0.335, 0.325, down), smoothstep(0.012, 0.004, abs(down - 0.50)))); a = mix(a, mix(backing, latex, inside) * 0.85, g);

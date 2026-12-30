@@ -125,11 +125,31 @@ func _surface(n: String, lm: Texture2D) -> Material:
 		"lamp": return _glow(Color(1, .86, .66), 5.0 if not night else 3.0)
 		"flood": return _glow(Color(1, .97, .92), 9.0 if not night else 22.0)
 		"sign": return _glow(Color(_tint.x + .02, _tint.y + .02, _tint.z + .02), .7)
-		"ribbon": return shader("ribbon", {ads = tex("ribbon.png"), power = 1.6})
+		"ribbon": return _own_ribbon()
 		_:
 			var c: Array = PAINT.get(n, [1, 0, 1, 0])
 			base.merge({tint = Vector3(c[0], c[1], c[2]), gloss = c[3]})
 	return shader("stand", base)
+
+## The lit band on the balcony: the club's name and its ground's, in its colours.
+class Band extends Control:
+	var c := {}; var place := ""
+	func _draw() -> void:
+		var f: Font = load("res://assets/ui/BarlowCondensed-Bold.ttf"); var a := Color(c.a as String); var b := Color(c.b as String)
+		if a.get_luminance() > 0.45: var z := a; a = b; b = z
+		if a.get_luminance() > 0.45: a = Color("#10151d")
+		if absf(a.get_luminance() - b.get_luminance()) < 0.25: b = Color.WHITE
+		draw_rect(Rect2(Vector2.ZERO, size), a.darkened(0.25))
+		for i in 2:
+			var t: String = [c.name, place][i].to_upper(); var px := 150; while f.get_string_size(t, 0, -1, px).x > 900: px -= 6
+			draw_string(f, Vector2(i * 1024, 96 + px * 0.36), t, HORIZONTAL_ALIGNMENT_CENTER, 1024, px, Color.WHITE if i == 0 else b)
+func _own_ribbon() -> Material:
+	var m := shader("ribbon", {ads = tex("ribbon.png"), power = 1.6}) as ShaderMaterial
+	if not club.has("name") or DisplayServer.get_name() == "headless": return m
+	var v := SubViewport.new(); v.size = Vector2i(2048, 192); v.disable_3d = true; v.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(v); var d := Band.new(); d.c = club; d.place = ground.get("name", ""); d.size = Vector2(2048, 192); v.add_child(d); _hang(v, m); return m
+func _hang(v: SubViewport, m: ShaderMaterial) -> void: ## once drawn it becomes a picture of its own, with small copies for the far end
+	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw; var im := v.get_texture().get_image(); v.queue_free()
+	if im: im.generate_mipmaps(); m.set_shader_parameter("ads", ImageTexture.create_from_image(im))
 
 func _glow(c: Color, e: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
