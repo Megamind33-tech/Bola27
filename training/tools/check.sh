@@ -48,6 +48,9 @@ trail trail
 edge edge
 warms warms 110
 dm dm 1 60 r 0.88
+game1 game 75 1
+game2 game 75 2
+game3 game 75 3 thumb
 L
 python3 -I - "$O" <<'P'
 import glob,re,sys
@@ -70,6 +73,13 @@ if moves<94:bad.append(f'only {moves} recordings were checked')
 for k in('in the grass, cm','foot off its place, cm','hand off its place, cm','joint jump, degrees','squeezed to, %'):
     if k not in top:bad.append(k+': not measured')
     else:print(f'{k:26} worst {top[k][0]:6} {top[k][1]}')
+for n,x in t.items():
+    if n.startswith('game'):
+        m=re.search(r"GAME seed .*?\"passes\":\[(\d+),(\d+)\].*longest nobody's ([\d.]+) s, nobody's (\d+)%.*men outside (\d+)",x)
+        if not m:bad.append(n+': no match played');continue
+        if int(m[1])+int(m[2])<5:bad.append(n+': hardly a pass')
+        if float(m[3])>15:bad.append(n+f': nobody had the ball for {m[3]} s')
+        if int(m[5])>25:bad.append(n+': men left the ground')
 play=[]
 for n in sorted(t):
     for l in t[n].splitlines():

@@ -6,5 +6,5 @@ varying vec2 near; varying vec2 wide; varying float mow;
 void vertex() { vec2 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; near = w * 0.45; wide = w * 0.031; mow = w.x * 0.5712; }
 void fragment() {
 	float l = dot(texture(tex, near, -1.3).rgb, vec3(0.57, 1.14, 0.19)); float m = dot(texture(tex, wide, -0.5).rgb, vec3(0.66, 1.32, 0.22));
-	ALBEDO = mix(vec3(0.042, 0.086, 0.013), vec3(0.190, 0.292, 0.058), min(l, 1.0)) * ((0.8 + 0.45 * min(m, 1.0)) * (0.995 + 0.065 * clamp(sin(mow) * 8.0, -1.0, 1.0)));
+	ALBEDO = mix(vec3(0.070, 0.135, 0.022), vec3(0.262, 0.400, 0.072), min(l, 1.0)) * ((0.84 + 0.36 * min(m, 1.0)) * (0.995 + 0.065 * clamp(sin(mow) * 8.0, -1.0, 1.0)));
 }

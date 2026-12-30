@@ -25,11 +25,11 @@ func _text(l: Label, size: int) -> void: l.add_theme_font_size_override("font_si
 func _ready() -> void:
 	full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(full)
 	var p := Panel.new(); p.position = Vector2(36, 24); p.size = Vector2(330, 52); p.add_theme_stylebox_override("panel", box(Color(0.03, 0.05, 0.1, 0.82), 8, 0.12)); full.add_child(p); score.set_anchors_preset(Control.PRESET_FULL_RECT); score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; score.add_theme_font_size_override("font_size", 28); p.add_child(score)
-	info.position = Vector2(38, 82); _text(info, 17); info.modulate.a = 0.75; full.add_child(info)
+	info.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); info.offset_left = 38; info.offset_top = -30; _text(info, 14); info.modulate.a = 0.6; full.add_child(info)
 	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 120; _text(word, 64); full.add_child(word)
 	map.game = game; map.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); map.offset_left = -105; map.offset_top = -152; map.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(map)
 	ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.16), 95, 0.25)); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", box(Color(1, 1, 1, 0.35), 40)); full.add_child(ring); full.add_child(knob)
-	for d in [["A", Vector2(-185, -190)], ["B", Vector2(-350, -165)], ["C", Vector2(-515, -165)], ["D", Vector2(-350, -330)], ["E", Vector2(-185, -355)], ["F", Vector2(-515, -330)]]: _key(d[0], d[1], Vector2(145, 145), Control.PRESET_BOTTOM_RIGHT, 22)
+	for d in [["A", Vector2(-160, -160)], ["B", Vector2(-295, -145)], ["C", Vector2(-430, -145)], ["D", Vector2(-275, -275)], ["E", Vector2(-140, -300)], ["F", Vector2(-410, -275)]]: _key(d[0], d[1], Vector2(122, 122), Control.PRESET_BOTTOM_RIGHT, 18)
 	_key("TRAINING", Vector2(-200, 24), Vector2(170, 56), Control.PRESET_TOP_RIGHT, 20); _key("AGAIN", Vector2(-150, 300), Vector2(300, 90), Control.PRESET_CENTER_TOP, 30); keys["TRAINING"][1].text = "TRAINING"; keys["AGAIN"][1].text = "PLAY AGAIN"
 	bar.add_theme_stylebox_override("panel", box(Color(1, 0.8, 0.2, 0.9), 6)); bar.visible = false; full.add_child(bar)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -37,7 +37,7 @@ func _ready() -> void:
 	mark.mesh = st.commit(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(1.0, 0.85, 0.1); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mark.material_override = mt; mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; game.add_child(mark)
 
 func _key(n: String, at: Vector2, size: Vector2, where: int, text: int) -> void:
-	var p := Panel.new(); p.set_anchors_preset(where); p.offset_left = at.x; p.offset_top = at.y; p.offset_right = at.x + size.x; p.offset_bottom = at.y + size.y; p.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.26), int(minf(size.x, size.y) / 2.0))); full.add_child(p)
+	var p := Panel.new(); p.set_anchors_preset(where); p.offset_left = at.x; p.offset_top = at.y; p.offset_right = at.x + size.x; p.offset_bottom = at.y + size.y; p.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.18), int(minf(size.x, size.y) / 2.0))); full.add_child(p)
 	var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", text); p.add_child(l); keys[n] = [p, l]
 
 func say(t: String, secs: float) -> void: word.text = t; _word = secs

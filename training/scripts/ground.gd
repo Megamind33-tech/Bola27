@@ -10,7 +10,39 @@ static func light(on: Node3D) -> DirectionalLight3D:
 	var we := WorldEnvironment.new(); we.environment = e; on.add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = false; on.add_child(sun); return sun
 
+var crowd: ShaderMaterial
+var joy := 0.0
+var _sun := Vector3.UP
+
+## The front row follows a rectangle with round corners; behind it a lower tier, a balcony with a lit band, an upper tier, a wall and a roof. Three draws for all of it.
 func _ready() -> void:
-	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.05, 0.12, 0.3); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	for q in [[Vector3(0, 0.45, -38.5), Vector3(112, 0.9, 0.1)], [Vector3(-57, 0.45, 0), Vector3(0.1, 0.9, 77)], [Vector3(57, 0.45, 0), Vector3(0.1, 0.9, 77)]]:
-		var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = q[1]; m.mesh = b; m.position = q[0]; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	_sun = -Basis.from_euler(Vector3(deg_to_rad(-48), deg_to_rad(38), 0)).z * -1.0
+	var path := []; var hx := 63.0; var hz := 42.5; var r := 14.0; var u := 0.0
+	for k in 4:
+		var n := Vector2(0, -1).rotated(PI / 2 * k); var t := Vector2(-n.y, n.x); var far := hz if k % 2 == 0 else hx; var l := (hx if k % 2 == 0 else hz) - r
+		for i in 9: path.append([n * far + t * lerpf(-l, l, i / 8.0), n, k])
+		var c := n * (far - r) + t * l
+		for i in range(1, 8): var q := n.rotated(PI / 2 * i / 8.0); path.append([c + q * r, q, k])
+	path.append(path[0]); var seats := SurfaceTool.new(); seats.begin(Mesh.PRIMITIVE_TRIANGLES); var stone := SurfaceTool.new(); stone.begin(Mesh.PRIMITIVE_TRIANGLES); var led := SurfaceTool.new(); led.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in path.size() - 1:
+		var a: Array = path[i]; var b: Array = path[i + 1]; var w: float = a[0].distance_to(b[0]); var near: bool = a[2] == 2; var away := 1.0 if a[2] == 1 else 0.0; var n2: Vector2 = (a[1] + b[1]).normalized(); var lit := func(up: float) -> float: var n := Vector3(-n2.x, up, -n2.y).normalized(); return 0.42 + 0.75 * maxf(n.dot(_sun), 0.0)
+		_slab(seats, a, b, [0.0, 1.1], [21.6, 14.6], Vector4(u, u + w, 0, 27), Color(lit.call(1.6), away, 0)); _slab(seats, a, b, [19.2, 18.2], [36.8, 30.3], Vector4(u, u + w, 0, 22), Color(lit.call(1.4) * 0.72, away, 0))
+		_slab(stone, a, b, [0.0, 0.0], [0.0, 1.1], Vector4(), Color(0.30, 0.31, 0.32) * lit.call(0.0)); _slab(stone, a, b, [21.6, 14.6], [21.6, 17.0], Vector4(), Color(0.05, 0.05, 0.06)); _slab(stone, a, b, [21.6, 17.0], [19.2, 17.0], Vector4(), Color(0.06, 0.06, 0.07)); _slab(led, a, b, [19.2, 17.0], [19.2, 18.2], Vector4(u / 10.0, (u + w) / 10.0, 1, 0), Color.WHITE)
+		_slab(stone, a, b, [36.8, 30.3], [36.8, 35.5], Vector4(), Color(0.09, 0.10, 0.12))
+		if not near: _slab(stone, a, b, [38.0, 36.5], [10.0, 33.5], Vector4(), Color(0.13, 0.14, 0.16)); _slab(stone, a, b, [10.0, 33.5], [10.0, 35.2], Vector4(), Color(0.62, 0.64, 0.66) * lit.call(0.0))
+		u += w
+	var x := 0.0
+	for q in [[Vector2(-56, -38.2), Vector2(56, -38.2)], [Vector2(57.2, -37), Vector2(57.2, 37)], [Vector2(-57.2, 37), Vector2(-57.2, -37)], [Vector2(56, 38.4), Vector2(-56, 38.4)]]: # the boards
+		var l: float = q[0].distance_to(q[1]); var t: Vector2 = (q[1] - q[0]) / l; var n := Vector2(t.y, -t.x); _slab(led, [q[0], n], [q[1], n], [0.0, 0.02], [0.12, 0.95], Vector4(x / 7.0, (x + l) / 7.0, 1, 0), Color.WHITE); x += l
+	crowd = ShaderMaterial.new(); crowd.shader = load("res://stand.gdshader"); crowd.set_shader_parameter("atlas", load("res://assets/ground/crowd.png")); _show(seats, crowd)
+	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.vertex_color_use_as_albedo = true; _show(stone, mt)
+	var lm := ShaderMaterial.new(); lm.shader = load("res://board.gdshader"); lm.set_shader_parameter("ads", load("res://assets/ground/ads.png")); _show(led, lm)
+
+func _show(st: SurfaceTool, mt: Material) -> void: st.index(); var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+## A strip between two stations of the path, from [out, up] to [out, up].
+func _slab(st: SurfaceTool, a: Array, b: Array, low: Array, high: Array, uv: Vector4, c: Color) -> void:
+	var at := func(s: Array, q: Array) -> Vector3: var p: Vector2 = s[0] + s[1] * q[0]; return Vector3(p.x, q[1], p.y)
+	var v := [at.call(a, low), at.call(b, low), at.call(b, high), at.call(a, high)]; var t := [Vector2(uv.x, uv.z), Vector2(uv.y, uv.z), Vector2(uv.y, uv.w), Vector2(uv.x, uv.w)]
+	for i in [0, 2, 1, 0, 3, 2]: st.set_color(c); st.set_uv(t[i]); st.add_vertex(v[i])
+
+func _process(dt: float) -> void: joy = maxf(joy - dt * 0.12, 0.0); crowd.set_shader_parameter("joy", minf(joy, 1.0))

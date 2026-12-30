@@ -8,7 +8,14 @@ func _init(sun: Vector3) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); _path(st, [Vector2(-52.5, -34), Vector2(52.5, -34), Vector2(52.5, 34), Vector2(-52.5, 34)], true); _path(st, [Vector2(0, -34), Vector2(0, 34)], false)
 	var round := []; for i in 72: round.append(Vector2.from_angle(TAU * i / 72) * 9.15)
 	_path(st, round, true)
-	for s in [-1.0, 1.0]: _path(st, [Vector2(52.5 * s, -20.16), Vector2(36 * s, -20.16), Vector2(36 * s, 20.16), Vector2(52.5 * s, 20.16)], false)
+	for s in [-1.0, 1.0]: _path(st, [Vector2(52.5 * s, -20.16), Vector2(36 * s, -20.16), Vector2(36 * s, 20.16), Vector2(52.5 * s, 20.16)], false); _path(st, [Vector2(52.5 * s, -9.16), Vector2(47 * s, -9.16), Vector2(47 * s, 9.16), Vector2(52.5 * s, 9.16)], false)
+	for s in [-1.0, 1.0]:
+		var bow := []; for i in 13: bow.append(Vector2(41.5 * s, 0) + Vector2(-s, 0).rotated(lerpf(-0.925, 0.925, i / 12.0)) * 9.15)
+		_path(st, bow, false); _path(st, [Vector2(41.42 * s, 0), Vector2(41.58 * s, 0)], false)
+		for z in [-1.0, 1.0]:
+			var c := []; for i in 10: c.append(Vector2(52.5 * s, 34 * z) + Vector2(-s, 0).rotated(PI / 2 * i / 9.0 * (s * z)))
+			_path(st, c, false)
+	_path(st, [Vector2(-0.08, 0), Vector2(0.08, 0)], false)
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); var lm := ShaderMaterial.new(); lm.shader = load("res://line.gdshader"); m.material_override = lm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 
 func _path(st: SurfaceTool, p: Array, closed: bool) -> void:
