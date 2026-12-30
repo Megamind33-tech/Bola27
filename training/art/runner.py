@@ -4,7 +4,7 @@
 # blender-python runner.py -- <Microsoft-Rocketbox folder> <output folder> <folder of CMU .bvh files>
 import bpy,sys,os,json,re,numpy as np
 from mathutils import Matrix,Vector,Quaternion
-sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import real
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import real,quick
 R,OUT,CMU=sys.argv[sys.argv.index('--')+1:][:3];BODY=R+'/Assets/Avatars/Professions/Sports_Male_04';XY=R+'/Assets/Animations/all_animations_max_motextr_xy/m_%s.max.fbx';ST=R+'/Assets/Animations/all_animations_max_motextr_static/m_%s.max.fbx'
 XYZ=R+'/Assets/Animations/all_animations_max_motextr_xyz/m_%s.max.fbx'
 # real people: CMU file, first and last frame. half: one step, mirrored into two. early: a run that turns; he faces his first direction.
@@ -12,6 +12,7 @@ LOOP=dict(walk=dict(f='16_47',a=137,b=270),walk_fast=dict(f='16_21',a=101,b=214)
 ONCE=dict(run_start=dict(f='104_53',a=92,b=264),run_stop=dict(f='104_56',a=57,b=240),cut=dict(f='16_51',a=18,b=165,early=14),cut_b=dict(f='16_52',a=15,b=152,early=14))
 KICK=dict(kick_side=dict(f='10_06',a=318,b=525,early=70),kick_hard=dict(f='11_01',a=314,b=530,early=70)) # early: he faces the way he runs up
 ONCE.update(KICK)
+KICK.update(kick_wide=dict(KICK['kick_side']),kick_heel=dict(f='16_21',a=125,b=262));ONCE.update(KICK) # made from these by quick.py
 ONCE['drag']=dict(f='rohr_dribble.npz',a=94,b=258,early=36) # a footballer brakes, pulls the ball back with his right foot and turns after it (Anderson Rohr)
 # warming up: again = the frames between which one repetition can be done again
 WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
@@ -79,6 +80,8 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
     fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM)
     if c.get('half'):
         o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]
+    if n=='kick_wide':fr=quick.wide(fr,.7583)
+    if n=='kick_heel':fr=quick.heel(fr,125)
     clips[n]=(fr,120)
 for n in list(ONCE):clips[n+'_m']=mirrored(*clips[n]);ONCE[n+'_m']=ONCE[n]
 for n in list(KICK):KICK[n+'_m']=KICK[n]
@@ -119,7 +122,8 @@ for n in clips:
     if n not in IDLE:meta[n]['toe']=[[[round(float(c),3) for c in q[i]] for q in TO] for i in (0,1)]
     if n in KICK: # the strike: when the boot is fastest, which way it sends the ball, and where the middle of the ball then is
         x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;v[:,2]=0;sp=np.linalg.norm(v,axis=1);k=int(sp.argmax());d=v[k]/sp[k]
-        c=tp[k]*.55+an[k]*.45+d*.165;r0=np.array([np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,j]) for j in (0,1)])
+        if 'heel' in n:v=np.gradient(smooth(an,9),axis=0)*fps;v[:,2]=0;sp=np.where(np.abs(np.arange(N)/fps-.5)<.12,v[:,1],0);k=int(sp.argmax());sp=np.linalg.norm(v,axis=1);d=v[k]/sp[k]
+        c=an[k]+d*.17 if 'heel' in n else tp[k]*.55+an[k]*.45+d*.165;r0=np.array([np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,j]) for j in (0,1)])
         meta[n].update(hit=round(k/fps,4),foot=0 if x=='L' else 1,aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(sp[k]),2),spot=[round(float(c[0]-r0[0]),3),round(float(tp[k,2]),3),round(float(-(c[1]-r0[1])),3)]);print('KICK',n,{q:meta[n][q] for q in('hit','foot','aim','speed_hit','spot')})
     if 'again' in WARM.get(n,{}):meta[n]['again']=[round((x-WARM[n]['a'])/120,4) for x in WARM[n]['again']]
     if n in PACE:meta[n]['speed'],meta[n]['stride']=PACE[n]

@@ -4,7 +4,7 @@ class_name Runner extends Node3D
 
 const GAITS := Mover.GAITS
 const REST := Mover.REST
-const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "kick_wide", "kick_wide_m", "kick_heel", "kick_heel_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch
@@ -43,6 +43,7 @@ var gaze
 var settle
 var plant
 var arms
+var solid
 var swing
 
 func _ready() -> void:
@@ -68,7 +69,7 @@ func _ready() -> void:
 	for i in acts.size():
 		var n := AnimationNodeAnimation.new(); n.animation = acts[i]; pick.set_input_name(2 + i, acts[i]); top.add_node(acts[i], n); top.add_node(acts[i] + "_x", AnimationNodeTimeScale.new()); top.add_node(acts[i] + "_at", AnimationNodeTimeSeek.new()); top.connect_node(acts[i] + "_x", 0, acts[i]); top.connect_node(acts[i] + "_at", 0, acts[i] + "_x"); top.connect_node("pick", 2 + i, acts[i] + "_at"); pick.set_input_reset(2 + i, false)
 	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
 func _stride(v: float) -> float: return Mover.stride(v)
@@ -84,7 +85,7 @@ func step(dt: float) -> void:
 	plant.ball = ball if ball and touch.mine() else null
 	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
 	if state == "kick": # how hard he swings goes with the power; a side-foot is only leaned into
-		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = lerpf(0.5, 1.0, touch.power) if "hard" in mind.act else (0.0 if touch.to or touch.passed else 0.35 * touch.power)
+		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = lerpf(0.5, 1.0, touch.power) if "hard" in mind.act else (0.0 if touch.to or touch.passed or "heel" in mind.act or "wide" in mind.act else 0.35 * touch.power)
 	else: swing.over += dt
 	var mine: bool = ball != null and touch.mine(); swing.carry = move_toward(swing.carry, smoothstep(1.0, 2.5, pace) if mine and state == "move" else 0.0, dt * 3.0)
 	if mine and touch.left >= 0 and touch.left < 10 and (swing.tap > 0.15 or swing.tap < 0.0): swing.tap = -touch.left * Mover.TICK; swing.tap_foot = touch.foot

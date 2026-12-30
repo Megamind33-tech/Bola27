@@ -33,6 +33,8 @@ var _bed := [] ## where the pull begins
 
 var asked := "" ## the kick he has been told to make: "side" or "hard"
 var power := 0.0
+var straight := Vector2.ZERO ## for a pass to the side or behind he does not turn: he runs on this way and plays it as he goes
+var _asked_for := 0 ## ticks
 var way := 0.0
 var prefer := -1 ## a foot he should use, or -1 for whichever comes right
 var away := -1.0 ## seconds since he kicked it away; -1 = it is his
@@ -59,6 +61,7 @@ func ask(kind: String, p: float, mate = null) -> void:
 	if coming: _then = [kind, p, mate]; return # as soon as he has it under control
 	if away >= 0.0 or man.state == "kick": return
 	asked = kind; power = clampf(p, 0.0, 1.0); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; to = mate; _lead_at = 0; if to: way = _lead(man.ball)[0]
+	_asked_for = 0; straight = Vector2(sin(man.mind.facing), cos(man.mind.facing)) if kind == "side" and absf(wrapf(way - man.mind.facing, -PI, PI)) > 1.1 and man.state in ["idle", "rest", "move", "run_start"] else Vector2.ZERO
 	_due = -1; _was_want = Vector2(9, 9); if left < 0 or left > 8: _look_at = 0
 	if left > 24 and man.state == "move" and man.mind.pace > 4.6: _hurry()
 
@@ -74,10 +77,11 @@ func _hurry() -> void:
 
 func mine() -> bool: return away < 0.0 and not coming
 
-func reset() -> void: _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+func reset() -> void: _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; straight = Vector2.ZERO; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
 func _wish() -> Vector2:
 	if asked == "": return man.want
+	if straight != Vector2.ZERO: return straight * (0.45 if man.mind.pace < 1.9 and _near() else 0.7)
 	return Vector2(sin(way), cos(way)) * (0.34 if asked == "side" and man.mind.pace < 1.9 and _near() else 0.85) # he strolls into a pass from standing
 
 func _near() -> bool: var d: Vector3 = man.ball.spot - man.mind.pos; return Vector2(d.x, d.z).length() < 1.6
@@ -114,6 +118,7 @@ func tick() -> void:
 		return
 	if m.hurry and (asked == "" or b.vel.length() < 4.0): m.hurry = false
 	if asked != "" and to and _due < 0: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
+	if asked != "": _asked_for += 1; if _asked_for > 150: straight = Vector2.ZERO # it will not come right: he turns to it after all
 	var wish := _wish(); var fast: bool = man.sprint and asked == "" or asked != "" and b.spot.distance_to(m.pos) > 2.2; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != "" and b.spot.distance_to(m.pos) < 2.2 and b.vel.length() < 3.6 # a ball he pushed at a sprint has to be run down first: slowing now would let it get away
 	if asked == "" and _due < 0: _grade(m, wish)
 	if asked == "" and _due < 0 and _drag(m, b, wish): _dragging(m, b); return
@@ -212,12 +217,13 @@ func _dragging(m: Mover, b: Ball) -> void:
 
 func _shoot(m: Mover, b: Ball) -> void:
 	var hard := asked == "hard"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1
+	var how := "heel" if "heel" in m.act else "quick side-foot" if "wide" in m.act else "side-foot"; straight = Vector2.ZERO
 	missed = Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length()
 	if to: # weighted so that it reaches him at a pace he can take
-		var l := _lead(b); way += clampf(wrapf(l[0] - way, -PI, PI), -0.25, 0.25); b.kick(way, l[1], 0.006, 0.0); passed = to; told = "%s foot pass %d km/h" % ["left" if foot == 0 else "right", roundi(l[1] * 3.6)]; return
+		var l := _lead(b); way += clampf(wrapf(l[0] - way, -PI, PI), -0.25, 0.25); var hit: float = minf(l[1], 12.0) if how == "heel" else l[1]; b.kick(way, hit, 0.006, 0.0); passed = to; told = "%s %s pass %d km/h" % ["left" if foot == 0 else "right", "foot" if how == "side-foot" else how, roundi(hit * 3.6)]; return
 	m.flow = 0.9 if hard else 0.5
-	var speed := lerpf(17.0, 29.0, power) if hard else lerpf(8.0, 18.0, power); b.kick(way, speed, deg_to_rad(lerpf(4.0, 13.0, power) if hard else lerpf(0.5, 4.0, power)), inward * (0.06 if hard else 0.12))
-	told = "%s foot %s %d km/h" % ["left" if foot == 0 else "right", "shot" if hard else "side-foot", roundi(speed * 3.6)]
+	var speed := lerpf(17.0, 29.0, power) if hard else lerpf(6.0, 12.0, power) if how == "heel" else lerpf(8.0, 18.0, power); b.kick(way, speed, deg_to_rad(lerpf(4.0, 13.0, power) if hard else lerpf(0.5, 4.0, power)), inward * (0.06 if hard else 0.12))
+	told = "%s foot %s %d km/h" % ["left" if foot == 0 else "right", "shot" if hard else how, roundi(speed * 3.6)]
 
 ## How well his legs and pace fit this moment of a kick recording; smaller is better.
 func _fit(m: Mover, clip: String, at: float) -> float:
@@ -225,10 +231,18 @@ func _fit(m: Mover, clip: String, at: float) -> float:
 	if m.state == "move": e += absf(wrapf(m.phase - Mover._meet(clip, at), -0.5, 0.5)) * 3.0 + absf(m.pace - Mover._at(clip, "pace", at) * 1.15) * 0.15
 	return e
 
+## The kicks that can send it the way it has to go from how he is facing: straight on he turns his body to it, to the side he opens his leg, behind him he uses his heel.
+func _ways(m: Mover) -> Array:
+	var o := wrapf(way - m.facing, -PI, PI); var side := "" if o > 0.0 else "_m"; var got := []
+	if absf(o) < 1.1: got.append_array(["kick_" + asked, "kick_" + asked + "_m"])
+	if asked == "side" and absf(o) > 0.7 and absf(o) < 1.95 and m.state == "move": got.append("kick_wide" + side)
+	if asked == "side" and absf(o) > 1.9 and m.state == "move" and m.pace < 4.4: got.append_array(["kick_heel", "kick_heel_m"])
+	return got
+
 func _best(m: Mover) -> Array:
-	var got := []; var least := 9.0; var hit: float = Mover.clips["kick_" + asked].hit
-	for clip in ["kick_" + asked, "kick_" + asked + "_m"]:
-		var at := 0.0
+	var got := []; var least := 9.0
+	for clip: String in _ways(m):
+		var at := 0.0; var hit: float = Mover.clips[clip].hit
 		while at < hit - 0.36:
 			var e := _fit(m, clip, at) + (hit - at) * 1.2; if e < least: least = e; got = [clip, at, least]
 			at += 1.0 / 32.0
@@ -244,8 +258,8 @@ func _rehearse(m: Mover, k: Array) -> Array:
 
 ## Can he step straight into the kick with the ball rolling as it is?
 func _snap(m: Mover, b: Ball) -> bool:
-	_snap_at = 3; if m.state != "move" or absf(wrapf(way - m.facing, -PI, PI)) > 1.1: return false
-	var k := _best(m); if k[2] > 1.45: return false
+	_snap_at = 3; if m.state != "move": return false
+	var k := _best(m); if k.is_empty() or k[2] > 1.45: return false
 	var c := m.copy(); var r := _rehearse(c, k); var p := b.spot; var v := b.vel
 	for i in int(r[0]): v = v.normalized() * Ball._slow(v.length(), 0.0); p += v * Mover.TICK
 	var need: Vector3 = p - r[1]; need.y = 0.0; if need.length() > 0.32: return false
@@ -255,8 +269,8 @@ func _snap(m: Mover, b: Ball) -> bool:
 func _line_up(b: Ball) -> bool:
 	var m: Mover = man.mind.copy(); var all := []; var boots := [PackedVector3Array(), PackedVector3Array()]
 	for j in 26:
-		if absf(wrapf(way - m.facing, -PI, PI)) < 1.1 and m.state == "move":
-			var k := _best(m); all.append([k[2] + j * 0.03, k, j, m.copy()])
+		var k := _best(m) if m.state == "move" else []
+		if not k.is_empty(): all.append([k[2] + j * 0.03, k, j, m.copy()])
 		m.tick(); boots[0].append(m.toe(0)); boots[1].append(m.toe(1))
 	if all.is_empty(): return false
 	all.sort_custom(func(x, y): return x[0] < y[0]); var least := 99.0; var pick := []; var push := Vector3.ZERO
