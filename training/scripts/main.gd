@@ -94,7 +94,7 @@ func _tend(dt: float) -> void:
 		if _free > 0.45 and not duelling and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
 			if man.ball == ball: man.ball = null; man.touch.reset()
 			mate.ball = ball; mate.touch.reset(); _free = 0.0
-	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh", "slide"] or duelling and _idle > 6.0: return
+	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh", "slide", "poke", "block", "hook"] or duelling and _idle > 6.0: return
 	for b in balls:
 		var d := b.spot - man.position; d.y = 0.0
 		if mate and b == mate.ball: continue
@@ -133,6 +133,7 @@ func _input(e: InputEvent) -> void:
 				if (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
 					elif b == "SHOOT" and duelling and man.ball == null: duel.slide()
+					elif b == "PASS" and duelling and man.ball == null: duel.stand()
 					elif b == "SHOOT" and high and (man.ball == null or man.touch.high): _kick("hard", 0.6) # told now, struck when it comes down
 					elif b == "SHOOT" or b == "PASS":
 						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; _buttons[b].set_meta("by", e.index)
@@ -253,7 +254,14 @@ func _loose(r: Runner) -> Ball:
 
 func _apart() -> void: # they do not walk through each other
 	if duelling and man.state == "slide": return # he goes over him
-	var d := mate.position - man.position; d.y = 0.0; var l := d.length(); if l < 0.62 and l > 0.01: d *= (0.62 - l) / l * 0.3; mate.position += d; man.position -= d
+	var d := mate.position - man.position; d.y = 0.0; var l := d.length(); if l > 1.7: return
+	var room := 0.56 if duel.beside > 0.0 else 0.62
+	if duelling and l > 0.01: # whose chest leans over his feet needs that room too
+		var c := mate.chest() - man.chest(); c.y = 0.0; if c.length() < 0.42 and c.length() > 0.01: d = c * (l / c.length()) if d.dot(c) > 0.0 else d; room = maxf(room, l + 0.42 - c.length())
+	if l >= room or l < 0.01: return
+	var n := d / l; for r: Runner in [man, mate]: # what he runs into stops him that way; he slides off it to the side
+		var into := r.mind.glide.dot(n) * (1.0 if r == man else -1.0); if into > 0.0 and duelling: var side := n.cross(Vector3.UP); r.mind.glide -= n * into * (0.35 if r == man else -0.35); r.mind.glide += side * (0.12 * into * (1.0 if r.mind.glide.dot(side) >= 0.0 else -1.0))
+	d = n * (room - l) * (0.5 if duelling else 0.3); var firm := 0.75 if duelling and man.state in ["poke", "block", "hook"] else 0.5; mate.position += d * 2.0 * firm; man.position -= d * 2.0 * (1.0 - firm)
 
 func tick(dt: float) -> void:
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0

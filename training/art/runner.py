@@ -21,7 +21,13 @@ TRAVEL=dict(step=(.75,0.,[[(f60(382,392),f60(407,392)),(f60(437,392),f60(457,392
     roll=(.45,.62,[[(f60(206,210),f60(258,210)),(f60(282,210),f60(300,210))],[(f60(196,210),f60(212,210)),(f60(262,210),f60(284,210))]]))
 # high balls: the thigh that takes one down and the bicycle kick are Cosindra library motions, getting up off his back is a real man (CMU 77_18 and 114_02)
 AIR=dict(thigh=dict(f='cos_thigh.npz',a=4,b=164),bike=dict(f='cos_bike.npz',a=40,b=350),rise=dict(f='77_18',a=100,b=240));AIR['slide']=dict(f='mix_soccer_tackle.npz',a=0,b=210);# tripped: a Mixamo footballer goes down over his shoulder; near falls: made with Kimodo from a sentence; the hop over a man on the ground: Carnegie Mellon
-AIR.update(down=dict(f='mix_soccer_trip.npz',a=0,b=190),flail=dict(f='kim_stumble_2.npz',a=300,b=440),flailb=dict(f='kim_trip_2.npz',a=316,b=590),hop=dict(f='127_28',a=36,b=196));ONCE.update(AIR);DOWN=(162,85,28);RISE_HANDS=[('L',44,76,0,0),('R',100,122,0,0),('L',122,230,1,.1),('R',152,218,1,0)]
+AIR.update(down=dict(f='mix_soccer_trip.npz',a=0,b=190),flail=dict(f='kim_stumble_2.npz',a=300,b=440),flailb=dict(f='kim_trip_2.npz',a=316,b=590),hop=dict(f='127_28',a=36,b=196));
+# standing tackles: a footballer pokes his boot at the ball, blocks it with his weight behind it, hooks it away (Anderson Rohr)
+AIR.update(poke=dict(f='rohr_def1.npz',a=552,b=720),block=dict(f='rohr_def2.npz',a=858,b=1006),hook=dict(f='rohr_def2.npz',a=480,b=580))
+# the goalkeeper: a flying save, two catches, a scoop and the side-step are Mixamo recordings; a leap, a foot save, a smother and his stance are Anderson Rohr's
+GK=dict(gk_dive=dict(f='mix_soccer_tackle_1.npz',a=0,b=275),gk_catch=dict(f='mix_goalkeeper_catch.npz',a=0,b=150),gk_jump=dict(f='mix_goalkeeper_catch_1.npz',a=0,b=324),gk_scoop=dict(f='mix_goalkeeper_scoop.npz',a=0,b=306),gk_side=dict(f='mix_goalkeeper_sidestep.npz',a=0,b=62),
+    gk_leap=dict(f='rohr_gk1.npz',a=558,b=738),gk_kick=dict(f='rohr_gk2.npz',a=342,b=516),gk_low=dict(f='rohr_gk3.npz',a=774,b=1050),gk_ready=dict(f='rohr_gk3.npz',a=360,b=720))
+AIR.update(GK);ONCE.update(AIR);DOWN=(162,85,28);RISE_HANDS=[('L',44,76,0,0),('R',100,122,0,0),('L',122,230,1,.1),('R',152,218,1,0)]
 # the sliding tackle, and up again out of it, is a Mixamo recording
 # warming up: again = the frames between which one repetition can be done again
 WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
@@ -160,6 +166,7 @@ for n in clips:
             if not par[b]:pb.location=L[k,i];pb.keyframe_insert('location',frame=k)
     meta[n]=dict(length=round(T,4),speed=round(float(np.hypot(*v[:2])),3),stride=round(float(np.hypot(*v[:2])*T),4),loop=loop)
     if n not in IDLE:meta[n]['toe']=[[[round(float(c),3) for c in q[i]] for q in TO] for i in (0,1)]
+    if n.startswith('gk'):meta[n]['hand']=[[[round(float(c),3) for c in (lambda v:(v[0],-v[1],v[2]))(Matrix.Rotation(-float(np.interp(k/fps*OUTFPS,np.arange(len(face)),face)),4,'Z')@(fr[min(int(round(k)),N-1)][f'Bip01 {x} Finger2'].translation-Vector([float(np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,0])),float(np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,1])),0])))] for k in np.arange(int(T*OUTFPS)+1)/OUTFPS*fps] for x in 'LR'] # his palms
     if n in KICK: # the strike: when the boot is fastest, which way it sends the ball, and where the middle of the ball then is
         x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;v[:,2]=0;sp=np.linalg.norm(v,axis=1);k=int(sp.argmax());d=v[k]/sp[k]
         if 'heel' in n:v=np.gradient(smooth(an,9),axis=0)*fps;v[:,2]=0;sp=np.where(np.abs(np.arange(N)/fps-.5)<.12,v[:,1],0);k=int(sp.argmax());sp=np.linalg.norm(v,axis=1);d=v[k]/sp[k]

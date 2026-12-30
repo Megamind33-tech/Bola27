@@ -4,7 +4,7 @@ class_name Runner extends Node3D
 
 const GAITS := Mover.GAITS
 const REST := Mover.REST
-const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "step", "step_m", "roll", "roll_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "kick_wide", "kick_wide_m", "kick_heel", "kick_heel_m", "thigh", "thigh_m", "bike", "bike_m", "rise", "rise_m", "slide", "slide_m", "down", "down_m", "flailb", "flailb_m", "flail", "flail_m", "hop", "hop_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "step", "step_m", "roll", "roll_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "kick_wide", "kick_wide_m", "kick_heel", "kick_heel_m", "thigh", "thigh_m", "bike", "bike_m", "rise", "rise_m", "slide", "slide_m", "down", "down_m", "flailb", "flailb_m", "flail", "flail_m", "hop", "hop_m", "poke", "poke_m", "block", "block_m", "hook", "hook_m", "gk_dive", "gk_dive_m", "gk_catch", "gk_catch_m", "gk_jump", "gk_jump_m", "gk_scoop", "gk_scoop_m", "gk_side", "gk_side_m", "gk_leap", "gk_leap_m", "gk_kick", "gk_kick_m", "gk_low", "gk_low_m", "gk_ready", "gk_ready_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch
@@ -25,6 +25,9 @@ var phase: float: ## 0..1 through the stride pair; 0 = left foot furthest forwar
 var state: String:
 	get: return mind.state
 var lean := 0.0
+var _chest := 0
+var push := 0.0 ## how hard he leans into the man beside him: to his left above 0
+var _pushes := 0.0
 var _act: String:
 	get: return mind.act
 var _t: float:
@@ -51,6 +54,7 @@ func _ready() -> void:
 	Mover.read(); touch = Touch.new(self); var _clips := Mover.clips; var _paces := Mover.paces
 	body = load("res://assets/runner.glb").instantiate(); add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
+	_chest = skel.find_bone("Bip01 Spine2")
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		if looks != "": var from := (load("res://assets/%s.glb" % looks) as PackedScene).instantiate(); var o: MeshInstance3D = from.find_children("*", "MeshInstance3D", true, false)[0]; m.mesh = o.mesh; m.skin = o.skin; from.free() # every man has the same bones
 		for s in m.mesh.get_surface_count():
@@ -72,6 +76,7 @@ func _ready() -> void:
 	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
 	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
+func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
 func _stride(v: float) -> float: return Mover.stride(v)
 
@@ -98,7 +103,7 @@ func step(dt: float) -> void:
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
 	elif mind.act != "idle": tree.set("parameters/%s_at/seek_request" % mind.act, maxf(mind.t - (1.0 - k) * Mover.TICK * mind.fast, 0.0))
 	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.52 * clampf(pace / 4.0, 0.25, 1.0), -0.27, 0.27), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
-	_pitch = lerpf(_pitch, gain * 0.026, 1.0 - exp(-7.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(1, 0, 0), _pitch)
+	_pitch = lerpf(_pitch, gain * 0.026, 1.0 - exp(-7.0 * dt)); _pushes = lerpf(_pushes, push, 1.0 - exp(-9.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean - _pushes) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0):
