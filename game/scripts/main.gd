@@ -99,7 +99,7 @@ func _ready() -> void:
 	Fixture.ready(); Player._mats.clear(); Player.choose_referee([Fixture.sides[0].kit.main, Fixture.sides[1].kit.main, Fixture.sides[0].kit.second, Fixture.sides[1].kit.second].slice(0, 2) + [Fixture.sides[0].keeper.main, Fixture.sides[1].keeper.main]); Fixture.print_kits(self)
 	for i in 2: CLUBS[i] = Fixture.sides[i].club.short; COLOURS[i] = Fixture.sides[i].kit.main
 	if Fixture.far(COLOURS[0], COLOURS[1]) < 0.3: COLOURS[1] = Fixture.sides[1].kit.second
-	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage)
+	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); stage.guest = Fixture.sides[1 - Fixture.host].club; add_child(stage)
 	ball = MeshInstance3D.new(); ball.mesh = stage.model("ball"); ball.layers = 2; add_child(ball)
 	ball.material_override = stage.shader("ball", {albedo_tex = stage.tex("ball_col.png"), normal_tex = stage.tex("ball_nor.png"), orm_tex = stage.tex("ball_orm.png")})
 	for i in 22:
@@ -194,7 +194,7 @@ func _pause() -> void:
 
 func _swap_light() -> void:
 	var was: bool = stage.night
-	remove_child(stage); stage.queue_free(); stage = Stage.new(); stage.night = not was; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage); turn_round(flipped); show_view(view)
+	remove_child(stage); stage.queue_free(); stage = Stage.new(); stage.night = not was; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); stage.guest = Fixture.sides[1 - Fixture.host].club; add_child(stage); turn_round(flipped); show_view(view)
 
 func play(n: String, loud := 0.0) -> void: ## small pitch changes, so no two touches sound the same
 	if n == "whistle": _blow = 0.0
@@ -746,7 +746,7 @@ func _camera(k: float) -> void:
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
 			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + (-5.0 * smoothstep(22.0, 38.0, -f.x) if flipped else 5.0 * smoothstep(22.0, 38.0, f.x)), -46.5 if flipped else -41.0, 41.0 if flipped else 46.5); f.z = clampf(f.z, 10, 58); _look_at = _look_at.lerp(f, k)
-			var e := -1.0 if flipped else 1.0; cam.position = _look_at + Vector3(0, 10.8, 28.5 * e); cam.look_at(_look_at + Vector3(0, 0.4, e * lerpf(-9.0, 0.6, smoothstep(40.0, 58.0, 34.0 + (_look_at.z - 34.0) * e)))); cam.fov = 28 # near the touchline it tips down, so play never hides under the radar
+			var e := -1.0 if flipped else 1.0; cam.position = _look_at + Vector3(0, 15.6, 38.0 * e); cam.look_at(_look_at + Vector3(0, 0.4, e * lerpf(-8.0, 0.6, smoothstep(40.0, 58.0, 34.0 + (_look_at.z - 34.0) * e)))); cam.fov = 30 # as wide as television shows it: a man is a twelfth of the picture, and you see who is free; near the touchline it tips down, so play never hides under the radar
 		"Close": # low tracking shot from the front quarter
 			if _combed != me: _comb(me)
 			_look_at = _look_at.lerp(me.position + Vector3(0, 1.0, 0), clampf(k * 2.5, 0, 1)); cam.position = _look_at + Vector3(3.4 * (1.0 if me.position.x < 45 else -1.0), -0.35, 4.4); cam.look_at(_look_at + Vector3(0, 0.05, 0)); cam.fov = 34; lawn = cam.position.lerp(_look_at, 0.72); lawn.y = 0.5

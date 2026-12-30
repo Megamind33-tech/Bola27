@@ -23,7 +23,7 @@ func setup(g: Node) -> void:
 	var lit := StandardMaterial3D.new(); lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lit.albedo_texture = _view.get_texture(); lit.albedo_color = Color(1.15, 1.15, 1.2); lit.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	var dark := StandardMaterial3D.new(); dark.albedo_color = Color(0.03, 0.032, 0.036); dark.roughness = 0.7
 	for e: float in [-1.0, 1.0]:
-		var n := Node3D.new(); add_child(n); var high: bool = g.stage.measure(g.stage.ground).corners; n.position = Vector3(63.0 * e, 0, -11.5) if not high else Vector3(66.0 * e, 7.5, -14.5); n.rotation.y = -0.72 * e
+		var n := Node3D.new(); add_child(n); n.transform = g.stage.bowl.screen_at(e)
 		var q := QuadMesh.new(); q.size = Vector2(9.6, 5.4); _part(n, q, Vector3(0, 6.1, 0.32), lit); var b := BoxMesh.new(); b.size = Vector3(10.1, 5.9, 0.6); _part(n, b, Vector3(0, 6.1, 0), dark)
 		for x in [-3.2, 3.2]: var l := BoxMesh.new(); l.size = Vector3(0.45, 3.4, 0.45); _part(n, l, Vector3(x, 1.6, -0.1), dark)
 

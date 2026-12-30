@@ -44,3 +44,15 @@ sun_dir={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)
 }
+roof_line={
+"type": "vec4",
+"value": Vector4(64, 42.6, 6, 27)
+}
+roof_deep={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+roof_open={
+"type": "vec4",
+"value": Vector4(2, 0, 0, 0)
+}

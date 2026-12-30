@@ -1,11 +1,8 @@
 extends Node3D
-## Builds the pitch, main stand, sky and sun from repeatable modules.
-const BAY := 8.0
-## Four stands from the same 8 m bay: [name, bays, transform]. The main stand is the local shape itself.
-const BAYS := 17
+## Builds the pitch, sky, sun, boards and goals. The stands are bowl.gd's.
+const BAY := 8.0               ## one advertising board
 var sides := {}
 var _at: Node3D
-var _n := 13
 const DATA := "res://assets/"
 const SUN_DIR := Vector3(-0.4384, 0.7408, 0.5091)
 var light_info: Dictionary
@@ -20,51 +17,26 @@ func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("sun_dir", Vector4(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z, 0.0 if night else 1.0))
 	_sky(); _pitch()
 	if club.has("a"): _tint = _lin(club.a); _tint2 = _lin(club.b)
-	for s in plan():
-		_at = Node3D.new(); _at.transform = s[2]; _n = s[1]; _rise = s[3]; add_child(_at)
-		if s[0] == "corner": (sides.main as Node3D if s[4] < 2 else sides.far as Node3D).add_child(_corner_of(s[2], s[4]))
-		else: sides[s[0]] = _at
-		if _n == 0: _n = 9; _rise = 0.0
-		if _rise > 0.0: _stand(s[0] == "main", s[0] != "corner"); _seats()
-		if s[0] == "corner": continue
-		_at = Node3D.new(); _at.transform = s[2]; add_child(_at); _boards(s[0] == "main", 13 if s[0] in ["main", "far"] else 9); _at = sides[s[0]] # the boards stay when the camera's own stand is not drawn
-		if night and _rise > 0.0: _flares()
-	if not measure(ground).corners: _fill_corners()
+	for n in ["main", "right", "far", "left"]: sides[n] = Node3D.new(); add_child(sides[n])
+	bowl = Bowl.new(self, look_of(club, ground)); bowl.build(); _track(); _boards()
 	_goals()
 
-## A smaller ground does not stop at the end of its stand: a low old stand fills the touchline up to the corner, and a wall closes the corner.
-func _fill_corners() -> void:
-	var brick := _surface("wall", _flat(0.42 if night else 0.8)); var cap := _surface("green", _flat(0.6)); var m := measure(ground)
-	for side: String in ["main", "far"]:
-		var home: Node3D = sides[side]; var gap := (13 - int(m[side][0])) / 2
-		for e: float in [-1.0, 1.0]:
-			if gap > 0: _at = Node3D.new(); _at.position = Vector3(e * (52.0 - gap * 4.0), 0, 0); home.add_child(_at); _n = gap; _rise = 0.40 + 0.05 * float((int(ground.seed) + int(e)) % 3); _stand(false); _seats()
-			for w: Array in [[Vector3(52.0, 0, -9.0), Vector3(67.0, 0, -9.0)], [Vector3(67.0, 0, -9.0), Vector3(67.0, 0, 4.0)]]:
-				_wall(home, w[0] * Vector3(e, 1, 1), w[1] * Vector3(e, 1, 1), 3.2, brick); _wall(home, w[0] * Vector3(e, 1, 1), w[1] * Vector3(e, 1, 1), 0.28, cap, 3.2, 0.07)
-func _wall(on: Node3D, a: Vector3, b: Vector3, h: float, look: Material, y := 0.0, out := 0.0) -> void: ## both faces and the top, its pattern laid in metres
-	if a.x > b.x or a.x == b.x and a.z < b.z and a.x > 0.0: var t := a; a = b; b = t
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var l := a.distance_to(b); var along := (b - a) / l; var n := along.cross(Vector3.UP).normalized(); var w := 0.18 + out; var up := Vector3(0, h, 0); a.y = y; b.y = y
-	for f: Array in [[a + n * w, b + n * w, up, n, h], [b - n * w, a - n * w, up, -n, h], [a + n * w + up, b + n * w + up, n * -2.0 * w, Vector3.UP, 2.0 * w]]:
-		for k: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]: st.set_normal(f[3]); st.set_tangent(Plane(along, 1.0)); st.set_uv(Vector2(k.x * l, (1.0 - k.y) * f[4])); st.set_uv2(Vector2(0.5, 0.5)); st.set_color(Color.WHITE); st.add_vertex((f[0] as Vector3).lerp(f[1], k.x) + (f[2] as Vector3) * k.y)
-	var q := MeshInstance3D.new(); q.mesh = st.commit(); q.material_override = look; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; on.add_child(q)
-
-## Every ground is built to its own measure: how many bays along each side, how high they climb, whether the corners are filled and an end is left open.
-static func measure(ground_: Dictionary) -> Dictionary:
-	var k := clampf((float(ground_.seats) - 5000.0) / 70000.0, 0.0, 1.0); var r := RandomNumberGenerator.new(); r.seed = int(ground_.seed) + 7; var rise := 0.56 + 0.62 * sqrt(k)
-	var long := 13 if ground_.seats > 26000 else 11 if ground_.seats > 14000 else 9; var ends := 9 if ground_.seats > 14000 else 7
-	return {main = [long, rise * r.randf_range(0.98, 1.1)], far = [long, rise * r.randf_range(0.88, 1.06)], left = [ends if ground_.seats > 9000 or r.randf() < 0.5 else 0, rise * r.randf_range(0.72, 1.02)], right = [ends, rise * r.randf_range(0.72, 1.02)], corners = ground_.seats > 42000 or ground_.seats > 30000 and r.randf() < 0.5}
-func plan() -> Array:
-	var m := measure(ground); var a := [["main", m.main[0], Transform3D(), m.main[1], 0], ["far", m.far[0], Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 68)), m.far[1], 0],
-		["left", m.left[0], Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-55.5, 0, 34)), m.left[1], 0], ["right", m.right[0], Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(55.5, 0, 34)), m.right[1], 0]]
-	if m.corners: for i in 4: var x := -1.0 if i % 2 == 0 else 1.0; var z := -1.0 if i < 2 else 1.0; a.append(["corner", 3, Transform3D(Basis(Vector3.UP, PI * (0.25 if z < 0 else 0.75) * -x), Vector3(57.5 * x, 0, 34 + 39.5 * z)), minf(m.main[1], m.far[1]) * 0.96, i])
-	return a
-func _corner_of(t: Transform3D, i: int) -> Node3D: ## the corners belong to the long side they stand by, and are hidden with it
-	remove_child(_at); var home: Node3D = sides.main if i < 2 else sides.far; _at.transform = home.transform.affine_inverse() * t; return _at
-var _rise := 1.0
+const Bowl := preload("res://scripts/bowl.gd")
+var bowl: RefCounted
+var guest := {}                 ## the visitors' club: their people have one end
+static var _looks := {}
+## How the ground is built: by its club, or for a neutral ground one of the right size.
+static func look_of(c: Dictionary, on: Dictionary) -> Dictionary:
+	if _looks.is_empty(): _looks = (load("res://data/grounds.json") as JSON).data
+	if _looks.has(c.get("name", "")) and (c.get("ground", {}) as Dictionary).get("name", "") == on.get("name", ""): return _looks[c.name]
+	var big: Array = ["Highmoor", "Mainadler", "Royal Remparts", "Confluence Lyonnaise", "Neckartal", "Athletic Arriaga"]; var small: Array = ["Kraichfeld", "Armor Rouge", "Garonne Violette", "Port Normand"]
+	var from: Array = big if float(on.get("seats", 40000)) > 38000.0 else small; var q: Dictionary = _looks[from[absi(int(on.get("seed", 1))) % from.size()]].duplicate(); q.erase("glow"); q.erase("seat"); q.erase("seat2"); return q
+func _track() -> void: ## the running track, and room for the ground outside
+	var p := _lawn; (p.mesh as PlaneMesh).size = Vector2(320, 270); (p.mesh as PlaneMesh).subdivide_width = 24; (p.mesh as PlaneMesh).subdivide_depth = 20
+	if not bowl.g.has("track"): return
+	var m := p.material_override as ShaderMaterial; m.set_shader_parameter("oval", Vector4(bowl.half.x - 1.6, bowl.half.y - 1.6, bowl.bend - 1.6, 9.8 if bowl.g.back[0] > 14.5 else 6.1)); m.set_shader_parameter("track", _lin(bowl.g.track))
 var _tint := Vector3(.008, .07, .038)
 var _tint2 := Vector3(.7, .1, .01)
-const FOOT := -7.5                  ## the stands climb from here
-func _climb(at: Vector3) -> Vector3: return Vector3(at.x, at.y * _rise, FOOT + (at.z - FOOT) * _rise)
 func _lin(c: String) -> Vector3: var q := Color(c).srgb_to_linear(); return Vector3(q.r, q.g, q.b)
 func _paint(n: String) -> Array:
 	if n == "green" or n == "leather": return [_tint.x * 0.55 + 0.004, _tint.y * 0.55 + 0.004, _tint.z * 0.55 + 0.004, 0.45]
@@ -75,6 +47,9 @@ func sun() -> Vector3: return Vector3(0.18, 0.88, 0.44).normalized() if night el
 
 func turned(on: bool) -> void: ## the sides have changed ends and the whole ground with them; the light stays with the ground
 	_flip = Vector3(-1, 1, -1) if on else Vector3.ONE; var d := SUN_DIR * _flip; RenderingServer.global_shader_parameter_set("sun_dir", Vector4(d.x, d.y, d.z, 0.0 if night else 1.0))
+	if roof_now.is_empty(): return
+	var r: Vector4 = roof_now[1]; RenderingServer.global_shader_parameter_set("roof_line", roof_now[0]); RenderingServer.global_shader_parameter_set("roof_deep", Vector4(r.y, r.x, r.w, r.z) if on else r); RenderingServer.global_shader_parameter_set("roof_open", roof_now[2])
+var roof_now: Array = []        ## see shaders/sunshade.gdshaderinc
 var _flip := Vector3.ONE
 var club := {}
 var ground := {name = "Bola27 Park", seats = 40000, seed = 1}
@@ -120,7 +95,8 @@ func _sky() -> void:
 func _pitch() -> void:
 	var p := PlaneMesh.new(); p.size = Vector2(150, 108); p.subdivide_width = 16; p.subdivide_depth = 10
 	var m := MeshInstance3D.new(); m.mesh = p; m.position = Vector3(0, 0, 34); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sm := shader("pitch", {turf = tex("turf.png"), stain_tex = _stain, gain = GAIN[int(night)]}); m.material_override = sm; _live.append(sm); add_child(m)
+	var sm := shader("pitch", {turf = tex("turf.png"), stain_tex = _stain, gain = GAIN[int(night)]}); m.material_override = sm; _live.append(sm); add_child(m); _lawn = m
+var _lawn: MeshInstance3D
 
 const GAIN := [Vector3(1.25, 1.2, .85), Vector3(1.75, 1.55, 1.6)] ## day, night: set so the lawn matches real match pictures
 var pl: DirectionalLight3D
@@ -199,87 +175,17 @@ func _put(mesh: Mesh, at: Vector3) -> MeshInstance3D:
 func _flat(v: float) -> Texture2D:
 	var i := Image.create(4, 4, false, Image.FORMAT_RGB8); var s := sqrt(v / 4.0); i.fill(Color(s, s, s)); return ImageTexture.create_from_image(i)
 
-var _bays: Array[Mesh] = []
-var _end: Mesh
-func _stand(first: bool, ends := true) -> void:
-	if _bays.is_empty():
-		_bays = [_dress(model("bay"), tex("light_bay_night.png" if night else "light_bay.png")), _dress(model("bay_vom"), tex("light_bay_vom_night.png" if night else "light_bay_vom.png"))]
-		_end = _dress(model("end"), _flat(0.25 if night else 0.55))
-	for k in 2:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = _bays[k]; mm.instance_count = (_n + 1 - k) / 2
-		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1, _rise, _rise)), Vector3((i * 2 + k - _n * 0.5) * BAY, 0, FOOT * (1.0 - _rise))))
-		var m := MultiMeshInstance3D.new(); m.multimesh = mm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(m)
-	if ends: for x: float in [-_n * BAY * 0.5 - 0.3, _n * BAY * 0.5]: _put(_end, Vector3(x, 0, FOOT * (1.0 - _rise))).scale = Vector3(1, _rise, _rise)
-	if first: var dug := _dress(model("dugout"), _flat(0.8)); _put(dug, Vector3(-18.5, 0, 0)); _put(dug, Vector3(11.5, 0, 0))
-
-var _lods: Array[Mesh] = []
-func _seats() -> void:
-	var rows: Array = (load(DATA + "seats.json") as JSON).data.slice((BAYS - _n) / 2, (BAYS + _n) / 2)
-	var mats := shader("seat", {sun_dir = sun(), level = 0.72 if night else 1.0}); var lods := _lods
-	if lods.is_empty(): for l in 3:
-		var m := model("seat%d" % l)
-		for s in m.get_surface_count():
-			var dark: bool = m.surface_get_material(s).resource_name != "seat"
-			m.surface_set_material(s, _surface("steeldark", _flat(0.6)) if dark else mats)
-		lods.append(m)
-	var ranges := [[0.0, 13.0], [13.0, 42.0], [42.0, 95.0]]
-	var o := 3 if night else 0
-	for bay: Array in rows:
-		_crowd(bay, o)
-		for l in 3:
-			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true
-			mm.mesh = lods[l]; mm.instance_count = bay.size()
-			var c := _climb(Vector3((bay[0][0] + bay[-1][0]) * 0.5, bay[0][1], bay[0][2]))
-			for i in bay.size():
-				var s: Array = bay[i]
-				mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(s[3], s[4], 0)), _climb(Vector3(s[0], s[1], s[2])) - c))
-				mm.set_instance_color(i, _seat(s)); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o]))
-			var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.position = c; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			n.visibility_range_begin = ranges[l][0]; n.visibility_range_end = ranges[l][1]; _at.add_child(n)
-
-func _seat(s: Array) -> Color: ## built green with orange letters; dyed for the club that plays here
-	if s[5] > 0.3 and s[6] < 0.3: return Color(_tint2.x * 0.8, _tint2.y * 0.8, _tint2.z * 0.8)
-	if s[6] > s[5] * 1.5: var k: float = 0.55 + s[6] * 2.6; return Color(_tint.x * k + 0.004, _tint.y * k + 0.004, _tint.z * k + 0.004)
-	return Color(s[5], s[6], s[7])
-
-## About nine seats in ten are taken. Each fan is one card with its own clothes, skin, pose and baked light.
-func _crowd(bay: Array, o: int) -> void:
-	var r := RandomNumberGenerator.new(); r.seed = int(bay[0][0] * 10.0) + 2700
-	var quad := QuadMesh.new(); quad.size = Vector2(1.2, 2.4); quad.center_offset = Vector3(0, 1.2, 0)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = quad
-	var fans: Array = bay.filter(func(_s): return r.randf() < 0.91)
-	mm.instance_count = fans.size(); var c := _climb(Vector3(fans[0][0], fans[0][1], fans[0][2]))
-	for i in fans.size():
-		var s: Array = fans[i]; var tall := r.randf_range(0.93, 1.08); var x := r.randf(); var k: Color
-		if x < 0.30: var q := _tint * r.randf_range(.45, .95) + Vector3(.004, .004, .004); k = Color(q.x, q.y, q.z) # club colours
-		elif x < 0.38: k = Color(.40, .39, .36) * r.randf_range(.5, 1.15)
-		elif x < 0.45: var q := _tint2 * r.randf_range(.4, .8) + Vector3(.004, .004, .004); k = Color(q.x, q.y, q.z)
-		elif x < 0.80: k = Color(.022, .024, .032) * r.randf_range(.5, 2.4) # most coats and jumpers are dark
-		else: k = Color.from_hsv(r.randf(), r.randf_range(.2, .55), r.randf_range(.05, .22))
-		k.a = r.randf()
-		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(tall, tall, 1)), _climb(Vector3(s[0], s[1], s[2])) + Vector3(r.randf_range(-.06, .06), 0, 0.22 + r.randf_range(-.05, .1)) - c))
-		mm.set_instance_color(i, k); mm.set_instance_custom_data(i, Color(s[8 + o], s[9 + o], s[10 + o], r.randf() * 0.999))
-	if _fan == null: _fan = shader("crowd", {atlas = tex("crowd.png"), level = 0.92 if night else 1.4})
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = _fan; n.position = c; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(n)
-var _fan: ShaderMaterial
-
-func _flares() -> void:
-	var q := QuadMesh.new(); q.size = Vector2(2, 2); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = q; mm.instance_count = _n * 2
-	for i in _n * 2:
-		mm.set_instance_transform(i, Transform3D(Basis(), Vector3((i * 0.5 - _n * 0.5) * BAY + 2.0, 27.42 * _rise, FOOT - 2.5 * _rise))); mm.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), 0, 0))
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = shader("flare", {}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.extra_cull_margin = 20.0; _at.add_child(n)
-	var b := QuadMesh.new(); b.size = Vector2(15, 24); b.center_offset = Vector3(0, -12, 0); var bm := MultiMesh.new(); bm.transform_format = MultiMesh.TRANSFORM_3D; bm.mesh = b; bm.instance_count = _n
-	for i in _n: bm.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3((i - _n * 0.5 + 0.5) * BAY, 27.4 * _rise, FOOT - 2.5 * _rise)))
-	var h := MultiMeshInstance3D.new(); h.multimesh = bm; h.material_override = shader("beam", {}); h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(h)
-
-func _boards(first: bool, n: int) -> void: ## from corner to corner, however short the stand behind
+func _boards() -> void: ## round the pitch from corner to corner, and the two dugouts
 	var m := model("board"); var ads := tex("ads.png"); var frame := _surface("steeldark", _flat(0.8))
-	for i in n:
-		var x := (i - n * 0.5) * BAY
-		if first and absf(x + 4) < 18 and absf(x + 4) > 5: continue
-		var b := _put(m, Vector3(x, 0, 0))
-		for s in m.get_surface_count():
-			b.set_surface_override_material(s, shader("led", {ads = ads, row = float((i * 5) % 6)}) if m.surface_get_material(s).resource_name == "led" else frame)
+	for q: Array in [[Transform3D(), 13], [Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 68)), 13], [Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-55.5, 0, 34)), 9], [Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(55.5, 0, 34)), 9]]:
+		_at = Node3D.new(); _at.transform = q[0]; add_child(_at); var n: int = q[1]
+		for i in n:
+			var x := (i - n * 0.5) * BAY
+			if q[0] == Transform3D() and absf(x + 4) < 18 and absf(x + 4) > 5: continue
+			var b := _put(m, Vector3(x, 0, 0))
+			for s in m.get_surface_count():
+				b.set_surface_override_material(s, shader("led", {ads = ads, row = float((i * 5) % 6)}) if m.surface_get_material(s).resource_name == "led" else frame)
+	_at = sides.main; var dug := _dress(model("dugout"), _flat(0.8)); _put(dug, Vector3(-18.5, 0, 0)); _put(dug, Vector3(11.5, 0, 0))
 
 func _goals() -> void:
 	var white := StandardMaterial3D.new(); white.albedo_color = Color(.86, .87, .86); white.roughness = .35
