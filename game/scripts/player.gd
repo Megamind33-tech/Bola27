@@ -167,11 +167,35 @@ func dress(s: int, i: int, n: String, num: int) -> void:
 	_idle = fmod(i * 1.7 + s * 0.9, 1.0) * 10.0; _clock = _idle; _clip = (i * 3 + s) % CALM.size()
 	_way = Vector3(sin(i * 2.4 + s) * 0.05, sin(i * 4.1 + s) * 0.06, sin(i * 1.3 + s * 2.0) * 0.02)
 
+## His own frame. The cross-section of every limb and of the trunk is his: strong men are thick in the chest, shoulders and arms, quick men in the thigh, some carry it at the waist,
+## some have thin shins. It is done in the skin (where the mesh hangs on each bone), so body, shirt, sleeves and shadow change together and no joint inherits it.
+var _waist := 1.0
+var _deep_chest := 1.0
+func _build_him(h: int, strong: float, quick: float, tall: float, keeper: bool) -> void:
+	var u := func(n: int) -> float: return float(absi(hash(h * 31 + n * 977)) % 1000) / 500.0 - 1.0 # -1..1, always the same for him
+	var b := clampf((strong - 62.0) / 22.0, -1.0, 1.0); var q := clampf((quick - 68.0) / 20.0, -1.0, 1.0); var lank := clampf((tall - 1.0) / 0.06, -1.0, 1.0)
+	_deep_chest = 1.0 + 0.075 * b - 0.03 * lank + 0.040 * u.call(1); _waist = 1.0 + 0.045 * b - 0.03 * q + 0.060 * u.call(2); var hips: float = lerpf(1.0, _waist, 0.5) + 0.015 * q + 0.02 * u.call(3)
+	var arm: float = 1.0 + 0.15 * b - 0.06 * lank + 0.07 * u.call(4); var fore: float = 0.91 + 0.06 * b + 0.05 * u.call(5); var thigh: float = 1.0 + 0.06 * b + 0.07 * q - 0.05 * lank + 0.05 * u.call(6); var shin: float = 0.98 + 0.04 * b - 0.04 * lank + 0.09 * u.call(7)
+	var k := {0: hips, 1: _waist, 2: _deep_chest, 3: 1.0 + 0.035 * b, 5: 1.0 + 0.04 * b, 6: arm, 7: fore, 8: 0.96, 13: thigh, 14: shin}
+	if keeper: k[7] = lerpf(fore, 1.0, 0.5); k[8] = 1.0
+	for i: int in [5, 6, 7, 8]: k[i + 4] = k[i]
+	for i: int in [13, 14]: k[i + 4] = k[i]
+	var old: Skin = _parts[0].skin; var skin := Skin.new()
+	for i in old.get_bind_count():
+		var n := old.get_bind_name(i); var at := body.find_bone(n); var pose := old.get_bind_pose(i); var g: float = k.get(at, 1.0)
+		if g != 1.0:
+			var along := Vector3.UP if at in [0, 1, 2, 3] else body.get_bone_rest(at + 1).origin.normalized() if at != 8 and at != 12 else body.get_bone_rest(at).origin.normalized(); var cut := Basis.IDENTITY
+			for c in 3: var e := Vector3.ZERO; e[c] = 1.0; cut[c] = e * g + along * (along[c] * (1.0 - g))
+			pose = Transform3D(cut, Vector3.ZERO) * pose
+		skin.add_named_bind(n, pose)
+	for m in _parts: m.skin = skin
+	var broad: float = 1.0 + 0.06 * b + 0.045 * u.call(8); for i: int in [6, 10]: body.set_bone_pose_position(i, body.get_bone_rest(i).origin * Vector3(broad, 1.0, 1.0))
+
 ## A man of the real squad list: his number, height, build, head, and his own way of moving.
 func dress_man(s: int, i: int, m: Dictionary, k: Dictionary, mark: Texture2D, front: Texture2D) -> void:
 	side = s; slot = i; man = m; pname = Fixture.surname(m.name).to_upper(); number = int(m.num); var keeper: bool = m.pos == "GK"; var face := wears(m) % 12; var h := absi(hash(m.name)); _cut = wears(m) >= 12; _face = face
 	can = {}; for q: Array in [["pace", "Top speed"], ["stamina", "Stamina"], ["passing", "Short pass"], ["shooting", "Shot power"], ["dribbling", "Dribbling"], ["tackling", "Tackling"], ["strength", "Strength"]]: can[q[0]] = float(m.can.get(q[1], 25))
-	var tall := float(m.cm) / 181.0; var wide := pow(tall, 0.75) * (0.955 + clampf((can.strength - 45.0) / 50.0, 0.0, 1.0) * 0.085 + float(h % 7 - 3) * 0.004); scale = Vector3(wide, tall, wide) * SIZE; _own_gait(h % 997)
+	var tall := float(m.cm) / 181.0; var wide := pow(tall, 0.75) * (0.97 + clampf((can.strength - 45.0) / 50.0, 0.0, 1.0) * 0.045 + float(h % 7 - 3) * 0.004); scale = Vector3(wide, tall, wide) * SIZE; _own_gait(h % 997)
 	body.set_bone_pose_scale(4, Vector3(1.0 + float(h / 7 % 9 - 4) * 0.009, 1.0 + float(h / 63 % 9 - 4) * 0.009, 1.0 + float(h / 567 % 5 - 2) * 0.010)); var tone: Array = info.tones[face]; var deep: float = m.look[1] if wears(m) == int(m.look[0]) else maxf(0.85, m.look[1]); var key := "%d_%d" % [s, i]; var ink := Color(k.mark).srgb_to_linear()
 	for q in _parts.duplicate():
 		var name_ := String(q.name)
@@ -185,6 +209,7 @@ func dress_man(s: int, i: int, m: Dictionary, k: Dictionary, mark: Texture2D, fr
 		elif name_ != "Shade": _parts.erase(q); q.free()
 	if is_instance_valid(_locks): _locks.queue_free(); _locks = null
 	if _full(): _grow(); _flat(false)
+	_build_him(h, can.strength, can.pace, tall, keeper)
 	_idle = fmod(h * 0.17, 1.0) * 10.0; _clock = _idle; _clip = h % CALM.size(); _way = Vector3(sin(h * 2.4) * 0.05, sin(h * 4.1) * 0.06, sin(h * 1.3) * 0.02)
 var man := {}
 
@@ -630,7 +655,7 @@ const SOLE := 0.088             ## ankle above the grass with the boot flat
 func _in_shirt(at: Vector3, room: float) -> Vector3:
 	var a := body.get_bone_global_pose(0); var b := body.get_bone_global_pose(1); var c := body.get_bone_global_pose(2); var f := b if (at - b.origin).dot(c.origin - b.origin) > 0.0 else a
 	var top: float = f.affine_inverse().basis.y.dot(at - f.origin) if f == a else (at - b.origin).dot((c.origin - b.origin).normalized()); if top < -0.20 or top > 0.36: return Vector3.ZERO
-	var q := f.basis.orthonormalized(); var d := q.inverse() * (at - f.origin); d.y = 0.0; var wide := (0.198 if f == a else 0.180 + 0.02 * absf(top)) + room; var deep := (0.145 if d.z > 0.0 else 0.110) + room
+	var q := f.basis.orthonormalized(); var d := q.inverse() * (at - f.origin); d.y = 0.0; var fat := maxf(1.0, _waist if f == a else maxf(_waist, _deep_chest)); var wide := (0.198 if f == a else 0.180 + 0.02 * absf(top)) * fat + room; var deep := (0.145 if d.z > 0.0 else 0.110) * fat + room
 	var e := Vector2(d.x / wide, d.z / deep); var l := e.length(); if l >= 1.0: return Vector3.ZERO
 	if l < 0.05: e = Vector2(0.0, 1.0); l = 1.0; d = Vector3(0, 0, 0.0)
 	var edge := Vector3(e.x / l * wide, 0, e.y / l * deep); return q * (edge - d)
