@@ -90,7 +90,8 @@ static var host := 0              ## whose ground it is: the side under the thum
 static var agg := [0, 0]          ## goals of the first leg
 static var only := -1             ## a career as a player: the one man under the thumbs
 static func host_side() -> Dictionary: return sides[host]
-static func ground() -> Dictionary: return sides[host].club.get("ground", {name = "Bola27 Park", seats = 40000, seed = 1})
+static var venue := {}            ## another ground than the home club's, when it is chosen
+static func ground() -> Dictionary: return venue if not venue.is_empty() else sides[host].club.get("ground", {name = "Bola27 Park", seats = 40000, seed = 1})
 static func posts(side: int) -> PackedFloat32Array:
 	var a := PackedFloat32Array()
 	for p: Array in FORMS[sides[side].form]: a.append_array([p[0], p[1], float(p[2])])

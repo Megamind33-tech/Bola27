@@ -143,7 +143,7 @@ static func _league(name_: String, land: String, clubs: Array, tie: Array, days:
 	for i: int in clubs: c.table[i] = [0, 0, 0, 0, 0, 0, 0, 0]
 	for r in half * 2:
 		for k in n / 2:
-			var x: int = a[k]; var y: int = a[n - 1 - k]; var home := (r + (0 if k == 0 else k)) % 2 == 0
+			var x: int = a[k]; var y: int = a[n - 1 - k]; var home := r % 2 == 0 if k == 0 else (k + r / half) % 2 == 0 # home and away in turn, and the other way round in the second half
 			_tie(c, days[r], x if home else y, y if home else x, "Round %d" % (r + 1))
 		a.insert(1, a.pop_back()) # the circle turns
 static func _shuffle(a: Array) -> void: for i in range(a.size() - 1, 0, -1): var j := rng.randi() % (i + 1); var t: Variant = a[i]; a[i] = a[j]; a[j] = t
@@ -390,7 +390,9 @@ static func _next_round(c: Dictionary) -> void:
 				var a := ranking(c); c.rank = a; c.stage = "Play-off"
 				for i in a.size(): w.clubs[a[i]].cash += (2.1e6 * w_prize(c) * maxf(0, 36 - i) * 0.12 + float(c.table[a[i]][1]) * 2.1e6 * w_prize(c))
 				for k in 8: _two_legs(c, a[23 - k], a[8 + k], midweek(26), midweek(27), "Play-off") # 9th to 24th; the higher placed at home second
-			elif c.stage == "Play-off": c.stage = "Round of 16"; for k in 8: _two_legs(c, through[7 - k], c.rank[k], midweek(29), midweek(30), "Round of 16")
+			elif c.stage == "Play-off":
+				c.stage = "Round of 16"
+				for k in 8: _two_legs(c, through[7 - k], c.rank[k], midweek(29), midweek(30), "Round of 16")
 			else:
 				var n := through.size(); var r := _round_name(n); c.stage = r; if n > 1: _shuffle(through)
 				for i: int in through: w.clubs[i].cash += 9e6 * w_prize(c)
@@ -502,7 +504,7 @@ static func terms(m: Dictionary, wage: float, years: int, i := -1) -> Dictionary
 	if wage >= want: return {ok = true, say = "He agrees.", want = want}
 	return {ok = false, say = "He asks for %s a week." % money(snappedf(want, 100.0)), want = snappedf(want, 100.0)}
 static func move(name_: String, to: int, fee: float, wage: float, years: int, swap := "") -> void:
-	var f := find(name_); var m: Dictionary
+	squad(to); var f := find(name_); var m: Dictionary
 	if f.is_empty():
 		for x: Dictionary in w.free: if x.name == name_: m = x
 		if m.is_empty(): return
@@ -564,7 +566,9 @@ static func _season_over() -> void:
 			if m.has("hurt"): m.hurt = int(m.hurt) - 364; if m.hurt <= 0: m.erase("hurt")
 			m.fresh = 100.0
 			if m.get("yours", false): continue
-			if m.age >= 34 and rng.randf() < 0.14 * (m.age - 32) - (0.2 if m.pos == "GK" else 0.0): c.men.erase(m); if m.all > 84 or i == you_club(): news("retire", "%s retires" % m.name, "He was %d." % m.age, i, m)
+			if m.age >= 34 and rng.randf() < 0.14 * (m.age - 32) - (0.2 if m.pos == "GK" else 0.0): 
+				c.men.erase(m)
+				if m.all > 84 or i == you_club(): news("retire", "%s retires" % m.name, "He was %d." % m.age, i, m)
 			elif int(m.until) <= int(w.season):
 				if i != you_club() and rng.randf() < 0.78: m.until = int(w.season) + 1 + rng.randi() % 4; m.wage = wage_for(m)
 				elif i != you_club() or not m.has("renewed"): c.men.erase(m); w.free.append(m); if i == you_club(): news("contract", "%s leaves for nothing" % m.name, "His contract ran out on 30 June.", i, m)

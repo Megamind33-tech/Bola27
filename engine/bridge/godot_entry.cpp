@@ -64,7 +64,7 @@ static void start(void*, GDExtensionInitializationLevel level) {
   GDExtensionClassCreationInfo4 c; memset(&c, 0, sizeof(c)); c.is_exposed = true; c.create_instance_func = create; c.free_instance_func = destroy;
   reg(lib, cls, parent, &c);
   static const char* names[] = {"data", "body", "team", "start", "input", "run", "read", "move", "stop", "kick", "toss", "shape", "swap", "piece", "only"};
-  for (int i = 0; i < 14; i++) {
+  for (int i = 0; i < int(sizeof(names) / sizeof(names[0])); i++) {
     Name n(names[i]); GDExtensionClassMethodInfo m; memset(&m, 0, sizeof(m)); m.name = n.raw(); m.method_userdata = (void*)intptr_t(i); m.call_func = call;
     m.method_flags = GDEXTENSION_METHOD_FLAG_NORMAL | GDEXTENSION_METHOD_FLAG_VARARG; m.has_return_value = i == READ || i == MOVE;
     Name none(""); void* hint = nullptr; string_new(&hint, "");

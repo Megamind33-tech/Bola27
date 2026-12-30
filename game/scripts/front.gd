@@ -15,8 +15,8 @@ const DIM := Color("#66718a")
 const GOLD := Color("#f7b81e")
 const TINT := [Color("#f5a816"), Color("#1d8bf0"), Color("#3fb53f"), Color("#ef3a5d")]
 const LINES := {"GK": 0, "RB": 1, "CB": 1, "LB": 1, "DM": 2, "CM": 2, "AM": 2, "RM": 2, "LM": 2, "RW": 3, "LW": 3, "CF": 3}
-const MAIN := [["Kick Off", "Pick two clubs and a ground, and play.", "kick", "kick"], ["Dynasty", "Take over a club, or found your own, and climb four divisions.", "dynasty", ""], ["Competitions", "League seasons and knockout cups.", "cups", ""], ["Nations", "Lead a country to the finals.", "nations", ""], ["Clubs", "Every squad, with every player's abilities.", "clubs", "pick"], ["Training", "Free kicks, penalties, dribbling and small-sided games.", "train", ""]]
-const CARDS := [["Exhibition Match", "Play a single game between any two clubs.", "exhibition"], ["Random Match", "Both clubs are drawn for you.", "random"], ["Training", "Work on your touch, passing and finishing.", "training"], ["Penalty Shootout", "Five kicks each, then sudden death.", "penalty"], ["Fives", "Five a side on a small pitch.", "fives"]]
+const MAIN := [["Kick Off", "Pick two clubs and a ground, and play.", "kick", "kick"], ["Dynasty", "Coach a club, own one, or found your own, and climb.", "dynasty", "start"], ["Player Career", "Sign for a club, earn your place, play for your country.", "cups", "born"], ["Internationals", "Country against country, with the men they would call today.", "nations", "nations"], ["Clubs", "Every squad, with every player's abilities.", "clubs", "pick"], ["Training", "First team against the reserves, on your own ground.", "train", "train"]]
+const CARDS := [["Exhibition Match", "Play a single game between any two clubs.", "exhibition"], ["Random Match", "Both clubs are drawn for you.", "random"], ["Training", "Your first team against the reserves.", "training"], ["Penalty Shootout", "Five kicks each, then sudden death.", "penalty"]]
 var bold: Font = _font("SemiBold")
 var body: Font = _font("Medium")
 var tall: Font = load("res://assets/ui/BarlowCondensed-Bold.ttf")
@@ -42,12 +42,16 @@ func pic(n: String) -> Texture2D:
 	return _pics[n]
 
 func _ready() -> void:
-	clubs = Fixture.all(); set_anchors_and_offsets_preset(PRESET_FULL_RECT); pick = last_pick; go("home")
+	clubs = Fixture.all(); set_anchors_and_offsets_preset(PRESET_FULL_RECT); pick = last_pick; go("home"); arrive()
 	if not Fixture.result.is_empty() and Fixture.kind in ["exhibition", "penalty"]: go("after")
+func arrive() -> void: pass
+func _start() -> void: pass
+func _born() -> void: pass
 static var last_pick := [0, 21]
 var forms := ["", ""]          ## line-ups chosen on the game plan, "" for the club's own
 var teams := [[], []]          ## and the men, when somebody was moved
 var length := 1
+var ground_at := 0             ## whose ground: 0 the home club's
 const LENGTHS := [3.0, 5.0, 8.0, 12.0]
 func play_match(kind: String) -> void: ## from here to the pitch
 	last_pick = pick; Fixture.kind = kind; Fixture.home = "res://front.tscn"; Fixture.minutes = LENGTHS[length]; Fixture.human = 0; Fixture.must_win = kind == "penalty"; Fixture.set_up(clubs[pick[0]], clubs[pick[1]], forms[0], forms[1], teams[0], teams[1]); page = "loading"; queue_redraw(); await get_tree().process_frame; await get_tree().process_frame; get_tree().change_scene_to_file("res://main.tscn")
@@ -66,7 +70,7 @@ func _after() -> void:
 	for s in 2:
 		var y := 550.0
 		for q: Array in r.goals: if q[0] == s: mid(Vector2(size.x * (0.27 if s == 0 else 0.73) - 300, y), 600, "%s  %s" % [Fixture.surname(q[1]), q[2]], 28, SHEET, body); y += 36
-	_foot("kick"); _go_on("Play again", play_match.bind(Fixture.kind))
+	_foot("kick"); _go_on("Play again", _again)
 func go(p: String) -> void: page = p; scroll = 0.0; queue_redraw()
 
 func _gui_input(e: InputEvent) -> void:
@@ -90,8 +94,17 @@ func shade(r: Rect2, a: Color, b: Color, down := false) -> void: draw_polygon(Pa
 func cover(t: Texture2D, r: Rect2) -> void: var k := maxf(r.size.x / t.get_width(), r.size.y / t.get_height()); var s := r.size / k; draw_texture_rect_region(t, r, Rect2((t.get_size() - s) * 0.5, s))
 func strength(c: Dictionary, line: int) -> int:
 	var a: Array = c.men.filter(func(m: Dictionary) -> bool: return LINES[m.pos] == line or (line == 1 and m.pos == "GK")).map(func(m: Dictionary) -> int: return int(m.all)); a.sort(); a.reverse(); a = a.slice(0, [1, 5, 3, 3][line]); return roundi(a.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxf(1.0, a.size()))
-func face(c: int, m: int) -> Texture2D: return face_of(clubs[c].men[m])
-func face_of(m: Dictionary) -> Texture2D: return pic("man_%d%s.webp" % [int(m.look[0]), "d" if float(m.look[1]) < 0.62 else ""]) ## the same head he has on the pitch
+
+func face(m: Dictionary, r: Rect2) -> void: ## head and shoulders, in his own club's shirt
+	var n := pic_name(m); draw_texture_rect(pic("shirt_%s.webp" % n), r, false, shirt_of(m)); draw_texture_rect(pic("man_%s.webp" % n), r, false)
+func pic_name(m: Dictionary) -> String: return "%d%s" % [int(m.look[0]), "d" if float(m.look[1]) < 0.62 else ""]
+var _shirts := {}
+func shirt_of(m: Dictionary) -> Color:
+	if m.get("pos", "") == "GK": return Color("#e8c12c")
+	if _shirts.is_empty():
+		for c: Dictionary in clubs:
+			for q: Dictionary in c.get("men", []): _shirts[q.name] = Color(c.a as String)
+	return _shirts.get(m.get("name", ""), Color("#d9dde3"))
 
 func _draw() -> void: _zones.clear(); call("_" + page)
 
@@ -138,7 +151,7 @@ func _home() -> void:
 
 func _tabs(on: int) -> void:
 	text(Vector2(70, 78), "BOLA", 42, Color.WHITE, tall); text(Vector2(70 + tall.get_string_size("BOLA", 0, -1, 42).x, 78), "27", 42, CYAN, tall); var w := (size.x - 128 - 4 * 12) / 5.0
-	for i in 5: var r := Rect2(64 + i * (w + 12), 116, w, 58); pill(r, DEEP if i == on else Color(0.33, 0.36, 0.60, 0.62)); mid(Vector2(r.position.x, 156), w, ["Home", "Kick Off", "Dynasty", "Competitions", "Clubs"][i], 27, CYAN if i == on else Color(SHEET, 0.72)); zone(r.grow(6), _tab.bind(i))
+	for i in 5: var r := Rect2(64 + i * (w + 12), 116, w, 58); pill(r, DEEP if i == on else Color(0.33, 0.36, 0.60, 0.62)); mid(Vector2(r.position.x, 156), w, ["Home", "Kick Off", "Dynasty", "Player Career", "Clubs"][i], 27, CYAN if i == on else Color(SHEET, 0.72)); zone(r.grow(6), _tab.bind(i))
 
 func _kick() -> void:
 	_light(); _tabs(1); var w := 400.0; var top := 204.0; var h := size.y - top - 92.0; scroll = minf(scroll, maxf(0.0, CARDS.size() * (w + 28) - 28 + 128 - size.x))
@@ -152,13 +165,14 @@ func _kick() -> void:
 
 func _tab(i: int) -> void:
 	_from = "kick"
-	if i in [0, 1, 4]: go(["home", "kick", "", "", "pick"][i])
+	go(["home", "kick", "start", "born", "pick"][i])
 
 func _tap_card(i: int) -> void: ## the first tap chooses a card, the next opens it
 	if card != i: card = i; return
 	if i == 1: pick = [randi() % clubs.size(), randi() % clubs.size()]
 	_from = "kick"
-	if i in [0, 1, 3]: _what = "penalty" if i == 3 else "exhibition"; go("pick")
+	if i == 2: go("train"); return
+	_what = "penalty" if i == 3 else "exhibition"; go("pick")
 var _what := "exhibition"
 
 func _league(n: String) -> void:
@@ -192,13 +206,13 @@ func _club() -> void:
 	var cols := [["Pos", 84.0], ["Player", 158.0], ["Age", lw - 440], ["Height", lw - 360], ["Foot", lw - 262], ["Form", lw - 176], ["Rating", lw - 84]]
 	for i in c.men.size():
 		var y: float = y0 + i * rh - scroll; if y < y0 - rh or y > bottom: continue
-		var m: Dictionary = c.men[i]; var on: bool = i == man; var k := Color.WHITE if on else INK; var r := Rect2(x, y, lw - 48, rh); box(r, BLUE if on else SHEET if i % 2 else ROW); box(Rect2(x + 14, y + 3, 50, 50), Color(c.a as String).lerp(Color.WHITE, 0.25)); draw_texture_rect(face(club, i), Rect2(x + 14, y + 3, 50, 50), false)
+		var m: Dictionary = c.men[i]; var on: bool = i == man; var k := Color.WHITE if on else INK; var r := Rect2(x, y, lw - 48, rh); box(r, BLUE if on else SHEET if i % 2 else ROW); box(Rect2(x + 14, y + 3, 50, 50), Color(c.a as String).lerp(Color.WHITE, 0.25)); face(m, Rect2(x + 14, y + 3, 50, 50))
 		pill(Rect2(x + 78, y + 13, 56, 30), TINT[LINES[m.pos]], 5); mid(Vector2(x + 78, y + 36), 56, m.pos, 22, Color.WHITE); mid(Vector2(x + 140, y + 37), 44, str(int(m.num)), 24, k, body); text(Vector2(x + 194, y + 38), m.name, 27, k, bold, lw - 680); text(Vector2(cols[2][1] + 36, y + 37), str(int(m.age)), 25, k, body); text(Vector2(cols[3][1] + 36, y + 37), "%d cm" % m.cm, 25, k, body); text(Vector2(cols[4][1] + 36, y + 37), m.foot, 25, k, body); text(Vector2(cols[5][1] + 36, y + 37), "%d in %d" % [m.goals, m.games], 25, k, body); right(Vector2(x + lw - 66, y + 40), str(int(m.all)), 34, k)
 		if y > y0 - 20: zone(r, func() -> void: man = i)
 	shade(Rect2(x, 30, lw - 48, 108), HEAD, Color("#1b5da8"), true); Badge.paint(self, c, Vector2(x + 58, 82), 36, tall); text(Vector2(x + 116, 80), c.name, 40, Color.WHITE); text(Vector2(x + 116, 116), "%s   %d players" % [c.league, c.men.size()], 24, Color(SHEET, 0.85), body); box(Rect2(x, 138, lw - 48, 48), DEEP)
 	for h: Array in cols: text(Vector2(h[1] + (36 if h[1] > 200 else 42 if h[0] == "Pos" else 42), 171), h[0], 23, CYAN, body)
 	var m: Dictionary = c.men[man]; var px := lw + 20.0; var pw := size.x - px - 48.0; box(Rect2(px, 30, pw, bottom - 30), Color(0.03, 0.07, 0.16, 0.96)); shade(Rect2(px, 30, pw, 196), Color(c.a as String).darkened(0.35), Color(0.03, 0.07, 0.16, 1), true)
-	draw_texture_rect(face(club, man), Rect2(px + 18, 46, 180, 180), false); text(Vector2(px + 212, 92), m.name, 38, Color.WHITE, bold, pw - 330); right(Vector2(px + pw - 24, 118), str(int(m.all)), 84, Color.WHITE); right(Vector2(px + pw - 24, 146), "Could reach %d" % m.cap, 22, CYAN, body); pill(Rect2(px + 212, 110, 62, 32), TINT[LINES[m.pos]], 5); mid(Vector2(px + 212, 134), 62, m.pos, 24, Color.WHITE); text(Vector2(px + 286, 135), m.nation, 25, SHEET, body)
+	face(c.men[man], Rect2(px + 18, 46, 180, 180)); text(Vector2(px + 212, 92), m.name, 38, Color.WHITE, bold, pw - 330); right(Vector2(px + pw - 24, 118), str(int(m.all)), 84, Color.WHITE); right(Vector2(px + pw - 24, 146), "Could reach %d" % m.cap, 22, CYAN, body); pill(Rect2(px + 212, 110, 62, 32), TINT[LINES[m.pos]], 5); mid(Vector2(px + 212, 134), 62, m.pos, 24, Color.WHITE); text(Vector2(px + 286, 135), m.nation, 25, SHEET, body)
 	text(Vector2(px + 212, 178), "Age %d   %d cm   %s foot" % [m.age, m.cm, m.foot], 23, Color(SHEET, 0.85), body); text(Vector2(px + 212, 210), "Value  %s" % ("%.1f M" % m.value if m.value >= 1 else "%d K" % (m.value * 1000)), 23, Color(SHEET, 0.85), body)
 	var labels := ["Reach", "Reflexes", "Kicking", "Handling", "Positioning", "Physical"] if m.pos == "GK" else ["Pace", "Shooting", "Passing", "Dribbling", "Defending", "Physical"]; var keys := ["pace", "shooting", "passing", "dribbling", "defending", "physical"]; var o := Vector2(px + pw * 0.5, 392); var pts := PackedVector2Array(); var R := 116.0
 	for ring in [1.0, 0.75, 0.5, 0.25]:
@@ -241,7 +255,7 @@ func _plan() -> void:
 		for i in 11:
 			var m: Dictionary = men[i]; var post: String = posts[i][3]; var q := p.position + Vector2((0.5 + posts[i][1] * 1.75) * pw, 14 + (0.15 - posts[i][0] * 0.0 + lerpf(0.0, 0.79, clampf(-posts[i][0] / 0.62, 0.0, 1.0) if i > 0 else 1.0)) * (ph - 62)); if s == 0 and choosing == i: draw_circle(q, fs * 0.62, Color(CYAN, 0.55), true, -1, true)
 			if s == 0: zone(Rect2(q - Vector2(48, fs * 0.62), Vector2(96, fs * 1.35)), _swap.bind(i))
-			draw_texture_rect(face_of(m), Rect2(q - Vector2(fs * 0.5, fs * 0.62), Vector2(fs, fs)), false); var tag := Rect2(q.x - 45, q.y + fs * 0.32, 90, 25); box(tag, Color(0.04, 0.06, 0.1, 0.94)); text(tag.position + Vector2(5, 20), post, 20, TINT[LINES[post]].lightened(0.25)); right(tag.position + Vector2(85, 21), str(roundi(Fixture.suits(m, post))), 23, Color.WHITE)
+			face(m, Rect2(q - Vector2(fs * 0.5, fs * 0.62), Vector2(fs, fs))); var tag := Rect2(q.x - 45, q.y + fs * 0.32, 90, 25); box(tag, Color(0.04, 0.06, 0.1, 0.94)); text(tag.position + Vector2(5, 20), post, 20, TINT[LINES[post]].lightened(0.25)); right(tag.position + Vector2(85, 21), str(roundi(Fixture.suits(m, post))), 23, Color.WHITE)
 			var nm: String = (m.name as String).substr((m.name as String).find(" ") + 1); draw_string_outline(bold, Vector2(q.x - 75, tag.end.y + 20), nm, HORIZONTAL_ALIGNMENT_CENTER, 150, 20, 6, Color(0, 0.1, 0, 0.75)); mid(Vector2(q.x - 75, tag.end.y + 20), 150, nm, 20, Color.WHITE)
 		text(p.position + Vector2(16, ph - 18), form_of(s), 30, Color.WHITE); var lx := x + pw + 22; var room := w - pw - 34
 		for i in mini(12, men.size() - 11):
@@ -252,5 +266,8 @@ func _plan() -> void:
 		if s == 0:
 			var bw := (pw - 8) / 2.0
 			for i in 2: var r := Rect2(x + 10 + i * (bw + 8), bottom - 88, bw, 78); pill(r, BLUE if i == 0 else Color.WHITE, 8); icon([1, 4][i], r.position + Vector2(40, 39), 20, Color.WHITE if i == 0 else INK); text(r.position + Vector2(76, 48), [form_of(0), "Best eleven"][i], 25, Color.WHITE if i == 0 else INK); zone(r, _reshape.bind(0) if i == 0 else func() -> void: teams[0] = []; choosing = -1)
-	_foot("pick"); _choice(Vector2(size.x - 64 - 300 - 520, size.y - 76), 240, "Evening" if Fixture.night else "Afternoon", func() -> void: Fixture.night = not Fixture.night); _choice(Vector2(size.x - 64 - 300 - 264, size.y - 76), 248, "%d minutes" % LENGTHS[length], func() -> void: length = (length + 1) % LENGTHS.size()); _go_on("Kick off", play_match.bind(_what))
+	_foot("pick"); var gr: Array = [clubs[pick[0]].ground, clubs[pick[1]].ground, clubs[0].ground, clubs[20].ground, clubs[40].ground, clubs[96].ground]; Fixture.venue = {} if ground_at == 0 else gr[ground_at]; _choice(Vector2(size.x - 64 - 300 - 872, size.y - 76), 336, (gr[ground_at].name as String).left(24), func() -> void: ground_at = (ground_at + 1) % 6); _choice(Vector2(size.x - 64 - 300 - 520, size.y - 76), 240, "Evening" if Fixture.night else "Afternoon", func() -> void: Fixture.night = not Fixture.night); _choice(Vector2(size.x - 64 - 300 - 264, size.y - 76), 248, "%d minutes" % LENGTHS[length], func() -> void: length = (length + 1) % LENGTHS.size()); _go_on("Kick off", play_match.bind(_what))
 func _choice(p: Vector2, w: float, t: String, f: Callable) -> void: var r := Rect2(p, Vector2(w, 64)); pill(r, Color(0.33, 0.36, 0.60, 0.98)); mid(Vector2(p.x, p.y + 43), w, t, 28, Color.WHITE); zone(r, f)
+func _again() -> void:
+	if Fixture.kind in ["exhibition", "penalty"]: play_match(Fixture.kind)
+	else: go("train" if Fixture.kind == "training" else "nations")

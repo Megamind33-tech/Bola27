@@ -32,3 +32,5 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 - `humanoid.cpp`: a keeper at full stretch turns the ball round the post; handling decides whether he holds it; challenges near the touchline put the ball out.
 - `elizacontroller.cpp`, `playercontroller.cpp`: crosses from wide, shots from distance, more sliding tackles, passers who watch the offside line, clearances towards the touchline.
 - `AIfunctions.cpp`: of two targets in the same direction the player's pass prefers the one with an open lane.
+- One man under the thumbs for a whole match (`match_only`, `bola_one_man`): the others play the ball, dribble, pass, shoot and slide by themselves.
+- A team-mate gives him the ball when he calls for it (`M_CALL`, `bola_called`).

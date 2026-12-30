@@ -64,6 +64,7 @@ static struct { bool waiting = false; int by = 0; unsigned long struck = 0; bool
 static float grip = 0;  // seconds a keeper has had the ball in his hands
 static bool duel = false;  // a shoot-out is on
 static struct Shape { bool set = false; float at[11][3]; } shapes[2];
+extern Player* bola_called; extern bool bola_one_man; extern unsigned long bola_called_until;
 static int only = -1;
 void match_only(int slot) { only = slot; }
 void match_shape(int side, const float* p) { shapes[side].set = true; memcpy(shapes[side].at, p, sizeof(shapes[side].at)); }
@@ -72,6 +73,7 @@ static float before[M_STATE], after[M_STATE], owed = 0;
 
 void match_start(unsigned seed, float ours, float theirs, float half, bool human) {
   match_stop();
+  bola_called = nullptr; bola_called_until = 0; bola_one_man = human && only >= 0;
   if (!env) env = new GameEnv();
   if (!started) { env->start_game(); started = true; }
   played = human;
@@ -113,7 +115,9 @@ void match_kick(unsigned b, float power) {
   if (h) h->Kick(b & M_SHOOT ? e_ButtonFunction_Shot : b & M_LOFT ? e_ButtonFunction_HighPass : b & M_THROUGH ? e_ButtonFunction_LongPass : e_ButtonFunction_ShortPass, std::fmax(0.0f, std::fmin(power, 1.0f)));
 }
 
-void match_input(float x, float y, unsigned b) { stickX = x; stickY = y; buttons = b; if (b & M_FLICK) flickAsked_ms = 1200; if (b & (M_OVER_R | M_OVER_L) && !over.man) { overAsked = 70; overSide = b & M_OVER_L ? -1 : 1; } }
+void match_input(float x, float y, unsigned b) {
+  if ((b & M_CALL) && only >= 0 && running) { ContextHolder h(env); std::vector<Player*> all; match()->GetTeam(0)->GetAllPlayers(all); if (only < int(all.size())) { bola_called = all[only]; bola_called_until = match()->GetActualTime_ms() + 2500; } }
+  stickX = x; stickY = y; buttons = b; if (b & M_FLICK) flickAsked_ms = 1200; if (b & (M_OVER_R | M_OVER_L) && !over.man) { overAsked = 70; overSide = b & M_OVER_L ? -1 : 1; } }
 void match_toss(const float* v) { if (!running) return; ContextHolder c(env); Ball* b = match()->GetBall(); b->SetPosition(Vector3(v[0], v[1], v[2])); b->Touch(Vector3(v[3], v[4], v[5])); }
 
 static void Drive() {

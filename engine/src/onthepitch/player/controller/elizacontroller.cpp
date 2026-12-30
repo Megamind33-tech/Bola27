@@ -29,6 +29,9 @@
 #include "strategies/strategy.hpp"
 #include "../playerofficial.hpp"
 
+Player* bola_called = nullptr; unsigned long bola_called_until = 0; // Bola27: who shouts for the ball, and until when
+bool bola_one_man = false; // Bola27: the thumbs hold one man for the whole match, so the others must play the ball by themselves
+
 ElizaController::ElizaController(Match *match, bool lazyPlayer)
     : PlayerController(match), lazyPlayer(lazyPlayer) {
   DO_VALIDATION;
@@ -361,7 +364,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
   // dribble, pass, etcetera
   else if (match->IsInPlay() && !match->IsInSetPiece() &&
            match->GetDesignatedPossessionPlayer() == player &&
-           (team->GetHumanGamerCount() == 0 ||
+           (team->GetHumanGamerCount() == 0 || (bola_one_man && !CastPlayer()->ExternalController()) ||
            (!CastPlayer()->ExternalControllerActive() && CastPlayer()->ExternalController())) &&
            CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK) {
     DO_VALIDATION;
@@ -973,6 +976,13 @@ void ElizaController::GetOnTheBallCommands(
       }
 
     }  // !self
+  }
+
+  // Bola27: a team-mate who is one man under somebody's thumbs has called for the ball. He gets it: along the grass when he is near or free, over their heads when he is not.
+  if (bola_called && bola_called != CastPlayer() && bola_called->GetTeam() == team && match->GetActualTime_ms() < bola_called_until) {
+    float far = (bola_called->GetPosition() - CastPlayer()->GetPosition()).GetLength();
+    bool open = std::max(_GetPassingOdds(bola_called, e_FunctionType_ShortPass, opponentPlayerImages), _GetPassingOdds(bola_called, e_FunctionType_LongPass, opponentPlayerImages)) > 0.10f;
+    if (far > 3.0f && far < 45.0f) _AddPass(commandQueue, bola_called, far < 16.0f ? e_FunctionType_ShortPass : open && far < 30.0f ? e_FunctionType_LongPass : e_FunctionType_HighPass);
   }
 
   // panic

@@ -28,6 +28,7 @@ const KEEPER := 1024
 const FLICK := 2048
 const OVER_RIGHT := 4096        ## step-overs, right foot first: he leaves to his left
 const OVER_LEFT := 8192
+const CALL := 16384 ## one man under the thumbs asks a team-mate for the ball
 const PIECES := ["", "kickoff", "goalkick", "free", "corner", "throw", "penalty"] ## as the engine numbers them, less one
 const TITLES := {kickoff = "KICK-OFF", goalkick = "GOAL KICK", free = "FREE KICK", corner = "CORNER", throw = "THROW-IN", penalty = "PENALTY"}
 enum Act {NONE, MOVE, CONTROL, TRAP, PASSED, LONG, HIGH, HEADER, SHOT, DEFLECT, CATCH, BLOCK, TRIP, SLIDING, SPECIAL}
@@ -254,10 +255,14 @@ func over_way(flick: Vector2) -> int:
 ## before the ball arrives and plays it first time. Without the ball the buttons act at once.
 func _press(slot: String) -> void:
 	if hud.attacking: return
+	if Fixture.only >= 0 and slot == "far": return
 	if slot == "far": _tap[SWITCH] = 0.05
 	elif slot == "west": _tap[SLIDE] = 0.40
 
+var _shout := 0.0
+func calling() -> bool: return Fixture.only >= 0 and hud.attacking and set_piece == "" and owner_of_ball != null and owner_of_ball != me and owner_of_ball.side == 0
 func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
+	if calling() and slot != "east": _tap[CALL] = 0.05; _shout = 0.9; return
 	var up := flick.y < -0.5
 	if slot == "east" and up and hud.attacking: _tap[FLICK] = 0.05
 	elif slot == "east" and hud.attacking and flick != Vector2.ZERO and flick.y < 0.7: _tap[over_way(flick)] = 0.05; tricks += 1
@@ -273,7 +278,7 @@ func _thumbs(dt: float) -> void:
 	var go := wish(); var bits := 0
 	if hud.held("east"): bits |= SPRINT
 	if not hud.attacking and hud.held("south"): bits |= PRESS
-	if not hud.attacking and hud.held("north"): bits |= KEEPER
+	if not hud.attacking and hud.held("north") and Fixture.only < 0: bits |= KEEPER
 	if go.length() > 0.05 and go.length() < 0.55 and not hud.held("east"): bits |= CLOSE
 	for b: int in _tap.keys():
 		bits |= b; _tap[b] -= dt
@@ -368,6 +373,7 @@ func _show(dt: float) -> void:
 ## The referee lifts his whistle to blow it; the assistant on that side raises his flag when the ball has gone out.
 func _signals(dt: float) -> void:
 	_blow += dt; var g: Vector3 = Gear.grip() * Vector3(0.004, 0.050, 0); officials[0].to_lips(smoothstep(0.0, 0.16, _blow) * (1.0 - smoothstep(0.75, 1.15, _blow)) if not card.visible else 0.0, g)
+	if _shout > 0.0: _shout -= dt; me.raise_card(sin(clampf(_shout / 0.9, 0.0, 1.0) * PI)) # his arm goes up
 	_shown = move_toward(_shown, 1.0 if card.visible else 0.0, dt / 0.5); officials[0].raise_card(smoothstep(0.0, 1.0, _shown))
 	if set_piece == "throw" or set_piece == "corner": _up = 2.0 if _was_piece != set_piece else _up
 	_was_piece = set_piece; _up -= dt; var who := officials[1] if absf(officials[1].position.x - sim.pos.x) + absf(officials[1].position.z - sim.pos.z) < absf(officials[2].position.x - sim.pos.x) + absf(officials[2].position.z - sim.pos.z) else officials[2]

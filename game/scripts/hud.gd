@@ -116,7 +116,7 @@ func _marks() -> void:
 		_tag(me, gold, true)
 		var foe = g.nearest(1, g.sim.pos)
 		if (foe.position - g.sim.pos).length() < 9.0 and (g.cam.unproject_position(foe.position) - g.cam.unproject_position(me.position)).length() > 90.0: _tag(foe, Color(1, 1, 1, 0.8), false)
-		if g.next_up and not attacking: # the man Switch would give you
+		if g.next_up and not attacking and Fixture.only < 0: # the man Switch would give you
 			var b: Vector2 = g.cam.unproject_position(g.next_up.position + Vector3(0, 2.05, 0)); draw_colored_polygon([b, b + Vector2(-8, -11), b + Vector2(8, -11)], Color(1, 1, 1, 0.7))
 		if power > 0.0:
 			var at: Vector2 = g.cam.unproject_position(me.position) + Vector2(-48, 20); draw_rect(Rect2(at - Vector2(2, 2), Vector2(100, 11)), Color(0, 0, 0, 0.6))
@@ -155,7 +155,11 @@ func _pad() -> void:
 		elif g.set_piece == "corner": names.north = "Cross"; names.west = "Cross"; flicks = {}
 		elif g.set_piece == "goalkick": names.north = "Long"; names.west = "Long"; flicks = {}
 		elif g.clearing(g.me): names.west = "Clear"
+	if Fixture.only >= 0: # one man: he cannot be switched or send the keeper out, but he can shout for the ball
+		if not attacking: names.erase("far"); names.erase("north")
+		elif g.calling(): names = {"south": "Call", "east": "Dash"}; flicks = {}
 	for n: String in SLOTS:
+		if not names.has(n): continue
 		var p := spot(n); var d := held(n); var r: float = SIZE[n]; draw_circle(p, r, Color(1, 1, 1, 0.34) if d else Color(0.03, 0.05, 0.07, 0.46), true, -1.0, true); draw_arc(p, r, 0, TAU, 64, Color(1, 1, 1, 0.95 if d else 0.55), 2.5, true)
 		var px := 28 if n == "east" else 25; draw_string_outline(bold, p + Vector2(-r, px * 0.34), names[n], HORIZONTAL_ALIGNMENT_CENTER, r * 2, px, 4, Color(0, 0, 0, 0.4)); _text(bold, p + Vector2(-r, px * 0.34), r * 2, names[n], px, Color(1, 1, 1, 0.97))
 		for k in flicks.get(n, []): # small arrows: this button can be flicked that way

@@ -37,7 +37,7 @@ static func me() -> Dictionary:
 	for m: Dictionary in W.w.free: if m.name == W.w.you.man: return m
 	return {}
 static func sign_for(o: Dictionary) -> void:
-	var y: Dictionary = W.w.you; var had: int = y.club; W.move(y.man, o.club, float(o.fee) if had >= 0 else 0.0, float(o.wage), int(o.years)); y.club = o.club; y.offers = []; y.trust = 45.0; W.squad(o.club); W._number(W.mine()); W._targets(); W.w.media.append({kind = "unveil", man = y.man, day = int(W.w.day)}); if had < 0: W.news("job", "%s signs his first contract" % y.man, "%s a week for %d years at %s." % [W.money(o.wage), o.years, W.mine().name], o.club, me())
+	var y: Dictionary = W.w.you; var had: int = y.club; W.move(y.man, o.club, float(o.fee) if had >= 0 else 0.0, float(o.wage), int(o.years)); y.club = o.club; y.offers = []; y.trust = 45.0; W.squad(o.club); me().trusted = earned(); W._number(W.mine()); W._targets(); W.w.media.append({kind = "unveil", man = y.man, day = int(W.w.day)}); if had < 0: W.news("job", "%s signs his first contract" % y.man, "%s a week for %d years at %s." % [W.money(o.wage), o.years, W.mine().name], o.club, me())
 
 # ---- your match, on the pitch
 static func ready_match() -> Dictionary:
@@ -48,7 +48,7 @@ static func ready_match() -> Dictionary:
 	if not n: W.fit(int(t.a)); W.fit(int(t.b))
 	var men: Array = [[], []]
 	if not n and W.w.you.kind == "coach" and W.mine().has("eleven"): men[mine_] = eleven(W.you_club())
-	Fixture.kind = "career"; Fixture.home = "res://front.tscn"; Fixture.human = 0; Fixture.must_win = t.get("ko", false); Fixture.set_up(a, b, "", "", men[0], men[1]); if mine_ == 1: Fixture.turn()
+	Fixture.venue = {}; Fixture.kind = "career"; Fixture.home = "res://front.tscn"; Fixture.human = 0; Fixture.must_win = t.get("ko", false); Fixture.set_up(a, b, "", "", men[0], men[1]); if mine_ == 1: Fixture.turn()
 	Fixture.agg = [0, 0]
 	if t.get("leg", 0) == 2: for x: Dictionary in c.ties: if x.get("leg", 0) == 1 and x.a == t.b and x.b == t.a and x.r == t.r: Fixture.agg = [x.s[1], x.s[0]] if mine_ == 0 else [x.s[0], x.s[1]]; Fixture.must_win = true
 	Fixture.night = int(t.d) % 7 != 3 or W.rng.randf() < 0.35 # Saturday afternoons, midweek nights
@@ -71,7 +71,9 @@ static func eleven(i: int) -> Array:
 	for k in 11:
 		if not a[k].is_empty(): continue
 		var top := -999.0
-		for m: Dictionary in fit: if not used.has(m.name) and Fixture.suits(m, posts[k][3]) > top: top = Fixture.suits(m, posts[k][3]); a[k] = m
+		for m: Dictionary in fit:
+			var v := Fixture.suits(m, posts[k][3]) + float(m.get("trusted", 0.0)) + (float(m.get("fresh", 100.0)) - 100.0) * 0.18
+			if not used.has(m.name) and v > top: top = v; a[k] = m
 		used[a[k].name] = true
 	var rest := fit.filter(func(m: Dictionary) -> bool: return not used.has(m.name)); rest.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.all > y.all); var gk := rest.filter(func(m: Dictionary) -> bool: return m.pos == "GK").slice(0, 1)
 	return a + gk + rest.filter(func(m: Dictionary) -> bool: return m.pos != "GK").slice(0, 11)
@@ -106,11 +108,12 @@ static func day(t: Dictionary) -> void:
 	if W.rng.randf() < 0.004 + float(y.get("fame", 0.0)) * 0.00022 and int(W.w.day) - int(y.get("seen", -99)) > 24: y.seen = int(W.w.day); W.w.media.append({kind = "paparazzi", day = int(W.w.day), place = ["restaurant", "airport", "car"][W.rng.randi() % 3]})
 	if W.w.media.size() > 6: W.w.media = W.w.media.slice(-6)
 const PLANS := {"Rest": [0.0, 6.0], "Normal": [1.0, 0.0], "Hard": [1.7, -7.0]}
+static func earned() -> float: return (float(W.w.you.trust) - 30.0) * 0.15 ## points on your rating when the coach picks: good weeks and good matches win a place
 static func _my_week(m: Dictionary) -> void:
 	var y: Dictionary = W.w.you; var p: Array = PLANS[y.get("plan", "Normal")]; m.fresh = clampf(float(m.get("fresh", 100.0)) + p[1], 20.0, 100.0)
 	m.xp = float(m.get("xp", 0.0)) + float(p[0]) * clampf(float(m.cap) - float(m.all), 0.0, 14.0) * 0.0045 * (1.0 if m.age < 24 else 0.5 if m.age < 29 else 0.15) * (0.0 if int(m.get("hurt", -1)) > int(W.w.day) else 1.0)
 	if float(m.fresh) < 45.0 and W.rng.randf() < 0.10 and not m.has("hurt"): W._hurt(int(y.club), m)
-	y.trust = clampf(float(y.trust) + float(p[0]) * 0.5 - 0.3, 0.0, 100.0); y.fame = clampf(float(y.fame) + (float(m.all) - 58.0) * 0.012 + float(m.get("g", 0)) * 0.01 - 0.05, 0.0, 100.0); m.trusted = (float(y.trust) - 50.0) * 0.08
+	y.trust = clampf(float(y.trust) + float(p[0]) * 0.5 - 0.3, 0.0, 100.0); y.fame = clampf(float(y.fame) + (float(m.all) - 58.0) * 0.012 + float(m.get("g", 0)) * 0.01 - 0.05, 0.0, 100.0); m.trusted = earned()
 static func _scouts(m: Dictionary) -> void:
 	var y: Dictionary = W.w.you; var r := W.rate(m); if int(m.get("app", 0)) < 5: return
 	var seen := float(m.all) + (r - 6.6) * 3.0 + (3.0 if m.age < 22 else 0.0); var a: Array = []
@@ -132,7 +135,7 @@ static func match_news(c: Dictionary, t: Dictionary, r: Dictionary) -> void:
 	if t.r == "Final" or W.rng.randf() < 0.14: W.w.media.append({kind = "pundits", day = int(W.w.day), a = a.name, b = b.name, score = "%d-%d" % [t.s[0], t.s[1]], goals = r.goals.map(func(x: Array) -> Array: return [x[1], x[2]]).slice(0, 4), won = f > g, lost = f < g})
 static func _my_match(r: Dictionary, f: int, g: int) -> void:
 	var m := me(); var y: Dictionary = W.w.you; if m.is_empty() or not m.has("last"): return
-	var got: int = r.goals.filter(func(x: Array) -> bool: return x[1] == m.name).size(); y.trust = clampf(float(y.trust) + (float(m.last) - 6.5) * 4.0 + got * 2.0, 0.0, 100.0); y.fame = clampf(float(y.fame) + got * 0.8 + (float(m.last) - 6.8) * 0.4, 0.0, 100.0); m.trusted = (float(y.trust) - 50.0) * 0.08
+	var got: int = r.goals.filter(func(x: Array) -> bool: return x[1] == m.name).size(); y.trust = clampf(float(y.trust) + (float(m.last) - 6.5) * 4.0 + got * 2.0, 0.0, 100.0); y.fame = clampf(float(y.fame) + got * 0.8 + (float(m.last) - 6.8) * 0.4, 0.0, 100.0); m.trusted = earned()
 	if got >= 3: W.news("match", "%s takes the match ball home" % m.name, "%d goals in one afternoon." % got, int(y.club), m)
 
 ## Questions and what the answers do: [question, [[answer, board, team mood, fame], ...]]
