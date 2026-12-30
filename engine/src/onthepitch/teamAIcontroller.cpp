@@ -1123,6 +1123,11 @@ void TeamAIController::PrepareSetPiece(e_GameMode setPiece, Team *other_team,
                             .start_position *
                         Vector3(-team->GetDynamicSide() * pitchHalfW,
                                 -team->GetDynamicSide() * pitchHalfH, 0);
+                    if (!isTakerTeam && basePos.GetLength() < 9.6f) {  // Bola27, Law 8: outside the circle from the start
+                      basePos.Normalize(Vector3(team->GetDynamicSide(), 0, 0));
+                      if (basePos.coords[0] * team->GetDynamicSide() < 0.05f) basePos = Vector3(team->GetDynamicSide(), 0, 0);
+                      basePos *= 9.6f;
+                    }
                     players_to_position[x]->ResetPosition(
                         basePos, match->GetBall()->Predict(0).Get2D());
                   }

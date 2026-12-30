@@ -41,3 +41,8 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 
 ## Kick-off (0.11.0)
 - `bridge/match_api.cpp` `KickOffWaits`: until the ball is kicked everybody but the taker stays in his own half and the other side stays out of the circle (Law 8). The other side also holds off until the pass reaches a second player, or for 2.5 seconds at most: this part is our own rule, not the Law's.
+
+## Passing and running (0.11.1)
+- `teamAIcontroller.cpp`: the side without the kick-off starts outside the circle instead of running out of it.
+- `elizacontroller.cpp` `GetLazyVelocity`: men away from the ball stand and jog more, sprint less.
+- `elizacontroller.cpp` passing: a pass that arrives counts for more, high balls for less, the men at the back also play sideways and back, and clear it only with an opponent close.
