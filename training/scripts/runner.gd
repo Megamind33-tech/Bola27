@@ -42,6 +42,7 @@ var skel: Skeleton3D
 var gaze
 var settle
 var plant
+var arms
 
 func _ready() -> void:
 	Mover.read(); touch = Touch.new(self); var _clips := Mover.clips; var _paces := Mover.paces
@@ -66,7 +67,7 @@ func _ready() -> void:
 	for i in acts.size():
 		var n := AnimationNodeAnimation.new(); n.animation = acts[i]; pick.set_input_name(2 + i, acts[i]); top.add_node(acts[i], n); top.add_node(acts[i] + "_x", AnimationNodeTimeScale.new()); top.add_node(acts[i] + "_at", AnimationNodeTimeSeek.new()); top.connect_node(acts[i] + "_x", 0, acts[i]); top.connect_node(acts[i] + "_at", 0, acts[i] + "_x"); top.connect_node("pick", 2 + i, acts[i] + "_at"); pick.set_input_reset(2 + i, false)
 	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
 func _stride(v: float) -> float: return Mover.stride(v)
