@@ -607,9 +607,9 @@ float ElizaController::GetLazyVelocity(float desiredVelocityFloat) {
   resultingVelocityFloat = std::min(resultingVelocityFloat, sprintVelocity * breathLeftFactor);
 
   // Bola27: a footballer covers some eleven kilometres, not twenty. Away from the ball he lets the game come to him: near enough to his place he stands, and he is only flat out when he is badly out of it.
-  float off = desiredVelocityFloat / distanceToVelocityMultiplier, far = NormalizedClamp(actionDistance, 10.0f, 38.0f), moving = NormalizedClamp(CastPlayer()->GetFloatVelocity(), 0.5f, 3.0f);
-  if (off < (0.8f + far * (3.2f + (1.0f - workRate) * 5.0f)) * (1.0f - 0.72f * moving)) return idleVelocity;
-  if (actionDistance > 14.0f && off < 7.0f + far * 5.0f) resultingVelocityFloat = std::min(resultingVelocityFloat, off < 5.0f + far * 3.0f ? dribbleVelocity : walkVelocity);
+  float off = desiredVelocityFloat / distanceToVelocityMultiplier, far = NormalizedClamp(actionDistance, 7.0f, 28.0f), moving = NormalizedClamp(CastPlayer()->GetFloatVelocity(), 0.5f, 3.0f);
+  if (off < (1.0f + far * (4.4f + (1.0f - workRate) * 5.0f)) * (1.0f - 0.72f * moving)) return idleVelocity;
+  if (actionDistance > 9.0f && off < 9.0f + far * 8.0f) resultingVelocityFloat = std::min(resultingVelocityFloat, off < 6.0f + far * 6.0f ? (far > 0.3f && off < 3.5f + far * 4.0f ? dribbleVelocity * 0.6f : dribbleVelocity) : walkVelocity);
 
   return resultingVelocityFloat;
 }
@@ -867,7 +867,8 @@ void ElizaController::GetOnTheBallCommands(
   float forwardWeight = 2.0f + AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role) * 6.0f;
 
   float totalWeight1 = forwardSpaceWeight + spaceWeight + forwardWeight;
-  float tacticalImprovementThreshold = 0.06f * (1.0f - AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role)); // only go on with pass selection if recipient has this much tactical advantage over current player
+  float tacticalImprovementThreshold = 0.05f - 0.08f * (1.0f - AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role));  // Bola27: was 0.06 * (1 - mindset): the men at the back also play it sideways and back
+  // only go on with pass selection if recipient has this much tactical advantage over current player
 
   // second selection
   float tacticalDiffWeight =
@@ -875,7 +876,7 @@ void ElizaController::GetOnTheBallCommands(
       std::pow(AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role),
                2.0f) *
           10.0f;
-  float passWeight = 1.0f;
+  float passWeight = 2.2f;  // Bola27: was 1.0: a professional looks for the pass that arrives
   float passMinimum = 0.2f * (1.0f - AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role)) - longPossessionFactor * 0.1f;
 
   float totalWeight2 = tacticalDiffWeight + passWeight;
@@ -998,9 +999,11 @@ void ElizaController::GetOnTheBallCommands(
                      0))
                 .GetLength(),
             2.0f, 16.0f);  // 8.0f, 32.0f);
+    // Bola27: he clears it only with a man close to him; otherwise he keeps it and looks again
+    float nearest = 99.0f; for (const PlayerImagePosition &opp : opponentPlayerImages) nearest = std::min(nearest, (opp.position - player->GetPosition()).GetLength());
     if (CastPlayer()->GetDynamicFormationEntry().role != e_PlayerRole_GK) {
       DO_VALIDATION;
-      if ((bestMateRating.player == 0 ||
+      if (nearest < 3.0f + goalCloseness * 6.0f && (bestMateRating.player == 0 ||
            bestMateRating.passRating < panicProneness * goalCloseness) &&
           possessionAmount < 0.9f + panicProneness * goalCloseness * 0.8f) {
         DO_VALIDATION;
@@ -1199,7 +1202,7 @@ float ElizaController::_GetPassingOdds(
     }
   }
 
-  if (passType == e_FunctionType_HighPass) danger += 0.4f; // just don't prefer high passing when low passing is applicable as well
+  if (passType == e_FunctionType_HighPass) danger += 0.62f; // just don't prefer high passing when low passing is applicable as well
 
   danger = NormalizedClamp(danger, 0.0f, secondScale); // 1 super dangerous dude is basically the same as 100% danger
   float odds = 1.0f - danger;

@@ -240,7 +240,7 @@ static void KickOffWaits(Match* m, const RefereeBuffer& ref) {
       float d = to.GetLength(); if (side != by && d < 9.15f) to = to.GetNormalized(Vector3(own, 0, 0)) * 9.15f;
       if (to.coords[0] * own < 0.3f) to.coords[0] = own * 0.3f;
       Vector3 off = to - at; float l = off.GetLength(); if (l < 0.001f) continue;
-      p->OffsetPosition(off * std::fmin(1.0f, 0.12f / l) * s);
+      p->OffsetPosition(off * std::fmin(1.0f, (waiting ? 0.04f : 0.12f) / l) * s);
     }
   }
 }
