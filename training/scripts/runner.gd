@@ -20,6 +20,7 @@ var _wait := 0.0
 var _still := 0.0
 var _rest := 0.0 ## time since the last cut
 var _cut := ""
+var _running := false ## walking and running are never mixed: he changes from one to the other
 var _last := ""
 var _t := 0.0
 var _pitch := 0.0
@@ -32,6 +33,7 @@ var tree: AnimationTree
 var body: Node3D
 var skel: Skeleton3D
 var gaze
+var settle
 var plant
 
 func _ready() -> void:
@@ -47,17 +49,17 @@ func _ready() -> void:
 	tree = AnimationTree.new(); var top := AnimationNodeBlendTree.new(); var gait := AnimationNodeBlendSpace1D.new(); gait.min_space = 0.0; gait.max_space = 10.0; gait.sync = true
 	for i in GAITS.size(): var n := AnimationNodeAnimation.new(); n.animation = GAITS[i]; gait.add_blend_point(n, _paces[i], -1, GAITS[i])
 	top.add_node("gait", gait); top.add_node("rate", AnimationNodeTimeScale.new()); top.add_node("foot", AnimationNodeTimeSeek.new()); top.connect_node("rate", 0, "gait"); top.connect_node("foot", 0, "rate")
-	var acts := ACTS; var pick := AnimationNodeTransition.new(); pick.input_count = 2 + acts.size(); pick.xfade_time = 0.18; pick.allow_transition_to_self = true
+	var acts := ACTS; var pick := AnimationNodeTransition.new(); pick.input_count = 2 + acts.size(); pick.xfade_time = 0.0; pick.allow_transition_to_self = true
 	pick.set_input_name(0, "idle"); pick.set_input_name(1, "move"); top.add_node("pick", pick)
 	var idle := AnimationNodeAnimation.new(); idle.animation = "idle"; top.add_node("idle", idle); top.connect_node("pick", 0, "idle"); top.connect_node("pick", 1, "foot"); pick.set_input_reset(1, false)
 	for i in acts.size():
 		var n := AnimationNodeAnimation.new(); n.animation = acts[i]; pick.set_input_name(2 + i, acts[i]); top.add_node(acts[i], n); top.add_node(acts[i] + "_x", AnimationNodeTimeScale.new()); top.add_node(acts[i] + "_at", AnimationNodeTimeSeek.new()); top.connect_node(acts[i] + "_x", 0, acts[i]); top.connect_node(acts[i] + "_at", 0, acts[i] + "_x"); top.connect_node("pick", 2 + i, acts[i] + "_at"); pick.set_input_reset(2 + i, false)
 	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL; _go("idle", 0.0)
+	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL; _go("idle", 0.0)
 
 func _go(to: String, fade: float) -> void:
 	state = to if to in ["idle", "move"] else ("rest" if to in REST else to.trim_suffix("_m").trim_suffix("_b").trim_suffix("_90").trim_suffix("_180")); _act = to; _still = 0.0
-	(tree.tree_root.get_node("pick") as AnimationNodeTransition).xfade_time = fade; tree.set("parameters/pick/transition_request", to)
+	settle.change(fade); tree.set("parameters/pick/transition_request", to)
 
 func _enter(clip: String, at: float, fade: float, fast := 1.0, warp := 1.0) -> void:
 	_t = at; _fast = fast; _warp = warp; tree.set("parameters/%s_at/seek_request" % clip, at); tree.set("parameters/%s_x/scale" % clip, fast); _go(clip, fade)
@@ -88,7 +90,7 @@ func _follow(dt: float) -> void:
 	var a := _t; _t += dt * _fast; var f0 := _at(_act, "face", a); var ahead := _at(_act, "road", _t) - _at(_act, "road", a); var side := _at(_act, "side", _t) - _at(_act, "side", a)
 	var w := facing - f0; position += Vector3(sin(w), 0, cos(w)) * ahead + Vector3(cos(w), 0, -sin(w)) * side; pace = Vector2(ahead, side).length() / dt; facing += (_at(_act, "face", _t) - f0) * _warp
 
-func _start(off: float) -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.14, 1.15)
+func _start(off: float) -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, 1.15)
 
 func step(dt: float) -> void:
 	var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; var off := wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
@@ -111,7 +113,7 @@ func step(dt: float) -> void:
 		"run_start":
 			_follow(dt); steer = 2.5
 			if goal == 0.0 and pace < 1.5: _go("idle", 0.3)
-			elif _t > 1.0 or pace > goal or (absf(off) > 0.9 and pace > 2.0) or (goal == 0.0 and pace > 2.0): _move_from(_meet(_act, _t), 0.18)
+			elif _t > 1.0 or pace > goal or (absf(off) > 0.9 and pace > 2.0) or (goal == 0.0 and pace > 2.0): _move_from(_meet(_act, _t), 0.28)
 		"run_stop":
 			_follow(dt); steer = 1.5
 			if goal > 0.0 and pace > 1.2 and _t < 0.9: _move_from(_meet(_act, _t), 0.2)
@@ -119,23 +121,25 @@ func step(dt: float) -> void:
 			elif _t > _clips[_act].length - 0.25: _go("idle", 0.4)
 		"cut":
 			_follow(dt); var left: float = _clips[_act].face[-1] - _at(_act, "face", _t)
-			if _t > _clips[_act].length - 0.12 or absf(left) < 0.2 or (goal == 0.0 and _t > 0.6): _move_from(_meet(_act, _t), 0.16)
+			if _t > _clips[_act].length - 0.12 or absf(left) < 0.2 or (goal == 0.0 and _t > 0.6): _move_from(_meet(_act, _t), 0.28)
 		"move":
 			_rest += dt; steer = 8.0; var sharp := absf(off) > 0.95 and pace > 1.9
 			if sharp: # brake into the turn, and take it on the foot that can push him round
 				_wait += dt; goal = 2.7; steer = 0.0 if _rest > 0.3 else 3.0
 				if pace < 3.9 and _rest > 0.3:
 					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != _cut or _rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(_wait / 0.5, 0.0, 1.0)))
-					if not c.is_empty(): _cut = c[0]; _rest = 0.0; _enter(c[0], c[1], 0.14, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(_clips[c[0]].face[-1]), 0.65, 1.5))
+					if not c.is_empty(): _cut = c[0]; _rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(_clips[c[0]].face[-1]), 0.65, 1.5))
 			else: _wait = 0.0
 			if state == "move":
 				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 if sharp else (5.0 if pace > 3.3 else 3.0))))
 				if goal == 0.0 and before > 1.9:
 					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
-					if not c.is_empty(): _enter(c[0], c[1], 0.14, 1.1)
+					if not c.is_empty(): _enter(c[0], c[1], 0.28, 1.1)
 				elif goal == 0.0 and pace < 0.75: _go("idle", 0.4)
 				go = pace * dt
-				var rate := maxf(pace, 0.45) / _stride(pace); phase = fposmod(phase + rate * dt, 1.0); tree.set("parameters/rate/scale", rate); tree.set("parameters/gait/blend_position", clampf(pace, _paces[0], _paces[-1]))
+				if _running != (pace > (1.75 if _running else 2.0)): _running = not _running; if was == "move": settle.change(0.32)
+				var gait := clampf(pace, _paces[2], _paces[-1]) if _running else clampf(pace, _paces[0], _paces[1])
+				var rate := maxf(pace, 0.45) / _stride(gait); phase = fposmod(phase + rate * dt, 1.0); tree.set("parameters/rate/scale", rate); tree.set("parameters/gait/blend_position", gait)
 	# he can only bend his run as hard as his boots grip
 	var grip := minf(minf(8.0 / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
 	_turn = lerpf(_turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else _turn * exp(-12.0 * dt); facing = wrapf(facing + _turn * dt, -PI, PI); rotation.y = facing

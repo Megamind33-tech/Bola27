@@ -30,8 +30,9 @@ func _process_modification_with_delta(dt: float) -> void:
 
 func _bend(sk: Skeleton3D, id: Array, shift: Vector3) -> void:
 	var hip := sk.get_bone_global_pose(id[0]); var knee := sk.get_bone_global_pose(id[1]); var ankle := sk.get_bone_global_pose(id[2]); var toe := sk.get_bone_global_pose(id[3])
-	var a := hip.origin; var b := knee.origin; var c := ankle.origin; var l1 := a.distance_to(b); var l2 := b.distance_to(c); var t := c + shift; var d := t - a; var len := minf(d.length(), (l1 + l2) * 0.998); d = d.normalized(); t = a + d * len
-	var side := (b - a) - (b - a).dot(d) * d; if side.length_squared() < 1e-8: return
+	var a := hip.origin; var b := knee.origin; var c := ankle.origin; var l1 := a.distance_to(b); var l2 := b.distance_to(c); var t := c + shift; var d := t - a; var len := minf(d.length(), maxf((l1 + l2) * 0.998, a.distance_to(c))); d = d.normalized(); t = a + d * len
+	var front: Vector3 = hip.basis.orthonormalized() * (sk.get_bone_global_rest(id[0]).basis.orthonormalized().inverse() * Vector3(0, 0, 1)) # a nearly straight knee still knows which way it bends
+	var was := (c - a).normalized(); var side := (b - a) - (b - a).dot(was) * was + front * 0.04; side -= side.dot(d) * d; if side.length_squared() < 1e-8: return
 	side = side.normalized(); var x := (l1 * l1 - l2 * l2 + len * len) / (2.0 * len); var b2 := a + d * x + side * sqrt(maxf(l1 * l1 - x * x, 0.0))
 	hip.basis = Basis(Quaternion((b - a).normalized(), (b2 - a).normalized())) * hip.basis; knee.basis = Basis(Quaternion((c - b).normalized(), (t - b2).normalized())) * knee.basis
 	knee.origin = b2; toe.origin += t - c; ankle.origin = t
