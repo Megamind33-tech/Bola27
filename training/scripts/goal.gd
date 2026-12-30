@@ -9,6 +9,7 @@ var hit := 0 ## goals so far
 var _push := 0.0
 var _speed := 0.0
 var _in := {}
+var side := 1.0 ## the end it stands at: 1 = x above 0. The other one is worked out as if it stood there too.
 
 func _ready() -> void:
 	var white := StandardMaterial3D.new(); white.albedo_color = Color(0.9, 0.9, 0.9); white.roughness = 0.35
@@ -47,7 +48,11 @@ static func _bounce(b: Ball, n: Vector3, gap: float, keep: float) -> void:
 const BODY := 0.27 ## a man's half width
 ## A man goes round the net, not through it: posts, sides and back keep him on the side he came from.
 func block(was: Vector3, now: Vector3) -> Vector3:
-	var o := global_position; var p := Vector2(now.x - o.x, now.z - o.z); var q := Vector2(was.x - o.x, was.z - o.z)
+	if side < 0.0: var r := _block(Vector3(-was.x, was.y, -was.z), Vector3(-now.x, now.y, -now.z)); return Vector3(-r.x, r.y, -r.z)
+	return _block(was, now)
+func _place() -> Vector3: return global_position * Vector3(side, 1, side)
+func _block(was: Vector3, now: Vector3) -> Vector3:
+	var o := _place(); var p := Vector2(now.x - o.x, now.z - o.z); var q := Vector2(was.x - o.x, was.z - o.z)
 	if maxf(p.x, q.x) < -BODY or minf(p.x, q.x) > DEEP + BODY or minf(absf(p.y), absf(q.y)) > W + 1.0: return now
 	var w := W + POST; var moved := false
 	for again in 2:
@@ -59,7 +64,10 @@ func block(was: Vector3, now: Vector3) -> Vector3:
 
 ## Called by a ball in every tick after it has moved.
 func meet(b: Ball) -> void:
-	var o := global_position; var p := b.spot - o; var was := b._was - o; var id := b.get_instance_id()
+	if side < 0.0: b.about()
+	_meet(b); if side < 0.0: b.about()
+func _meet(b: Ball) -> void:
+	var o := _place(); var p := b.spot - o; var was := b._was - o; var id := b.get_instance_id()
 	if maxf(p.x, was.x) < -0.3 or p.x > DEEP + 1.0 and was.x > DEEP + 0.3 or absf(p.z) > W + 1.5: _in.erase(id); return
 	var near := clampf(-was.x / maxf(p.x - was.x, 0.001), 0.0, 1.0) if p.x > was.x else 1.0; var c := was.lerp(p, near); var r := Ball.R + POST
 	if not _in.has(id):

@@ -51,9 +51,9 @@ func flight(n: int) -> PackedVector3Array:
 func lob(p: Vector3, lift: float) -> float:
 	var far := Vector2(p.x - spot.x, p.z - spot.z).length(); var a := 5.0; var b := 30.0; var was := [spot, vel, skid, _hop, curl, _was]
 	for i in 12:
-		var v := (a + b) / 2.0; spot = was[0]; kick(0.0, v, lift, 0.0); var k := 0
+		var v := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, v, lift, 0.0); var k := 0
 		while k < 260 and (_hop > 0.0 or spot.y > p.y): _move(); k += 1
-		if spot.z - was[0].z < far: a = v
+		if spot.z + 40.0 < far: a = v
 		else: b = v
 	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return b
 
@@ -61,14 +61,18 @@ func lob(p: Vector3, lift: float) -> float:
 func rise(speed: float, far: float, h: float) -> float:
 	var a := -0.35; var b := 0.75; var was := [spot, vel, skid, _hop, curl, _was]
 	for i in 11:
-		var l := (a + b) / 2.0; spot = was[0]; kick(0.0, speed, l, 0.0); var k := 0; var y0 := spot.y
-		while spot.z - was[0].z < far and k < 200 and not (_hop < 0.0 and spot.y <= R + 0.13): y0 = spot.y; _move(); k += 1
-		if spot.z - was[0].z < far or spot.y < h: a = l
+		var l := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, speed, l, 0.0); var k := 0; var y0 := spot.y
+		while spot.z + 40.0 < far and k < 200 and not (_hop < 0.0 and spot.y <= R + 0.13): y0 = spot.y; _move(); k += 1
+		if spot.z + 40.0 < far or spot.y < h: a = l
 		else: b = l
 	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return a
 
 ## A real kick: speed along the ground way, and lift.
 func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; spot.y = maxf(spot.y, R)
+
+## The whole pitch turned half round, for whoever works things out at one end only.
+func about() -> void: var h := Vector3(-1, 1, -1); spot *= h; vel *= h; _was *= h
+func end() -> float: return signf(goal.position.x) if goal else 1.0
 
 func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; curl = 0.0; _hop = clampf(d * 0.12, 0.0, 0.55)
 

@@ -48,10 +48,10 @@ static func _near(p: Vector2, a: Vector2, b: Vector2) -> float: return p.distanc
 func slide() -> void: go("slide")
 ## A standing tackle: of the three the one that comes nearest the ball.
 func stand() -> void: go("stand")
-func go(with: String) -> void:
+func go(with: String, sure := []) -> void:
 	var me: Runner = main.man; if not ready(me) or me.pace < 2.0 and with == "slide" or me.ball: return
-	var b: Ball = main.ball; var p := []
-	for k: String in (["poke", "block", "hook"] if with == "stand" else ["slide"]): var q := plan(me, b.spot, _speed(b), Vector3.INF, k); if p.is_empty() or q[0] < p[0] - 0.03: p = q; with = k
+	var b: Ball = main.ball; var p := sure
+	if sure.is_empty(): for k: String in (["poke", "block", "hook"] if with == "stand" else ["slide"]): var q := plan(me, b.spot, _speed(b), Vector3.INF, k); if p.is_empty() or q[0] < p[0] - 0.03: p = q; with = k
 	if p[0] > 1.5: var w: Vector2 = me.want; p[1] = 1; p[2] = atan2(w.x, w.y) if w.length() > 0.12 else me.facing
 	me.mind.tackle(p[1], me.facing + clampf(wrapf(p[2] - me.facing, -PI, PI), -0.9, 0.9), with); tries += 1; if not kinds.has(with): kinds[with] = [0, 0]
 	kinds[with][0] += 1; _met = false; missed = 99.0; told = ""

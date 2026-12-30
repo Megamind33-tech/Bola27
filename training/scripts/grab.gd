@@ -8,7 +8,7 @@ var _hug := 0.0
 var _in := Vector3.ZERO
 const BEND := 0.7
 const PALM := 12.5 ## from the middle of the ball to the root of his middle finger, in centimetres
-const REACH := 44.0
+var REACH := 44.0 ## a throw-in asks for more
 
 func _frame(a: Vector3, c: Vector3) -> Basis: a = a.normalized(); c = (c - a * c.dot(a)).normalized(); return Basis(a, c, a.cross(c))
 

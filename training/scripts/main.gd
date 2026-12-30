@@ -69,7 +69,7 @@ func _ready() -> void:
 	add_child(warm); if drill == "warm": man.position = Vector3(10, 0, 5.5)
 	ball = balls[3]; give(drill != "warm"); if drill == "warm": ball.visible = true; ball.put(homes[3])
 	elif drill != "pass": view = 0
-	Pitch.cast(man); if mate: Pitch.cast(mate)
+	pass # the men throw their own shadows
 	Pitch.cast(goal); for b in balls: Pitch.cast(b)
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
 	add_child(sounds); sounds.hear(man); if mate: sounds.hear(mate)
@@ -388,6 +388,7 @@ func tick(dt: float) -> void:
 		5: cam.position = _look + f.rotated(Vector3.UP, 0.5) * 6.4 + Vector3(0, 0.4, 0)
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
 	cam.look_at(aim)
+	man.seen_from(cam); if mate: mate.seen_from(cam)
 
 func _process(dt: float) -> void:
 	tick(minf(dt, 0.125) * slow); _worst = maxf(_worst, dt); _since += dt

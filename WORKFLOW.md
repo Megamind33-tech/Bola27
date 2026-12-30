@@ -54,7 +54,8 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 ### 1. The footballer
 - [x] Master footballer: 72 bones, photographed skin, mixed face
 - [x] Phone version, wearing every recorded movement, in the training app (0.15.0)
-- [ ] Frame rate of 0.15.0 read from the phone
+- [x] Frame rate of 0.15.0 read from the phone: 45 a second, drawn at 46%, slowest picture 40 ms, player 1.70 ms (0.13.0 gave 57)
+- [ ] Back to 60 with two men, then with a full match
 - [ ] Movement for each man worked out in C++ instead of script (22 men do not fit in script)
 - [ ] Three levels of detail: close, play, broadcast
 - [ ] Life in the eyes: blinking, looking, moisture. Expressions: effort, pain, joy
@@ -146,7 +147,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 The signing key is not in this repository. A machine without it makes an app the phone will not accept as an update, and the old one has to be removed first.
 
 ## Asked for (newest first; goes before the stages)
-- Nothing waiting
+- 2026-12-31, before sleeping: carry on without waiting, judge the work yourself against PES 2021, and have something playable to find in the morning. So: speed first, then the smallest real match (keepers, goals, score, broadcast camera), then more men
 
 ## Known faults
 - The nape and collar differ a little in skin tone at the neck seam; the outline of the hair is a little too smooth right up close

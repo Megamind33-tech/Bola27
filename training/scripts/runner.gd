@@ -51,20 +51,14 @@ var plant
 var arms
 var solid
 var grab
+var job: Match.Job ## in a match: his place in the team
 var fence: Goal = null ## the goal he has to walk round
 var grab_man: Node3D = null ## whom he looks for when he has the ball in his hands
 var swing
 
-func _ready() -> void:
-	Mover.read(); touch = Touch.new(self); var _clips := Mover.clips; var _paces := Mover.paces
-	body = load("res://assets/runner.glb").instantiate(); add_child(body)
-	skel = body.find_children("*", "Skeleton3D", true, false)[0]
-	_chest = skel.find_bone("Bip01 Spine2")
-	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.visible = false # the training man only moves; who is seen is the master
-	form = Looks.make(looks); body.add_child(form)
-	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
-	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
-	tree = AnimationTree.new(); var top := AnimationNodeBlendTree.new(); var gait := AnimationNodeBlendSpace1D.new(); gait.min_space = 0.0; gait.max_space = 10.0; gait.sync = true
+static var _top: AnimationNodeBlendTree ## every man plays the same recordings
+static func _tree(_paces) -> AnimationNodeBlendTree:
+	var top := AnimationNodeBlendTree.new(); var gait := AnimationNodeBlendSpace1D.new(); gait.min_space = 0.0; gait.max_space = 10.0; gait.sync = true
 	for i in GAITS.size(): var n := AnimationNodeAnimation.new(); n.animation = GAITS[i]; gait.add_blend_point(n, _paces[i], -1, GAITS[i])
 	top.add_node("gait", gait); top.add_node("rate", AnimationNodeTimeScale.new()); top.add_node("foot", AnimationNodeTimeSeek.new()); top.connect_node("rate", 0, "gait"); top.connect_node("foot", 0, "rate")
 	var acts := ACTS; var pick := AnimationNodeTransition.new(); pick.input_count = 2 + acts.size(); pick.xfade_time = 0.0; pick.allow_transition_to_self = true
@@ -72,8 +66,38 @@ func _ready() -> void:
 	var idle := AnimationNodeAnimation.new(); idle.animation = "idle"; top.add_node("idle", idle); top.connect_node("pick", 0, "idle"); top.connect_node("pick", 1, "foot"); pick.set_input_reset(1, false)
 	for i in acts.size():
 		var n := AnimationNodeAnimation.new(); n.animation = acts[i]; pick.set_input_name(2 + i, acts[i]); top.add_node(acts[i], n); top.add_node(acts[i] + "_x", AnimationNodeTimeScale.new()); top.add_node(acts[i] + "_at", AnimationNodeTimeSeek.new()); top.connect_node(acts[i] + "_x", 0, acts[i]); top.connect_node(acts[i] + "_at", 0, acts[i] + "_x"); top.connect_node("pick", 2 + i, acts[i] + "_at"); pick.set_input_reset(2 + i, false)
-	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
+	top.connect_node("output", 0, "pick"); return top
+
+func _ready() -> void:
+	Mover.read(); touch = Touch.new(self); var _clips := Mover.clips; var _paces := Mover.paces
+	body = load("res://assets/runner.glb").instantiate(); add_child(body)
+	skel = body.find_children("*", "Skeleton3D", true, false)[0]
+	_chest = skel.find_bone("Bip01 Spine2")
+	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.visible = false # the training man only moves; who is seen is the master
+	form = Looks.make(looks, light); body.add_child(form)
+	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
+	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
+	tree = AnimationTree.new(); if _top == null: _top = _tree(_paces)
+	var top := _top
+	body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
 	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); wear = Wear.new(); skel.add_child(wear); wear.dress(skel, form.find_children("*", "Skeleton3D", true, false)[0]); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+
+	_parts = Looks.far(form, skel); see(0)
+
+var light := false ## never seen from close by: he has no near body
+var _parts := []
+var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance, on whom only the feet are exact
+static var CLOSE := 4.8
+## Which of his bodies is shown, by how far the camera is away. (A long lens brings him nearer.)
+func seen_from(cam: Camera3D) -> void:
+	var d := cam.global_position.distance_to(position + Vector3.UP) * tan(deg_to_rad(cam.fov * 0.5)) / 0.3057
+	var k := CLOSE + (0.4 if near == 0 else 0.0); var l := 13.0 + (1.0 if near == 1 else 0.0); see(0 if d < k and not light else 1 if d < l else 2)
+func see(n: int) -> void:
+	if light and n == 0: n = 1
+	if n == near or _parts[2] == null and n == 2: return
+	near = n; for m: MeshInstance3D in _parts[0]: m.visible = n == 0
+	_parts[1].visible = n == 1; if _parts[2]: _parts[2].visible = n == 2
+	wear.active = n < 2; solid.active = n < 2; arms.active = n < 2; gaze.active = n < 2 or mind.gloves
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)

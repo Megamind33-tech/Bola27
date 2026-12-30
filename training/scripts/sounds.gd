@@ -5,6 +5,15 @@ func _ready() -> void:
 	for i in 4: _steps.append(load("res://assets/sound/step%d.wav" % i))
 	for i in 2: _strikes.append(load("res://assets/sound/strike%d.wav" % i))
 	for i in 8: var p := AudioStreamPlayer.new(); add_child(p); _out.append(p)
+## A match: the crowd all the time, a roar, the referee.
+var _voices := {}
+func _voice(n: String, loud: float) -> AudioStreamPlayer:
+	if not _voices.has(n): var p := AudioStreamPlayer.new(); p.stream = load("res://assets/sound/%s.ogg" % n); add_child(p); _voices[n] = p
+	_voices[n].volume_db = loud; return _voices[n]
+func crowd() -> void: var p := _voice("crowd", -16.0); (p.stream as AudioStreamOggVorbis).loop = true; p.play()
+func roar() -> void: _voice("roar", -5.0).play()
+func whistle(times: int) -> void:
+	for i in times: _voice("whistle", -11.0).play(); await get_tree().create_timer(0.55).timeout
 func hear(man: Runner) -> void:
 	man.step_down.connect(func(_f: int, hard: float): play(_steps[_luck.randi() % 4], lerpf(-24.0, -9.0, sqrt(hard)), _luck.randf_range(0.92, 1.08) * lerpf(1.08, 0.94, hard), man.global_position))
 func play(s: AudioStream, loud: float, high: float, at: Vector3) -> void:

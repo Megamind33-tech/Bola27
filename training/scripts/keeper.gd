@@ -58,7 +58,16 @@ func _choose(way: PackedVector3Array) -> Array:
 				k += 0.04
 	return best
 
+var side := 1.0 ## the end he keeps. Everything is worked out as if it were the one above x = 0; at the other end the pitch is turned round for him and back again.
+var _for: Runner = null ## who has to look out for the ball he has just played
+func _turned(r: Runner) -> void: var h := Vector3(-1, 1, -1); r.position *= h; r.mind.facing = wrapf(r.mind.facing + PI, -PI, PI)
+func _about() -> void:
+	var h := Vector3(-1, 1, -1); var m := me.mind; main.ball.about(); _turned(me); _turned(main.man); m.pos *= h; m.slide *= h; m.glide *= h; m.way1 = wrapf(m.way1 + PI, -PI, PI); me.grab.at *= h; me.want = -me.want
 func tick(dt: float) -> void:
+	if side < 0.0: _about(); _tick(dt); _about()
+	else: _tick(dt)
+	if _for: _for.touch.expect(); _for = null
+func _tick(dt: float) -> void:
 	var b: Ball = main.ball; var m := me.mind; _since += dt; me.want = Vector2.ZERO; me.sprint = false; if _task == "" and m.pos.x < LINE + 0.5 and absf(m.pos.z) < 3.6: m.pos.x = minf(m.pos.x, LINE - 0.25)
 	if main.goal.hit != _goals: _goals = main.goal.hit; beaten += 1; told = "GOAL"; _saw = -1
 	me.grab_man = main.man if holds else null; if holds: _hold(dt); return
@@ -127,7 +136,7 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 ## Whatever he did with his hands, the ball does not go through him: legs, body, arms, it comes off them.
 func solid(b: Ball) -> void:
 	if holds or _since < 0.35 and _plan.is_empty() or me.state in ["gk_throw", "volley"] or _plan.is_empty() and b.vel.length() < 3.0: return
-	var shot := b.vel.x > 4.0; var hit := Flesh.stop(me, b, _left <= 0)
+	var shot := b.vel.x * side > 4.0; var hit := Flesh.stop(me, b, _left <= 0)
 	if hit: Flesh.stop(me, b, false) # off one part on to another
 	if _left <= 0: Flesh.clear(me, b)
 	if not hit: return
@@ -190,7 +199,7 @@ func _let_go(b: Ball) -> void:
 	var run: Vector3 = Vector3(sin(man.facing), 0, cos(man.facing)) * man.pace * 0.8; var p: Vector3 = man.position + run; var g := Vector3(p.x - b.spot.x, 0, p.z - b.spot.z); var miss := 0.5 * (1.0 - me.able.of("distribution")); g = g.rotated(Vector3.UP, randfn(0.0, miss * 0.12)); var d := maxf(g.length() - 0.5, 3.0); var way := atan2(g.x, g.z)
 	var l := 0.55 if how == "volley" else lerpf(0.05, 0.5, smoothstep(7.0, 18.0, d)); b.kick(way, minf(b.lob(b.spot + g.normalized() * d + Vector3.UP * ((1.1 if d > 13.0 else 0.15) - b.spot.y), l), 27.0), l, 0.0)
 	told = "KICKS IT OUT" if how == "volley" else "THROWS IT OUT"
-	if man.ball == null or not (man.touch.mine() or man.touch.coming): man.touch.reset(); main.ball = b; man.ball = b; man.touch.expect(); main._free = 0.0
+	if man.ball == null or not (man.touch.mine() or man.touch.coming): man.touch.reset(); main.ball = b; man.ball = b; _for = man; main._free = 0.0
 
 ## Is this ball his to fetch? In his net, lying about near his goal, or gone past it, and nobody else nearer.
 func _mine(b: Ball) -> bool:
