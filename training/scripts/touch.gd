@@ -663,7 +663,10 @@ func _choose(m: Mover, aim) -> String:
 		for k: String in list:
 			if _no.has(k) or not has[k]: continue
 			var g := _meet_it(m, k, aim if k != "bike" else null)
-			if not g.is_empty() and g[7] + _taste[k] - (0.25 if k == _kind else 0.0) < least and g[7] < 9.0: least = g[7] + _taste[k] - (0.25 if k == _kind else 0.0); best = k
+			if g.is_empty() or g[7] > 9.0: continue
+			var e: float = g[7] + _taste[k] - (0.25 if k == _kind else 0.0)
+			if k == "volley": e += 2.5 * maxf(g[7] - (1.7 if k == _kind else 1.35), 0.0) + 1.5 * maxf(absf(wrapf(g[3] - m.facing, -PI, PI)) - 1.1, 0.0) # only what he can get into position for
+			if e < least: least = e; best = k
 		if best != "": return best
 		list = ["thigh", "chest", "head"]
 	return ""

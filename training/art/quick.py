@@ -180,17 +180,22 @@ def dive(fr,off,land,hold,tail,tilt=86.,low=.2):
         else:p=Vector(H[i])
         M=Matrix.Translation(p)@Matrix.Rotation(np.radians(a),4,'Y')@Matrix.Translation(-fr[s]['Bip01 Pelvis'].translation);out.append({b:M@m for b,m in fr[s].items()})
     return out
-def stretch(fr,a,b,much=1.):
-    """both arms go out to full length beyond his head from frame a to frame b, the elbows a little soft"""
+def _chain(f,x,bones,tip,dirs,w):
+    """points one joint after another: bones of the limb, where each of them should go, how much"""
+    for k,(b,d) in enumerate(zip(bones,dirs)):
+        o=f[f'Bip01 {x} {b}'].translation.copy();c=(f[f'Bip01 {x} {(bones+[tip])[k+1]}'].translation-o).normalized();q=Quaternion().slerp(c.rotation_difference(d.normalized()),w);M=Matrix.Translation(o)@q.to_matrix().to_4x4()@Matrix.Translation(-o)
+        for n in f:
+            if n.startswith(f'Bip01 {x} ') and any(y in n for y in bones[k:]+[tip]+(['Finger'] if tip=='Hand' else ['Toe0'])):f[n]=M@f[n]
+def stretch(fr,a,b,legs,much=1.):
+    """both arms go out to full length beyond his head from frame a to frame b, the hands a ball apart in front of his face; from frame legs on his legs trail together behind him, the upper knee a little bent"""
     for i,f in enumerate(fr):
-        w=float(ramp(i,a,b))*much
-        if w<=0:continue
-        up=(f['Bip01 Neck'].translation-f['Bip01 Spine'].translation).normalized();l=(f['Bip01 L UpperArm'].translation-f['Bip01 R UpperArm'].translation).normalized();ahead=l.cross(up).normalized()
+        w=float(ramp(i,a,b))*much;v=float(ramp(i,legs,legs+26))*.95
+        up=(f['Bip01 Neck'].translation-f['Bip01 Pelvis'].translation).normalized();l=(f['Bip01 L UpperArm'].translation-f['Bip01 R UpperArm'].translation);l=(l-up*l.dot(up)).normalized();ahead=l.cross(up).normalized()
         if ahead.y>0 and abs(ahead.y)>.3:ahead=-ahead
-        for x,sg in (('L',1),('R',-1)):
-            for bone,nxt,d in (('UpperArm','Forearm',up*.86+ahead*.42+l*sg*.10),('Forearm','Hand',up*.95+ahead*.28-l*sg*.12)):
-                o=f[f'Bip01 {x} {bone}'].translation.copy();c=(f[f'Bip01 {x} {nxt}'].translation-o).normalized();q=c.rotation_difference(d.normalized());q=Quaternion().slerp(q,w);M=Matrix.Translation(o)@q.to_matrix().to_4x4()@Matrix.Translation(-o)
-                k=['UpperArm','Forearm'].index(bone)
-                for n in f:
-                    if n.startswith(f'Bip01 {x} ') and any(y in n for y in ('UpperArm','Forearm','Hand','Finger')[k:]):f[n]=M@f[n]
+        if w>0:
+            _chain(f,'L',['UpperArm','Forearm'],'Hand',(up*.8+ahead*.6-l*.02,up*.93+ahead*.3-l*.12),w)
+            _chain(f,'R',['UpperArm','Forearm'],'Hand',(up*.8+ahead*.55+l*.16,up*.93+ahead*.3+l*.2),w)
+        if v>0:
+            _chain(f,'L',['Thigh','Calf'],'Foot',(-up+ahead*.16-l*.03,-up-ahead*.12-l*.03),v)
+            _chain(f,'R',['Thigh','Calf'],'Foot',(-up+ahead*.5+l*.05,-up-ahead*.45+l*.05),v)
     return fr

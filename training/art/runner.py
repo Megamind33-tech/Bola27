@@ -128,7 +128,7 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
             at=np.arange(len(fr));fr,filled=quick.brace(fr,np.interp(at,[0,60,120,200,250,330,370,len(fr)-1],[-5,0,3,5,14,12,5,1]),RW,par);print('RISE back filled out by up to %.0f degrees, the last frame by %.0f'%(filled.max(),filled[-1])) # that man's hips are tipped forward even where he stands
         if n=='rise':UPS=up
         if n=='gk_dive': # on his side, and up again as the other man gets up
-            fr=quick.stretch(quick.dive(fr,32,50,56,26),24,52,.92);gr=UPS;s=lambda f:(f['Bip01 R Thigh'].translation-f['Bip01 L Thigh'].translation).z
+            fr=quick.stretch(quick.dive(fr,32,50,56,44,88.,.17),24,52,36);gr=UPS;s=lambda f:(f['Bip01 R Thigh'].translation-f['Bip01 L Thigh'].translation).z
             print('DIVE hips',round(s(fr[-1]),2),'riser',round(s(gr[14]),2));gr=gr if s(gr[14])*s(fr[-1])>0 else mirrored(gr,120)[0];fr=quick.onto(fr,gr,len(fr)-34,14,34)
         fr=lie(fr,n)
         if n=='rise':fr=quick.palms(fr,RISE_HANDS,RW,SK,.55*(1-quick.ramp(np.arange(len(fr)),330,390)),par)

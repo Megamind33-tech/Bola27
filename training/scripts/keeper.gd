@@ -126,7 +126,8 @@ func _hold(dt: float) -> void:
 	var b := _has; var m := me.mind; var face := Basis(Vector3.UP, m.facing); var clip: Dictionary = Mover.clips[m.act] if Mover.clips.has(m.act) else {}
 	var mid: Vector3 = m.pos + face * (m.hand_at(m.act, 1 if _send == "gk_throw" and m.t > OUT[0] else -1, m.t)[0] if clip.has("hand") and m.state != "gk_side" else Vector3(0, 1.05, 0.33))
 	if m.state == "gk_ready": mid = mid.lerp(m.pos + face * Vector3(0, 1.05, 0.33), 0.85)
-	mid.y = maxf(mid.y, Ball.R); _at = _at.lerp(mid, 1.0 - exp(-(16.0 if _send else 9.0 if _since > 0.1 else 3.0) * dt)); b._was = b.spot; b.spot = _at; b.vel = Vector3.ZERO; b._hop = 0.0; me.grab.at = b.spot; me.grab.hands = [0.0 if _send == "gk_throw" and m.t > OUT[0] else 1.0, 1.0]
+	mid.y = maxf(mid.y, Ball.R); if _mid != Vector3.ZERO and _mid.distance_to(mid) < 0.3: _at += mid - _mid # it goes where his hands go
+	_mid = mid; _at = _at.lerp(mid, 1.0 - exp(-(16.0 if _send else 11.0) * dt)); b._was = b.spot; b.spot = _at; b.vel = Vector3.ZERO; b._hop = 0.0; me.grab.at = b.spot; me.grab.hands = [0.0 if _send == "gk_throw" and m.t > OUT[0] else 1.0, 1.0]
 	if _send == "volley": # out of his hands: he lets it drop and strikes it before it lands
 		var hit: float = clip.get("hit", 0.0); if m.state != "volley" or m.struck: _let_go(b); return
 		var a: Array = Mover.clips[m.act].spot; var end := m.pos + face * Vector3(a[0], a[1], a[2]); var u := clampf((m.t - 0.1) / maxf(hit - 0.1, 0.05), 0.0, 1.0); if u == 0.0: _drop = _at; return
@@ -155,7 +156,8 @@ var _send := ""
 var _look := 0.9
 var _dull := 0.0 ## how long the ball has been lying about
 
-func _take(b: Ball) -> void: _has = b; b.held = true; holds = true; _task = "hold"; _since = 0.0; _at = b.spot; _send = ""; _look = randf_range(0.6, 1.3); b.curl = 0.0
+var _mid := Vector3.ZERO
+func _take(b: Ball) -> void: _mid = Vector3.ZERO; _has = b; b.held = true; holds = true; _task = "hold"; _since = 0.0; _at = b.spot; _send = ""; _look = randf_range(0.6, 1.3); b.curl = 0.0
 
 func _let_go(b: Ball) -> void:
 	var man: Runner = main.man; var how := _send; b.held = false; holds = false; _has = null; _send = ""; _task = ""; _since = 0.0; _plan = []; _dull = -1.0; me.grab.hands = [0.0, 0.0]; b._was = b.spot
