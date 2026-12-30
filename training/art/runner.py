@@ -116,6 +116,7 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
     fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['open' if n in GK else '_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM or n in TRAVEL or n in AIR)
     if n=='thigh':fr=quick.skip(fr,30,62,12)
     if n=='chest':fr=quick.skip(fr,106,204,18) # he does not stand and look at the sky
+    if n=='chest':quick.FRONT=RW['Bip01 Head'].to_quaternion().inverted()@Vector((0,-1,0));fr=quick.trap(fr,84,par)
     if n in('slide','down','flail','flailb','hop'): # laid along the way he runs, not the way his hips are twisted in the first frame
         d=fr[100]['Bip01 Pelvis'].translation-fr[0]['Bip01 Pelvis'].translation;R0=Matrix.Rotation(-float(np.arctan2(d[0],-d[1])),4,'Z');fr=[{b:R0@m for b,m in f.items()} for f in fr]
     if n in AIR:
@@ -198,7 +199,7 @@ for n in clips:
         x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;k=int(np.where(tp[:,2]>1.45,v[:,1]-np.abs(v[:,2]),-9).argmax());d=v[k]/np.linalg.norm(v[k]);c=tp[k]*.55+an[k]*.45+d*.165;meta[n].update(aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(np.linalg.norm(v[k])),2))
     if n.removesuffix('_m') in BODYHIT: # where the ball meets his chest or forehead: on his skin, its own radius off it
         x=n.removesuffix('_m');k=round(BODYHIT[x]*fps);f=fr[k];P0=lambda b:np.array(f['Bip01 '+b].translation[:]);l=P0('L Thigh')-P0('R Thigh');fw=np.array([l[1],-l[0],0]);fw/=np.linalg.norm(fw)
-        p0=(P0('Spine2')*.45+P0('Neck')*.55) if x=='chest' else P0('Head');u=P0('Neck')-P0('Spine2') if x=='chest' else P0('Head')-P0('Neck');u/=np.linalg.norm(u);g=fw-(fw@u)*u;g/=np.linalg.norm(g);d=g if x=='chest' else g*.5+u*.87 if x=='head' else g*.75+u*.66;d/=np.linalg.norm(d)
+        p0=(P0('Spine2')*.9+P0('Neck')*.1) if x=='chest' else P0('Head');u=P0('Neck')-P0('Spine2') if x=='chest' else P0('Head')-P0('Neck');u/=np.linalg.norm(u);g=fw-(fw@u)*u;g/=np.linalg.norm(g);d=g if x=='chest' else g*.5+u*.87 if x=='head' else g*.75+u*.66;d/=np.linalg.norm(d)
         S=np.vstack([P@np.array(f[b])[:3,:3].T+np.array(f[b].translation[:]) for b,P in SK.items() if ('Spine' in b if x=='chest' else 'Head' in b)])-p0;t=S@d;near=np.linalg.norm(S-np.outer(t,d),axis=1)<(.09 if x=='chest' else .07);skin=float(t[near].max());c=p0+d*(skin+.11);print('BODYHIT',n,'skin',round(skin,3),'dir',d.round(2))
     if n.startswith('volley'): # met with the laces while the boot is still rising
         x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;k=int(np.where((tp[:,2]>.27)&(v[:,2]>0),np.hypot(v[:,0],v[:,1]),0).argmax());d=v[k]/np.linalg.norm(v[k]);c=tp[k]*.55+an[k]*.45+d*.165;meta[n].update(aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(np.linalg.norm(v[k])),2))

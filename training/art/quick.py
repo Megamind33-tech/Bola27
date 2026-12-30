@@ -209,3 +209,43 @@ def stretch(fr,a,b,legs,much=1.,land=999):
             _chain(f,'L',['Thigh','Calf'],'Foot',(-up+ahead*(.1+.3*g)-l*.03,-up-ahead*(.25+.1*g)-l*.03),v)
             _chain(f,'R',['Thigh','Calf'],'Foot',(-up+ahead*(.42+.3*g)+l*(.1-.08*g),-up-ahead*(.5-.15*g)+l*(.08-.12*g)),v)
     return fr
+def trap(fr,h,par,fps=120):
+    """a high ball on the chest, h = the frame it arrives. Before it: he sets one foot back, sinks into his knees, opens his arms wide and lifts his chest to it. As it arrives his chest gives, his shoulders come round it
+    and his hips go back, so that it drops dead in front of him; his eyes follow it down, and he is ready to step on to it."""
+    kids={b:[n for n in par if _under(n,b,par)] for b in par}
+    def bend(f,b,ax,deg):
+        o=f[b].translation.copy();M=Matrix.Translation(o)@Matrix.Rotation(np.radians(deg),4,ax)@Matrix.Translation(-o)
+        for n in [b]+kids[b]:f[n]=M@f[n]
+    out=[]
+    for i,g in enumerate(fr):
+        f={b:m.copy() for b,m in g.items()};l=f['Bip01 L Thigh'].translation-f['Bip01 R Thigh'].translation;l.z=0;l.normalize();ahead=l.cross(Vector((0,0,1)));up=Vector((0,0,1))
+        if ahead.y>0:ahead=-ahead
+        ax=ahead.cross(up).normalized();ax=ax if (Matrix.Rotation(.1,3,ax)@up).dot(ahead)>0 else -ax # turning about it bows him forward
+        set_=float(ramp(i,h-52,h-14));give=float(ramp(i,h-2,h+16));eyes=float(ramp(i,h-1,h+20));rise=float(ramp(i,h+34,h+80));keep=set_*(1-.75*rise)
+        feet={}
+        for x,far in (('L',.10),('R',-.24)):
+            s=float(ramp(i,*((h-58,h-34) if x=='R' else (h-36,h-16))));m=f[f'Bip01 {x} Foot'].copy();t=f[f'Bip01 {x} Toe0'].copy();d=ahead*far*s+l*(.05 if x=='L' else -.05)*s+up*.07*np.sin(np.pi*s)*(0<s<1);flat=fr[max(h-66,0)][f'Bip01 {x} Foot'];tq=(flat.inverted()@fr[max(h-66,0)][f'Bip01 {x} Toe0']);p=m.translation.lerp(Vector((m.translation.x,m.translation.y,flat.translation.z)),set_)+d;q=m.to_quaternion();z=flat.to_quaternion();m=Matrix.LocRotScale(p,q.slerp(z if q.dot(z)>=0 else -z,set_),m.to_scale());feet[x]=(m,m@tq)
+        d=ahead*(-.07*set_+.02*set_-.09*give*(1-rise))-up*(.075*keep+.05*give*(1-rise));T=Matrix.Translation(d)
+        for n in f:f[n]=T@f[n]
+        for b,deg in (('Bip01 Spine',6*give),('Bip01 Spine1',13*give),('Bip01 Spine2',13*give)):bend(f,b,ax,deg*(1-.6*rise)-(2*set_*(1-give)))
+        # his face: up to the ball before it comes, but not craned back; then down with it
+        lift=FACE(f,ax,ahead,up);goal=lift*(1-eyes)*(.72 if lift>0 else 1)+(-38*eyes*(1-rise)-22*rise*eyes);bend(f,'Bip01 Neck',ax,(lift-goal)*.45);bend(f,'Bip01 Head',ax,(lift-goal)*.55)
+        for x,sg in (('L',1),('R',-1)):
+            o=l*sg;w=float(ramp(i,h-50,h-12))*(1-.85*float(ramp(i,h+40,h+85)))
+            u0=o*.86-up*.36-ahead*.28;e0=o*.62+up*.30+ahead*.55;u1=o*.66-up*.70+ahead*.10;e1=o*.42-up*.12+ahead*.85;k=float(ramp(i,h,h+24));lag=float(ramp(i,h+4,h+30))
+            _chain(f,x,['UpperArm','Forearm'],'Hand',(u0.lerp(u1,k)+up*(.06 if sg>0 else -.04),e0.lerp(e1,lag)),w)
+            A=feet[x][0].translation;H=f[f'Bip01 {x} Thigh'].translation;K=f[f'Bip01 {x} Calf'].translation;F_=f[f'Bip01 {x} Foot'].translation;a=(K-H).length;b=(F_-K).length;r=A-H;D=min(r.length,(a+b)*.998);n=r.normalized();y=(a*a-b*b+D*D)/(2*D);p=ahead+o*.22;p=(p-n*p.dot(n)).normalized();k_=H+n*y+p*np.sqrt(max(a*a-y*y,0))
+            _chain(f,x,['Thigh','Calf'],'Foot',(k_-H,A-k_),1.)
+            for n_,m in zip((f'Bip01 {x} Foot',f'Bip01 {x} Toe0'),feet[x]):
+                f[n_]=m
+        out.append(f)
+    return out
+def _under(n,b,par):
+    while par.get(n):
+        n=par[n]
+        if n==b:return True
+    return False
+def FACE(f,ax,ahead,up):
+    """how many degrees his face looks up: the skull's own front, as it was set at rest"""
+    v=f['Bip01 Head'].to_quaternion()@FRONT;v=v-ax*v.dot(ax);return float(np.degrees(np.arctan2(v.dot(up),v.dot(ahead))))
+FRONT=Vector((0,1,0))

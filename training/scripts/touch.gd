@@ -586,7 +586,7 @@ func _under_it(m: Mover, b: Ball) -> void:
 		elif m.struck and (m.state == "nod" or m.state == "head" and _on_with_it()): _head_on(m, b)
 		elif m.struck:
 			var out := _front(m); if man.want.length() > 0.3: out = out.rotated(Vector3.UP, clampf(wrapf(atan2(man.want.x, man.want.y) - m.facing, -PI, PI), -1.2, 1.2)) # he turns it the way he wants to go
-			b.spot.y = lerpf(b.spot.y, Mover.clips[m.act].spot[1], 0.8); b.vel = out * ({"thigh": 0.5, "chest": 0.95, "head": 0.9}[m.state] + (0.6 if man.want.length() > 0.3 else 0.0)); b._hop = {"thigh": 0.55, "chest": 0.9, "head": 1.3}[m.state]; b.skid = 0.0; b.curl = 0.0; _took = 0; traps += 1; last = foot; count += 1; graded = {"thigh": "THIGH CONTROL", "chest": "CHEST CONTROL", "head": "HEAD CONTROL"}[m.state]; grades += 1
+			b.spot.y = lerpf(b.spot.y, Mover.clips[m.act].spot[1], 0.8); b.vel = out * ({"thigh": 0.5, "chest": 0.85, "head": 0.9}[m.state] + (0.6 if man.want.length() > 0.3 else 0.0)); b._hop = {"thigh": 0.55, "chest": 0.1, "head": 1.3}[m.state]; b.skid = 0.0; b.curl = 0.0; _took = 0; traps += 1; last = foot; count += 1; graded = {"thigh": "THIGH CONTROL", "chest": "CHEST CONTROL", "head": "HEAD CONTROL"}[m.state]; grades += 1
 		elif _took >= 0:
 			_took += 1
 			if b.spot.y < Ball.R + 0.02: b._hop = minf(b._hop, 0.7); b.vel *= 0.6; _done() # and his foot takes the bounce out of it

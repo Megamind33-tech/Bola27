@@ -114,7 +114,9 @@ func _saving(b: Ball) -> void:
 func _meet(b: Ball, w: int, foot: bool) -> void:
 	var miss: float = _plan[6] + Geometry3D.get_closest_point_to_segment(_plan[7], b._was, b.spot + Vector3(b.vel.x, b._hop, b.vel.z) * Mover.TICK).distance_to(_plan[7]); var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); _saw = -1; if b.held or b.vel.x < 2.0: return
 	if not foot and miss > 0.3 and miss < TIPS and randf() < me.able.of("handling") + 0.2: _tip(b, v); return
-	if miss > (0.3 if not foot else 0.24) * (1.0 if randf() < me.able.of("handling") + 0.12 else 0.4): told = "BEATEN"; return
+	var clean := miss <= (0.3 if not foot else 0.24) * (1.0 if randf() < me.able.of("handling") + 0.12 else 0.4)
+	if not clean and not foot and miss <= 0.3: _tip(b, v); return # within reach of his gloves it does not go by untouched: he gets something on it, but it may still go in
+	if not clean: told = "BEATEN"; return
 	saves += 1; var man: Runner = main.man; if man.ball == b: man.touch.reset(); man.ball = null
 	main._free = 0.0
 	if w == 0 and not foot and miss < 0.2 and randf() < lerpf(1.25, 0.35, smoothstep(13.0, 27.0, v)) * me.able.of("handling") + 0.1:
