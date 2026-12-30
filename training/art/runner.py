@@ -24,8 +24,8 @@ AIR=dict(thigh=dict(f='cos_thigh.npz',a=4,b=164),bike=dict(f='cos_bike.npz',a=40
 AIR.update(down=dict(f='mix_soccer_trip.npz',a=0,b=190),flail=dict(f='kim_stumble_2.npz',a=300,b=440),flailb=dict(f='kim_trip_2.npz',a=316,b=590),hop=dict(f='127_28',a=36,b=196));
 # standing tackles: a footballer pokes his boot at the ball, blocks it with his weight behind it, hooks it away (Anderson Rohr)
 AIR.update(poke=dict(f='rohr_def1.npz',a=552,b=720),block=dict(f='rohr_def2.npz',a=858,b=1006),hook=dict(f='rohr_def2.npz',a=480,b=580))
-# the goalkeeper: a flying save, two catches, a scoop and the side-step are Mixamo recordings; a leap, a foot save, a smother and his stance are Anderson Rohr's
-GK=dict(gk_dive=dict(f='mix_soccer_tackle_1.npz',a=0,b=275),gk_catch=dict(f='mix_goalkeeper_catch.npz',a=0,b=150),gk_jump=dict(f='mix_goalkeeper_catch_1.npz',a=0,b=324),gk_scoop=dict(f='mix_goalkeeper_scoop.npz',a=0,b=306),gk_side=dict(f='mix_goalkeeper_sidestep.npz',a=0,b=62),
+# the goalkeeper: two catches, a scoop and the side-step are Mixamo recordings; a leap (and the full-length dive that grows out of it), a foot save, a smother and his stance are Anderson Rohr's
+GK=dict(gk_dive=dict(f='rohr_gk1.npz',a=580,b=740),gk_catch=dict(f='mix_goalkeeper_catch.npz',a=0,b=150),gk_jump=dict(f='mix_goalkeeper_catch_1.npz',a=0,b=324),gk_scoop=dict(f='mix_goalkeeper_scoop.npz',a=0,b=306),gk_side=dict(f='mix_goalkeeper_sidestep.npz',a=0,b=62),
     gk_leap=dict(f='rohr_gk1.npz',a=558,b=738),gk_kick=dict(f='rohr_gk2.npz',a=342,b=516),gk_low=dict(f='rohr_gk3.npz',a=774,b=1050),gk_ready=dict(f='rohr_gk3.npz',a=76,b=226))
 # taking a ball down on his chest, and on his forehead, and a jumping header: Mixamo recordings
 AIR.update(chest=dict(f='mix_header_soccerball_1.npz',a=42,b=282),head=dict(f='mix_header_soccerball.npz',a=36,b=210),nod=dict(f='mix_soccer_header.npz',a=60,b=252));
@@ -126,6 +126,10 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
             up=real.carry(f'{CMU}/114_02.bvh',600,1310,RW,B,par,hands['_run'],0,0.,True);up,_=mirrored(up,120);up=quick.tempo(up,[(0,0),(.35,75),(.55,125),(.95,245),(1.2,285),(1.5,405),(1.9,480),(2.1,520),(2.65,625),(3.0,690),(3.1,705)])
             fr=quick.onto(fr,up,70,14,40)
             at=np.arange(len(fr));fr,filled=quick.brace(fr,np.interp(at,[0,60,120,200,250,330,370,len(fr)-1],[-5,0,3,5,14,12,5,1]),RW,par);print('RISE back filled out by up to %.0f degrees, the last frame by %.0f'%(filled.max(),filled[-1])) # that man's hips are tipped forward even where he stands
+        if n=='rise':UPS=up
+        if n=='gk_dive': # on his side, and up again as the other man gets up
+            fr=quick.stretch(quick.dive(fr,32,50,56,26),24,52,.92);gr=UPS;s=lambda f:(f['Bip01 R Thigh'].translation-f['Bip01 L Thigh'].translation).z
+            print('DIVE hips',round(s(fr[-1]),2),'riser',round(s(gr[14]),2));gr=gr if s(gr[14])*s(fr[-1])>0 else mirrored(gr,120)[0];fr=quick.onto(fr,gr,len(fr)-34,14,34)
         fr=lie(fr,n)
         if n=='rise':fr=quick.palms(fr,RISE_HANDS,RW,SK,.55*(1-quick.ramp(np.arange(len(fr)),330,390)),par)
         if n=='bike':fr=quick.palms(fr,[],RW,SK,.55*quick.ramp(np.arange(len(fr)),130,175),par)

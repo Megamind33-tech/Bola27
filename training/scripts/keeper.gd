@@ -3,7 +3,7 @@ class_name Keeper extends RefCounted
 ## What he cannot reach goes in. A ball in his net, or loose near his goal, he goes to get; what he holds he throws or kicks out to the other man.
 const LINE := 52.5
 ## when each save can meet the ball (seconds of the recording), how far it can be carried to the side for that, and with what: hands or a foot
-const SAVES := { "gk_dive": [0.24, 0.92, 0.95, "hands"], "gk_leap": [0.45, 0.85, 0.65, "hands"], "gk_jump": [0.55, 1.05, 0.35, "hands"], "gk_catch": [0.24, 0.6, 0.3, "hands"], "gk_scoop": [0.55, 0.95, 0.3, "hands"], "gk_kick": [0.6, 0.95, 0.35, "foot"], "gk_low": [0.45, 1.0, 0.45, "hands"]}
+const SAVES := { "gk_dive": [0.3, 0.82, 0.6, "hands"], "gk_leap": [0.45, 0.85, 0.65, "hands"], "gk_jump": [0.55, 1.05, 0.35, "hands"], "gk_catch": [0.24, 0.6, 0.3, "hands"], "gk_scoop": [0.55, 0.95, 0.3, "hands"], "gk_kick": [0.6, 0.95, 0.35, "foot"], "gk_low": [0.45, 1.0, 0.45, "hands"]}
 var main
 var me: Runner
 var saves := 0
@@ -53,7 +53,7 @@ func _choose(way: PackedVector3Array) -> Array:
 					var t := i * Mover.TICK; var quick := k / t; if quick > 2.0: continue # no longer to be done in time
 					var need: Vector3 = way[i] - p; var far := absf(need.z); var can: float = c[2] * lerpf(0.75, 1.1, spring) * clampf(t / 0.55, 0.35, 1.0)
 					var give := 0.32 if base == "gk_catch" else 0.0 # standing, his arms reach up or down for it
-					var miss := Vector2(maxf(far - can, 0.0), maxf(absf(need.y) - give, 0.0)).length(); var cost := miss + 0.2 * minf(absf(need.y), give) + (0.12 if base == "gk_jump" else 0.0) + 0.1 * far + 0.12 * maxf(quick - 1.15, 0.0) + 0.6 * maxf(quick - 1.5, 0.0) + (0.0 if w == 0 else 0.05) + (0.4 * smoothstep(0.75, 0.35, absf(way[i].z - m.pos.z)) if base in ["gk_dive", "gk_leap"] else 0.0)
+					var miss := Vector2(maxf(far - can, 0.0), maxf(absf(need.y) - give, 0.0)).length(); var cost := miss + 0.2 * minf(absf(need.y), give) + (0.12 if base == "gk_jump" else 0.0) + 0.1 * far + 0.12 * maxf(quick - 1.15, 0.0) + 0.6 * maxf(quick - 1.5, 0.0) + (0.0 if w == 0 else 0.05) + (0.4 * smoothstep(0.75, 0.35, absf(way[i].z - m.pos.z)) if base in ["gk_dive", "gk_leap"] else 0.0) + (0.35 * smoothstep(0.9, 1.3, absf(way[i].z - m.pos.z)) if base == "gk_low" else 0.0)
 					if best.is_empty() or cost < best[0]: best = [cost, clip, k, i, signf(need.z) * minf(far, can), w, miss, way[i], quick]
 				k += 0.04
 	return best

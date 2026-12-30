@@ -1,7 +1,7 @@
 import re
 # Two passes no free recording has, made out of recorded ones. Only the kicking leg is told when to do what; every joint keeps to angles a real man's leg went through.
 import numpy as np
-from mathutils import Matrix,Vector
+from mathutils import Matrix,Vector,Quaternion
 LEG=['Bip01 R '+x for x in ('Thigh','Calf','Foot','Toe0')]
 def ramp(x,a,b):k=np.clip((x-a)/(b-a),0,1);return k*k*(3-2*k)
 def path(knots,n,fps):
@@ -168,3 +168,29 @@ def onto(fr,gr,a,b,n):
     """from frame a on the first recording turns into the second, from its frame b, over n frames; the second is first laid where the first man lies, pointing the way he points"""
     up=lambda f:(f['Bip01 Neck'].translation-f['Bip01 Pelvis'].translation);m=a+n//2;q=b+n//2;u,v=up(fr[m]),up(gr[q]);t=float(np.arctan2(u[1],u[0])-np.arctan2(v[1],v[0]));R=Matrix.Rotation(t,4,'Z');c=fr[m]['Bip01 Pelvis'].translation-R@gr[q]['Bip01 Pelvis'].translation;c[2]=0
     M=Matrix.Translation(c)@R;print('ONTO turned by %.0f degrees'%np.degrees(t));return skip(fr[:a+n]+[{x:M@w for x,w in f.items()} for f in gr[b:]],a,a+n,n)
+def dive(fr,off,land,hold,tail,tilt=86.,low=.2):
+    """a goalkeeper's leap becomes a full-length dive: off = the frame he leaves the ground, land = frames until he is down, hold = the frame of the recording whose reach he keeps, tail = frames he lies there.
+    He flies on as fast as he left the ground, falls as anything falls, and his body goes over to the side until it lies along the grass."""
+    H=np.array([f['Bip01 Pelvis'].translation[:] for f in fr]);v=(H[off+4]-H[off-8])/12*120;v[0]=max(v[0],2.9);up=lambda f:f['Bip01 Neck'].translation-f['Bip01 Pelvis'].translation
+    lean=np.array([np.degrees(np.arctan2(up(f)[0],up(f)[2])) for f in fr]);out=[];T=land/120;vz=(low-H[off][2]+4.9*T*T)/T;p=Vector(H[off]);print('DIVE leaves at %.1f m/s, rises at %.1f, leaning %.0f degrees'%(v[0],vz,lean[off]))
+    for i in range(off+land+tail):
+        s=min(i,hold);x=(i-off+14)/(land+4);x=min(max(x,0),1);x=x*x*(3-2*x);want=lean[max(off-14,0)]*(1-x)+tilt*x;a=(want-lean[s])*min(max((i-off+14)/16,0),1)
+        if i>off:
+            t=(i-off)/120;w=v[0] if i<=off+land else max(v[0]-7.5*(i-off-land)/120,0);p=Vector((p.x+w/120,p.y+v[1]*(.4 if i<off+land else 0)/120,max(H[off][2]+vz*t-4.9*t*t,low) if i<=off+land else low))
+        else:p=Vector(H[i])
+        M=Matrix.Translation(p)@Matrix.Rotation(np.radians(a),4,'Y')@Matrix.Translation(-fr[s]['Bip01 Pelvis'].translation);out.append({b:M@m for b,m in fr[s].items()})
+    return out
+def stretch(fr,a,b,much=1.):
+    """both arms go out to full length beyond his head from frame a to frame b, the elbows a little soft"""
+    for i,f in enumerate(fr):
+        w=float(ramp(i,a,b))*much
+        if w<=0:continue
+        up=(f['Bip01 Neck'].translation-f['Bip01 Spine'].translation).normalized();l=(f['Bip01 L UpperArm'].translation-f['Bip01 R UpperArm'].translation).normalized();ahead=l.cross(up).normalized()
+        if ahead.y>0 and abs(ahead.y)>.3:ahead=-ahead
+        for x,sg in (('L',1),('R',-1)):
+            for bone,nxt,d in (('UpperArm','Forearm',up*.86+ahead*.42+l*sg*.10),('Forearm','Hand',up*.95+ahead*.28-l*sg*.12)):
+                o=f[f'Bip01 {x} {bone}'].translation.copy();c=(f[f'Bip01 {x} {nxt}'].translation-o).normalized();q=c.rotation_difference(d.normalized());q=Quaternion().slerp(q,w);M=Matrix.Translation(o)@q.to_matrix().to_4x4()@Matrix.Translation(-o)
+                k=['UpperArm','Forearm'].index(bone)
+                for n in f:
+                    if n.startswith(f'Bip01 {x} ') and any(y in n for y in ('UpperArm','Forearm','Hand','Finger')[k:]):f[n]=M@f[n]
+    return fr
