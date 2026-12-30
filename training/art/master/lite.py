@@ -118,8 +118,8 @@ def four(W):j=np.argsort(-W,1)[:,:4];w=np.take_along_axis(W,j,1);return j,w/np.m
 def add(name,v,n,uv,W,t,col=None):j,w=four(W);M.append((name,v,n,uv,j,w,t,col))
 def split(v,n,W,t,U): # one point per place and layout corner
     k=np.concatenate([t.reshape(-1,1),np.round(U.reshape(-1,2)*1e5)],1).astype(np.int64);_,i,inv=np.unique(k,axis=0,return_index=True,return_inverse=True);a=t.reshape(-1)[i];return v[a],n[a],U.reshape(-1,2)[i],W[a],inv.reshape(-1,3)
-care=np.clip(st(1.56,1.60,yy)*st(.03,.08,P[:,2])*.75+.35*(PW[:,[i for i,q in enumerate(names) if any(f in q for f in('Thumb','Index','Middle','Ring','Little','Hand'))]].sum(1)>.5),0,1)
-v1,W1,t1,U1,m1=thin(P,PW,ST,8200,SU,SM,care);n1=normals(v1,t1);D,j=cKDTree(P).query(v1);n1=np.where((D<.002)[:,None],N0[j],n1)
+care=np.clip(st(1.50,1.56,yy)*.42+st(1.71,1.74,yy)*.33+st(1.56,1.60,yy)*st(.03,.08,P[:,2])*.33+.35*(PW[:,[i for i,q in enumerate(names) if any(f in q for f in('Thumb','Index','Middle','Ring','Little','Hand'))]].sum(1)>.5),0,1)
+v1,W1,t1,U1,m1=thin(P,PW,ST,9200,SU,SM,care);n1=normals(v1,t1);D,j=cKDTree(P).query(v1);n1=np.where((D<.002)[:,None],N0[j],n1)
 under=np.minimum(np.minimum(f_shirt,f_short),f_sock);j=cKDTree(P).query(v1,k=3)[1];tuck=st(.004,-.010,under[j].mean(1));v1=v1-n1*(tuck*.008)[:,None] # what lies under cloth stays under it
 for name,q in(('BodySkin',0),('HeadSkin',1)):k=m1==q;a,b_,c,e,f=split(v1,n1,W1,t1[k],U1[k]);add(name,a,b_,c,e,f)
 def round_uv(v,t): # the weave runs round him
@@ -128,12 +128,16 @@ for name,(v,w,t),k in(('Shirt',SHIRT,2300),('Shorts',SHORTS,1300),('Socks',SOCKS
     cr=np.zeros(len(v));cr[np.unique(rim(t))]=.9 if len(rim(t)) else 0;v,w,t,_,_=thin(v,w,t,k,care=cr);n=normals(v,t)
     if name=='Shorts':j=cKDTree(P).query(v,k=3)[1];v=v-n*(st(.012,-.012,f_shirt[j].mean(1))*.009)[:,None]
     a,b_,c,e,f=split(v,n,w,t,round_uv(v,t));add(name,a,b_,c,e,f,np.stack([a[:,1],a[:,1]*0,a[:,1]*0,a[:,1]*0+1],1))
-for name,k in(('LeftEyeball',130),('RightEyeball',130),('HairCrop',1500)):
+for name,k in(('LeftEyeball',130),('RightEyeball',130)):
     q=part(name);kk=np.round(q['v']*1e5).astype(np.int64);_,f1,iv=np.unique(kk,axis=0,return_index=True,return_inverse=True);v,w,t,U,_=thin(q['v'][f1],q['W'][f1],iv.ravel()[q['t']],k,q['uv'][q['t']]);a,b_,c,e,f=split(v,normals(v,t),w,t,U);add(name,a,b_,c,e,f)
+# the hair: the scalp again, in layers that stand up to 7 mm off it
+from hair import Fade
+F=Fade(IN);HI=np.unique(t1[m1==1]);hp=np.zeros(len(v1));uvp=np.zeros((len(v1),2));uvp[t1[m1==1].ravel()]=U1[m1==1].reshape(-1,2);px=np.clip((uvp*2048).astype(int),0,2047);hp[HI]=F(v1[HI],F.mask[px[HI,1],px[HI,0]]>.5,uvp[HI]);k=(m1==1)&(hp[t1]>0).any(1)&(U1[...,0]<.5).any(1);LV=7;TALL=.0075;a,b_,c,e,f=split(v1,n1,W1,t1[k],U1[k]);z=(np.arange(LV)+.4)/LV
+rows=[a+b_*(TALL*q*np.clip(st(0,.75,F(a,F.mask[np.clip((e[:,1]*2048).astype(int),0,2047),np.clip((e[:,0]*2048).astype(int),0,2047)]>.5,e)),.08,1)+.0003)[:,None] for q in z];n=len(a);add('Curls',np.concatenate(rows),np.tile(b_,(LV,1)),np.tile(c,(LV,1)),np.tile(e,(LV,1)),np.concatenate([f+n*q for q in range(LV)]),np.repeat(np.stack([z,z,z,z*0+1],1),n,0))
 q=part('Lashes');add('Lashes',q['v'],q['n'],q['uv'],q['W'],q['t'])
 def fewer(name,segs,count,keep_every): # whole curls, with fewer bends
     q=part(name);z=2*(segs+1);c=len(q['v'])//z;pick=np.random.default_rng(1).permutation(c)[:count];r=np.arange(0,segs+1,keep_every);r=r if r[-1]==segs else np.r_[r,segs];i=(pick[:,None,None]*z+r[None,:,None]*2+np.arange(2)).reshape(-1);m=len(r);o=(np.arange(len(pick))[:,None]*2*m+np.arange(m-1)*2)[...,None];f=(o+np.array([0,1,2,1,3,2])).reshape(-1,3);add(name,q['v'][i],q['n'][i],q['uv'][i],q['W'][i],f,q['c'][i]);TAN[name]=q['tan'][i]
-fewer('Hair',7,4200,2);fewer('Brows',3,443,3)
+fewer('Brows',3,443,3)
 for m in M:print('%-13s %6d triangles'%(m[0],len(m[6])))
 sys.argv=['x'];BB=b'';views=[];ac=[]
 def put(x,ty,ct,tg=None,mm=False,norm=False):

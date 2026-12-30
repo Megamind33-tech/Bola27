@@ -11,8 +11,8 @@ static func make(who: String) -> Node3D:
 				k.shader = load("res://assets/man/cloth.gdshader"); k.set_shader_parameter("normal_map", load("res://assets/man/cloth_normal.jpg")); k.set_shader_parameter("folds", 0.1 if n == "Boots" else 0.35)
 				k.set_shader_parameter("dye", (Color(0.66, 0.23, 0.05) if second else Color(0.07, 0.15, 0.40)) if n == "Shirt" else {"Shorts": Color(0.05, 0.052, 0.06), "Socks": Color(0.62, 0.62, 0.6), "Boots": Color(0.035, 0.036, 0.04)}[n])
 			"LeftEyeball", "RightEyeball": k.shader = load("res://assets/man/eye.gdshader"); k.set_shader_parameter("eye_map", load("res://assets/man/eye.jpg")); small = true
-			"HairCrop": k.shader = load("res://assets/man/crop.gdshader"); k.set_shader_parameter("color_map", load("res://assets/man/head_color.jpg"))
-			"Hair", "Brows": k.shader = load("res://assets/man/curl.gdshader"); small = true; m.visibility_range_end = 4.5 if n == "Hair" else 6.0; if n == "Brows": k.set_shader_parameter("width", 0.00017); k.set_shader_parameter("open_root", 0.8)
+			"Curls": k.shader = load("res://assets/man/hair.gdshader"); k.set_shader_parameter("hair_map", load("res://assets/man/hair.jpg")); small = true
+			"Brows": k.shader = load("res://assets/man/curl.gdshader"); small = true; m.visibility_range_end = 3.5; k.set_shader_parameter("width", 0.00017); k.set_shader_parameter("open_root", 0.8)
 			"Lashes":
 				small = true; m.visibility_range_end = 6.0; var l := StandardMaterial3D.new(); l.albedo_texture = load("res://assets/man/lashes.png"); l.albedo_color = Color(0.25, 0.2, 0.18); l.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; l.cull_mode = BaseMaterial3D.CULL_DISABLED; m.set_surface_override_material(0, l)
 		if k.shader: m.set_surface_override_material(0, k)

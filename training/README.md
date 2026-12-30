@@ -24,7 +24,8 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 
 | File | What it does |
 | --- | --- |
-| `art/master/lite.py` | The master for a phone: skin only where it shows, shirt, shorts, socks and boots of their own, 15,400 triangles; curls, brows and lashes only close by |
+| `art/master/lite.py` | The master for a phone: skin only where it shows, shirt, shorts, socks and boots of their own, 19,000 triangles; brows and lashes only close by |
+| `art/master/hair.py` | His hair: seven see-through layers of short curls and a fade painted into the skin. Run after `wear.py`, whose head pictures it finishes |
 | `art/master/wear.py` | The table `wear.gd` needs, the phone-size pictures and the folds of the cloth |
 | `art/runner.py` | Packs the body and all recordings into `assets/runner.glb` with Blender's Python module. Takes out the travel, lines strides up by foot, mirrors starts, stops and cuts |
 | `art/real.py` | Carries a recorded person onto the body, joint by joint, and mends frames where the cameras lost a foot |

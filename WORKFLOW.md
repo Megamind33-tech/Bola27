@@ -149,7 +149,7 @@ The signing key is not in this repository. A machine without it makes an app the
 - Nothing waiting
 
 ## Known faults
-- FIRST: beyond close range the hair looks like a cap put on his head: hard edge at the forehead and ears, no fade at the sides. The fade of the approved master has to show at every distance
+- The nape and collar differ a little in skin tone at the neck seam; the outline of the hair is a little too smooth right up close
 - Keeper, one-handed save: for about half a second after landing the ball sits against his thigh with his hands off it
 - Throw: the hand sinks into the ball as he winds up
 - Balls left lying in a pile pass through the boots of a man standing among them
