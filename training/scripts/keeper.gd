@@ -25,24 +25,19 @@ var _at := Vector3.ZERO
 func _init(m) -> void: main = m
 static func _s(u: float) -> float: return u * u * (3.0 - 2.0 * u)
 
-func start(r: Runner) -> void: me = r; _saw = -1; _plan = []; holds = false; _task = ""; _goals = main.goal.hit; me.mind.keep("gk_ready", 0.0, 0.3)
+func start(r: Runner) -> void: me = r; me.mind.gloves = true; _saw = -1; _plan = []; holds = false; _task = ""; _goals = main.goal.hit; me.mind.keep("gk_ready", 0.0, 0.3)
 func stop() -> void:
 	if holds: main.ball.held = false; holds = false
-	me.grab.hands = [0.0, 0.0]; me = null; _task = ""
+	me.mind.gloves = false; me.grab.hands = [0.0, 0.0]; me = null; _task = ""
 
 ## Where he stands for a ball at p: on the line from it to the middle of the goal, further out the further away it is, but never so far that it can go over him.
 static func stand(p: Vector3) -> Vector3:
 	var g := Vector3(LINE, 0, 0); var d := Vector3(p.x, 0, p.z) - g; var out := clampf(d.length() * 0.075, 0.5, 2.0); var at := g + d.normalized() * out; at.z = clampf(at.z, -2.9, 2.9); at.x = minf(at.x, LINE - 0.45); return at
 
 ## The flight of the shot at him: [ticks until it reaches the plane this far in front of him, where it is then].
-static func _cross(way: PackedVector3Array, x: float) -> int:
-	if way.is_empty() or way[-1].x < x: return -1
-	var a := 0; var b := way.size() - 1
-	while a < b:
-		var m := (a + b) / 2
-		if way[m].x < x: a = m + 1
-		else: b = m
-	return a
+static func _cross(way: PackedVector3Array, x: float) -> int: # the first moment it is past x; later it may come back off the edge of the ground
+	for i in way.size(): if way[i].x >= x: return i
+	return -1
 
 func _choose(way: PackedVector3Array) -> Array:
 	var best := []; var m := me.mind; var face := Basis(Vector3.UP, m.facing); var spring: float = me.able.of("reach")

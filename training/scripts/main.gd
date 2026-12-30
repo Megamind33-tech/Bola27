@@ -93,11 +93,14 @@ func _tend(dt: float) -> void:
 	if mate and ball.visible: # the two of them and the ball between them
 		for r: Runner in [man, mate]:
 			if r.touch.passed and r.touch.away > 0.08: var to: Runner = r.touch.passed; r.touch.reset(); r.ball = null; to.ball = ball; to.touch.expect(); _free = 0.0
+		for r: Runner in [man, mate]: # it got away from him: it is nobody's
+			if r.ball == ball and not duelling and not keeping and r.touch.mine() and r.position.distance_to(ball.spot) > 4.5: r.touch.reset(); r.ball = null; _free = 0.3
 		var held := man.ball != null and man.touch.away < 0.0 or mate.ball != null and mate.touch.away < 0.0 or man.touch.passed != null or mate.touch.passed != null; _free = 0.0 if held else _free + dt
 		if _free > 0.45 and not duelling and not keeping and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
 			if man.ball == ball: man.ball = null; man.touch.reset()
 			mate.ball = ball; mate.touch.reset(); _free = 0.0
-	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh", "slide", "poke", "block", "hook"] or duelling and _idle > 6.0: return
+	if not bare and not duelling and not warm.on: _look_up(dt)
+	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh", "chest", "head", "nod", "slide", "poke", "block", "hook"] or duelling and _idle > 6.0: return
 	for b in balls:
 		var d := b.spot - man.position; d.y = 0.0
 		if mate and b == mate.ball or b.held or keeping and b == ball and (keeper._task != "" or b.vel.x > 3.0): continue
@@ -105,23 +108,49 @@ func _tend(dt: float) -> void:
 			man.ball = b; ball = b; _gone[b] = 0.0; _free = 0.0; man.touch.reset(); if mate and mate.ball: mate.ball = null; mate.touch.reset()
 			return
 
+## A ball in the air that is nobody's: the man who can get to it goes and takes it down.
+var _looked := 0.0
+func _look_up(dt: float) -> void:
+	_looked -= dt; if _looked > 0.0: return
+	_looked = 0.08
+	for r: Runner in [man, mate]:
+		if r == null or r == mate and keeping or r.state not in ["idle", "rest", "move", "turn", "run_stop", "run_start", "cut"] or r.ball and (r.touch.coming or r.touch.mine() or r.touch.away < 0.6 or r.touch.passed): continue
+		var other: Runner = mate if r == man else man; var thumb: bool = r == man and _idle < 6.0 and r.want.length() > 0.3
+		for b in balls:
+			if b.held or b.spot.y < 0.45 and b._hop < 2.2 or other and b == other.ball and (other.touch.coming or other.touch.mine() or other.touch.passed or other.touch.away < 0.6): continue
+			if keeping and keeper._task != "": continue
+			var d := Vector2(b.spot.x - r.position.x, b.spot.z - r.position.z); if d.length() > 16.0 or other and not keeping and Vector2(b.spot.x - other.position.x, b.spot.z - other.position.z).length() < d.length(): continue
+			var road := b.flight(100); var can := false
+			for i in range(18, 100, 3):
+				var g := Vector2(road[i].x - r.position.x, road[i].z - r.position.z).length()
+				if road[i].y > 0.6 and road[i].y < 2.0 and road[i].x < 51.5 and g < (0.7 + i * Mover.TICK * (1.6 if thumb else 3.2)): can = true; break
+			if not can: continue
+			if other and other.ball == b: other.ball = null; other.touch.reset()
+			if r.ball and r.ball != b: r.touch.reset()
+			r.ball = b; _gone[b] = 0.0; _free = 0.0; if r == man or mate and mate.ball == b: ball = b
+			r.touch.expect(); break
+
 func _round(c: Color, r: int) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_border_width_all(2); s.border_color = Color(1, 1, 1, 0.35); return s
 
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(full)
 	info.position = Vector2(24, 16); info.add_theme_font_size_override("font_size", 24); info.add_theme_constant_override("outline_size", 6); info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); full.add_child(info)
 	ring = Panel.new(); ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.2), 95)); knob = Panel.new(); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.4), 40)); full.add_child(ring); full.add_child(knob)
-	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["TRICK", Vector2(-360, -340), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76], ["BALLS", Vector2(-910, 24), 76]]:
+	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["LOB", Vector2(-530, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["TRICK", Vector2(-360, -340), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76], ["DRILL", Vector2(-910, 24), 76]]:
 		var p := Panel.new(); p.size = Vector2(150, d[2]); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if d[1].y < 0 else Control.PRESET_TOP_RIGHT); p.position = d[1]; p.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.3), int(d[2] / 2.0))); full.add_child(p)
 		p.offset_left = d[1].x; p.offset_top = d[1].y; p.offset_right = d[1].x + 150; p.offset_bottom = d[1].y + d[2]
 		var l := Label.new(); l.text = d[0]; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); p.add_child(l); _buttons[d[0]] = p; p.set_meta("label", l); if d[0] == "FOOT": l.text = FEET[0]
-		if d[0] == "BALLS": l.text = "LOW\nPASSES"
+		if d[0] == "DRILL": l.text = "DRILL\n" + DRILLS[0]; l.add_theme_font_size_override("font_size", 20)
 	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 120; word.add_theme_font_size_override("font_size", 44); word.add_theme_constant_override("outline_size", 10); word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); word.modulate.a = 0.0; full.add_child(word); _rate()
 	_sheet.set_anchors_preset(Control.PRESET_CENTER_TOP); _sheet.offset_left = -530; _sheet.offset_right = 530; _sheet.offset_top = 110; _sheet.offset_bottom = 194 + 74 * ceili(Touch.MOVES.size() / 2.0); _sheet.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.88), 24)); _sheet.visible = false; full.add_child(_sheet)
 	var head := Label.new(); head.text = "HIS MOVES"; head.position = Vector2(30, 18); head.add_theme_font_size_override("font_size", 28); _sheet.add_child(head)
 	for k: String in Touch.MOVES:
 		var p := Panel.new(); p.position = Vector2(20 + 520 * (_rows.size() % 2), 66 + 74 * (_rows.size() / 2)); p.size = Vector2(500, 66); _sheet.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 24; l.offset_right = -24; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 26); l.text = Touch.MOVES[k]; p.add_child(l)
 		var on := l.duplicate() as Label; on.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; p.add_child(on); p.set_meta("on", on); _rows[k] = p
+	_drills.set_anchors_preset(Control.PRESET_CENTER_TOP); _drills.offset_left = -330; _drills.offset_right = 330; _drills.offset_top = 110; _drills.offset_bottom = 206 + 104 * DRILLS.size(); _drills.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.92), 24)); _drills.visible = false; full.add_child(_drills)
+	var top := Label.new(); top.text = "CHOOSE A DRILL"; top.position = Vector2(30, 18); top.add_theme_font_size_override("font_size", 28); _drills.add_child(top)
+	for i in DRILLS.size():
+		var p := Panel.new(); p.position = Vector2(20, 70 + 104 * i); p.size = Vector2(620, 94); _drills.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 28; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 28); l.text = DRILLS[i] + "\n" + ABOUT[i]; p.add_child(l); _picks.append(p)
 	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar)
 
 func _input(e: InputEvent) -> void:
@@ -132,23 +161,24 @@ func _input(e: InputEvent) -> void:
 				for k in _rows:
 					if (_rows[k] as Panel).get_global_rect().has_point(e.position): man.touch.has[k] = not man.touch.has[k]; _show_moves(); _save(); return
 				_sheet.visible = false; return
+			if _drills.visible:
+				_drills.visible = false
+				for i in _picks.size(): if (_picks[i] as Panel).get_global_rect().has_point(e.position): _start(i)
+				return
 			for b in _buttons:
 				if (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
 					elif b == "SHOOT" and duelling and man.ball == null: duel.slide()
 					elif b == "PASS" and duelling and man.ball == null: duel.stand()
-					elif b == "SHOOT" and high and (man.ball == null or man.touch.high): _kick("hard", 0.6) # told now, struck when it comes down
-					elif b == "SHOOT" or b == "PASS":
+					elif b == "SHOOT" and (high and man.ball == null or man.ball and man.touch.high): _kick("hard", 0.6) # told now, struck when it comes down
+					elif b == "PASS" and man.ball and man.touch.high: _kick("side", 0.4) # and headed on
+					elif b == "SHOOT" or b == "PASS" or b == "LOB":
 						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; _buttons[b].set_meta("by", e.index)
 					elif b == "TRICK":
 						if man.ball: man.touch.trick()
 					elif b == "FOOT": var f: int = (man.touch.prefer + 2) % 3; man.touch.prefer = f - 1; (_buttons[b].get_meta("label") as Label).text = FEET[f]
 					elif b == "WARM UP": _warm_up()
-					elif b == "BALLS":
-						if high: _balls(false); _duel(true)
-						elif duelling: _duel(false); _keep(true)
-						elif keeping: _keep(false)
-						else: _balls(true)
+					elif b == "DRILL": _show_drills()
 					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate(); _save()
 					elif b == "STYLE": man.touch.style = (man.touch.style + 2) % 3 - 1; _rate(); _save()
 					elif b == "MOVES": _sheet.visible = true; _show_moves()
@@ -160,10 +190,25 @@ func _input(e: InputEvent) -> void:
 		else:
 			if e.index == _stick: _stick = -1; man.want = Vector2.ZERO
 			if _buttons["SPRINT"].get_meta("by", -1) == e.index: man.sprint = false; _ran = 0.0; _buttons["SPRINT"].set_meta("by", -1)
-			if _hold != "" and _buttons[_hold].get_meta("by", -1) == e.index: _buttons[_hold].set_meta("by", -1); _kick("hard" if _hold == "SHOOT" else "side", _charge); _hold = ""
+			if _hold != "" and _buttons[_hold].get_meta("by", -1) == e.index: _buttons[_hold].set_meta("by", -1); _kick({"SHOOT": "hard", "LOB": "lob"}.get(_hold, "side"), _charge); _hold = ""
 	elif e is InputEventScreenDrag and e.index == _stick:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
 		_thumb = d; man.want = d.rotated(_view_turn()); _idle = 0.0
+
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER"]
+const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, header, bicycle kick", "win the ball from the other man", "shoot and try to beat him"]
+var _drills := Panel.new()
+var _picks := []
+func _which() -> int: return 1 if high else 2 if duelling else 3 if keeping else 0
+func _show_drills() -> void:
+	_drills.visible = true
+	for i in _picks.size(): (_picks[i] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if i == _which() else Color(1, 1, 1, 0.08), 20))
+func _start(i: int) -> void:
+	_leave(); if i != _which(): _balls(false); _duel(false); _keep(false)
+	if i == 1: _balls(true)
+	elif i == 2: _duel(true)
+	elif i == 3: _keep(true)
+	word.text = DRILLS[i]; word.modulate = Color(1, 1, 1, 2.0)
 
 func _show_moves() -> void:
 	for k: String in _rows: var on: bool = man.touch.has[k]; (_rows[k] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if on else Color(1, 1, 1, 0.08), 20)); (_rows[k].get_meta("on") as Label).text = "ON" if on else "OFF"
@@ -183,7 +228,7 @@ func _rate() -> void: man.mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1
 ## High balls: he waits in front of goal with his back to it, and his team mate has the balls beside him.
 func _balls(on: bool) -> void:
 	if mate == null or on == high: return
-	_leave(); high = on; (_buttons["BALLS"].get_meta("label") as Label).text = "HIGH\nPASSES" if on else "LOW\nPASSES"; _hold = ""; bare = false; view = 0 if on else 6
+	_leave(); high = on; (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[_which()]; _hold = ""; bare = false; view = 0 if on else 6
 	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
 	for i in 6: homes[i] = Vector3(24.6 - 0.75 * (i % 2), 0, -4.6 - 0.65 * i) if on else Vector3(41.0 - 1.2 * (i % 2), 0, -10.0 + 4.0 * i); balls[i].put(homes[i]); balls[i].visible = true; _gone[balls[i]] = 0.0
 	man.position = Cross.HERE if on else Vector3(23, 0, 3); mate.position = Cross.THERE if on else Vector3(34, 0, -1); var d := mate.position - man.position; man.facing = atan2(d.x, d.z); mate.facing = atan2(-d.x, -d.z); _look = man.position + Vector3.UP; _line = man.facing
@@ -194,7 +239,7 @@ func _balls(on: bool) -> void:
 ## Tackling: the other man runs with the ball.
 func _duel(on: bool) -> void:
 	if mate == null or on == duelling: return
-	_leave(); duelling = on; (_buttons["BALLS"].get_meta("label") as Label).text = "TACKLES" if on else "LOW\nPASSES"; _hold = ""; bare = false; view = 2 if on else 6
+	_leave(); duelling = on; (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[_which()]; _hold = ""; bare = false; view = 2 if on else 6
 	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
 	man.position = Vector3(4, 0, 8) if on else Vector3(23, 0, 3); mate.position = Vector3(-14, 0, 0) if on else Vector3(34, 0, -1); mate.facing = PI / 2 if on else -PI / 2; man.facing = -PI / 2 if on else PI / 2; _look = man.position + Vector3.UP; _line = man.facing; ball = balls[0] if on else balls[3]
 	if on: ball.put(mate.position + Vector3(0.6, 0, 0)); mate.ball = ball; duel._goes = 1.0; duel._lane = 0.0; duel._rest = 0.0
@@ -203,11 +248,11 @@ func _duel(on: bool) -> void:
 ## Shots at a goalkeeper.
 func _keep(on: bool) -> void:
 	if mate == null or on == keeping: return
-	_leave(); keeping = on; (_buttons["BALLS"].get_meta("label") as Label).text = "SHOTS" if on else "LOW\nPASSES"; _hold = ""; bare = false; view = 0 if on else 6
+	_leave(); keeping = on; (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[_which()]; _hold = ""; bare = false; view = 0 if on else 6
 	if not on: keeper.stop()
 	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
-	for i in 6: homes[i] = Vector3((25.0 if on else 41.0) - 1.2 * (i % 2), 0, -10.0 + 4.0 * i); balls[i].put(homes[i]); balls[i].visible = true; _gone[balls[i]] = 0.0
-	man.position = Vector3(20, 0, 4) if on else Vector3(23, 0, 3); mate.position = Vector3(51.2, 0, 0) if on else Vector3(34, 0, -1); mate.facing = -PI / 2; man.facing = PI / 2; _look = man.position + Vector3.UP; _line = man.facing; ball = balls[3]; give(true); _demo = 0.0
+	for i in 6: homes[i] = Vector3((34.0 if on else 41.0) - 1.2 * (i % 2), 0, -10.0 + 4.0 * i); balls[i].put(homes[i]); balls[i].visible = true; _gone[balls[i]] = 0.0
+	man.position = Vector3(30.5, 0, 2) if on else Vector3(23, 0, 3); mate.position = Vector3(51.2, 0, 0) if on else Vector3(34, 0, -1); mate.facing = -PI / 2; man.facing = PI / 2; _look = man.position + Vector3.UP; _line = man.facing; ball = balls[3]; give(true); _demo = 0.0
 	if on: keeper.start(mate)
 
 func _warm_up() -> void:
@@ -226,9 +271,9 @@ func _view_turn() -> float: var f := -cam.global_basis.z; return atan2(f.x, -f.z
 
 ## Kicks where the stick points. A shot that would only just miss is brought inside the post.
 func _kick(kind: String, p: float) -> void:
-	if kind == "side" and mate:
-		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask("lob" if high else kind, p, mate, _rush); return
-	if high and kind == "hard" and (man.ball == null or man.touch.high):
+	if kind != "hard" and mate and not keeping:
+		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask(kind, p, mate, _rush); return # PASS is always along the ground, LOB is high
+	if kind == "hard" and (high and man.ball == null or man.ball and man.touch.high):
 		var e := goal.position - man.position; var w := atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else atan2(e.x, e.z + randf_range(-2.4, 2.4))
 		if man.ball == null: man.touch.early = [kind, p, null, false, w]
 		else: man.touch.ask(kind, p, null, false, w)
@@ -250,13 +295,13 @@ func _rehearse(dt: float) -> void:
 func _shoot_or_wait(dt: float) -> void:
 	if keeper._task != "" or man.touch.coming: pals[0].tick(dt, null); return
 	_shooting()
-	if man.ball and man.touch.mine() and man.touch.asked == "" and man.state != "kick" and man.position.x > 24.0 and not mate.state.begins_with("gk"): man.want *= 0.3; man.sprint = false # not while he is out of his goal
+	if man.ball and man.touch.mine() and man.touch.asked == "" and man.state != "kick" and man.position.x > 32.5 and not mate.state.begins_with("gk"): man.want *= 0.3; man.sprint = false # not while he is out of his goal
 func _shooting() -> void:
 	man.sprint = false; var tc: Touch = man.touch; var p := man.position
 	if man.state == "kick" or tc.asked != "": man.want = Vector2(1, 0) * (0.55 if tc.asked != "" else 0.0); return
 	if man.ball and tc.mine():
 		var to := Vector2(goal.position.x - 2.0 - p.x, -p.z * 0.35).normalized(); if _demo > 1.2: man.want = man.want.lerp(to * 0.9, 0.12) if man.want.length() > 0.1 else to * 0.6
-		if p.x > 29.5 and man.pace > 2.2:
+		if p.x > (36.5 if keeping else 29.5) and man.pace > 2.2:
 			var side := _turns % 4 > 1; tc.prefer = 1 - _turns % 2; var z: float = [2.4, -2.6, -1.6, 2.9][_turns % 4];
 			if keeping: side = _turns % 5 == 3; z = randf_range(-3.3, 3.3)
 			tc.ask("side" if side else "hard", randf_range(0.6, 0.97) if keeping else [0.45, 0.7, 0.75, 0.95][_turns % 4]); tc.way = atan2(goal.position.x - p.x, z - p.z); _turns += 1
@@ -272,6 +317,7 @@ func _shooting() -> void:
 ## The ball, if it is nobody's and this man is the nearer one.
 func _loose(r: Runner) -> Ball:
 	if _free < 0.45 or bare or not ball.visible or ball.spot.x > 50.0: return null
+	if r == mate and _free > 2.5: return ball # nobody fetches it: he does
 	return ball if r.position.distance_to(ball.spot) <= (mate if r == man else man).position.distance_to(ball.spot) else null
 
 func _apart() -> void: # they do not walk through each other
@@ -319,7 +365,7 @@ func tick(dt: float) -> void:
 		6: # over his shoulder, with his team mate in the picture
 			var g := Vector3(sin(_line), 0, cos(_line)); var far := clampf(man.position.distance_to(mate.position), 4.0, 16.0) if mate else 9.0; cam.position = _look - g * 4.7 - g.cross(Vector3.UP) * 2.6 + Vector3(0, 0.75, 0); aim = _look + g * far * 0.34 + Vector3(0, -0.3, 0)
 		0: # behind him, a little to one side, always toward the goal
-			var g := Vector3(goal.position.x + 12.0 - _look.x, 0, -_look.z).normalized(); cam.position = _look - g * 6.6 + g.cross(Vector3.UP) * 1.9 + Vector3(0, 1.35, 0)
+			var g := Vector3(goal.position.x + 12.0 - _look.x, 0, -_look.z).normalized(); cam.position = _look - g * 6.6 + g.cross(Vector3.UP) * 1.9 + Vector3(0, 1.35, 0); if keeping: aim = _look + Vector3(0, 1.0, 0) + g.cross(Vector3.UP) * 1.1 # the goal is to be seen beside the buttons
 		1: cam.position = _look + Vector3(0, 0.35, 7.0)
 		2: cam.position = _look + Vector3(0, 9.0, 20.0)
 		3: cam.position = _look - f * 6.0 + Vector3(0, 1.3, 0)

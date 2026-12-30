@@ -10,7 +10,9 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back"]
+var back := false ## he walks backwards, his eyes on the ball
+var gloves := false ## he keeps goal: between two saves he stands ready
 var want := Vector2.ZERO
 var sprint := false
 var ball := false ## he has the ball: a little slower, shorter quicker steps
@@ -119,7 +121,7 @@ func trick(clip: String, end: float, to: float) -> void:
 
 ## Goes up to a high ball: his thigh or his boot is at its spot in so many ticks. way: how he then faces; on: how far he moves for it meanwhile.
 func air(clip: String, ticks: int, way: float, on: Vector3) -> void:
-	var v := pace; n = ticks; run_up = n; _enter(clip, 0.0, 0.24, clips[clip].hit / (n * TICK)); twist = wrapf(way - facing, -PI, PI) / n; slide = on; rush = clampf(v, 0.0, 1.5); turn = 0.0
+	var v := pace * (-1.0 if back else 1.0); back = false; n = ticks; run_up = n; _enter(clip, 0.0, 0.24, clips[clip].hit / (n * TICK)); twist = wrapf(way - facing, -PI, PI) / n; slide = on; rush = clampf(v, -1.2, 1.5); turn = 0.0
 ## Goes to ground after the ball: the outer foot leads, and out of the slide he is up again. foot: the one that reaches for the ball.
 ## with: "slide", or standing: "poke", "block" (his weight behind it), "hook" (across him; with the other foot than the rest).
 func tackle(foot: int, way: float, with := "slide") -> void:
@@ -186,7 +188,7 @@ func _feel() -> void: # did a boot just reach the front?
 		for i in GAITS.size(): if gait >= paces[i] - 0.01: g = GAITS[i]
 		for f in 2:
 			for s: float in taps[g][f]: if fposmod(phase - s, 1.0) < ahead: tap = f
-	elif taps.has(act) and not act.begins_with("turn") and state != "kick" and state != "drag" and state != "warm" and state != "step" and state not in ["roll", "thigh", "bike", "rise", "slide", "down", "flail", "flailb", "hop", "poke", "block", "hook"] and not act.begins_with("gk"):
+	elif taps.has(act) and not act.begins_with("turn") and state != "kick" and state != "drag" and state != "warm" and state != "step" and state not in ["roll", "thigh", "chest", "head", "nod", "bike", "rise", "slide", "down", "flail", "flailb", "hop", "poke", "block", "hook"] and not act.begins_with("gk"):
 		for f in 2:
 			for s: float in taps[act][f]: if t >= s and t - ahead < s: tap = f
 
@@ -272,10 +274,12 @@ func tick() -> void:
 				else: pace = 0.0; _go("idle", 0.4)
 		"gk_ready":
 			facing += clampf(wrapf(way1 - facing, -PI, PI), -1.6 * dt, 1.6 * dt); t += dt; pace = 0.0
-			if t > clips[act].length - 0.5: _enter("gk_ready", 0.1, 0.5)
+			if not gloves: _go("idle", 0.3)
+			elif t > clips[act].length - 0.5: _enter("gk_ready", 0.1, 0.5)
 		"gk_side":
 			if t + dt * fast >= clips[act].length - 0.02:
 				if until > 0.0: t = 0.0
+				elif not gloves: _go("idle", 0.25); return
 				else: keep("gk_ready", 0.0, 0.2)
 			_follow(dt)
 		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low":
@@ -283,10 +287,10 @@ func tick() -> void:
 			elif fast > 0.0: fast = move_toward(fast, 1.0, dt * 2.0)
 			_follow(dt); pace = 0.0
 			if t > clips[act].length - 0.2 or fast < 0.0 and t < 0.12: keep("gk_ready", 0.0, 0.35)
-		"thigh", "bike":
+		"thigh", "chest", "head", "nod", "bike":
 			if run_up > 0:
 				facing += twist; var u := 1.0 - float(run_up) / n; var k := 1.0 - u; pos += slide * (_on(u + 1.0 / n) - _on(u)) + Vector3(sin(facing), 0, cos(facing)) * rush * k * k * dt; run_up -= 1; struck = run_up == 0
-			elif state == "bike": fast = move_toward(fast, 1.2, dt)
+			elif state != "thigh": fast = move_toward(fast, 1.2, dt)
 			_follow(dt); var over: float = t - clips[act].hit; pace = 0.0
 			if state == "bike":
 				if t > 2.3: _enter("rise_m" if act == "bike_m" else "rise", 0.0, 0.32, 1.15) # his legs have come down; he lies as the other man lay before he got up
@@ -303,14 +307,17 @@ func tick() -> void:
 			elif t > c.length - 0.3: _go("idle", 0.5)
 		"move":
 			rest += dt; steer = 8.0; var sharp := absf(off) > 0.95 and pace > 1.9 and (goal == 0.0 or goal > 1.6)
-			if brake: goal = 2.6; steer = 0.0; wait = 0.0
+			if back:
+				pace = move_toward(pace, minf(goal, 2.2), dt * (5.0 if goal > 0.0 else 8.0)); steer = 0.0; running = false; _pick(); go = -pace * dt; ahead = -maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
+				if goal == 0.0 and pace < 0.35: back = false; pace = 0.0; _go("idle", 0.35)
+			elif brake: goal = 2.6; steer = 0.0; wait = 0.0
 			elif sharp: # brake into the turn, and take it on the foot that can push him round
 				wait += dt; goal = 2.7; steer = 0.0 if rest > 0.3 else 3.0
 				if pace < lerpf(3.9, 4.4, nimble()) and rest > 0.3:
 					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / lerpf(0.5, 0.2, nimble()), 0.0, 1.0)))
 					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 1.5))
 			else: wait = 0.0
-			if state == "move":
+			if state == "move" and not back:
 				var up := lerpf(4.5, 1.3, clampf(pace / best, 0.0, 1.0)) * burst * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 + 4.0 * nimble() if brake else (6.0 + 3.0 * nimble() if sharp else (5.0 if pace > 3.3 else 3.0)))))
 				if goal == 0.0 and before > 1.9 and pace < 4.4: # out of a sprint he first takes some braking steps
 					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
@@ -322,5 +329,5 @@ func tick() -> void:
 				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
 	# he can only bend his run as hard as his boots grip
 	var grip := minf(minf((8.0 + 3.0 * nimble()) / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
-	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state not in ["kick", "thigh", "bike", "rise"] and not state.begins_with("gk") else 0.0), -PI, PI)
+	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state not in ["kick", "thigh", "chest", "head", "nod", "bike", "rise"] and not state.begins_with("gk") else 0.0), -PI, PI)
 	pos += Vector3(sin(facing), 0, cos(facing)) * go; _feel()

@@ -42,7 +42,10 @@ func feed(dt: float) -> void: # the man who plays them in
 func meet(_dt: float) -> void: # the other man, while no thumb leads him
 	var me: Runner = main.man; var mate: Runner = main.mate; var tc := me.touch; me.want = Vector2.ZERO; me.sprint = false; me.mind.still = 0.0
 	if me.ball and tc.coming:
-		if tc.high and not _said: _said = true; _turns += 1; if _turns % 2 == 0: main._kick("hard", randf_range(0.4, 0.8))
+		if tc.high and not _said:
+			_said = true; _turns += 1
+			if _turns % 4 == 0: main._kick("hard", randf_range(0.4, 0.8))
+			elif _turns % 4 == 2: main._kick("side", 0.4)
 		return
 	_said = false
 	if me.ball and tc.mine():

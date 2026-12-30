@@ -5,6 +5,7 @@ var other: Runner
 var _wait := 0.6
 var _spot = null
 var _had := false
+var _high := false ## the last one came to him through the air
 var _tried := false
 var _showed := false
 var _first := false ## he has already decided what to do with the ball that is coming
@@ -28,7 +29,7 @@ func tick(dt: float, loose: Ball) -> void:
 		me.want = Vector2.ZERO
 		if not _showed and _wait > 0.0 and to.length() > 7.0: # some like to show what they can do first
 			_showed = true; var side := randf(); me.want = Vector2(sin(me.facing), cos(me.facing)).rotated(0.0 if side < 0.5 else (1.3 if side < 0.75 else -1.3)) * 0.4; tc.trick(); return
-		if _wait <= 0.0 and (to.length() > 8.0 or _wait < -3.0) and (_waits() or _wait < -4.0) and other.state != "warm": tc.ask("side", randf_range(0.1, 0.5), other)
+		if _wait <= 0.0 and (to.length() > 8.0 or _wait < -3.0) and (_waits() or _wait < -4.0) and other.state != "warm": tc.ask("lob" if to.length() > 9.0 and randf() < (0.8 if _high else 0.3) else "side", randf_range(0.1, 0.5), other); _high = false # he answers a high ball with a high ball
 		return
 	if _had: # he has just passed it: now and then he moves to a new place
 		_had = false; if to.length() < 8.5 or randf() < 0.25: _spot = _open(11.5)
@@ -36,6 +37,7 @@ func tick(dt: float, loose: Ball) -> void:
 	me.want = Vector2.ZERO
 	if tc.coming and tc.trap > -99 and not _first: _first = true; if randf() < 0.75 and _waits() and to.length() > 7.5: tc.ask("side", randf_range(0.1, 0.5), other) # knows already: controls it and plays it straight back
 	if not tc.coming: _first = false
+	elif tc.high: _high = true
 	if me.ball or me.state == "kick": return
 	if loose: # nobody has it: whoever is nearer goes
 		var d := _flat(loose.spot + loose.vel * 0.5 - me.position); me.want = d.normalized() * clampf(d.length() * 0.35, 0.4, 0.9); return
