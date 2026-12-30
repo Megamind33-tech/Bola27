@@ -331,6 +331,11 @@ func _loose(r: Runner) -> Ball:
 	if r == mate and _free > 2.5: return ball # nobody fetches it: he does
 	return ball if r.position.distance_to(ball.spot) <= (mate if r == man else man).position.distance_to(ball.spot) else null
 
+func _bodies() -> void: # nor does the ball go through them; whoever plays it has his own way with it
+	if keeping: keeper.solid(ball)
+	for r: Runner in ([man, mate] if mate else [man]):
+		if r.ball != ball and not (keeping and r == mate) and ball.vel.length() > 5.0 and man.touch.away > 0.12: Flesh.stop(r, ball, true)
+
 func _apart() -> void: # they do not walk through each other
 	if duelling and man.state == "slide": return # he goes over him
 	var d := mate.position - man.position; d.y = 0.0; var l := d.length(); if l > 1.7: return
@@ -363,7 +368,7 @@ func tick(dt: float) -> void:
 	warm.tick(dt)
 	var t0 := Time.get_ticks_usec(); man.step(dt); if mate: mate.step(dt); _apart()
 	if duelling: duel.meet()
-	_tend(dt); _cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
+	_tend(dt); _bodies(); _cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	for r: Runner in ([man, mate] if mate else [man]): var p := r.position; if absf(p.x) > 60 or absf(p.z) > 42: r.position = Vector3(clampf(p.x, -60, 60), 0, clampf(p.z, -42, 42))
 	_ran += dt
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)

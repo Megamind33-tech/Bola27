@@ -170,15 +170,15 @@ def onto(fr,gr,a,b,n):
     M=Matrix.Translation(c)@R;print('ONTO turned by %.0f degrees'%np.degrees(t));return skip(fr[:a+n]+[{x:M@w for x,w in f.items()} for f in gr[b:]],a,a+n,n)
 def dive(fr,off,land,hold,tail,tilt=86.,low=.2):
     """a goalkeeper's leap becomes a full-length dive: off = the frame he leaves the ground, land = frames until he is down, hold = the frame of the recording whose reach he keeps, tail = frames he lies there.
-    He flies on as fast as he left the ground, falls as anything falls, and his body goes over to the side until it lies along the grass."""
+    He flies on as fast as he left the ground, falls as anything falls, and his body goes over to the side until it lies along the grass. Shoulder and side come down first, the legs a moment later, and what speed he has left rolls him a little on to his chest."""
     H=np.array([f['Bip01 Pelvis'].translation[:] for f in fr]);v=(H[off+4]-H[off-8])/12*120;v[0]=max(v[0],2.9);up=lambda f:f['Bip01 Neck'].translation-f['Bip01 Pelvis'].translation
     lean=np.array([np.degrees(np.arctan2(up(f)[0],up(f)[2])) for f in fr]);out=[];T=land/120;vz=(low-H[off][2]+4.9*T*T)/T;p=Vector(H[off]);print('DIVE leaves at %.1f m/s, rises at %.1f, leaning %.0f degrees'%(v[0],vz,lean[off]))
     for i in range(off+land+tail):
-        s=min(i,hold);x=(i-off+14)/(land+4);x=min(max(x,0),1);x=x*x*(3-2*x);want=lean[max(off-14,0)]*(1-x)+tilt*x;a=(want-lean[s])*min(max((i-off+14)/16,0),1)
+        s=min(i,hold);x=(i-off+14)/(land+4);x=min(max(x,0),1);x=x*x*(3-2*x);down=ramp(i,off+land-6,off+land+10);want=lean[max(off-14,0)]*(1-x)+(tilt+7-17*down)*x;roll=22*ramp(i,off+land-6,off+land+34);a=(want-lean[s])*min(max((i-off+14)/16,0),1)
         if i>off:
             t=(i-off)/120;w=v[0] if i<=off+land else max(v[0]-7.5*(i-off-land)/120,0);p=Vector((p.x+w/120,p.y+v[1]*(.4 if i<off+land else 0)/120,max(H[off][2]+vz*t-4.9*t*t,low) if i<=off+land else low))
         else:p=Vector(H[i])
-        M=Matrix.Translation(p)@Matrix.Rotation(np.radians(a),4,'Y')@Matrix.Translation(-fr[s]['Bip01 Pelvis'].translation);out.append({b:M@m for b,m in fr[s].items()})
+        M=Matrix.Translation(p)@Matrix.Rotation(np.radians(roll),4,'X')@Matrix.Rotation(np.radians(a),4,'Y')@Matrix.Translation(-fr[s]['Bip01 Pelvis'].translation);out.append({b:M@m for b,m in fr[s].items()})
     return out
 def _chain(f,x,bones,tip,dirs,w):
     """points one joint after another: bones of the limb, where each of them should go, how much"""
@@ -186,10 +186,10 @@ def _chain(f,x,bones,tip,dirs,w):
         o=f[f'Bip01 {x} {b}'].translation.copy();c=(f[f'Bip01 {x} {(bones+[tip])[k+1]}'].translation-o).normalized();q=Quaternion().slerp(c.rotation_difference(d.normalized()),w);M=Matrix.Translation(o)@q.to_matrix().to_4x4()@Matrix.Translation(-o)
         for n in f:
             if n.startswith(f'Bip01 {x} ') and any(y in n for y in bones[k:]+[tip]+(['Finger'] if tip=='Hand' else ['Toe0'])):f[n]=M@f[n]
-def stretch(fr,a,b,legs,much=1.):
+def stretch(fr,a,b,legs,much=1.,land=999):
     """both arms go out to full length beyond his head from frame a to frame b, the hands a ball apart in front of his face; from frame legs on his legs trail together behind him, the upper knee a little bent"""
     for i,f in enumerate(fr):
-        w=float(ramp(i,a,b))*much;v=float(ramp(i,legs,legs+26))*.95
+        w=float(ramp(i,a,b))*much;v=float(ramp(i,legs,legs+26))*.9;g=float(ramp(i,land-6,land+20))
         up=(f['Bip01 Neck'].translation-f['Bip01 Pelvis'].translation).normalized();l=(f['Bip01 L UpperArm'].translation-f['Bip01 R UpperArm'].translation);l=(l-up*l.dot(up)).normalized();ahead=l.cross(up).normalized()
         if ahead.y>0 and abs(ahead.y)>.3:ahead=-ahead
         if w>0:
@@ -206,6 +206,6 @@ def stretch(fr,a,b,legs,much=1.):
                         if 'Forearm' in n:f[n]=T@f[n]
                         elif 'Hand' in n or 'Finger' in n:f[n]=Q@f[n]
         if v>0:
-            _chain(f,'L',['Thigh','Calf'],'Foot',(-up+ahead*.16-l*.03,-up-ahead*.12-l*.03),v)
-            _chain(f,'R',['Thigh','Calf'],'Foot',(-up+ahead*.5+l*.05,-up-ahead*.45+l*.05),v)
+            _chain(f,'L',['Thigh','Calf'],'Foot',(-up+ahead*(.1+.3*g)-l*.03,-up-ahead*(.25+.1*g)-l*.03),v)
+            _chain(f,'R',['Thigh','Calf'],'Foot',(-up+ahead*(.42+.3*g)+l*(.1-.08*g),-up-ahead*(.5-.15*g)+l*(.08-.12*g)),v)
     return fr

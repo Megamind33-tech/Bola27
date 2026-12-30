@@ -122,6 +122,18 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 	told = "SAVED"; var side := signf(b.spot.z - me.position.z); if absf(b.spot.z - me.position.z) < 0.15: side = 1.0 if b.spot.z > 0.0 else -1.0
 	var keep := randf_range(0.18, 0.32); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = maxf(b._hop, 0.0) * 0.3 + randf_range(0.3, 1.8); b.vel = Vector3(-v * keep * randf_range(0.2, 0.9), 0, side * v * (keep + 0.12)); b.skid = 1.0
 
+## Whatever he did with his hands, the ball does not go through him: legs, body, arms, it comes off them.
+func solid(b: Ball) -> void:
+	if holds or _since < 0.35 and _plan.is_empty() or me.state in ["gk_throw", "volley"] or _plan.is_empty() and b.vel.length() < 3.0: return
+	var shot := b.vel.x > 4.0; var hit := Flesh.stop(me, b, _left <= 0)
+	if hit: Flesh.stop(me, b, false) # off one part on to another
+	if _left <= 0: Flesh.clear(me, b)
+	if not hit: return
+	_left = 0; _saw = -1; blocks += 1; if not shot or told == "SAVED": return
+	saves += 1; told = "SAVED"; var man: Runner = main.man; main._free = 0.0
+	if man.ball == b: man.touch.reset(); man.ball = null
+var blocks := 0
+
 const TIPS := 0.52 ## as far as his fingertips get beyond a safe pair of hands, in metres
 ## He only gets his fingers to it: it goes on, but further out and up, more so the better he reached it.
 func _tip(b: Ball, v: float) -> void:
@@ -143,6 +155,7 @@ func _hold(dt: float) -> void:
 		var a: Array = Mover.clips[m.act].spot; var end := m.pos + face * Vector3(a[0], a[1], a[2]); var u := clampf((m.t - 0.14) / maxf(hit - 0.14, 0.05), 0.0, 1.0); if u == 0.0: _drop = _at; return
 		b.spot = Vector3(lerpf(_drop.x, end.x, u), lerpf(_drop.y, end.y, u * u), lerpf(_drop.z, end.z, u)); b._was = b.spot; _at = b.spot; me.grab.hands = [0.0, 0.0]; return
 	if _send:
+		var at: Vector3 = main.man.position - me.position; if m.state == _send and m.t < 0.75: m.facing += clampf(wrapf(atan2(at.x, at.z) - m.facing, -PI, PI), -1.4 * dt, 1.4 * dt) # steps towards his man
 		if m.state != _send or m.t >= OUT[1]: _let_go(b)
 		return
 	if m.state == "gk_pick" and m.t > 2.0: m._go("idle", 0.35) # up again
@@ -157,9 +170,9 @@ func _hold(dt: float) -> void:
 	if _since < _look or _since < 6.0 and (man.state in ["slide", "rise", "bike", "kick", "volley", "nod", "head"] or man.touch.coming or absf(wrapf(to + PI - man.facing, -PI, PI)) > (1.2 if _since < 4.0 else 2.0)): return # looks where he is, and waits until he looks too
 	_send = "volley" if o.length() > 27.0 else "gk_throw"
 	if _send == "volley": m.air("volley", 30, to - Mover.clips["volley"].aim, Vector3.ZERO)
-	else: m.keep("gk_throw", 0.0, 0.22, 1.25)
+	else: m.keep("gk_throw", 0.0, 0.26, 1.0)
 
-const OUT := [0.12, 0.89] ## the throw: from here one hand has it, here it leaves him
+const OUT := [0.2, 1.0] ## the throw: from here one hand has it, here it leaves him
 var _drop := Vector3.ZERO
 var _has: Ball = null
 var _send := ""

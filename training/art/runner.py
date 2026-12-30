@@ -32,7 +32,7 @@ AIR.update(chest=dict(f='mix_header_soccerball_1.npz',a=42,b=282),head=dict(f='m
 # a volley: the shot of a Mixamo footballer, met on the way up, before the ball is down
 AIR.update(volley=dict(f='mix_soccer_penalty_kick.npz',a=60,b=180));BODYHIT=dict(chest=.70,head=.57,nod=.68)
 # he picks a ball up, and throws it out: made with Kimodo from a sentence each
-GK.update(gk_pick=dict(f='kim_pick_1.npz',a=54,b=396),gk_throw=dict(f='kim_throw_1.npz',a=132,b=372))
+GK.update(gk_pick=dict(f='kim_pick_1.npz',a=54,b=396),gk_throw=dict(f='111_33',a=624,b=900))
 AIR.update(GK);ONCE.update(AIR);DOWN=(162,85,28);RISE_HANDS=[('L',44,76,0,0),('R',100,122,0,0),('L',122,230,1,.1),('R',152,218,1,0)]
 # the sliding tackle, and up again out of it, is a Mixamo recording
 # warming up: again = the frames between which one repetition can be done again
@@ -107,9 +107,9 @@ for m in ms:
 SK={b:np.array([p for q,p in SK if q==b]) for b in {q for q,_ in SK}}
 def lie(fr,n):
     """on the ground with his back, seat or hands he lies on it: neither above nor in it"""
-    low=np.array([min(float((P@np.array(f[b])[2,:3]+f[b].translation.z).min()) for b,P in SK.items() if n not in('rise','down') or not re.search('Hand|Finger|Forearm',b)) for f in fr])+.012;up=-low if n=='rise' else np.maximum(-low,0)
+    low=np.array([min(float((P@np.array(f[b])[2,:3]+f[b].translation.z).min()) for b,P in SK.items() if n not in('rise','down','gk_dive') or not re.search('Hand|Finger|Forearm',b)) for f in fr])+.012;up=-low if n=='rise' else np.maximum(-low,0)
     if n!='rise':up=np.array([up[max(0,i-8):i+9].max() for i in range(len(up))])
-    if n.startswith('down'):h=np.array([f['Bip01 Pelvis'].translation.z for f in fr]);w=np.clip((.62-h)/.16,0,1);up=np.where(low<0,-low,-low*w) # once he is down he lies on the grass, not above it
+    if n.startswith('down') or n=='gk_dive':h=np.array([f['Bip01 Pelvis'].translation.z for f in fr]);w=np.clip((.62-h)/.16,0,1);up=np.where(low<0,-low,-low*w) # once he is down he lies on the grass, not above it
     w=np.hanning(33)[1:-1];w/=w.sum();up=np.convolve(np.pad(up,15,'edge'),w,'valid');print('REAL lies',n,'moved %.3f to %.3f'%(up.min(),up.max()))
     return real.touch_grass([{b:Matrix.Translation((0,0,float(u)))@m for b,m in f.items()} for f,u in zip(fr,up)])
 for n,c in {**LOOP,**ONCE,**WARM}.items():
@@ -129,8 +129,10 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
             at=np.arange(len(fr));fr,filled=quick.brace(fr,np.interp(at,[0,60,120,200,250,330,370,len(fr)-1],[-5,0,3,5,14,12,5,1]),RW,par);print('RISE back filled out by up to %.0f degrees, the last frame by %.0f'%(filled.max(),filled[-1])) # that man's hips are tipped forward even where he stands
         if n=='rise':UPS=up
         if n=='gk_dive': # on his side, and up again as the other man gets up
-            fr=quick.stretch(quick.dive(fr,32,50,56,44,88.,.17),24,52,36);gr=UPS;s=lambda f:(f['Bip01 R Thigh'].translation-f['Bip01 L Thigh'].translation).z
+            fr=quick.stretch(quick.dive(fr,32,50,56,44,88.,.17),24,52,36,1.,82);gr=UPS;s=lambda f:(f['Bip01 R Thigh'].translation-f['Bip01 L Thigh'].translation).z
             print('DIVE hips',round(s(fr[-1]),2),'riser',round(s(gr[14]),2));gr=gr if s(gr[14])*s(fr[-1])>0 else mirrored(gr,120)[0];fr=quick.onto(fr,gr,len(fr)-34,14,34)
+        if n=='gk_throw': # he does not wait with his arm drawn back; and his arm goes where he faces
+            fr=quick.tempo(quick.skip(fr,112,160,16),[(0,0),(.7,100),(1.02,132),(1.95,228)]);R0=Matrix.Rotation(np.radians(-20.),4,'Z');fr=[{b:R0@m for b,m in f.items()} for f in fr]
         fr=lie(fr,n)
         if n=='rise':fr=quick.palms(fr,RISE_HANDS,RW,SK,.55*(1-quick.ramp(np.arange(len(fr)),330,390)),par)
         if n=='bike':fr=quick.palms(fr,[],RW,SK,.55*quick.ramp(np.arange(len(fr)),130,175),par)
@@ -156,6 +158,8 @@ for n in clips:
         l=np.array([(f['Bip01 L Thigh'].translation-f['Bip01 R Thigh'].translation)[:] for f in fr]);face=np.unwrap(np.arctan2(l[:,1],l[:,0]));u=np.clip((H[:,2]-.45)/.4,0,1);u=np.maximum.accumulate(u);u=u*u*(3-2*u);face=smooth((face*u)[:,None],37)[:,0];face-=face[0];print('RISE turns',np.degrees(face[-1]).round())
     if n.removesuffix('_m') in('down','gk_dive','slide'): # the same for a man who went down first: from where he lies on
         l=np.array([(f['Bip01 L Thigh'].translation-f['Bip01 R Thigh'].translation)[:] for f in fr]);face=np.unwrap(np.arctan2(l[:,1],l[:,0]));face-=2*np.pi*np.round(face[-1]/2/np.pi);lo=int(np.argmin(H[:,2]));lo=max(lo,int((1.75 if n[:4]=='down' else 1.0)*fps));u=np.clip((H[:,2]-.45)/.4,0,1);u[:lo]=0;u=np.maximum.accumulate(u);u[-1]=max(u[-1],.98);u/=u[-1];u=u*u*(3-2*u);face=smooth((face*u)[:,None],37)[:,0];print('STANDS UP',n,'turned by',np.degrees(face[-1]).round())
+    if n.startswith('gk_throw'): # the ball gone, he faces where his step has turned him
+        l=np.array([(f['Bip01 L Thigh'].translation-f['Bip01 R Thigh'].translation)[:] for f in fr]);w=np.unwrap(np.arctan2(l[:,1],l[:,0]));w-=2*np.pi*np.round(w[-1]/2/np.pi);u=np.clip((np.arange(N)/fps-1.1)/.7,0,1);face=w[-1]*u*u*(3-2*u);print('REAL throw turns him',np.degrees(w[-1]).round())
     if n.startswith('cut'):
         g=np.gradient(road,axis=0);face=smooth(np.unwrap(np.arctan2(g[:,0],-g[:,1]))[:,None],37)[:,0];face-=face[0]
     TO=np.array([[(lambda v:(v[0],-v[1],v[2]))(Matrix.Rotation(-face[k],4,'Z')@(f[f'Bip01 {x} Toe0'].translation-Vector(road[k]))) for x in 'LR'] for k,f in enumerate(fr)]) # toes seen from the man: to his left, ahead, up
