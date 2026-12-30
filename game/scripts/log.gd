@@ -19,11 +19,12 @@ var _window := [-1, -1]
 var n := {shots = [0, 0], target = [0, 0], corners = [0, 0], fouls = [0, 0], offsides = [0, 0], passes = [0, 0], reached = [0, 0], held = [0.0, 0.0]}
 var off := {}                  ## men who have come off or been sent off
 var _shown := []
+var _gone := {}               ## place in the team: who left it, and until when a card is still his
 var _stops := 0
 var kicks := []                ## shoot-out: [side, name, scored]
 var over := false
 
-func start(game: Node) -> void: g = game; _shown.resize(22); _shown.fill(0)
+func start(game: Node) -> void: g = game; _shown.resize(22); _shown.fill(0); _gone.clear()
 func at() -> float: return FROM[period] + maxf(g.clock - began, 0.0)
 func minute() -> int: return int(at() / 60.0) + 1
 ## 45+2 rather than 47
@@ -43,8 +44,11 @@ func tick(dt: float) -> void:
 	for i in 22:
 		var c := int(s[g.HEAD + i * g.PERSON + 11])
 		if c > _shown[i]:
-			var m: Dictionary = Fixture.sides[i / 11].men[i % 11]; var red: bool = c >= 2; cards.append([i / 11, m.name, stamp(), "red" if red else "yellow"]); wasted += 30.0; _shown[i] = c
+			var m: Dictionary = Fixture.sides[i / 11].men[i % 11]
+			if _gone.has(i) and at() < _gone[i][1] and c < 2: m = _gone[i][0] # a card shown just after the change was for the man who went off
+			var red: bool = c >= 2; cards.append([i / 11, m.name, stamp(), "red" if red else "yellow"]); wasted += 30.0; _shown[i] = c
 			if red: off[m.name] = true
+			if red and cards.filter(func(x: Array) -> bool: return x[0] == i / 11 and x[3] == "red").size() >= 5: _abandon(i / 11); return
 	var left: float = LONG[period] - (g.clock - began)
 	if left <= 0.0 and added < 0: added = clampi(roundi((wasted + 40.0) / 60.0), 1, 8); g._say("ADDED TIME", "%d minute%s" % [added, "" if added == 1 else "s"], 0)
 	if added < 0 or left > -added * 60.0: return
@@ -52,6 +56,10 @@ func tick(dt: float) -> void:
 	if threat and left > -added * 60.0 - (90.0 if g.set_piece != "penalty" else 100000.0): return
 	if g._reset > 0.0 or g.replaying(): return
 	whistle()
+
+## Law 3: a side with fewer than seven cannot go on. The match goes to the others, three goals to nil or by more if they led by more.
+func _abandon(side: int) -> void:
+	var by := maxi(3, g.score[1 - side] - g.score[side]); g.score[side] = 0; g.score[1 - side] = by; over = true; g.play("whistle"); g.hud.let_go(); g._say("MATCH ABANDONED", "Fewer than seven men", 1 - side); pause = "FULL TIME"
 
 func level() -> bool: return g.score[0] + Fixture.agg[0] == g.score[1] + Fixture.agg[1]
 func whistle() -> void:
@@ -75,7 +83,7 @@ func change(side: int, slot: int, from_bench: int) -> bool:
 	if not may_change(side) or from_bench >= men.size() or off.has(men[from_bench].name) or off.has(men[slot].name): return false
 	var out: Dictionary = men[slot]; var on: Dictionary = men[from_bench]
 	if pause == "" and _window[side] != _stops: _window[side] = _stops; windows[side] += 1
-	changes[side].append([out.name, on.name, stamp()]); off[out.name] = true; wasted += 30.0; men[slot] = on; men[from_bench] = out; var t: ImageTexture = Fixture.marks[side][slot]; Fixture.marks[side][slot] = Fixture.marks[side][from_bench]; Fixture.marks[side][from_bench] = t
+	changes[side].append([out.name, on.name, stamp()]); off[out.name] = true; _gone[side * 11 + slot] = [out, at() + 25.0]; wasted += 30.0; men[slot] = on; men[from_bench] = out; var t: ImageTexture = Fixture.marks[side][slot]; Fixture.marks[side][slot] = Fixture.marks[side][from_bench]; Fixture.marks[side][from_bench] = t
 	g.core.swap(side, slot, Fixture.sheet(on, Fixture.FORMS[Fixture.sides[side].form][slot][3])); _shown[side * 11 + slot] = 0; var q: PackedFloat32Array = g.s; q[g.HEAD + (side * 11 + slot) * g.PERSON + 11] = 0.0; g.s = q; g.bring_on(side, slot); return true
 
 ## The other bench thinks for itself: legs first, then the score.

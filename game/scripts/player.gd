@@ -526,9 +526,9 @@ var _climb := 0.0
 var _gap := 0.0
 
 var cheering := false
-func cheer(on: bool) -> void:
+func cheer(on: bool, how := "") -> void:
 	if on == cheering: return
-	cheering = on; kind = ["cheer", "cheer_arms", "cheer_leap", "cheer_knees"][(slot + number) % 4] if on else "kick"; _act.animation = kind; _t = 0.0; _acting = 0.0
+	cheering = on; kind = ["cheer", "cheer_arms", "cheer_leap", "cheer_knees"][(slot + number) % 4] if on and how == "" else how if on else "kick"; _act.animation = kind; _t = 0.0; _acting = 0.0
 
 const BASE := {h = Vector3(0, 0.895, 0), r = Vector3.ZERO, c = Vector3.ZERO, n = Vector3.ZERO, tl = Vector3(.08, -1, .02), sl = Vector3(.02, -1, -.06), tr = Vector3(-.08, -1, .02), sr = Vector3(-.02, -1, -.06), al = Vector3(.35, -1, .05), fl = Vector3(.15, -.9, .5), ar = Vector3(-.35, -1, .05), fr = Vector3(-.15, -.9, .5), flat = 1.0, w = 1.0} ## a man standing straight
 

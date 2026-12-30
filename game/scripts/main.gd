@@ -216,14 +216,36 @@ func nearest(side: int, to: Vector3, but: Player = null) -> Player:
 
 func _clear(r: float) -> void: ## nobody else stands in the scorer's picture
 	for p in squad:
-		if p != _hero and flat(p.position - _hero.position).length() < r: p.visible = false
+		if p != _hero and not p in _joy and flat(p.position - _hero.position).length() < r: p.visible = false
+## Three team-mates come running from behind to share it: one at each shoulder and one a step back.
+var _joy: Array[Player] = []
+const SPOTS := [Vector2(0.95, 0.55), Vector2(-0.85, 0.75), Vector2(0.45, 2.5)] ## to his side, behind him
+func _gather() -> void:
+	var men := squad.filter(func(p: Player) -> bool: return p.side == _hero.side and p.slot > 0 and p != _hero and s[HEAD + squad.find(p) * PERSON] > 0.5)
+	men.sort_custom(func(a: Player, b: Player) -> bool: return flat(a.position - _hero.position).length() < flat(b.position - _hero.position).length())
+	var back := -_shot; var left := back.cross(Vector3.UP)
+	for k in mini(3, men.size()):
+		var p: Player = men[k]; p.position = flat(_hero.position) + left * SPOTS[k].x * 1.8 + back * (4.0 + 1.0 * k); p.turn_to(-back, 1.0); p.visible = true; _joy.append(p)
+func _join(dt: float) -> void:
+	if _joy.is_empty():
+		if _shot != Vector3.ZERO and _reset < 4.0: _gather() # by then he has turned to where he will stay
+		return
+	var front := _shot; var left := (-front).cross(Vector3.UP)
+	for k in _joy.size():
+		var p := _joy[k]; var way: Vector3 = flat(_hero.position) + left * SPOTS[k].x - front * SPOTS[k].y - flat(p.position)
+		if p.cheering or way.length() < 0.7: p.cheer(true, ["cheer_arms", "cheer", "cheer_leap"][k])
+		p.move(way.normalized() * clampf(way.length() * 2.6, 1.0, 6.0 - 0.4 * k), dt)
+		if p.cheering: p.turn_to(front, 1.0 - exp(-5.0 * dt))
 func _close_up(on: bool) -> void: ## long-lens shot of the scorer, background out of focus
 	_hero_on = on; hud.visible = not on
 	if _lens == null: _lens = stage.lens(cam, 4.2)
 	_lens.visible = on
 	_combed = null
 	if _hero: _hero.groom(on); _hero.cheer(on)
-	if on: _clear(3.0)
+	if on: _clear(4.0)
+	else:
+		for p in _joy: p.cheer(false)
+		_joy.clear()
 	if not on:
 		for p in squad: p.visible = true
 	_shot = Vector3.ZERO
@@ -337,13 +359,15 @@ func _show(dt: float) -> void:
 	if moved.length() > 0.001 and moved.length() < 1.2: sim.rot = (Quaternion(Vector3.UP.cross(moved).normalized(), moved.length() / RADIUS) * sim.rot).normalized()
 	owner_of_ball = null; _last = clampi(int(s[17]), 0, 1); set_piece = PIECES[clampi(int(s[11]) - 0, 0, 6)] if s[9] < 0.5 or s[10] > 0.5 else ""
 	for i in 22:
-		var at := HEAD + i * PERSON; var p := squad[i]; p.visible = s[at] > 0.5 and (p.visible or not _hero_on)
+		var at := HEAD + i * PERSON; var p := squad[i]
+		if p in _joy: continue
+		p.visible = s[at] > 0.5 and (p.visible or not _hero_on)
 		if s[at + 9] > 0.5: me = p
 		if s[at + 10] > 0.5: owner_of_ball = p
 		p.stamina = s[at + 12]; p.resting = s[9] < 0.5; p.alert = clampf(1.15 - flat(p.position - sim.pos).length() / 26.0, 0.0, 1.0); p.thrower = set_piece == "throw" and s[at + 10] > 1.5
 		p.later = thrifty and _busy_ and (i % 2 == 0) == _even and p != me and flat(p.position - sim.pos).length() > 5.0; p.follow(s, at, dt, sim.pos)
 		if thrifty and dt > 0.0: p.seen = cam.is_position_in_frustum(p.position + Vector3(0, 0.9, 0)) or p == me or p == owner_of_ball or p.holding or flat(p.position - _look_at).length() < 12.0
-	if _hero_on and _hero: _clear(1.6)
+	if _hero_on and _hero: _clear(4.0); _join(dt)
 	for i in 3:
 		var at := HEAD + (22 + i) * PERSON; var p := officials[i]; p.visible = s[at] > 0.5 and not _hero_on; p.resting = false; p.alert = 0.2; p.follow(s, at, dt, sim.pos)
 	var shown := int(s[15]) if int(s[HEAD + 22 * PERSON + 5]) == Act.SPECIAL else 0; card.visible = shown > 1; whistle.visible = shown < 2; _signals(dt)
@@ -666,8 +690,8 @@ func _camera(k: float) -> void:
 	if _hero_on: # from the front quarter, a little below the eyes, easing in
 		var e := _hero.eyes()
 		for p in squad: # nobody walks through the shot
-			var to := flat(p.position - _hero.position); var front := _shot if _shot != Vector3.ZERO else _hero.facing; var ahead := to.dot(front); p.visible = p == _hero or ahead < 0.6 or ahead > 7.0 or absf(to.dot(front.cross(Vector3.UP))) > 2.6
-		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(stage.to_local(cam.position), 0.0); return
+			var to := flat(p.position - _hero.position); var front := _shot if _shot != Vector3.ZERO else _hero.facing; var ahead := to.dot(front); p.visible = p == _hero or p in _joy or ahead < 0.6 and to.length() > 4.0 or ahead > 7.0 or absf(to.dot(front.cross(Vector3.UP))) > 2.6
+		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, lerpf(0.02, -0.10, smoothstep(2.2, 3.8, _reset)), 0)); cam.fov = lerpf(19.0, 12.5, smoothstep(2.2, 3.8, _reset)); stage.grow_blades(stage.to_local(cam.position), 0.0); return
 	if replaying(): # low behind the corner of the box, as a pitch-side camera sees it
 		_look_at = _look_at.lerp(sim.pos, clampf(k * 1.6, 0.0, 1.0)); cam.position = Vector3(_side * 57.0, 2.6, 34.0 + 23.0); cam.look_at(_look_at + Vector3(0, 0.6, 0)); cam.fov = clampf(rad_to_deg(2.0 * atan(4.0 / cam.position.distance_to(_look_at))), 9.0, 40.0); stage.grow_blades(stage.to_local(cam.position), 0.0); return
 	if at_penalty(): # behind the man who takes it, looking at the goal
