@@ -1,0 +1,46 @@
+class_name Ball extends Node3D
+## A size 5 ball on grass. Nothing carries it: it moves only when a boot has struck it, slides a moment, then rolls and slows down.
+const R := 0.11
+const ROLL := 1.0 ## m/s lost each second on short grass
+const SLIDE := 4.4 ## while it still skids
+var spot := Vector3(0, R, 0)
+var vel := Vector3.ZERO
+var skid := 0.0 ## how much faster it moves than it turns
+var _hop := 0.0
+var _was := Vector3.ZERO
+var _mesh: Node3D
+
+func _ready() -> void:
+	_mesh = load("res://assets/ball.glb").instantiate(); add_child(_mesh); _was = spot
+	var mt := StandardMaterial3D.new(); mt.albedo_texture = load("res://assets/ball_col.jpg"); mt.normal_enabled = true; mt.normal_texture = load("res://assets/ball_nor.jpg"); mt.roughness = 0.45
+	for m: MeshInstance3D in _mesh.find_children("*", "MeshInstance3D", true, false): m.material_override = mt; m.lod_bias = 2.0
+
+func put(p: Vector3) -> void: spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0
+
+static func _slow(v: float, s: float) -> float: return maxf(v - (SLIDE if s > 0.0 else ROLL + 0.013 * v * v) * Mover.TICK, 0.0)
+
+func tick() -> void:
+	_was = spot; var v := vel.length(); var n := _slow(v, skid); skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0); vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
+	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= 9.8 * Mover.TICK; spot.y = maxf(spot.y + _hop * Mover.TICK, R); if spot.y <= R: _hop = 0.0
+
+func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; _hop = clampf(d * 0.12, 0.0, 0.55)
+
+## How far it gets in n ticks if struck to v0.
+func _reach(v0: float, dir: Vector3, n: int) -> float:
+	var v := v0; var s := (dir * v0 - vel).length() * 0.5; var d := 0.0
+	for i in n: v = _slow(v, s); s -= 3.5 * SLIDE * Mover.TICK; d += v * Mover.TICK
+	return d
+
+## The strike that brings it to a point in exactly n ticks.
+func strike_for(p: Vector3, n: int) -> Vector3:
+	var d := Vector3(p.x - spot.x, 0, p.z - spot.z); var far := d.length(); if far < 0.01: return Vector3.ZERO
+	d /= far; var a := 0.0; var b := 14.0
+	for i in 11:
+		var m := (a + b) / 2.0
+		if _reach(m, d, n) < far: a = m
+		else: b = m
+	return d * b
+
+func show_at(k: float) -> void:
+	var p := _was.lerp(spot, k); var d := p - position; position = p; d.y = 0.0
+	if d.length() > 0.0005 and d.length() < 1.0: _mesh.basis = Basis(Vector3.UP.cross(d).normalized(), d.length() / R) * _mesh.basis.orthonormalized()

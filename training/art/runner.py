@@ -86,6 +86,7 @@ for n in clips:
         f=np.array([(x['Bip01 Pelvis'].to_quaternion()@RW['Bip01 Pelvis'].to_quaternion().inverted()@Vector((0,-1,0)))[:] for x in fr]);face=np.unwrap(np.arctan2(f[:,0],-f[:,1]));face=smooth(face[:,None],9)[:,0];face-=face[0]
     if n.startswith('cut'):
         g=np.gradient(road,axis=0);face=smooth(np.unwrap(np.arctan2(g[:,0],-g[:,1]))[:,None],37)[:,0];face-=face[0]
+    TO=np.array([[(lambda v:(v[0],-v[1],v[2]))(Matrix.Rotation(-face[k],4,'Z')@(f[f'Bip01 {x} Toe0'].translation-Vector(road[k]))) for x in 'LR'] for k,f in enumerate(fr)]) # toes seen from the man: to his left, ahead, up
     Q=np.zeros((N,len(B),4));L=np.zeros((N,len(B),3))
     for k,f in enumerate(fr):
         for i,b in enumerate(B):
@@ -97,9 +98,9 @@ for n in clips:
             E=X[0]*(np.sign((X[0]*X[-1]).sum(-1,keepdims=True)) if X is Q else 1)-X[-1];X+=np.arange(N)[:,None,None]/(N-1)*E
         fy=np.array([-(f['Bip01 L Foot'].translation[1]-f['Bip01 R Foot'].translation[1]) for f in fr])[:-1];s0=float(np.argmax(fy));print(n,'seam',round(float(np.abs(E).max()),4))
         t=(s0+np.arange(CYC+1)/CYC*(N-1))%(N-1);W3=lambda X:np.concatenate([X[-3:-1],X,X[1:3]])
-        sg=np.sign((Q[0]*Q[-1]).sum(-1,keepdims=True));q3=np.concatenate([Q[-3:-1]*sg,Q,Q[1:3]*sg]);Q=curve(q3,t+2);L=curve(W3(L),t+2)
+        sg=np.sign((Q[0]*Q[-1]).sum(-1,keepdims=True));q3=np.concatenate([Q[-3:-1]*sg,Q,Q[1:3]*sg]);Q=curve(q3,t+2);L=curve(W3(L),t+2);TO[-1]=TO[0];TO=curve(W3(TO),t+2)
     else:
-        t=np.arange(0,int(T*OUTFPS)+1)/OUTFPS*fps;Q=curve(Q,t);L=curve(L,t);road=curve(road,t);face=curve(face,t)
+        t=np.arange(0,int(T*OUTFPS)+1)/OUTFPS*fps;Q=curve(Q,t);L=curve(L,t);TO=curve(TO,t);road=curve(road,t);face=curve(face,t)
     Q/=np.linalg.norm(Q,axis=-1,keepdims=True)
     for k in range(1,len(Q)):Q[k]*=np.where((Q[k]*Q[k-1]).sum(-1,keepdims=True)<0,-1,1)
     poses[n]=Q;act=bpy.data.actions.new(n);a.animation_data.action=act
@@ -108,6 +109,7 @@ for n in clips:
             pb=a.pose.bones[b];pb.rotation_quaternion=Q[k,i];pb.keyframe_insert('rotation_quaternion',frame=k)
             if not par[b]:pb.location=L[k,i];pb.keyframe_insert('location',frame=k)
     meta[n]=dict(length=round(T,4),speed=round(float(np.hypot(*v[:2])),3),stride=round(float(np.hypot(*v[:2])*T),4),loop=loop)
+    if n not in IDLE:meta[n]['toe']=[[[round(float(c),3) for c in q[i]] for q in TO] for i in (0,1)]
     if n in PACE:meta[n]['speed'],meta[n]['stride']=PACE[n]
     if n in ONCE or n in TURN:meta[n]['face']=[round(float(x),4) for x in face];meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]
     tr=a.animation_data.nla_tracks.new();tr.name=n;tr.strips.new(n,0,act).name=n;a.animation_data.action=None

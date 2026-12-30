@@ -2,8 +2,8 @@
 
 A separate Godot 4.8 project. The match game in `../game` does not use it yet. It is built one stage at a time, and each stage is approved on a phone before the next begins:
 
-1. **Running alone** (now): stand, walk, jog, run, sprint, turn, start, stop
-2. Running with the ball
+1. Running alone: stand, walk, jog, run, sprint, turn, start, stop
+2. **Running with the ball** (now)
 3. Kicking
 4. Warming up
 5. Passing
@@ -14,10 +14,13 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 | --- | --- |
 | `art/runner.py` | Packs the body and all recordings into `assets/runner.glb` with Blender's Python module. Takes out the travel, lines strides up by foot, mirrors starts, stops and cuts |
 | `art/real.py` | Carries a recorded person onto the body, joint by joint, and mends frames where the cameras lost a foot |
-| `scripts/runner.gd` | Moves the player: pace, turning, which recording plays |
+| `scripts/mover.gd` | Where he is and what he does next: pace, turning, which recording plays. Has no pictures, so a copy can be run ahead |
+| `scripts/runner.gd` | Shows him: plays the recordings the mover asks for |
+| `scripts/ball.gd` | The ball: skids, rolls and slows on grass. Only a boot moves it |
+| `scripts/touch.gd` | Every touch: runs him ahead to find the next step that can play the ball, and strikes it so that it is there on time |
 | `scripts/settle.gd` | Joins one recording to the next: joints keep their speed and ease into the new movement |
-| `scripts/plant.gd` | Keeps a landed boot where it landed |
-| `scripts/gaze.gd` | Turns the head and chest toward where he is going |
+| `scripts/plant.gd` | Keeps a landed boot where it landed, brings the swinging boot onto the ball, and stops it going into the ball |
+| `scripts/gaze.gd` | Turns the head and chest toward where he is going, and his eyes down to the ball |
 | `scripts/main.gd` | Training ground, touch controls, cameras, the self-running demo |
 
 Without a touch for 6 seconds he trains by himself.

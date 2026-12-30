@@ -1,0 +1,172 @@
+class_name Mover extends RefCounted
+## Where he is and what he does next, with no pictures attached. It always moves in equal ticks, so a copy of it can be run ahead
+## to learn exactly where each boot will be a second from now: that is how he knows where to play the ball.
+const TICK := 1.0 / 60.0
+const GAITS := ["walk", "walk_fast", "trot", "jog", "run", "dash"]
+const REST := ["idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const TOP := 6.4 ## m/s
+const TOP_BALL := 5.7
+static var clips: Dictionary
+static var strides: PackedFloat32Array = []
+static var paces: PackedFloat32Array = []
+static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead"]
+var want := Vector2.ZERO
+var sprint := false
+var ball := false ## he has the ball: a little slower, shorter quicker steps
+var pace := 0.0
+var facing := 0.0
+var phase := 0.0
+var state := "idle"
+var act := "idle"
+var t := 0.0
+var warp := 1.0 ## how much further than the recorded man he turns
+var fast := 1.0
+var wait := 0.0
+var still := 0.0
+var rest := 0.0 ## time since the last cut
+var cut := ""
+var running := false ## walking and running are never mixed: he changes from one to the other
+var last := ""
+var turn := 0.0
+var pos := Vector3.ZERO
+var gait := 0.0
+var ahead := 0.0 ## how far his phase or recording moved in the last tick
+var tap := -1 ## the foot that can play a ball in this tick, or -1
+var off := 0.0
+# for the pictures:
+var serial := 0
+var fade := 0.0
+
+static func read() -> void:
+	if not clips.is_empty(): return
+	clips = JSON.parse_string(FileAccess.get_file_as_string("res://assets/clips.json"))
+	for g in GAITS: paces.append(clips[g].speed); strides.append(clips[g].stride)
+	for c: String in clips:
+		if not clips[c].has("toe"): continue
+		taps[c] = [[], []]
+		for i in 2:
+			var a: Array = clips[c].toe[i]; var n := a.size() - 1; var loop: bool = clips[c].loop; clips[c].toe[i] = PackedVector3Array(a.map(func(v): return Vector3(v[0], v[2], v[1]))); var p: PackedVector3Array = clips[c].toe[i]
+			for k in range(0 if loop else 1, n):
+				var at := func(j: int) -> Vector3: return p[posmod(j, n)] if loop else p[clampi(j, 0, n)]
+				var v: Vector3 = at.call(k)
+				if v.z > 0.18 and v.z >= at.call(k - 1).z and v.z > at.call(k + 1).z and at.call(k - 5).z < v.z - 0.12:
+					var j := k
+					while at.call(j).z > v.z - 0.05: j -= 1
+					taps[c][i].append((posmod(j, n) if loop else maxi(j, 0)) / 32.0)
+
+func copy() -> Mover:
+	var m := Mover.new()
+	for k in KEEP: m.set(k, get(k))
+	return m
+
+func _go(to: String, f: float) -> void:
+	state = to if to in ["idle", "move"] else ("rest" if to in REST else to.trim_suffix("_m").trim_suffix("_b").trim_suffix("_90").trim_suffix("_180")); act = to; still = 0.0; fade = f; serial += 1; ahead = 0.0
+
+func _enter(clip: String, at: float, f: float, quick := 1.0, w := 1.0) -> void: t = at; fast = quick; warp = w; _go(clip, f)
+
+func move_from(p: float, f: float) -> void: phase = fposmod(p, 1.0); _go("move", f)
+
+static func stride(v: float) -> float:
+	for i in range(1, paces.size()):
+		if v < paces[i]: return lerpf(strides[i - 1], strides[i], clampf((v - paces[i - 1]) / (paces[i] - paces[i - 1]), 0.0, 1.0))
+	return strides[-1] # past the recorded sprint he only quickens, or his boots would skate
+
+static func _at(clip: String, key: String, s: float) -> float:
+	var r: Array = clips[clip][key]; var k := clampf(s * 32.0, 0.0, r.size() - 1.0); var i := mini(int(k), r.size() - 2); return lerpf(r[i], r[i + 1], k - i)
+
+static func _meet(clip: String, s: float) -> float: var m: Array = clips[clip].meets; return m[clampi(roundi(s * 32.0), 0, m.size() - 1)]
+
+static func _path(clip: String, foot: int, s: float) -> Vector3:
+	var p: PackedVector3Array = clips[clip].toe[foot]; var k := clampf(s * 32.0, 0.0, p.size() - 1.0); var i := mini(int(k), p.size() - 2); return p[i].lerp(p[i + 1], k - i)
+
+## Where the ball of this foot is now, in the world, as recorded.
+func toe(foot: int) -> Vector3:
+	var v := Vector3((0.12 if foot == 0 else -0.12), 0.01, 0.13)
+	if state == "move":
+		var i := 0
+		while i < paces.size() - 2 and gait > paces[i + 1]: i += 1
+		v = _path(GAITS[i], foot, phase).lerp(_path(GAITS[i + 1], foot, phase), clampf((gait - paces[i]) / (paces[i + 1] - paces[i]), 0.0, 1.0))
+	elif clips[act].has("toe"): v = _path(act, foot, t)
+	return pos + Basis(Vector3.UP, facing) * v
+
+func _feel() -> void: # did a boot just reach the front?
+	tap = -1
+	if ahead <= 0.0: return
+	if state == "move":
+		var g: String = GAITS[0]
+		for i in GAITS.size(): if gait >= paces[i] - 0.01: g = GAITS[i]
+		for f in 2:
+			for s: float in taps[g][f]: if fposmod(phase - s, 1.0) < ahead: tap = f
+	elif taps.has(act) and not act.begins_with("turn"):
+		for f in 2:
+			for s: float in taps[act][f]: if t >= s and t - ahead < s: tap = f
+
+## The recording and moment whose legs are where his are now, or [] if none is close enough yet.
+func _catch(from: Array, until: float, near: float) -> Array:
+	var best := []; var least := 1.0
+	for c: String in from:
+		for i in int(until * 32.0) + 1:
+			var s := i / 32.0; var e: float = absf(wrapf(phase - _meet(c, s), -0.5, 0.5)) / near + absf(pace - _at(c, "pace", s)) / 1.6 + clips[c].off[i] * 8.0
+			if e < least: least = e; best = [c, s]
+	return best
+
+## Plays the recording on and moves him the way the recorded man moved.
+func _follow(dt: float) -> void:
+	var a := t; ahead = dt * fast; t += ahead; var f0 := _at(act, "face", a); var on := _at(act, "road", t) - _at(act, "road", a); var side := _at(act, "side", t) - _at(act, "side", a)
+	var w := facing - f0; pos += Vector3(sin(w), 0, cos(w)) * on + Vector3(cos(w), 0, -sin(w)) * side; pace = Vector2(on, side).length() / dt; facing += (_at(act, "face", t) - f0) * warp
+
+func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, 1.15)
+
+func tick() -> void:
+	var dt := TICK; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
+	var top := TOP_BALL if ball else TOP; var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
+	match state:
+		"idle", "rest":
+			pace = move_toward(pace, 0.0, dt * 3.0); go = pace * dt; still += dt; t += dt
+			if goal > 0.0 and absf(off) > 0.8:
+				var big := absf(off) > 2.2; _enter(("turn_180" if big else "turn_90") + ("" if off >= 0.0 else "_m"), 0.12, 0.15, 2.0 if goal > 2.0 else 1.5, clampf(absf(off) / (PI if big else PI / 2), 0.5, 1.5))
+			elif goal > 2.0: _start()
+			elif goal > 0.0: pace = 0.55; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
+			elif state == "rest" and t > clips[act].length - 0.5: _go("idle", 0.45)
+			elif state == "idle" and still > 1.6: var pick: String = REST.filter(func(c): return c != last).pick_random(); last = pick; _enter(pick, 0.0, 0.45)
+		"turn":
+			_follow(dt); pace = 0.0
+			if t > clips[act].length * 0.78 or absf(off) < 0.12 and t > 0.5:
+				if goal > 2.0: _start()
+				elif goal > 0.0: pace = 0.55; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
+				elif t > clips[act].length - 0.3: _go("idle", 0.3)
+		"run_start":
+			_follow(dt); steer = 2.5
+			if goal == 0.0 and pace < 1.5: _go("idle", 0.3)
+			elif t > 1.0 or pace > goal or (absf(off) > 0.9 and pace > 2.0) or (goal == 0.0 and pace > 2.0): move_from(_meet(act, t), 0.28)
+		"run_stop":
+			_follow(dt); steer = 1.5
+			if goal > 0.0 and pace > 1.2 and t < 0.9: move_from(_meet(act, t), 0.2)
+			elif goal > 0.0 and pace <= 1.2: pace = 0.0; _go("idle", 0.2)
+			elif t > clips[act].length - 0.25: _go("idle", 0.4)
+		"cut":
+			_follow(dt); var left: float = clips[act].face[-1] - _at(act, "face", t)
+			if t > clips[act].length - 0.12 or absf(left) < 0.2 or (goal == 0.0 and t > 0.6): move_from(_meet(act, t), 0.28)
+		"move":
+			rest += dt; steer = 8.0; var sharp := absf(off) > 0.95 and pace > 1.9 and (goal == 0.0 or goal > 1.6)
+			if sharp: # brake into the turn, and take it on the foot that can push him round
+				wait += dt; goal = 2.7; steer = 0.0 if rest > 0.3 else 3.0
+				if pace < 3.9 and rest > 0.3:
+					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / 0.5, 0.0, 1.0)))
+					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 1.5))
+			else: wait = 0.0
+			if state == "move":
+				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 if sharp else (5.0 if pace > 3.3 else 3.0))))
+				if goal == 0.0 and before > 1.9:
+					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
+					if not c.is_empty(): _enter(c[0], c[1], 0.28, 1.1)
+				elif goal == 0.0 and pace < 0.75: _go("idle", 0.4)
+				go = pace * dt
+				if running != (pace > (1.75 if running else 2.0)): running = not running; if was == "move": fade = 0.32; serial += 1
+				var short := pace * (0.86 if ball else 1.0); gait = clampf(short, paces[2], paces[-1]) if running else clampf(short, paces[0], paces[1])
+				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
+	# he can only bend his run as hard as his boots grip
+	var grip := minf(minf(8.0 / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
+	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + turn * dt, -PI, PI)
+	pos += Vector3(sin(facing), 0, cos(facing)) * go; _feel()
