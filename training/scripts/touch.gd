@@ -25,6 +25,11 @@ var grades := 0
 var _bent := false
 var heavy := 0.0 ## 0..1: this turn was asked at a sprint, and the ball will run away from him
 
+# the drag-back: his sole stops the ball and pulls it back the way he came, and he turns after it
+var drags := 0
+var _pull := -1 ## ticks since his sole came down on it, or below that until it does
+var _bed := [] ## where the pull begins
+
 var asked := "" ## the kick he has been told to make: "side" or "hard"
 var power := 0.0
 var way := 0.0
@@ -57,7 +62,7 @@ func ask(kind: String, p: float, mate = null) -> void:
 
 func mine() -> bool: return away < 0.0 and not coming
 
-func reset() -> void: left = -1; asked = ""; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+func reset() -> void: _pull = -1; man.plant.sole = false; left = -1; asked = ""; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
 func _wish() -> Vector2:
 	if asked == "": return man.want
@@ -68,6 +73,7 @@ func _near() -> bool: var d: Vector3 = man.ball.spot - man.mind.pos; return Vect
 func _init(m) -> void: man = m
 
 func look() -> float:
+	if man.state == "drag": var d: Vector3 = man.ball.spot - man.mind.pos; return 0.12 * clampf(1.6 - absf(wrapf(atan2(d.x, d.z) - man.mind.facing, -PI, PI)), 0.0, 1.0) # the recorded player looks down at it himself
 	if man.state == "kick": return 0.95 if man.mind.run_up > 0 else 0.0
 	if away >= 0.0 or coming: return 0.0
 	if man.mind.want.length() < 0.12 and man.pace < 0.5: return 0.35 if man.state == "idle" else 0.0
@@ -80,6 +86,8 @@ func _plan(n: int, f: int, at: Vector3, where: Vector3, tag: String) -> void: le
 
 func tick() -> void:
 	var m: Mover = man.mind; var b: Ball = man.ball
+	if m.state == "drag": _dragging(m, b); return
+	man.plant.sole = false
 	if away >= 0.0: # it is gone; he runs on without it
 		away += Mover.TICK; man.plant.kick_in = 9.0; m.want = man.want; m.sprint = man.sprint; m.tick(); b.tick(); return
 	if coming: _receive(m, b); return
@@ -92,6 +100,7 @@ func tick() -> void:
 	if asked != "" and to and _due < 0: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
 	var wish := _wish(); var fast: bool = man.sprint and asked == "" or asked != "" and b.spot.distance_to(m.pos) > 2.2; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != "" and b.spot.distance_to(m.pos) < 2.2
 	if asked == "" and _due < 0: _grade(m, wish)
+	if asked == "" and _due < 0 and _drag(m, b, wish): _dragging(m, b); return
 	if _due >= 0:
 		if _due == 0: m.kick(_next[0], _next[1], _next[2], way); left = -1; man.plant.kick_in = 9.0
 		_due -= 1
@@ -122,6 +131,46 @@ func _grade(m: Mover, wish: Vector2) -> void:
 	_bent = true; grades += 1; var s := left * Mover.TICK; m.timing = smoothstep(0.02, 0.05, s) * (1.0 - smoothstep(0.2, 0.32, s))
 	heavy = smoothstep(4.4, 5.4, m.pace) * clampf(1.15 - m.skill * 0.75 - m.timing * 0.55, 0.0, 1.0)
 	graded = "HEAVY TOUCH" if heavy > 0.45 else "PERFECT TURN" if m.timing > 0.85 else "GOOD TURN" if m.timing > 0.3 else "TOO EARLY" if s >= 0.2 else "TOO LATE"
+
+## Told to go back the way he came, with the ball near the right foot at the right time: can he drag it back? An ordinary player only if the thumb was well timed.
+func _drag(m: Mover, b: Ball, wish: Vector2) -> bool:
+	if left < 2 or left > 17 or m.state != "move" or m.pace < 2.2 or m.pace > 5.2 or wish.length() < 0.3 or m.nimble() < 0.3 or heavy > 0.45: return false
+	var off := wrapf(atan2(wish.x, wish.y) - m.facing, -PI, PI); if absf(off) < 2.2: return false
+	var right := foot == 1; var to := off if (off < 0.0) == right else off - signf(off) * TAU
+	if absf(to) > 3.9: return false
+	var f := _front(m); var r := Vector3(-f.z, 0, f.x) * (1.0 if right else -1.0); var best := 0.24; var pick := []
+	for n in range(maxi(left - 2, 9), maxi(left, 4) + 8): # which moment for the sole lets him brake most evenly?
+		var c := m.copy(); c.drag(right, n, to, Vector3.ZERO); c.glide = Vector3.ZERO; var p := b.spot; var v := b.vel; var at := Vector3.ZERO; var speed := (m.velocity() - _first(m, right, n, to)).dot(f)
+		for i in c.n:
+			if i == n: at = c.pos
+			c.tick()
+			if i < n: v = v.normalized() * Ball._slow(v.length(), 0.0) * (SOFT if i >= n - 6 else 1.0); p += v * Mover.TICK
+		var on := (p - c.pos).dot(f) - 0.3; var side := (p - c.pos).dot(r) - 0.17; var t := c.n * Mover.TICK; var even := on / (speed * t); var u := float(n) / c.n; var gap := (p - at).dot(f) - speed * t * Mover._h(u) - on * u * u * (3.0 - 2.0 * u)
+		var bad := absf(even - 0.45) + maxf(absf(side) - 0.12, 0.0) * 3.0 + maxf(gap - 0.62, 0.0) * 3.0
+		if bad < best: best = bad; pick = [n, f * on + r * clampf(side, -0.12, 0.12)]
+	if pick.is_empty(): return false
+	graded = "DRAG-BACK" if m.timing <= 0.85 else "PERFECT DRAG-BACK"; grades += 1
+	m.drag(right, pick[0], to, pick[1]); _pull = -pick[0]; left = -1; drags += 1; count += 1; last = foot; man.plant.kick_in = 9.0; man.plant.sole_foot = foot; return true
+
+const SOFT := 0.84 ## how the ball slows, a tick, under a sole that is coming down on it
+func _first(m: Mover, right: bool, n: int, to: float) -> Vector3: var c := m.copy(); c.drag(right, n, to, Vector3.ZERO); return m.velocity() - c.glide
+
+func _dragging(m: Mover, b: Ball) -> void:
+	var n := maxi(roundi((Mover.FREE - Mover.PULL) / m.rush / Mover.TICK), 6); was_toe = m.toe(foot); m.want = man.want; m.sprint = false; m.tick(); now_toe = m.toe(foot); _pull += 1; var pl = man.plant; pl.kick_in = 9.0
+	if _pull <= 0:
+		if _pull > -6: b.vel *= SOFT # it is already slowing under his boot
+		b.tick()
+		if _pull == 0: _bed = [b.spot]
+	elif _pull <= n:
+		var f := Vector3(sin(m.way0), 0, cos(m.way0)); var r := Vector3(-f.z, 0, f.x) * (1.0 if foot == 1 else -1.0); var g := Vector3(sin(m.way1), 0, cos(m.way1)); var past := m.pos + f * 0.08 + r * 0.32
+		var u := float(_pull) / n; u = u * u * (1.6 - 0.6 * u); var p: Vector3 = (_bed[0] as Vector3).lerp(past, u).lerp(past.lerp(m.pos + g * 0.34 + r * 0.24, u), u); p.y = Ball.R; b.skid = 0.0; b.curl = 0.0; b._hop = 0.0; b._was = b.spot; b.vel = (p - b.spot) / Mover.TICK; b.spot = p
+	else: b.tick()
+	pl.sole = _pull > -13 and _pull <= n; pl.sole_in = maxf(-_pull, 0.0) * Mover.TICK
+	if _pull == n: now_toe = b.spot; was_toe = b.spot; m.want = man.want; _strike()
+	elif _pull > n and left > 0:
+		left -= 1
+		if left == 0: _strike()
+	if m.state != "drag": pl.sole = false
 
 func _shoot(m: Mover, b: Ball) -> void:
 	var hard := asked == "hard"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1

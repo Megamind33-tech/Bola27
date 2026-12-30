@@ -36,5 +36,6 @@ PASS goes to the team mate when the stick is let go or points his way; he plays 
 ## Work by others
 
 - Walking, running, sprinting, starts, stops, cuts and kicks: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for any use. The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Recordings 14_14, 14_20, 42_01, 86_02 and 102_28 (warming up), 10_06 and 11_01 (kicks; the left foot is the same kick mirrored), 09_06, 16_21, 16_47, 16_51, 16_52, 104_53, 104_56. The trot, jog and full sprint are recording 09_06 played with less or more effort (`art/real.py`)
+- The drag-back: a real footballer from the soccer motion capture pack by Anderson Rohr, <https://andersonrohr.gumroad.com/l/mocap_pack5>. Free for commercial use inside a game; the source files may not be passed on, so they are not in this repository. `../art/rko.py` reads `01_Dribble_01`; its output goes beside the CMU files as `rohr_dribble.npz`.
 - Body, clothes, standing and turning on the spot: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), (c) 2020 Microsoft, MIT (`assets/LICENSE-Rocketbox.txt`)
 - Grass: [ambientCG Grass005](https://ambientcg.com/view?id=Grass005), CC0. Sky: Poly Haven, CC0

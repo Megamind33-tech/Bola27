@@ -4,7 +4,7 @@ class_name Runner extends Node3D
 
 const GAITS := Mover.GAITS
 const REST := Mover.REST
-const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch
@@ -101,4 +101,6 @@ func step(dt: float) -> void:
 		var d := watch.position - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); if absf(o) < 2.0: see = clampf(o, -1.1, 1.1); down = minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
 	plant.alert = 0.0 if state not in ["idle", "rest"] or watch == null or pace > 0.3 else (1.0 if touch.coming else (0.4 if ball and touch.mine() else 0.6))
 	gaze.stoop = lerpf(gaze.stoop, maxf(0.35 * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
+	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to
+	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
 	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)

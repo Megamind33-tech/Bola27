@@ -39,12 +39,20 @@ def touch_grass(F,least=.03,soft=.02):
             for m,u,v,o in ((U,b-a,k-a,a),(A,c-b,g-k,k)):q=Vector(u).rotation_difference(Vector(v)).to_matrix().to_4x4();M=f[m].copy();M.translation=(0,0,0);f[m]=Matrix.Translation(Vector(o))@q@M
             for m in hand:f[m]=Matrix.Translation(Vector(g-c))@f[m]
     return F
+def rohr(path):
+    """a recording read by ../../art/rko.py, laid out like a Carnegie Mellon one: 120 frames a second, the same joint names"""
+    z=np.load(path);B=[str(x) for x in z['B']];U=dict(Hips='pelvis',LowerBack='spine_01',Spine='spine_02',Spine1='spine_04',Neck1='neck_01',Head='head')
+    for s,t in (('Left','_l'),('Right','_r')):U.update({s+'UpLeg':'thigh'+t,s+'Leg':'calf'+t,s+'Foot':'foot'+t,s+'ToeBase':'ball'+t,s+'Shoulder':'clavicle'+t,s+'Arm':'upperarm'+t,s+'ForeArm':'lowerarm'+t,s+'Hand':'hand'+t})
+    j=[B.index(b) for b in U.values()];n=len(z['S']);t=np.arange(0,(n-1)*2+1)/2*z['fps']/60;i=np.minimum(t.astype(int),n-2);k=t-i;mix=lambda A,k:A[i]*(1-k)+A[i+1]*k
+    W=mix(z['S'][:,j],k[:,None,None,None]);u,_,v=np.linalg.svd(W);names=list(U);off=np.zeros((len(names),3))
+    for a,b in [(s+x,s+y) for s in ('Left','Right') for x,y in (('UpLeg','Leg'),('Leg','Foot'),('Foot','ToeBase'),('Arm','ForeArm'),('ForeArm','Hand'))]:off[names.index(b)]=z['P0'][B.index(U[b])]-z['P0'][B.index(U[a])]
+    return dict(names=names,ix={a:q for q,a in enumerate(names)},P=mix(z['P'][:,j],k[:,None,None]),W=u@v,off=off,n=len(t))
 def carry(path,a,b,rest,B,par,hand,early=0,effort=0.,still=False):
     """frames a..b of a recording as {bone: world matrix}; rest = the body's world rest matrices, hand = {bone: local rotation} for wrists and fingers
     early: he faces the way he travels in the first so many frames (for a run that turns); effort: 0 = as recorded; 1 = the same run at a full sprint, which no free recording reaches: he drives
     further back, lifts knee and heel higher, swings his arms wider and leans in, but lands no further ahead; below 0 = an easier trot
     still: an exercise, done where he stands"""
-    M=bvh.load(path);lost=mend(M,70 if still else 48);ix=M['ix'];lo=max(a-6,0);hi=min(b+7,M['n']);P=bvh.smooth(M['P'][lo:hi],7);W=bvh.smooth(M['W'][lo:hi],9);a-=lo;b-=lo
+    M=rohr(path) if path.endswith('.npz') else bvh.load(path);lost=mend(M,70 if still else 48);ix=M['ix'];lo=max(a-6,0);hi=min(b+7,M['n']);P=bvh.smooth(M['P'][lo:hi],7);W=bvh.smooth(M['W'][lo:hi],9);a-=lo;b-=lo
     u,_,vt=np.linalg.svd(W);W=u@vt
     h=P[:,ix['Hips']];way=h[a+early if early else b]-h[a];T=C@yaw(-np.arctan2(way[0],way[2]))
     if still:l=(M['P'][lo+a:lo+a+40,ix['LeftUpLeg']]-M['P'][lo+a:lo+a+40,ix['RightUpLeg']]).mean(0);T=C@yaw(np.arctan2(l[2],l[0])) # an exercise: he begins it facing ahead
@@ -53,7 +61,7 @@ def carry(path,a,b,rest,B,par,hand,early=0,effort=0.,still=False):
     sc=rest['Bip01 Pelvis'].to_scale();G={} # bone -> rotations through time
     turn=lambda j:np.einsum('ij,njk,kl->nil',T,W[:,ix[j]],C.T)
     for t,s in dict(Pelvis='Hips',Spine='LowerBack',Spine1='Spine',Spine2='Spine1',Neck='Neck1',Head='Head').items():G[t]=turn(s)
-    for n,w in () if still else (('Neck',.6),('Head',1.)): # people look level while they run: only the recording's constant head tilt is taken out
+    for n,w in () if still or path.endswith('.npz') else (('Neck',.6),('Head',1.)): # people look level while they run: only the recording's constant head tilt is taken out (not where he turns round)
         f=G[n][a:b+1]@np.array([0,-1.,0]);p=np.arctan2(f[:,2].mean(),-f[:,1].mean())*w;c,s=np.cos(p),np.sin(p);G[n]=np.array([[1,0,0],[0,c,-s],[0,s,c]])@G[n]
     for n in list(G):G[n]=G[n]@rr(n)
     F=np.array([0,-1.,0]);X=np.array([1.,0,0])

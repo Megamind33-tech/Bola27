@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide"]
 var want := Vector2.ZERO
 var sprint := false
 var ball := false ## he has the ball: a little slower, shorter quicker steps
@@ -44,12 +44,22 @@ var rush := 0.0 ## what he brings from his run
 var flow := 0.0 ## after a shot: seconds of jogging on that his run still has in it
 var skill := 0.5 ## how good he is on the ball, 0 = ordinary, 1 = one of the best
 var timing := 0.0 ## how well this turn was timed with the thumb, 0..1
+var way0 := 0.0 ## a drag-back: the way he came
+var hold := 0 ## ticks he still brakes after his sole has come down on the ball
+var lead := Vector3.ZERO ## how far he will still slide on while he brakes: his standing foot reaches that far ahead
+var glide := Vector3.ZERO ## his speed over and above the recording's when he begins to brake
+var way1 := 0.0 ## and the way he goes
+const PULL := 0.54 ## in that recording: his sole is on the ball, lets it go, and he is ready to run
+const FREE := 0.88
+const AWAY := 1.2
 var struck := false ## the boot met the ball in this tick
 # for the pictures:
 var serial := 0
 var fade := 0.0
 
 ## How quickly he gets round with the ball: his own gift, and what the thumb adds to it. The better he is, the more good timing brings.
+static func _h(u: float) -> float: return u * (1.0 - u) * (1.0 - u)
+func velocity() -> Vector3: return Vector3(sin(facing), 0, cos(facing)) * pace
 func nimble() -> float: return clampf(skill * 0.55 + timing * (0.25 + 0.2 * skill), 0.0, 1.0) if ball else 0.0
 
 static func read() -> void:
@@ -82,6 +92,12 @@ func _enter(clip: String, at: float, f: float, quick := 1.0, w := 1.0) -> void: 
 ## Starts a kick at a moment of its recording. way: the direction the ball should leave.
 func kick(clip: String, at: float, quick: float, way: float) -> void:
 	var c: Dictionary = clips[clip]; var v := pace; _enter(clip, at, 0.3, quick); n = maxi(roundi((c.hit - at) / quick / TICK), 1); run_up = n; fast = (c.hit - at) / (n * TICK); twist = wrapf(way - facing - c.aim, -PI, PI) / n; slide = Vector3.ZERO; rush = clampf(v - _at(clip, "pace", at) * quick, -0.5, 2.2); turn = 0.0
+
+## Starts a drag-back so that his sole is on the ball in so many ticks, and he has stopped a few ticks later. to: how far he turns; on: how much further than recorded he goes while he brakes.
+func drag(right: bool, ticks: int, to: float, on: Vector3) -> void:
+	var clip := "drag" if right else "drag_m"; var quick := 1.4 + 0.45 * nimble(); var at := clampf(PULL - ticks * TICK * quick, 0.0, PULL); var v := velocity()
+	way0 = facing; way1 = facing + to; hold = roundi(11.0 - 4.0 * nimble()); n = ticks + hold; run_up = n; slide = on; turn = 0.0; var left := _at(clip, "face", AWAY) - _at(clip, "face", at); _enter(clip, at, 0.22, (PULL - at) / (ticks * TICK), clampf(to / left, 0.8, 1.6)); rush = quick
+	var c := copy(); c.glide = Vector3.ZERO; c.slide = Vector3.ZERO; c.pos = Vector3.ZERO; c.tick(); glide = v - c.pos / TICK
 
 ## Starts a warm-up exercise; the recorded repetition is done again so many times.
 func warm(clip: String, times: int) -> void: again = times if clips[clip].has("again") else 0; pace = 0.0; _enter(clip, 0.0, 0.45)
@@ -125,7 +141,7 @@ func _feel() -> void: # did a boot just reach the front?
 		for i in GAITS.size(): if gait >= paces[i] - 0.01: g = GAITS[i]
 		for f in 2:
 			for s: float in taps[g][f]: if fposmod(phase - s, 1.0) < ahead: tap = f
-	elif taps.has(act) and not act.begins_with("turn") and state != "kick" and state != "warm":
+	elif taps.has(act) and not act.begins_with("turn") and state != "kick" and state != "drag" and state != "warm":
 		for f in 2:
 			for s: float in taps[act][f]: if t >= s and t - ahead < s: tap = f
 
@@ -180,6 +196,14 @@ func tick() -> void:
 			elif t > 0.1: fast = maxf(fast - dt * 1.5, 1.0) # a nimble man comes round quicker, but he brakes first like any other
 			_follow(dt); var left: float = clips[act].face[-1] - _at(act, "face", t)
 			if t > clips[act].length - 0.12 or absf(left) < lerpf(0.2, 0.5, nimble()) or (goal == 0.0 and t > 0.6): move_from(_meet(act, t), 0.28)
+		"drag":
+			var here := pos
+			if run_up > 0: # what is left of his run dies away while he plants his foot
+				var u := 1.0 - float(run_up) / n; var k := u + 1.0 / n; var tt := n * TICK; pos += glide * tt * (_h(k) - _h(u)) + slide * (k * k * (3.0 - 2.0 * k) - u * u * (3.0 - 2.0 * u)); lead = (slide * (1.0 - k * k * (3.0 - 2.0 * k)) - glide * tt * _h(k)) * minf((n - run_up + 1) / 7.0, 1.0); run_up -= 1
+			if run_up < hold: fast = rush
+			var s0 := smoothstep(PULL - 0.1, AWAY, t); _follow(dt); var s1 := smoothstep(PULL - 0.1, AWAY, t); var out := smoothstep(FREE - 0.1, AWAY, t); pos += Vector3(sin(way1), 0, cos(way1)) * 1.9 * out * dt # he pushes off the way the ball went
+			if s0 < 1.0: facing += wrapf(way1 - facing - (_at(act, "face", AWAY) - _at(act, "face", minf(t, AWAY))) * warp, -PI, PI) * (s1 - s0) / (1.0 - s0) # and is facing it by then
+			if t >= AWAY: pace = clampf((pos - here).length() / dt, 1.5, 3.2); rest = 0.0; running = false; move_from(0.95 if act == "drag" else 0.45, 0.25)
 		"kick":
 			if run_up > 0:
 				facing += twist; var k := float(run_up) / n; pos += slide + Vector3(sin(facing), 0, cos(facing)) * rush * k * k * dt; run_up -= 1; struck = run_up == 0

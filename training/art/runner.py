@@ -12,6 +12,7 @@ LOOP=dict(walk=dict(f='16_47',a=137,b=270),walk_fast=dict(f='16_21',a=101,b=214)
 ONCE=dict(run_start=dict(f='104_53',a=92,b=264),run_stop=dict(f='104_56',a=57,b=240),cut=dict(f='16_51',a=18,b=165,early=14),cut_b=dict(f='16_52',a=15,b=152,early=14))
 KICK=dict(kick_side=dict(f='10_06',a=318,b=525,early=70),kick_hard=dict(f='11_01',a=314,b=530,early=70)) # early: he faces the way he runs up
 ONCE.update(KICK)
+ONCE['drag']=dict(f='rohr_dribble.npz',a=94,b=258,early=36) # a footballer brakes, pulls the ball back with his right foot and turns after it (Anderson Rohr)
 # warming up: again = the frames between which one repetition can be done again
 WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
     warm_knees=dict(f='14_20',a=924,b=1596,again=(1079,1343)),warm_squat=dict(f='86_02',a=1010,b=1850),warm_legs=dict(f='42_01',a=546,b=1104,again=(786,842)),warm_jacks=dict(f='14_20',a=6,b=462,again=(157,300)),warm_shuffle=dict(f='102_28',a=6,b=700))
@@ -75,7 +76,7 @@ def ease(fr,o): # the step ends exactly in the pose its mirror image begins in
         out.append(q)
     return out
 for n,c in {**LOOP,**ONCE,**WARM}.items():
-    fr=real.carry(f"{CMU}/{c['f']}.bvh",c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM)
+    fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM)
     if c.get('half'):
         o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]
     clips[n]=(fr,120)
@@ -88,7 +89,7 @@ for n in clips:
     else:road=smooth(H,int(fps*.15)*2+1);road[:,2]=0
     if n in IDLE:road=np.tile([H[:,0].mean(),H[:,1].mean(),0],(N,1))
     face=np.zeros(N) # which way his body faces, left positive: where he travels if he runs, where his hips point if he turns on the spot
-    if n in TURN:
+    if n in TURN or n.startswith('drag'):
         f=np.array([(x['Bip01 Pelvis'].to_quaternion()@RW['Bip01 Pelvis'].to_quaternion().inverted()@Vector((0,-1,0)))[:] for x in fr]);face=np.unwrap(np.arctan2(f[:,0],-f[:,1]));face=smooth(face[:,None],9)[:,0];face-=face[0]
     if n.startswith('cut'):
         g=np.gradient(road,axis=0);face=smooth(np.unwrap(np.arctan2(g[:,0],-g[:,1]))[:,None],37)[:,0];face-=face[0]
