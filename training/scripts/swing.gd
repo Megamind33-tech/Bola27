@@ -5,14 +5,20 @@ var over := 9.0 ## seconds since the strike; below 0 = before it
 var foot := 1
 var force := 0.0 ## 0 = nothing added, 1 = as hard as he can
 var side := Vector3.RIGHT ## his left-right axis, in the skeleton's own directions
+var ahead := Vector3(0, 0, 1)
+# running with the ball:
+var carry := 0.0 ## 0..1: a little lower over it, elbows out for balance
+var tap := 9.0 ## seconds since a touch; below 0 = before it
+var tap_foot := 1
 var _ids := {}
 
 ## Rises from a to b, falls from c to d.
 static func hump(x: float, a: float, b: float, c: float, d: float) -> float: return smoothstep(a, b, x) * (1.0 - smoothstep(c, d, x))
 
 func _process_modification_with_delta(_d: float) -> void:
+	var sk := get_skeleton(); if carry > 0.01: _dribble(sk)
 	if force < 0.01 or over > 0.6 or over < -0.5: return
-	var sk := get_skeleton(); var s := "Bip01 %s " % ["L", "R"][foot]
+	var s := "Bip01 %s " % ["L", "R"][foot]
 	var chest := hump(over, -0.3, -0.05, 0.12, 0.5) * 0.12 * force # each of three joints
 	for b in ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2"]: _turn(sk, b, chest)
 	_turn(sk, "Bip01 Head", hump(over, -0.02, 0.06, 0.12, 0.45) * 0.3 * force - chest)
@@ -22,6 +28,14 @@ func _process_modification_with_delta(_d: float) -> void:
 	var hip := _at(sk, s + "Thigh"); var knee := _at(sk, s + "Calf"); var ankle := _at(sk, s + "Foot")
 	var bent := (knee - hip).angle_to(ankle - knee); _turn(sk, s + "Calf", 0.3 * back - maxf(bent - 0.2, 0.0) * 0.8 * through)
 	_turn(sk, s + "Foot", 0.5 * hump(over, -0.16, -0.04, 0.1, 0.36) * force)
+
+func _dribble(sk: Skeleton3D) -> void:
+	var push := hump(tap, -0.14, -0.02, 0.02, 0.16) * carry
+	for b in ["Bip01 Spine", "Bip01 Spine1", "Bip01 Spine2"]: _turn(sk, b, 0.035 * carry + 0.03 * push)
+	_turn(sk, "Bip01 Head", -0.07 * carry)
+	for i in 2:
+		var arm := _bone(sk, "Bip01 %s UpperArm" % ["L", "R"][i]); var g := sk.get_bone_global_pose(arm); g.basis = Basis(ahead, (0.2 + (0.12 * push if i == tap_foot else 0.2 * push)) * carry * (1.0 if i == 0 else -1.0)) * g.basis; sk.set_bone_global_pose(arm, g)
+	var s := "Bip01 %s " % ["L", "R"][tap_foot]; _turn(sk, s + "Thigh", -0.1 * push); _turn(sk, s + "Foot", 0.45 * push) # the boot is pointed and pushes through the ball
 
 func _bone(sk: Skeleton3D, n: String) -> int:
 	if not _ids.has(n): _ids[n] = sk.find_bone(n)

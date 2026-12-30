@@ -28,7 +28,7 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 | `scripts/plant.gd` | Keeps a landed boot where it landed, brings the swinging boot onto the ball, and stops it going into the ball |
 | `scripts/gaze.gd` | Turns the head and chest toward where he is going, and his eyes down to the ball |
 | `scripts/arms.gd` | Makes the chest solid: an arm swung across the body goes round it, never through it |
-| `scripts/swing.gd` | Adds what the recorded shot lacks, as much as the power asks for: chest over the ball, pointed toes, the leg whipping through |
+| `scripts/swing.gd` | Adds what the recordings lack: in a shot, chest over the ball, pointed toes and the leg whipping through, as much as the power asks for; on the ball, a lower body and elbows out |
 | `scripts/main.gd` | Training ground, touch controls, cameras, the self-running demo |
 
 PASS goes to the team mate when the stick is let go or points his way; he plays it back. A man runs to meet a pass by himself, unless SPRINT is held. Without a touch for 6 seconds the two of them pass by themselves.

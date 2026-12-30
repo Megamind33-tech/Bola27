@@ -65,7 +65,8 @@ func look() -> float:
 	if man.state == "kick": return 0.95 if man.mind.run_up > 0 else 0.0
 	if away >= 0.0 or coming: return 0.0
 	if man.mind.want.length() < 0.12 and man.pace < 0.5: return 0.35 if man.state == "idle" else 0.0
-	return 0.75 if left >= 0 and left < 16 else 0.4
+	if man.mind.pace < 1.6: return 0.55
+	return 0.8 if left >= 0 and left < 20 else 0.1 # down for the touch, then up to see where he is going
 
 func _front(m: Mover) -> Vector3: return Vector3(sin(m.facing), 0, cos(m.facing))
 
@@ -92,9 +93,18 @@ func tick() -> void:
 		m.want = wish; m.sprint = fast; _chase()
 	elif news and left > 8 and _look_at <= 0: _look_at = 6; _sooner()
 	_look_at -= 1; _snap_at -= 1; was_toe = m.toe(maxi(foot, 0)); m.tick(); b.tick(); now_toe = m.toe(maxi(foot, 0))
+	if left != 1 and _due < 0: _nudge(m, b)
 	if left >= 0: left -= 1
 	if left == 0: _strike()
 	_aim()
+
+## A boot that catches the ball up again pushes it along; it does not go through it.
+func _nudge(m: Mover, b: Ball) -> void:
+	for k in 2:
+		var at := m.toe(k); if at.y > 0.2: continue
+		var d := Vector3(b.spot.x - at.x, 0, b.spot.z - at.z); var n := d.length(); if n > 0.18 or n < 0.02 or d.dot(_front(m)) < 0.0: continue
+		var by := d / n * minf(0.18 - n, 0.025); b.spot += by
+		if left > 0: spot += by # and he meets it there
 
 func _shoot(m: Mover, b: Ball) -> void:
 	var hard := asked == "hard"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1
@@ -168,8 +178,8 @@ func _strike() -> void:
 		var a := from + signf(wrapf(aim - from, -PI, PI)) * 1.45; for i in 26: m.tick()
 		var p := m.pos + Vector3(sin(a), 0, cos(a)) * 0.5; var f := 0 if m.toe(0).distance_to(p) < m.toe(1).distance_to(p) else 1; b.strike(b.strike_for(p, 26)); _plan(26, f, m.toe(f), p, "roll"); return
 	var swing := (now_toe - was_toe) / Mover.TICK # the ball has to leave faster than the boot that struck it, or he would tread on it
-	var often := 0.36 if stop or bend > 0.3 else lerpf(0.5, 1.0, clampf((m.pace - 2.0) / 3.4, 0.0, 1.0)); var best := 9.0; var pick := []; var boots := PackedVector3Array()
-	for i in 100:
+	var often := 0.36 if stop or bend > 0.3 else (lerpf(0.5, 0.85, clampf((m.pace - 2.0) / 2.2, 0.0, 1.0)) + 0.7 * smoothstep(4.3, 5.6, m.pace)) * (randf_range(0.72, 1.32) if m.pace > 2.4 else 1.0); var other := randf() < 0.4 and m.pace > 2.4; var best := 9.0; var pick := []; var boots := PackedVector3Array()
+	for i in 125:
 		m.tick(); var s := (i + 1) * Mover.TICK; if i % 3 == 0: boots.append(m.toe(0)); boots.append(m.toe(1))
 		if stop and m.state == "idle" and m.pace < 0.3: # the last touch: it rolls out in front of him and stops there
 			var p := m.pos + _front(m) * (0.42 + m.pace * 0.15); var d := Vector3(p.x - b.spot.x, 0, p.z - b.spot.z); var v := sqrt(2.0 * Ball.ROLL * d.length()) * 1.08; var e := _through(boots, b.spot, p, int(v / Ball.ROLL * 60.0)) + maxf(v - 1.7, 0.0) * 2.0
@@ -177,7 +187,7 @@ func _strike() -> void:
 			break
 		if m.tap < 0 or s < 0.2: continue
 		var at := m.toe(m.tap); var p := at + _front(m) * FRONT; var go := Vector3(p.x - b.spot.x, 0, p.z - b.spot.z)
-		var e := absf(s - often) + _through(boots, b.spot, p, i + 1) + (0.12 if m.tap == 0 else 0.0) + (0.4 if m.state == "cut" else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25
+		var e := absf(s - often) + _through(boots, b.spot, p, i + 1) + (0.08 if m.tap == 0 else 0.0) + (0.5 if other and m.tap == last and bend < 0.3 else 0.0) + (0.4 if m.state == "cut" else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25
 		if e < best: best = e; pick = [i + 1, m.tap, at, p]
 		if s > often + 0.3 and best < 0.4: break
 	if pick.is_empty(): return
