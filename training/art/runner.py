@@ -8,10 +8,11 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import real
 R,OUT,CMU=sys.argv[sys.argv.index('--')+1:][:3];BODY=R+'/Assets/Avatars/Professions/Sports_Male_04';XY=R+'/Assets/Animations/all_animations_max_motextr_xy/m_%s.max.fbx';ST=R+'/Assets/Animations/all_animations_max_motextr_static/m_%s.max.fbx'
 XYZ=R+'/Assets/Animations/all_animations_max_motextr_xyz/m_%s.max.fbx'
 # real people: CMU file, first and last frame. half: one step, mirrored into two. early: a run that turns; he faces his first direction.
-LOOP=dict(walk=dict(f='16_47',a=137,b=270),walk_fast=dict(f='16_21',a=101,b=214),jog=dict(f='35_18',a=25,b=117),run=dict(f='09_06',a=23,b=112),sprint=dict(f='104_48',a=28,b=68,half=1),dash=dict(f='104_48',a=28,b=68,half=1,swing=1.2))
+LOOP=dict(walk=dict(f='16_47',a=137,b=270),walk_fast=dict(f='16_21',a=101,b=214),trot=dict(f='09_06',a=23,b=112,effort=-.9),jog=dict(f='09_06',a=23,b=112,effort=-.4),run=dict(f='09_06',a=23,b=112),dash=dict(f='09_06',a=23,b=112,effort=1.))
 ONCE=dict(run_start=dict(f='104_53',a=92,b=264),run_stop=dict(f='104_56',a=57,b=240),cut=dict(f='16_51',a=18,b=165,early=14),cut_b=dict(f='16_52',a=15,b=152,early=14))
 TURN=dict(turn_90='turn_left_90',turn_180='turn_left_180',turn_90_m='turn_right_90',turn_180_m='turn_right_180')
 IDLE=dict(idle='idle_neutral_01',idle_look='idle_look_around_01',idle_breathe='idle_breathe_01',idle_leg='idle_shake_leg_01',idle_arms='idle_shake_arms_01',idle_stretch='idle_stretch_arms_01',idle_neck='idle_roll_head_01')
+PACE=dict(trot=(2.2,1.83),jog=(2.8,2.2),dash=(6.4,3.36)) # m/s and metres a stride where these two are used
 def arm():return [o for o in bpy.context.scene.objects if o.type=='ARMATURE'][0]
 def clear():bpy.ops.wm.read_factory_settings(use_empty=True)
 clips={}
@@ -69,7 +70,7 @@ def ease(fr,o): # the step ends exactly in the pose its mirror image begins in
         out.append(q)
     return out
 for n,c in {**LOOP,**ONCE}.items():
-    fr=real.carry(f"{CMU}/{c['f']}.bvh",c['a'],c['b'],RW,B,par,hands['_walk' if 'walk' in n else '_run'],c.get('early',0),c.get('swing',1.))
+    fr=real.carry(f"{CMU}/{c['f']}.bvh",c['a'],c['b'],RW,B,par,hands['_walk' if 'walk' in n else '_run'],c.get('early',0),c.get('effort',0.))
     if c.get('half'):
         o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]
     clips[n]=(fr,120)
@@ -107,7 +108,7 @@ for n in clips:
             pb=a.pose.bones[b];pb.rotation_quaternion=Q[k,i];pb.keyframe_insert('rotation_quaternion',frame=k)
             if not par[b]:pb.location=L[k,i];pb.keyframe_insert('location',frame=k)
     meta[n]=dict(length=round(T,4),speed=round(float(np.hypot(*v[:2])),3),stride=round(float(np.hypot(*v[:2])*T),4),loop=loop)
-    if n=='dash':meta[n]['speed']*=1.2;meta[n]['stride']*=1.2 # wider legs cover more ground
+    if n in PACE:meta[n]['speed'],meta[n]['stride']=PACE[n]
     if n in ONCE or n in TURN:meta[n]['face']=[round(float(x),4) for x in face];meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]
     tr=a.animation_data.nla_tracks.new();tr.name=n;tr.strips.new(n,0,act).name=n;a.animation_data.action=None
     print('CLIP',n,len(Q),'keys',meta[n]['speed'],'m/s stride',meta[n]['stride'],flush=True)

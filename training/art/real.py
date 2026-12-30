@@ -26,9 +26,10 @@ def mend(M):
                 q[i]=x.slerp(y if x.dot(y)>=0 else -y,k)
             W[:,ix[lo]]=np.einsum('nij,njk->nik',W[:,ix[up]],np.array([x.to_matrix() for x in q]))
     return lost
-def carry(path,a,b,rest,B,par,hand,early=0,swing=1.):
+def carry(path,a,b,rest,B,par,hand,early=0,effort=0.):
     """frames a..b of a recording as {bone: world matrix}; rest = the body's world rest matrices, hand = {bone: local rotation} for wrists and fingers
-    early: he faces the way he travels in the first so many frames (for a run that turns); swing: how far the legs swing about the hip, 1 = as recorded"""
+    early: he faces the way he travels in the first so many frames (for a run that turns); effort: 0 = as recorded; 1 = the same run at a full sprint, which no free recording reaches: he drives
+    further back, lifts knee and heel higher, swings his arms wider and leans in, but lands no further ahead; below 0 = an easier trot"""
     M=bvh.load(path);lost=mend(M);ix=M['ix'];lo=max(a-6,0);hi=min(b+7,M['n']);P=bvh.smooth(M['P'][lo:hi],7);W=bvh.smooth(M['W'][lo:hi],9);a-=lo;b-=lo
     u,_,vt=np.linalg.svd(W);W=u@vt
     h=P[:,ix['Hips']];way=h[a+early if early else b]-h[a];T=C@yaw(-np.arctan2(way[0],way[2]));off=M['off'];rp=lambda n:np.array(rest['Bip01 '+n].translation[:]);rr=lambda n:np.array(rest['Bip01 '+n].to_quaternion().to_matrix())
@@ -44,11 +45,17 @@ def carry(path,a,b,rest,B,par,hand,early=0,swing=1.):
         for tb,te,sb,se,cross in (('Thigh','Calf','UpLeg','Leg',X),('Calf','Foot','Leg','Foot',X),('UpperArm','Forearm','Arm','ForeArm',F),('Forearm','Hand','ForeArm','Hand',F)):
             q=ix[s+sb];d0=C@off[ix[s+se]];A=np.einsum('ij,njk->nik',T,W[:,q])@C.T@frame(d0,cross);G[f'{t} {tb}']=A@frame(rp(f'{t} {te}')-rp(f'{t} {tb}'),cross).T@rr(f'{t} {tb}')
         G[t+' Foot']=turn(s+'Foot')@rr(t+' Foot');G[t+' Toe0']=turn(s+'ToeBase')@rr(t+' Toe0');G[t+' Clavicle']=turn(s+'Shoulder')@rr(t+' Clavicle')
-    if swing!=1:
+    if effort:
+        def tilt(names,e): # e > 0 swings ahead
+            z=np.zeros(len(e));o=z+1;c,q=np.cos(-e),np.sin(-e);X3=np.moveaxis(np.array([[o,z,z],[z,c,-q],[z,q,c]]),2,0)
+            for x in names:G[x]=X3@G[x]
+        def lead(x,y):d=G[x]@rr(x).T@unit(rp(y)-rp(x));return np.arctan2(-d[:,1],-d[:,2])
+        n=len(W)
         for t in 'LR':
-            d=G[t+' Thigh']@rr(t+' Thigh').T@unit(rp(t+' Calf')-rp(t+' Thigh'));ang=np.arctan2(-d[:,1],-d[:,2]);e=(ang-ang[a:b+1].mean())*(swing-1)
-            for x in ('Thigh','Calf','Foot','Toe0'):
-                c,z,o=np.cos(-e),np.zeros(len(e)),np.ones(len(e));q=np.sin(-e);G[f'{t} {x}']=np.moveaxis(np.array([[o,z,z],[z,c,-q],[z,q,c]]),2,0)@G[f'{t} {x}']
+            th=lead(t+' Thigh',t+' Calf');kn=th-lead(t+' Calf',t+' Foot');e=(th-th[a:b+1].mean())*.24*effort;e*=np.where(e*effort>0,np.clip((kn-.6)/.7,0,1),1);tilt([f'{t} {x}' for x in ('Thigh','Calf','Foot','Toe0')],e)
+            tilt([f'{t} {x}' for x in ('Calf','Foot','Toe0')],-np.clip(kn-.9,0,None)*.32*effort)
+            ar=lead(t+' UpperArm',t+' Forearm');tilt([f'{t} UpperArm',f'{t} Forearm'],(ar-ar[a:b+1].mean())*.35*effort)
+        tilt(['Spine','Spine1','Spine2']+[f'{t} {x}' for t in 'LR' for x in ('Clavicle','UpperArm','Forearm')],np.full(n,-.10*effort));tilt(['Pelvis','Neck'],np.full(n,-.05*effort)) # the top goes ahead
     hips=(P@T.T)*k;hips=(hips[:,ix['LeftUpLeg']]+hips[:,ix['RightUpLeg']])/2;hips[:,:2]-=hips[a,:2];lr={x:rest[par[x]].inverted()@rest[x] for x in B if par[x]};out=[]
     for i in range(a,b+1):
         g={};R={n:Matrix(G[n][i].tolist()).to_quaternion() for n in G}

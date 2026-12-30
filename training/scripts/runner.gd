@@ -2,7 +2,7 @@ class_name Runner extends Node3D
 ## One footballer, moved by recordings. Every walk and run clip is one stride pair long and starts on the same foot, so the strides stay in step
 ## while they blend; his pace over the ground sets how fast the stride plays. Starts, stops, cuts and turns move him exactly as the recorded man moved.
 
-const GAITS := ["walk", "walk_fast", "jog", "run", "sprint", "dash"]
+const GAITS := ["walk", "walk_fast", "trot", "jog", "run", "dash"]
 const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 const REST := ["idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 const TOP := 6.4 ## m/s

@@ -23,6 +23,6 @@ Without a touch for 6 seconds he trains by himself.
 
 ## Work by others
 
-- Walking, running, sprinting, starts, stops and cuts: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for any use. The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Recordings 09_06, 16_21, 16_47, 16_51, 16_52, 35_18, 104_48, 104_53, 104_56
+- Walking, running, sprinting, starts, stops and cuts: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for any use. The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Recordings 09_06, 16_21, 16_47, 16_51, 16_52, 104_53, 104_56. The trot, jog and full sprint are recording 09_06 played with less or more effort (`art/real.py`)
 - Body, clothes, standing and turning on the spot: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), (c) 2020 Microsoft, MIT (`assets/LICENSE-Rocketbox.txt`)
 - Grass: [ambientCG Grass005](https://ambientcg.com/view?id=Grass005), CC0. Sky: Poly Haven, CC0
