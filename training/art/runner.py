@@ -1,19 +1,25 @@
 # Packs the plain sports body and its own recorded clips into one GLB for Godot. Nothing in the recordings is bent or corrected:
 # only the steady forward travel is taken out (the game moves the man), and its speed is written to clips.json.
-# blender-python runner.py -- <Microsoft-Rocketbox folder> <output folder>
+# The jog, run and sprint are real runners from Carnegie Mellon's recordings (real.py): file, first and last frame, and whether one step is mirrored into two.
+# blender-python runner.py -- <Microsoft-Rocketbox folder> <output folder> <folder of CMU .bvh files>
 import bpy,sys,os,json,re,numpy as np
-from mathutils import Matrix,Vector
-R,OUT=sys.argv[sys.argv.index('--')+1:][:2];BODY=R+'/Assets/Avatars/Professions/Sports_Male_04';XY=R+'/Assets/Animations/all_animations_max_motextr_xy/m_%s.max.fbx';ST=R+'/Assets/Animations/all_animations_max_motextr_static/m_%s.max.fbx'
-LOOP=dict(walk_slow='walk_slow_02',walk='walk_neutral',walk_fast='walk_fast_02',jog='run_slow_02',run='run_neutral',sprint='run_fast_02',sprint_b='run_fast_01');ONCE=dict(run_start='run_start',run_stop='run_stop',walk_start='walk_start',walk_stop='walk_stop');IDLE=dict(idle='idle_neutral_01',idle_look='idle_look_around_01',idle_breathe='idle_breathe_01')
+from mathutils import Matrix,Vector,Quaternion
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import real
+R,OUT,CMU=sys.argv[sys.argv.index('--')+1:][:3];BODY=R+'/Assets/Avatars/Professions/Sports_Male_04';XY=R+'/Assets/Animations/all_animations_max_motextr_xy/m_%s.max.fbx';ST=R+'/Assets/Animations/all_animations_max_motextr_static/m_%s.max.fbx'
+XYZ=R+'/Assets/Animations/all_animations_max_motextr_xyz/m_%s.max.fbx'
+# real people: CMU file, first and last frame. half: one step, mirrored into two. early: a run that turns; he faces his first direction.
+LOOP=dict(walk=dict(f='16_47',a=137,b=270),walk_fast=dict(f='16_21',a=101,b=214),jog=dict(f='35_18',a=25,b=117),run=dict(f='09_06',a=23,b=112),sprint=dict(f='104_48',a=28,b=68,half=1),dash=dict(f='104_48',a=28,b=68,half=1,swing=1.2))
+ONCE=dict(run_start=dict(f='104_53',a=92,b=264),run_stop=dict(f='104_56',a=57,b=240),cut=dict(f='16_51',a=18,b=165,early=14),cut_b=dict(f='16_52',a=15,b=152,early=14))
+TURN=dict(turn_90='turn_left_90',turn_180='turn_left_180',turn_90_m='turn_right_90',turn_180_m='turn_right_180')
+IDLE=dict(idle='idle_neutral_01',idle_look='idle_look_around_01',idle_breathe='idle_breathe_01',idle_leg='idle_shake_leg_01',idle_arms='idle_shake_arms_01',idle_stretch='idle_stretch_arms_01',idle_neck='idle_roll_head_01')
 def arm():return [o for o in bpy.context.scene.objects if o.type=='ARMATURE'][0]
 def clear():bpy.ops.wm.read_factory_settings(use_empty=True)
 clips={}
-for n,f in [(a,XY%b) for a,b in {**LOOP,**ONCE}.items()]+[(a,ST%b) for a,b in IDLE.items()]:
+for n,f in [('_run',XY%'run_neutral'),('_walk',XY%'walk_neutral')]+[(a,XYZ%b) for a,b in TURN.items()]+[(a,ST%b) for a,b in IDLE.items()]:
     clear();bpy.ops.import_scene.fbx(filepath=f);sc=bpy.context.scene;a=arm();r=a.animation_data.action.frame_range;fr=[]
     for k in range(round(r[0]),round(r[1])+1):
         sc.frame_set(k);fr.append({b.name:(a.matrix_world@b.matrix).copy() for b in a.pose.bones})
     clips[n]=(fr,sc.render.fps)
-for n in ('run_start','run_stop','walk_start','walk_stop'):clips[n+'_m']=None;ONCE[n+'_m']=n
 clear();bpy.ops.import_scene.fbx(filepath=BODY+'/Export/Sports_Male_04.fbx');sc=bpy.context.scene;a=arm();ms=[o for o in sc.objects if o.type=='MESH']
 print('MESH',[(m.name,len(m.data.polygons),[x.name for x in m.data.materials]) for m in ms])
 if a.animation_data:a.animation_data_clear()
@@ -52,17 +58,37 @@ def mirrored(fr,fps): # the same recording seen in a mirror: left becomes right
             o=other(b);o=o if o in f else b;d=(f[o].to_quaternion().to_matrix()@r[o].to_quaternion().to_matrix().inverted()).to_4x4();m=(FL@d@FL).to_3x3()@r[b].to_quaternion().to_matrix();t=f[o].translation;g[b]=Matrix.LocRotScale(Vector((-t[0],t[1],t[2])),m.to_quaternion(),f[b].to_scale())
         out.append(g)
     return out,fps
+RW={b:W@rest[b] for b in B};hands={}
+for k in ('_run','_walk'):h=clips.pop(k)[0][0];hands[k]={b:(h[par[b]].inverted()@h[b]).to_quaternion() for b in B if re.search('Hand|Finger',b)}
+def ease(fr,o): # the step ends exactly in the pose its mirror image begins in
+    n=len(fr)-1;out=[]
+    for i,g in enumerate(fr):
+        w=i/n;q={}
+        for b in B:
+            c=(o[0][b].to_quaternion()@fr[-1][b].to_quaternion().inverted());c=Quaternion().slerp(c if c.w>=0 else -c,w);t=g[b].translation.copy();t.z+=w*(o[0]['Bip01 Pelvis'].translation.z-fr[-1]['Bip01 Pelvis'].translation.z) if not par[b] else 0;q[b]=Matrix.LocRotScale(t,c@g[b].to_quaternion(),g[b].to_scale())
+        out.append(q)
+    return out
+for n,c in {**LOOP,**ONCE}.items():
+    fr=real.carry(f"{CMU}/{c['f']}.bvh",c['a'],c['b'],RW,B,par,hands['_walk' if 'walk' in n else '_run'],c.get('early',0),c.get('swing',1.))
+    if c.get('half'):
+        o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]
+    clips[n]=(fr,120)
+for n in list(ONCE):clips[n+'_m']=mirrored(*clips[n]);ONCE[n+'_m']=ONCE[n]
 CYC=32;OUTFPS=32;sc.render.fps=OUTFPS;poses={}
 for n in clips:
-    if clips[n] is None:clips[n]=mirrored(*clips[n[:-2]])
     fr,fps=clips[n];N=len(fr);T=(N-1)/fps;loop=n in LOOP;H=np.array([f['Bip01 Pelvis'].translation[:] for f in fr]);v=(H[-1]-H[0])/T;v[2]=0;tm=np.arange(N)/fps
     if loop:road=np.outer(tm,v)+[(H[:,0]-tm*v[0]).mean(),(H[:,1]-tm*v[1]).mean(),0]
-    else:road=smooth(H);road[:,2]=0
+    else:road=smooth(H,int(fps*.15)*2+1);road[:,2]=0
     if n in IDLE:road=np.tile([H[:,0].mean(),H[:,1].mean(),0],(N,1))
+    face=np.zeros(N) # which way his body faces, left positive: where he travels if he runs, where his hips point if he turns on the spot
+    if n in TURN:
+        f=np.array([(x['Bip01 Pelvis'].to_quaternion()@RW['Bip01 Pelvis'].to_quaternion().inverted()@Vector((0,-1,0)))[:] for x in fr]);face=np.unwrap(np.arctan2(f[:,0],-f[:,1]));face=smooth(face[:,None],9)[:,0];face-=face[0]
+    if n.startswith('cut'):
+        g=np.gradient(road,axis=0);face=smooth(np.unwrap(np.arctan2(g[:,0],-g[:,1]))[:,None],37)[:,0];face-=face[0]
     Q=np.zeros((N,len(B),4));L=np.zeros((N,len(B),3))
     for k,f in enumerate(fr):
         for i,b in enumerate(B):
-            p=par[b];loc=(rest[p].inverted()@rest[b]).inverted()@(f[p].inverted()@f[b]) if p else rest[b].inverted()@(Wi@(Matrix.Translation(-Vector(road[k]))@f[b]))
+            p=par[b];loc=(rest[p].inverted()@rest[b]).inverted()@(f[p].inverted()@f[b]) if p else rest[b].inverted()@(Wi@(Matrix.Rotation(-face[k],4,'Z')@Matrix.Translation(-Vector(road[k]))@f[b]))
             q=loc.to_quaternion();Q[k,i]=q[:];L[k,i]=loc.translation[:]
             if k and (Q[k,i]*Q[k-1,i]).sum()<0:Q[k,i]*=-1
     if loop: # one stride pair = one second, starting where the left foot is furthest forward; the seam is closed over the whole stride
@@ -72,7 +98,7 @@ for n in clips:
         t=(s0+np.arange(CYC+1)/CYC*(N-1))%(N-1);W3=lambda X:np.concatenate([X[-3:-1],X,X[1:3]])
         sg=np.sign((Q[0]*Q[-1]).sum(-1,keepdims=True));q3=np.concatenate([Q[-3:-1]*sg,Q,Q[1:3]*sg]);Q=curve(q3,t+2);L=curve(W3(L),t+2)
     else:
-        t=np.arange(0,int(T*OUTFPS)+1)/OUTFPS*fps;Q=curve(Q,t);L=curve(L,t);road=curve(road,t)
+        t=np.arange(0,int(T*OUTFPS)+1)/OUTFPS*fps;Q=curve(Q,t);L=curve(L,t);road=curve(road,t);face=curve(face,t)
     Q/=np.linalg.norm(Q,axis=-1,keepdims=True)
     for k in range(1,len(Q)):Q[k]*=np.where((Q[k]*Q[k-1]).sum(-1,keepdims=True)<0,-1,1)
     poses[n]=Q;act=bpy.data.actions.new(n);a.animation_data.action=act
@@ -81,7 +107,8 @@ for n in clips:
             pb=a.pose.bones[b];pb.rotation_quaternion=Q[k,i];pb.keyframe_insert('rotation_quaternion',frame=k)
             if not par[b]:pb.location=L[k,i];pb.keyframe_insert('location',frame=k)
     meta[n]=dict(length=round(T,4),speed=round(float(np.hypot(*v[:2])),3),stride=round(float(np.hypot(*v[:2])*T),4),loop=loop)
-    if n in ONCE:meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]
+    if n=='dash':meta[n]['speed']*=1.2;meta[n]['stride']*=1.2 # wider legs cover more ground
+    if n in ONCE or n in TURN:meta[n]['face']=[round(float(x),4) for x in face];meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]
     tr=a.animation_data.nla_tracks.new();tr.name=n;tr.strips.new(n,0,act).name=n;a.animation_data.action=None
     print('CLIP',n,len(Q),'keys',meta[n]['speed'],'m/s stride',meta[n]['stride'],flush=True)
 # where each start/stop meets the strides: nearest speed and point of the stride
@@ -89,7 +116,7 @@ C=[i for i,b in enumerate(B) if any(x in b for x in('Thigh','Calf','Foot','Upper
 for n in ONCE:
     for end,k in (('from',0),('to',-1)):
         best=min((float((1-np.abs((poses[m][j][C]*poses[n][k][C]).sum(-1))).mean()),m,j/CYC) for m in LOOP for j in range(CYC));meta[n][end]=[best[1],round(best[2],3),round(best[0],4)]
-    D=np.array([[(1-np.abs((poses[m][j][C]*q[C]).sum(-1))).mean() for j in range(CYC)] for m in ('jog',) for q in poses[n]]);meta[n]['meets']=[round(int(x)/CYC,3) for x in D.argmin(1)];meta[n]['off']=[round(float(x),4) for x in D.min(1)]
-    r=np.diff(meta[n]['road'])*OUTFPS;print('MEET',n,meta[n]['from'],meta[n]['to'],'speeds',r[::4].round(1),'side',meta[n]['side'][-1])
+    D=np.array([[(1-np.abs((poses[m][j][C]*q[C]).sum(-1))).mean() for j in range(CYC)] for m in ('run',) for q in poses[n]]);meta[n]['meets']=[round(int(x)/CYC,3) for x in D.argmin(1)];meta[n]['off']=[round(float(x),4) for x in D.min(1)]
+    r=np.diff(meta[n]['road'])*OUTFPS;w=np.hypot(r,np.diff(meta[n]['side'])*OUTFPS);meta[n]['pace']=[round(float(x),2) for x in w]+[round(float(w[-1]),2)];print('MEET',n,meta[n]['from'],meta[n]['to'],'speeds',w[::4].round(1),'face',np.degrees(meta[n]['face'][::4]).round(),'phase',meta[n]['meets'][::4],'off',meta[n]['off'][::4])
 bpy.ops.export_scene.gltf(filepath=OUT+'/runner.glb',export_format='GLB',export_animation_mode='NLA_TRACKS',export_image_format='NONE',export_force_sampling=True,export_optimize_animation_size=False,export_yup=True)
 json.dump(meta,open(OUT+'/clips.json','w'))

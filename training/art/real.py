@@ -1,0 +1,62 @@
+# Carries a recorded person (Carnegie Mellon motion capture, BVH) onto the game body, joint by joint. Bones point where the person's bones
+# pointed and knees and elbows hinge where theirs did; hip height and travel are scaled by leg length. No pose is made up.
+import os,sys,numpy as np
+from mathutils import Matrix,Vector,Quaternion
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../art'));import bvh
+C=np.array([[1,0,0],[0,0,-1],[0,1,0]],float) # recording: x left, y up, z ahead -> game body: x left, z up, -y ahead
+unit=lambda v:v/np.linalg.norm(v)
+def frame(d,s): # axes along a bone and across it
+    d=unit(d);s=unit(s-(s@d)*d);return np.stack([d,s,np.cross(d,s)],1)
+def yaw(a):c,s=np.cos(a),np.sin(a);return np.array([[c,0,s],[0,1,0],[-s,0,c]])
+def mend(M):
+    """where the cameras lost a foot (an ankle bent past what an ankle can do, or snapping), join the good frames either side"""
+    W=M['W'];ix=M['ix'];n=M['n'];lost=0
+    for s in ('Left','Right'):
+        for up,lo,most in ((s+'Leg',s+'Foot',48),(s+'Foot',s+'ToeBase',45)):
+            r=np.einsum('nji,njk->nik',W0[:,ix[up]] if lo.endswith('Base') else W[:,ix[up]],W0[:,ix[lo]] if lo.endswith('Base') else W[:,ix[lo]])
+            q=[Matrix(x.tolist()).to_quaternion() for x in r]
+            deg=lambda a:np.degrees(2*np.arccos(min(abs(a.w),1.)))
+            bad=np.array([deg(x)>most for x in q])
+            for i in range(1,n):
+                if deg(q[i-1].inverted()@q[i])>9:bad[i-1:i+1]=True
+            bad=np.convolve(bad,np.ones(7),'same')>0;good=np.where(~bad)[0];lost+=int(bad.sum())
+            if lo.endswith('Foot'):W0=W.copy()
+            for i in np.where(bad)[0]:
+                a=good[good<i];b=good[good>i];a=a[-1] if len(a) else b[0];b=b[0] if len(b) else a;k=(i-a)/(b-a) if b!=a else 0;k=k*k*(3-2*k);x=q[a];y=q[b]
+                q[i]=x.slerp(y if x.dot(y)>=0 else -y,k)
+            W[:,ix[lo]]=np.einsum('nij,njk->nik',W[:,ix[up]],np.array([x.to_matrix() for x in q]))
+    return lost
+def carry(path,a,b,rest,B,par,hand,early=0,swing=1.):
+    """frames a..b of a recording as {bone: world matrix}; rest = the body's world rest matrices, hand = {bone: local rotation} for wrists and fingers
+    early: he faces the way he travels in the first so many frames (for a run that turns); swing: how far the legs swing about the hip, 1 = as recorded"""
+    M=bvh.load(path);lost=mend(M);ix=M['ix'];lo=max(a-6,0);hi=min(b+7,M['n']);P=bvh.smooth(M['P'][lo:hi],7);W=bvh.smooth(M['W'][lo:hi],9);a-=lo;b-=lo
+    u,_,vt=np.linalg.svd(W);W=u@vt
+    h=P[:,ix['Hips']];way=h[a+early if early else b]-h[a];T=C@yaw(-np.arctan2(way[0],way[2]));off=M['off'];rp=lambda n:np.array(rest['Bip01 '+n].translation[:]);rr=lambda n:np.array(rest['Bip01 '+n].to_quaternion().to_matrix())
+    src=np.linalg.norm(off[ix['LeftLeg']])+np.linalg.norm(off[ix['LeftFoot']]);tgt=np.linalg.norm(rp('L Thigh')-rp('L Calf'))+np.linalg.norm(rp('L Calf')-rp('L Foot'));k=tgt/src
+    sc=rest['Bip01 Pelvis'].to_scale();G={} # bone -> rotations through time
+    turn=lambda j:np.einsum('ij,njk,kl->nil',T,W[:,ix[j]],C.T)
+    for t,s in dict(Pelvis='Hips',Spine='LowerBack',Spine1='Spine',Spine2='Spine1',Neck='Neck1',Head='Head').items():G[t]=turn(s)
+    for n,w in (('Neck',.6),('Head',1.)): # people look level while they run: only the recording's constant head tilt is taken out
+        f=G[n][a:b+1]@np.array([0,-1.,0]);p=np.arctan2(f[:,2].mean(),-f[:,1].mean())*w;c,s=np.cos(p),np.sin(p);G[n]=np.array([[1,0,0],[0,c,-s],[0,s,c]])@G[n]
+    for n in list(G):G[n]=G[n]@rr(n)
+    F=np.array([0,-1.,0]);X=np.array([1.,0,0])
+    for t,s in (('L','Left'),('R','Right')):
+        for tb,te,sb,se,cross in (('Thigh','Calf','UpLeg','Leg',X),('Calf','Foot','Leg','Foot',X),('UpperArm','Forearm','Arm','ForeArm',F),('Forearm','Hand','ForeArm','Hand',F)):
+            q=ix[s+sb];d0=C@off[ix[s+se]];A=np.einsum('ij,njk->nik',T,W[:,q])@C.T@frame(d0,cross);G[f'{t} {tb}']=A@frame(rp(f'{t} {te}')-rp(f'{t} {tb}'),cross).T@rr(f'{t} {tb}')
+        G[t+' Foot']=turn(s+'Foot')@rr(t+' Foot');G[t+' Toe0']=turn(s+'ToeBase')@rr(t+' Toe0');G[t+' Clavicle']=turn(s+'Shoulder')@rr(t+' Clavicle')
+    if swing!=1:
+        for t in 'LR':
+            d=G[t+' Thigh']@rr(t+' Thigh').T@unit(rp(t+' Calf')-rp(t+' Thigh'));ang=np.arctan2(-d[:,1],-d[:,2]);e=(ang-ang[a:b+1].mean())*(swing-1)
+            for x in ('Thigh','Calf','Foot','Toe0'):
+                c,z,o=np.cos(-e),np.zeros(len(e)),np.ones(len(e));q=np.sin(-e);G[f'{t} {x}']=np.moveaxis(np.array([[o,z,z],[z,c,-q],[z,q,c]]),2,0)@G[f'{t} {x}']
+    hips=(P@T.T)*k;hips=(hips[:,ix['LeftUpLeg']]+hips[:,ix['RightUpLeg']])/2;hips[:,:2]-=hips[a,:2];lr={x:rest[par[x]].inverted()@rest[x] for x in B if par[x]};out=[]
+    for i in range(a,b+1):
+        g={};R={n:Matrix(G[n][i].tolist()).to_quaternion() for n in G}
+        pe=Matrix.LocRotScale(None,R['Pelvis'],sc);top=[x for x in B if not par[x]][0];g[top]=pe if top=='Bip01 Pelvis' else pe@lr['Bip01 Pelvis'].inverted()
+        for x in B:
+            if not par[x]:continue
+            m=g[par[x]]@lr[x];n=x[6:];q=R[n] if n in R else (g[par[x]].to_quaternion()@hand[x] if x in hand else m.to_quaternion());g[x]=Matrix.LocRotScale(m.translation,q,sc)
+        mid=(g['Bip01 L Thigh'].translation+g['Bip01 R Thigh'].translation)/2;mv=Matrix.Translation(Vector(hips[i])-mid);out.append({x:mv@m for x,m in g.items()})
+    low=[min(min(f[f'Bip01 {s} Toe0'].translation.z-rp(s+' Toe0')[2],f[f'Bip01 {s} Foot'].translation.z-rp(s+' Foot')[2]) for s in 'LR') for f in out];z=float(np.percentile(low,12))
+    print('REAL',os.path.basename(path),'ankle frames mended',lost,'of',4*M['n'],f'scale {k:.3f} ground {z:.3f} lowest {min(low)-z:.3f} pelvis tilt',round(float(np.degrees(np.arctan2(G["Pelvis"][a:b+1]@rr("Pelvis").T@np.array([0,-1.,0]),1)[:,2].mean())),1))
+    return [{x:Matrix.Translation((0,0,-z))@m for x,m in f.items()} for f in out]
