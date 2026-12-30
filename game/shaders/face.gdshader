@@ -13,6 +13,11 @@ uniform vec3 dye = vec3(0.02);
 uniform float close = 0.0; // 1 while the strand hair is on
 uniform float cropped = 0.0; // 1: fade haircut, photographed hair painted over with skin
 uniform sampler2D bare_tex : source_color, filter_linear;
+uniform float beard = 0.0; // his own, see scripts/faces.gd
+uniform float chin_only = 0.0;
+uniform float brows = 1.0;
+uniform vec3 iris = vec3(1.0);
+uniform vec3 tint = vec3(1.0);
 varying float hidden; varying float pore; varying vec3 w; varying float wet; varying float eye;
 float blob(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return exp(-dot(d, d)); }
 void vertex() { hidden = 1.0 - COLOR.a; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) - vec4(0.0, 0.0, 0.02 * step(COLOR.a, 0.6), 0.0)); }
@@ -24,7 +29,7 @@ void fragment() {
 	vec3 soft = to_lin(textureLod(albedo_tex, UV, 5.5).rgb); float rel = clamp(dot(a, vec3(0.34)) / max(dot(soft, vec3(0.34)), 0.002), 0.2, 1.6); float brow = blob(f, vec2(0.085, 0.238), vec2(0.055, 0.020)); float dark = 1.0 - smoothstep(0.05, 0.22, dot(soft, vec3(0.34))); // deep skin: camera contrast already works harder on it
 	a = mix(a, soft * dot(a, vec3(0.34)) / max(dot(soft, vec3(0.34)), 0.002), 0.75 * dark * head * (1.0 - eye) * (1.0 - bald) * smoothstep(0.03, 0.08, soft.r)); // one even skin colour, no rust-coloured patches
 	a *= mix(1.0, 0.80, bald * dark);
-	a *= pow(rel, (mix(0.30, -0.10, dark) + 1.1 * brow) * (1.0 - bald) * head * (1.0 - eye));
+	a *= pow(rel, (mix(0.30, -0.10, dark) + 1.1 * brows * brow) * (1.0 - bald) * head * (1.0 - eye));
 	a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))), a, mix(1.0, 0.84, head));
 	float tide = texture(skin_tex, UV * 0.45 + 0.4).a * 0.6 + texture(skin_tex, UV * 1.1 + 0.1).a * 0.4 - 0.5; float flush = blob(f, vec2(0.105, 0.33), vec2(0.05, 0.04)) + 0.8 * blob(f, vec2(0.0, 0.345), vec2(0.03, 0.02)); a *= mix(vec3(1.0), (vec3(1.0) + tide * vec3(0.10, 0.17, 0.19)) * mix(vec3(1.0), vec3(1.0, 0.93, 0.92), flush * (1.0 - dark)), head * (1.0 - eye)); // blood under the skin: uneven, flushed on cheeks and nose
 	float skin = (1.0 - max(hair, hm.g * 0.8)) * head * smoothstep(0.004, 0.03, a.r);
@@ -34,6 +39,14 @@ void fragment() {
 	float zone = blob(f, vec2(0.0, 0.175), vec2(0.13, 0.045)) + 0.8 * blob(f, vec2(0.0, 0.32), vec2(0.022, 0.05)) + 0.7 * blob(f, vec2(0.0, 0.378), vec2(0.04, 0.012)) + 0.65 * blob(f, vec2(0.10, 0.315), vec2(0.045, 0.035)) + 0.7 * blob(f, vec2(0.165, 0.25), vec2(0.03, 0.08)) + 0.5 * blob(f, vec2(0.0, 0.455), vec2(0.05, 0.02)) + 0.35 * blob(f, vec2(0.12, 0.55), vec2(0.12, 0.05));
 	float patchy = texture(skin_tex, UV * 0.55 + 0.2).a * 0.6 + texture(skin_tex, UV * 1.3).a * 0.4; float lips = blob(f, vec2(0.0, 0.408), vec2(0.055, 0.018));
 	wet = clamp(zone * (0.35 + 1.0 * smoothstep(0.25, 0.75, patchy)), 0.0, 1.0) * skin * sweat * (1.0 - 0.8 * lips) * (1.0 - 0.6 * dark);
+	// hair tone, eyes and beard are his own
+	a *= mix(vec3(1.0), tint, smoothstep(0.25, 0.7, den) * (1.0 - cropped) * head); a *= mix(vec3(1.0), iris, eye * (1.0 - smoothstep(0.013, 0.019, distance(UV, vec2(0.262, 0.932)))));
+	float whisk = texture(skin_tex, UV * 6.3 + 0.13).a * 0.5 + texture(skin_tex, UV * 14.0).a * 0.5; float ragged = (texture(skin_tex, UV * 2.1 + 0.6).a - 0.5) * 0.030 + (whisk - 0.5) * 0.030; vec2 g = vec2(f.x + ragged * 0.7, f.y + ragged);
+	float up = mix(0.432, 0.352, smoothstep(0.060, 0.185, g.x)); float low = mix(0.505, 0.462, smoothstep(0.05, 0.20, g.x));
+	float bush = smoothstep(up - 0.020, up + 0.030, g.y) * (1.0 - smoothstep(low - 0.040, low + 0.020, g.y)) * (1.0 - smoothstep(0.165, 0.198, g.x)); bush *= mix(1.0, 1.0 - smoothstep(0.030, 0.085, g.x), chin_only);
+	bush = max(bush, 0.95 * blob(g, vec2(0.022, 0.381), vec2(0.030, 0.0095))); bush = max(bush, 0.90 * blob(g, vec2(0.052, 0.388), vec2(0.020, 0.013))); bush = max(bush, 0.85 * blob(g, vec2(0.069, 0.415), vec2(0.013, 0.026)));
+	bush *= (1.0 - smoothstep(0.25, 0.75, blob(f, vec2(0.0, 0.407), vec2(0.062, 0.018)))) * beard; vec3 grey = min(dye, vec3(0.055)); float fair_ = smoothstep(0.03, 0.12, dye.g);
+	bush *= (0.30 + 0.70 * smoothstep(0.36, 0.66, whisk)) * mix(0.92, 0.62, fair_) * mix(0.85, 1.0, dark); a = mix(a, mix(grey * tint, vec3(0.13, 0.075, 0.035), fair_) * (0.45 + 1.0 * whisk), clamp(bush, 0.0, 0.93) * head); wet *= 1.0 - 0.8 * bush; skin *= 1.0 - 0.8 * bush;
 	vec4 d = texture(skin_tex, UV * 3.2); vec4 d2 = texture(skin_tex, UV * 9.0 + 0.37); float near = clamp(1.0 - length(fwidth(UV)) * 110.0, 0.0, 1.0);
 	pore = mix(0.7, smoothstep(0.42, 0.72, d.a * 0.5 + d2.a * 0.5) * 1.6, near); a *= mix(1.0, 0.86 + 0.28 * d2.a, 0.8 * near * skin);
 	float drop = d.b * smoothstep(0.20, 0.45, wet) * near; vec2 slope = (d.xy - 0.5) * mix(0.34, 1.9, drop) + (d2.xy - 0.5) * 0.38 * (1.0 - d2.b);

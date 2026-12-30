@@ -3,6 +3,7 @@ extends Node3D
 const Talent := preload("res://scripts/talent.gd")
 const Reel := preload("res://scripts/reel.gd")
 const Gear := preload("res://scripts/gear.gd")
+const Faces := preload("res://scripts/faces.gd")
 const DIR := "res://assets/athlete/"
 static var info: Dictionary
 static var gaits: Dictionary    ## one stride pair each of different real runners, art/gaits.py
@@ -204,7 +205,9 @@ func dress_man(s: int, i: int, m: Dictionary, k: Dictionary, mark: Texture2D, fr
 			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var p := {folds_tex = _tex("kit_nor.png"), knit_tex = _tex("knit.png"), main = k.main, second = k.second, trim = k.trim, sleeve = k.sleeve, shorts = k.shorts, shorts_side = k.side, pattern = k.pattern, weave = k.weave, seed = fmod(h * 0.377, 1.0)}
 			if name_ == "Kit": p.merge({mark_tex = mark, mark_colour = Vector3(ink.r, ink.g, ink.b), front_tex = front, reach = 0.672 if keeper else 9.0})
 			q.material_override = _mat(("k" if name_ == "Kit" else "w") + key, "kit", p)
-		elif name_ == "Head%d" % face: _head = q; _look("cut", float(_cut)); q.material_override = _mat("h%d_%s" % [face, key], "face", {albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_cut), bare_tex = _tex("bare_%d.png" % face), dye = _dye()})
+		elif name_ == "Head%d" % face:
+			_head = q; q.mesh = Faces.own(face, q.mesh, h); _look("cut", float(_cut)); var own_ := Faces.skin(h, face, deep * float(tone[1]) < 0.62 or face in [1, 4, 5], int(m.get("age", 25)))
+			q.material_override = _mat("h%d_%s_%d" % [face, key, h % 9973], "face", own_.merged({albedo_tex = _tex("head_%d.jpg" % face), normal_tex = _tex("head_%d_nor.jpg" % face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % face), skin_tex = _tex("skin.png"), deep = deep, cropped = float(_cut), bare_tex = _tex("bare_%d.png" % face), dye = _dye()}))
 		elif name_ == "Lock%d" % face and not _cut: q.material_override = _mat("l%d" % face, "lock", {albedo_tex = _tex("lock_%d.png" % face)})
 		elif name_ != "Shade": _parts.erase(q); q.free()
 	if is_instance_valid(_locks): _locks.queue_free(); _locks = null
@@ -225,7 +228,7 @@ func _grow() -> void: ## straight hair: locks of strands rooted in the scalp (ar
 	if not _grown.has(key):
 		_grown[key] = load(DIR + key + ".res")
 	if is_instance_valid(_locks): return
-	_locks = BoneAttachment3D.new(); body.add_child(_locks); _locks.bone_name = "head"; var m := MeshInstance3D.new(); m.mesh = _grown[key]; m.layers = _head.layers; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _mat("s" + key, "locks", {strand_tex = _tex("strands.png"), dye = _dye()}); _locks.add_child(m)
+	_locks = BoneAttachment3D.new(); body.add_child(_locks); _locks.bone_name = "head"; var m := MeshInstance3D.new(); m.mesh = _grown[key]; m.layers = _head.layers; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.material_override = _mat("s%s_%d" % [key, absi(hash(man.get("name", ""))) % 9973], "locks", {strand_tex = _tex("strands.png"), dye = _dye()}); _locks.add_child(m)
 
 ## Close-ups only: hair, and full sweat.
 func groom(on: bool) -> void:
@@ -239,7 +242,7 @@ func groom(on: bool) -> void:
 	if strands: _grow(); _flat(false); return
 	var last := base
 	for k in 16:
-		var m := _mat("c%d_%s_%d" % [_face, _cut, k], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 16.0, reach = (0.006 if tight else 0.012) if _cut else 0.007 if _face == 1 else 0.015 if tight else 0.010, curl = 1.0 if tight else 0.0, fading = float(_cut), dye = _dye()})
+		var m := _mat("c%d_%s_%d_%d" % [_face, _cut, k, absi(hash(man.get("name", ""))) % 9973], "crop", {albedo_tex = _tex("head_%d.jpg" % _face), hair_tex = _tex(("fade_%d.png" if _cut else "hair_%d.png") % _face), skin_tex = _tex("skin.png"), layer = (k + 1) / 16.0, reach = (0.006 if tight else 0.012) if _cut else 0.007 if _face == 1 else 0.015 if tight else 0.010, curl = 1.0 if tight else 0.0, fading = float(_cut), dye = _dye()})
 		m.render_priority = 101 + k; last.next_pass = m; last = m
 
 const LOOKS := ["shout", "smile", "strain", "breathe", "blink"]
@@ -264,7 +267,7 @@ func feel(dt: float) -> void:
 
 func _dye() -> Vector3:
 	if _face == 1 or not man.is_empty() and float(man.look[1]) < 0.62: return Vector3(.017, .014, .012)
-	var h: Array = info.hair[_face]; var v := Vector3(h[0], h[1], h[2]) * (1.4 if _face == 4 else 1.4 if _face == 5 else 0.95); return v / (1.0 + 3.0 * v.y)
+	var h: Array = info.hair[_face]; var v := Vector3(h[0], h[1], h[2]) * (1.4 if _face == 4 else 1.4 if _face == 5 else 0.95); v = v / (1.0 + 3.0 * v.y); return v if man.is_empty() else v * Faces.hair(absi(hash(man.name)), _face, false)
 
 func eyes() -> Vector3: return body.global_transform * body.get_bone_global_pose(body.find_bone("head")) * Vector3(0, 0.085, 0.07)
 
