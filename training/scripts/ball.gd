@@ -22,7 +22,9 @@ func put(p: Vector3) -> void:
 
 static func _slow(v: float, s: float) -> float: return maxf(v - (SLIDE if s > 0.0 else ROLL + 0.013 * v * v) * Mover.TICK, 0.0)
 
+var held := false ## in somebody's hands
 func tick() -> void:
+	if held: return
 	_move()
 	if goal: goal.meet(self)
 

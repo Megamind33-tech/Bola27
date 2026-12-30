@@ -14,6 +14,8 @@ var pals: Array[Pal] = []
 var cross := Cross.new(self)
 var duel := Duel.new(self)
 var duelling := false ## one against one: his team mate runs with the ball and he takes it off him
+var keeper := Keeper.new(self)
+var keeping := false ## shots at a goalkeeper: his team mate is in goal
 var high := false ## high balls instead of passes along the ground
 var _line := 0.0 ## the way from him to his team mate, for the camera
 var _free := 0.0 ## seconds the ball has been nobody's
@@ -83,6 +85,7 @@ func _tend(dt: float) -> void:
 	sounds.watch(balls)
 	for i in balls.size():
 		var b := balls[i]
+		if b.held: b.show_at(1.0); _gone[b] = 0.0; continue
 		if b == man.ball or mate and b == mate.ball: continue
 		b.tick(); b.show_at(1.0); if b.position.distance_to(homes[i] + Vector3(0, Ball.R, 0)) < 0.5 or mate and b == ball: continue
 		_gone[b] = _gone.get(b, 0.0) + dt
@@ -91,13 +94,13 @@ func _tend(dt: float) -> void:
 		for r: Runner in [man, mate]:
 			if r.touch.passed and r.touch.away > 0.08: var to: Runner = r.touch.passed; r.touch.reset(); r.ball = null; to.ball = ball; to.touch.expect(); _free = 0.0
 		var held := man.ball != null and man.touch.away < 0.0 or mate.ball != null and mate.touch.away < 0.0 or man.touch.passed != null or mate.touch.passed != null; _free = 0.0 if held else _free + dt
-		if _free > 0.45 and not duelling and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
+		if _free > 0.45 and not duelling and not keeping and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
 			if man.ball == ball: man.ball = null; man.touch.reset()
 			mate.ball = ball; mate.touch.reset(); _free = 0.0
 	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh", "slide", "poke", "block", "hook"] or duelling and _idle > 6.0: return
 	for b in balls:
 		var d := b.spot - man.position; d.y = 0.0
-		if mate and b == mate.ball: continue
+		if mate and b == mate.ball or b.held or keeping and b == ball and (keeper._task != "" or b.vel.x > 3.0): continue
 		if b.visible and d.length() < 1.7 and b.vel.length() < 5.0 and b.spot.y < 0.5:
 			man.ball = b; ball = b; _gone[b] = 0.0; _free = 0.0; man.touch.reset(); if mate and mate.ball: mate.ball = null; mate.touch.reset()
 			return
@@ -143,7 +146,8 @@ func _input(e: InputEvent) -> void:
 					elif b == "WARM UP": _warm_up()
 					elif b == "BALLS":
 						if high: _balls(false); _duel(true)
-						elif duelling: _duel(false)
+						elif duelling: _duel(false); _keep(true)
+						elif keeping: _keep(false)
 						else: _balls(true)
 					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate(); _save()
 					elif b == "STYLE": man.touch.style = (man.touch.style + 2) % 3 - 1; _rate(); _save()
@@ -196,7 +200,18 @@ func _duel(on: bool) -> void:
 	if on: ball.put(mate.position + Vector3(0.6, 0, 0)); mate.ball = ball; duel._goes = 1.0; duel._lane = 0.0; duel._rest = 0.0
 	else: give(true)
 
+## Shots at a goalkeeper.
+func _keep(on: bool) -> void:
+	if mate == null or on == keeping: return
+	_leave(); keeping = on; (_buttons["BALLS"].get_meta("label") as Label).text = "SHOTS" if on else "LOW\nPASSES"; _hold = ""; bare = false; view = 0 if on else 6
+	if not on: keeper.stop()
+	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
+	for i in 6: homes[i] = Vector3((25.0 if on else 41.0) - 1.2 * (i % 2), 0, -10.0 + 4.0 * i); balls[i].put(homes[i]); balls[i].visible = true; _gone[balls[i]] = 0.0
+	man.position = Vector3(20, 0, 4) if on else Vector3(23, 0, 3); mate.position = Vector3(51.2, 0, 0) if on else Vector3(34, 0, -1); mate.facing = -PI / 2; man.facing = PI / 2; _look = man.position + Vector3.UP; _line = man.facing; ball = balls[3]; give(true); _demo = 0.0
+	if on: keeper.start(mate)
+
 func _warm_up() -> void:
+	if keeping: _keep(false)
 	if duelling: _duel(false)
 	if high: _balls(false)
 	if warm.on: warm.skip()
@@ -232,14 +247,21 @@ func _rehearse(dt: float) -> void:
 		t -= p[0]
 
 ## Shooting by himself: run at goal with the ball, kick, go to the next one. Kinds and feet take turns.
+func _shoot_or_wait(dt: float) -> void:
+	if keeper._task != "" or man.touch.coming: pals[0].tick(dt, null); return
+	_shooting()
+	if man.ball and man.touch.mine() and man.touch.asked == "" and man.state != "kick" and man.position.x > 24.0 and not mate.state.begins_with("gk"): man.want *= 0.3; man.sprint = false # not while he is out of his goal
 func _shooting() -> void:
 	man.sprint = false; var tc: Touch = man.touch; var p := man.position
 	if man.state == "kick" or tc.asked != "": man.want = Vector2(1, 0) * (0.55 if tc.asked != "" else 0.0); return
 	if man.ball and tc.mine():
 		var to := Vector2(goal.position.x - 2.0 - p.x, -p.z * 0.35).normalized(); if _demo > 1.2: man.want = man.want.lerp(to * 0.9, 0.12) if man.want.length() > 0.1 else to * 0.6
-		if p.x > 29.5 and man.pace > 2.2: var side := _turns % 4 > 1; tc.prefer = 1 - _turns % 2; var z: float = [2.4, -2.6, -1.6, 2.9][_turns % 4]; tc.ask("side" if side else "hard", [0.45, 0.7, 0.75, 0.95][_turns % 4]); tc.way = atan2(goal.position.x - p.x, z - p.z); _turns += 1
+		if p.x > 29.5 and man.pace > 2.2:
+			var side := _turns % 4 > 1; tc.prefer = 1 - _turns % 2; var z: float = [2.4, -2.6, -1.6, 2.9][_turns % 4];
+			if keeping: side = _turns % 5 == 3; z = randf_range(-3.3, 3.3)
+			tc.ask("side" if side else "hard", randf_range(0.6, 0.97) if keeping else [0.45, 0.7, 0.75, 0.95][_turns % 4]); tc.way = atan2(goal.position.x - p.x, z - p.z); _turns += 1
 		return
-	if tc.away < 1.1: man.want = Vector2.ZERO; return
+	if tc.away < 1.1 and man.ball: man.want = Vector2.ZERO; return
 	var best := 99.0; var at := Vector3.ZERO
 	for i in balls.size():
 		if balls[i].spot.distance_to(homes[i]) < 0.6 and p.distance_to(homes[i]) < best: best = p.distance_to(homes[i]); at = homes[i]
@@ -269,11 +291,14 @@ func tick(dt: float) -> void:
 	elif drill == "warm" and _idle > 20.0 and not warm.on and _idle < 90.0: _idle = 100.0; _warm_up()
 	elif duelling: pass
 	elif high and _idle > 6.0: cross.meet(dt)
+	elif keeping:
+		if _idle > 6.0: _demo += dt; _shoot_or_wait(dt)
 	elif drill == "pass" and _idle > 6.0 and not warm.on: pals[0].tick(dt, _loose(man))
 	elif drill in ["shoot", "run"] and _idle > 6.0: _rehearse(dt)
 	if mate:
 		if duelling: duel.tick(dt, _idle <= 6.0)
 		elif high: cross.feed(dt)
+		elif keeping: keeper.tick(dt)
 		else: pals[1].tick(dt, _loose(mate))
 		man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch
 		if warm._doing and _warmed != warm.next and mate.state in ["idle", "rest"] and mate.pace < 0.1: _warmed = warm.next; mate.mind.warm(warm.LIST[warm.next][0], warm.LIST[warm.next][2]) # his team mate does the same
@@ -305,7 +330,7 @@ func tick(dt: float) -> void:
 func _process(dt: float) -> void:
 	tick(minf(dt, 0.125) * slow); _worst = maxf(_worst, dt); _since += dt
 	if _since > 0.5:
-		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")]; _since = 0.0; _worst = 0.0
+		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told if not keeping else keeper.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")]; _since = 0.0; _worst = 0.0
 	var h := get_viewport().get_visible_rect().size; var c := _from if _stick >= 0 else Vector2(170, h.y - 170); ring.position = c - ring.size / 2; knob.position = c + (man.want.rotated(-_view_turn()) * 85.0 if _idle < 6.0 else Vector2.ZERO) - knob.size / 2
 	if man.touch.grades != _said: # only for the thumb, not while he trains by himself
 		_said = man.touch.grades; if _idle < 6.0: word.text = man.touch.graded; word.modulate = Color(1.0, 0.45, 0.35) if man.touch.heavy > 0.45 else (Color(0.5, 1.0, 0.5) if man.mind.timing > 0.3 else Color(1.0, 0.9, 0.5))

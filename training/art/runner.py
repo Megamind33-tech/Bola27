@@ -83,6 +83,8 @@ def mirrored(fr,fps): # the same recording seen in a mirror: left becomes right
     return out,fps
 RW={b:W@rest[b] for b in B};hands={}
 for k in ('_run','_walk'):h=clips.pop(k)[0][0];hands[k]={b:(h[par[b]].inverted()@h[b]).to_quaternion() for b in B if re.search('Hand|Finger',b)}
+# a goalkeeper's hands: open, the fingers nearly straight
+hands['open']={b:q.slerp((lambda r:r if q.dot(r)>=0 else -r)((RW[par[b]].inverted()@RW[b]).to_quaternion()),.8 if 'Finger' in b else .5) for b,q in hands['_walk'].items()}
 def ease(fr,o): # the step ends exactly in the pose its mirror image begins in
     n=len(fr)-1;out=[]
     for i,g in enumerate(fr):
@@ -105,7 +107,7 @@ def lie(fr,n):
     w=np.hanning(33)[1:-1];w/=w.sum();up=np.convolve(np.pad(up,15,'edge'),w,'valid');print('REAL lies',n,'moved %.3f to %.3f'%(up.min(),up.max()))
     return real.touch_grass([{b:Matrix.Translation((0,0,float(u)))@m for b,m in f.items()} for f,u in zip(fr,up)])
 for n,c in {**LOOP,**ONCE,**WARM}.items():
-    fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM or n in TRAVEL or n in AIR)
+    fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['open' if n in GK else '_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM or n in TRAVEL or n in AIR)
     if n=='thigh':fr=quick.skip(fr,30,62,12)
     if n in('slide','down','flail','flailb','hop'): # laid along the way he runs, not the way his hips are twisted in the first frame
         d=fr[100]['Bip01 Pelvis'].translation-fr[0]['Bip01 Pelvis'].translation;R0=Matrix.Rotation(-float(np.arctan2(d[0],-d[1])),4,'Z');fr=[{b:R0@m for b,m in f.items()} for f in fr]

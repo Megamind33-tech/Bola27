@@ -73,6 +73,7 @@ static func read() -> void:
 	clips = JSON.parse_string(FileAccess.get_file_as_string("res://assets/clips.json"))
 	for g in GAITS: paces.append(clips[g].speed); strides.append(clips[g].stride)
 	for c: String in clips:
+		if clips[c].has("hand"): for i in 2: clips[c].hand[i] = clips[c].hand[i].map(func(v): return Vector3(v[0], v[2], v[1]))
 		if not clips[c].has("toe"): continue
 		taps[c] = [[], []]
 		for i in 2:
@@ -129,7 +130,18 @@ const UP := {"slide": 1.3, "down": 1.9, "flail": 0.85, "flailb": 1.7, "hop": 1.0
 func upset(clip: String, at := -1.0) -> void:
 	var v := velocity(); _enter(clip, at if at >= 0.0 else {"down": 0.12, "flail": 0.1, "flailb": 0.1}.get(clip, 0.0) as float, 0.16, 1.0); turn = 0.0; run_up = 0; n = 0; way0 = facing; way1 = facing
 	var c := copy(); c.glide = Vector3.ZERO; c.pos = Vector3.ZERO; c.tick(); glide = v - c.pos / TICK
+## A goalkeeper's recording, from a moment on. until (gk_side only): 0 = this is his last step.
+func keep(clip: String, at: float, f: float, quick := 1.0) -> void: _enter(clip, at, f, quick); n = 0; run_up = 0; slide = Vector3.ZERO; turn = 0.0; pace = 0.0; way1 = facing
+## The save: moment k of the recording comes in so many ticks, and he is carried this much further meanwhile.
+func save(clip: String, k: float, ticks: int, on: Vector3) -> void: keep(clip, 0.0, 0.12, k / (ticks * TICK)); n = ticks; run_up = n; slide = on
+## Where his hand is then, seen from him: 0 left, 1 right, -1 the middle between both, and how far they are apart.
+static func hand_at(clip: String, hand: int, s: float) -> Array:
+	var h: Array = clips[clip].hand; var k := clampf(s * 32.0, 0.0, h[0].size() - 1.0); var i := mini(int(k), h[0].size() - 2); var p := []
+	for q in 2: p.append((h[q][i] as Vector3).lerp(h[q][i + 1], k - i))
+	return [p[hand] if hand >= 0 else (p[0] + p[1]) / 2.0, p[0].distance_to(p[1])]
+static func foot_at(clip: String, foot: int, s: float) -> Array: return [_path(clip, foot, s) + Vector3(0, 0.06, 0), 0.0]
 const LEAP := 0.42 ## the part of the way to a bicycle kick on which his feet are still on the ground
+static func _push(u: float) -> float: return smoothstep(0.12, 1.0, u) ## he has to push off before he goes anywhere
 func _on(u: float) -> float: return smoothstep(0.0, 1.0, u) if state != "bike" else 0.25 * smoothstep(0.0, LEAP, u) + 0.75 * clampf((u - LEAP) / (1.0 - LEAP), 0.0, 1.0)
 
 ## Starts a warm-up exercise; the recorded repetition is done again so many times.
@@ -258,6 +270,19 @@ func tick() -> void:
 			if t > (UP[state] if goal > 0.0 else clips[act].length - 0.12): # on his feet
 				if goal > 0.0: pace = maxf(_at(act, "pace", t) + glide.length(), 1.3); running = pace > 2.0; move_from(_meet(act, t), 0.34)
 				else: pace = 0.0; _go("idle", 0.4)
+		"gk_ready":
+			facing += clampf(wrapf(way1 - facing, -PI, PI), -1.6 * dt, 1.6 * dt); t += dt; pace = 0.0
+			if t > clips[act].length - 0.5: _enter("gk_ready", 0.1, 0.5)
+		"gk_side":
+			if t + dt * fast >= clips[act].length - 0.02:
+				if until > 0.0: t = 0.0
+				else: keep("gk_ready", 0.0, 0.2)
+			_follow(dt)
+		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low":
+			if run_up > 0: var u := 1.0 - float(run_up) / n; pos += slide * (_push(u + 1.0 / n) - _push(u)); run_up -= 1; struck = run_up == 0
+			elif fast > 0.0: fast = move_toward(fast, 1.0, dt * 2.0)
+			_follow(dt); pace = 0.0
+			if t > clips[act].length - 0.2 or fast < 0.0 and t < 0.12: keep("gk_ready", 0.0, 0.35)
 		"thigh", "bike":
 			if run_up > 0:
 				facing += twist; var u := 1.0 - float(run_up) / n; var k := 1.0 - u; pos += slide * (_on(u + 1.0 / n) - _on(u)) + Vector3(sin(facing), 0, cos(facing)) * rush * k * k * dt; run_up -= 1; struck = run_up == 0
@@ -297,5 +322,5 @@ func tick() -> void:
 				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
 	# he can only bend his run as hard as his boots grip
 	var grip := minf(minf((8.0 + 3.0 * nimble()) / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
-	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state not in ["kick", "thigh", "bike", "rise"] else 0.0), -PI, PI)
+	turn = lerpf(turn, spin, 1.0 - exp(-12.0 * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state not in ["kick", "thigh", "bike", "rise"] and not state.begins_with("gk") else 0.0), -PI, PI)
 	pos += Vector3(sin(facing), 0, cos(facing)) * go; _feel()
