@@ -1,6 +1,6 @@
 class_name Warmup extends Node3D
 ## A warm-up between cones: he jogs to the next cone, turns to face the sun, does one exercise there, and goes on.
-const LIST := [["warm_jog", "Jog on the spot", 2], ["warm_arms", "Arm circles", 3], ["warm_twist", "Side twists", 1], ["warm_reach", "Reach up and bend", 0], ["warm_knees", "Knee to elbow", 1], ["warm_cross", "Cross toe touches", 0], ["warm_squat", "Squats", 1], ["warm_legs", "Leg swings", 1], ["warm_shuffle", "Side steps", 0], ["warm_jacks", "Star jumps", 3]]
+const LIST := [["warm_jog", "Jog on the spot", 2], ["warm_arms", "Arm circles", 3], ["warm_twist", "Side twists", 1], ["warm_reach", "Reach up and bend", 0], ["warm_knees", "Knee to elbow", 1], ["warm_cross", "Cross toe touches", 0], ["warm_squat", "Squats", 0], ["warm_legs", "Leg swings", 1], ["warm_shuffle", "Side steps", 0], ["warm_jacks", "Star jumps", 3]]
 var man: Runner
 var on := false
 var next := 0 ## the exercise he does next, or is doing

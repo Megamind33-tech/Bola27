@@ -14,7 +14,7 @@ KICK=dict(kick_side=dict(f='10_06',a=318,b=525,early=70),kick_hard=dict(f='11_01
 ONCE.update(KICK)
 # warming up: again = the frames between which one repetition can be done again
 WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
-    warm_knees=dict(f='14_20',a=924,b=1596,again=(1079,1343)),warm_squat=dict(f='14_14',a=1050,b=1632,again=(1102,1391)),warm_legs=dict(f='42_01',a=546,b=1104,again=(786,842)),warm_jacks=dict(f='14_20',a=6,b=462,again=(157,300)),warm_shuffle=dict(f='102_28',a=6,b=700))
+    warm_knees=dict(f='14_20',a=924,b=1596,again=(1079,1343)),warm_squat=dict(f='86_02',a=1010,b=1850),warm_legs=dict(f='42_01',a=546,b=1104,again=(786,842)),warm_jacks=dict(f='14_20',a=6,b=462,again=(157,300)),warm_shuffle=dict(f='102_28',a=6,b=700))
 TURN=dict(turn_90='turn_left_90',turn_180='turn_left_180',turn_90_m='turn_right_90',turn_180_m='turn_right_180')
 IDLE=dict(idle='idle_neutral_01',idle_look='idle_look_around_01',idle_breathe='idle_breathe_01',idle_leg='idle_shake_leg_01',idle_arms='idle_shake_arms_01',idle_stretch='idle_stretch_arms_01',idle_neck='idle_roll_head_01')
 PACE=dict(trot=(2.2,1.83),jog=(2.8,2.2),dash=(6.4,3.36)) # m/s and metres a stride where these two are used

@@ -26,6 +26,19 @@ def mend(M,most1=48):
                 q[i]=x.slerp(y if x.dot(y)>=0 else -y,k)
             W[:,ix[lo]]=np.einsum('nij,njk->nik',W[:,ix[up]],np.array([x.to_matrix() for x in q]))
     return lost
+def touch_grass(F,least=.03,soft=.02):
+    """the game body's arms are a little longer than the recorded man's: where his fingers would go into the ground, the elbows give and he touches it"""
+    V=lambda m:np.array(m.translation[:])
+    for t,out in (('L',1.),('R',-1.)):
+        U,A,H=[f'Bip01 {t} {x}' for x in ('UpperArm','Forearm','Hand')];tips=[x for x in F[0] if x.startswith(f'Bip01 {t} Finger')];hand=[H]+tips
+        d=soft*np.logaddexp(0,(least-np.array([min(f[x].translation.z for x in tips) for f in F]))/soft);d=bvh.smooth(d,9);print('HANDS',t,'raised at most %.3f'%d.max())
+        for f,e in zip(F,d):
+            if e<.0005:continue
+            a,b,c=V(f[U]),V(f[A]),V(f[H]);l1=np.linalg.norm(b-a);l2=np.linalg.norm(c-b);g=c+np.array([0,0,e]);n=unit(g-a);r=min(np.linalg.norm(g-a),(l1+l2)*.999);g=a+n*r
+            w=(b-a)-((b-a)@n)*n+np.array([out*.03,.02,0]);w=unit(w-(w@n)*n);x=(l1*l1-l2*l2+r*r)/(2*r);k=a+n*x+w*np.sqrt(max(l1*l1-x*x,0))
+            for m,u,v,o in ((U,b-a,k-a,a),(A,c-b,g-k,k)):q=Vector(u).rotation_difference(Vector(v)).to_matrix().to_4x4();M=f[m].copy();M.translation=(0,0,0);f[m]=Matrix.Translation(Vector(o))@q@M
+            for m in hand:f[m]=Matrix.Translation(Vector(g-c))@f[m]
+    return F
 def carry(path,a,b,rest,B,par,hand,early=0,effort=0.,still=False):
     """frames a..b of a recording as {bone: world matrix}; rest = the body's world rest matrices, hand = {bone: local rotation} for wrists and fingers
     early: he faces the way he travels in the first so many frames (for a run that turns); effort: 0 = as recorded; 1 = the same run at a full sprint, which no free recording reaches: he drives
@@ -69,4 +82,5 @@ def carry(path,a,b,rest,B,par,hand,early=0,effort=0.,still=False):
         mid=(g['Bip01 L Thigh'].translation+g['Bip01 R Thigh'].translation)/2;mv=Matrix.Translation(Vector(hips[i])-mid);out.append({x:mv@m for x,m in g.items()})
     low=[min(min(f[f'Bip01 {s} Toe0'].translation.z-rp(s+' Toe0')[2],f[f'Bip01 {s} Foot'].translation.z-rp(s+' Foot')[2]) for s in 'LR') for f in out];z=float(np.percentile(low,12))
     print('REAL',os.path.basename(path),'ankle frames mended',lost,'of',4*M['n'],f'scale {k:.3f} ground {z:.3f} lowest {min(low)-z:.3f} pelvis tilt',round(float(np.degrees(np.arctan2(G["Pelvis"][a:b+1]@rr("Pelvis").T@np.array([0,-1.,0]),1)[:,2].mean())),1))
-    return [{x:Matrix.Translation((0,0,-z))@m for x,m in f.items()} for f in out]
+    out=[{x:Matrix.Translation((0,0,-z))@m for x,m in f.items()} for f in out]
+    return touch_grass(out) if still else out
