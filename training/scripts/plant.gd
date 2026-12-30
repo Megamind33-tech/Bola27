@@ -18,13 +18,23 @@ var strike := false ## a real kick: this boot goes through the ball
 var swing := false ## its last swing, when nothing may hold it back
 var expect := Vector3.ZERO ## where the plan thinks this toe is now; leaning and blending put the real one a little off
 const REACH := 0.17
+# taking a pass with the inside of the foot:
+var trap_on := false
+var trap_foot := 1
+var trap_at := Vector3.ZERO ## where the middle of that boot has to be
+var _trap_in := Vector3.ZERO
+var trap := 0.0 ## how far he is into it, 0..1
 func reset() -> void: _new = true
 func _process_modification_with_delta(dt: float) -> void:
 	var sk := get_skeleton(); if dt <= 0.0: return
 	if _ids.is_empty():
 		for s in ["L", "R"]: _ids.append(["Thigh", "Calf", "Foot", "Toe0"].map(func(n): return sk.find_bone("Bip01 %s %s" % [s, n])))
 	var to_world := sk.global_transform; var to_sk := to_world.affine_inverse()
+	if trap_on: _trap_in = to_world.affine_inverse() * trap_at
+	else: trap_at = to_world * _trap_in # let go: the foot stays with him
+	trap = move_toward(trap, 1.0 if trap_on else 0.0, dt * (3.4 if trap_on else 2.8)); var open := smoothstep(0.0, 1.0, trap); if open > 0.0: _balance(sk, to_world, to_sk, open)
 	for i in 2:
+		if i == trap_foot and open > 0.0: _open(sk, _ids[i], to_world, to_sk, i, open); continue
 		var id: Array = _ids[i]; var toe := to_world * sk.get_bone_global_pose(id[3]).origin; var v: Vector3 = Vector3.ZERO if _new else (toe - _raw[i]) / dt; _raw[i] = toe
 		var flat := Vector2(v.x, v.z).length(); var on: bool = toe.y < (0.055 if down[i] else 0.03) and flat < (3.2 if down[i] else 2.0) and v.y < 0.7
 		if i == kick and kick_in < 0.2 and kick_in > -0.04: on = false
@@ -38,7 +48,7 @@ func _process_modification_with_delta(dt: float) -> void:
 			else: _off[i] *= exp(-13.0 * dt)
 		else: _off[i].y = 0.0
 		down[i] = on; var o: Vector3 = _off[i]; o.y = maxf(0.006 - toe.y, o.y)
-		var f := to_world.basis.orthonormalized() * ahead; var hold := _clear(toe + o, f, _back[i] > 0.01) if ball and not (strike and i == kick and swing) else 0.0; _back[i] = lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)); o -= f * _back[i]
+		var f := to_world.basis.orthonormalized() * ahead; var hold := _clear(toe + o, f, _back[i] > 0.01) if ball and not (strike and i == kick and swing) else 0.0; _back[i] = minf(lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)), _back[i] + 5.0 * dt); o -= f * _back[i]
 		var away := 0.0; var out := f.cross(Vector3.UP) * (1.0 if i == 1 else -1.0)
 		if ball and strike and i != kick: # the standing foot steps round the ball, not through it
 			var d: Vector3 = toe + o - ball.position; away = maxf(0.21 - d.dot(out), 0.0) * (1.0 - smoothstep(0.14, 0.55, absf(d.dot(f))))
@@ -48,21 +58,38 @@ func _process_modification_with_delta(dt: float) -> void:
 		_bend(sk, id, to_sk.basis * o)
 	_new = false
 
+## His weight goes over the standing leg and his arms come out a little.
+func _balance(sk: Skeleton3D, to_world: Transform3D, to_sk: Transform3D, w: float) -> void:
+	var a: Vector3 = to_world * sk.get_bone_global_pose(_ids[trap_foot][3]).origin; var b: Vector3 = to_world * sk.get_bone_global_pose(_ids[1 - trap_foot][3]).origin; var d := (b - a) * 0.5; d.y = 0.0; d = d.limit_length(0.09) * w * 0.8; d.y = -0.06 * w
+	sk.set_bone_pose_position(0, sk.get_bone_pose_position(0) + to_sk.basis * d)
+	for i in 2:
+		var arm := sk.find_bone("Bip01 %s UpperArm" % ["L", "R"][i]); var g := sk.get_bone_global_pose(arm); g.basis = Basis(ahead, (0.24 if i == trap_foot else 0.16) * w * (1.0 if i == 0 else -1.0)) * g.basis; sk.set_bone_global_pose(arm, g)
+		var fore := sk.find_bone("Bip01 %s Forearm" % ["L", "R"][i]); g = sk.get_bone_global_pose(fore); g.basis = Basis(ahead.cross((to_sk.basis.orthonormalized() * Vector3.UP).normalized()).normalized(), (0.55 if i == trap_foot else 0.4) * w) * g.basis; sk.set_bone_global_pose(fore, g) # elbows bend
+
+## The hip turns the boot outward and brings its inside to the ball.
+func _open(sk: Skeleton3D, id: Array, to_world: Transform3D, to_sk: Transform3D, i: int, w: float) -> void:
+	var f := (to_world.basis.orthonormalized() * ahead); f.y = 0.0; f = f.normalized(); var turn := (-1.15 if i == 1 else 1.15) * w; var d := f.rotated(Vector3.UP, turn); var ankle := to_world * sk.get_bone_global_pose(id[2]).origin
+	var goal := trap_at - d * 0.075; goal.y = 0.135; var out := f.cross(Vector3.UP) * (1.0 if i == 1 else -1.0)
+	_bend(sk, id, to_sk.basis * ((goal - ankle) * w), to_sk.basis.orthonormalized() * out * 0.8 * w)
+	var up := (to_sk.basis.orthonormalized() * Vector3.UP).normalized(); var r := Basis(up, turn); var a := sk.get_bone_global_pose(id[2]); var t := sk.get_bone_global_pose(id[3]); t = Transform3D(r * t.basis, a.origin + r * (t.origin - a.origin)); a.basis = r * a.basis; sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t)
+	toes[i] = to_world * t.origin; _raw[i] = toes[i]; down[i] = false; _off[i] = Vector3.ZERO; _back[i] = 0.0; _round[i] = 0.0
+
 ## How far back this boot must stay so as not to enter the ball.
 func _clear(p: Vector3, f: Vector3, held: bool) -> float:
-	var b: Vector3 = ball.position; var h := p.y + 0.02 - b.y; if absf(h) > 0.11: return 0.0
-	var need := 0.09 + sqrt(0.0121 - h * h); var d := Vector3(b.x - p.x, 0, b.z - p.z); var on := d.dot(f); var side := absf(d.cross(f).y)
-	return 0.0 if side >= need or on < (-0.2 if held else -0.02) else clampf(sqrt(need * need - side * side) - on, 0.0, 0.3)
+	var b: Vector3 = ball.position; var h := p.y + 0.02 - b.y; if absf(h) > 0.24: return 0.0
+	var soon := 1.0 - smoothstep(0.1, 0.24, absf(h)); var need := (0.09 + sqrt(maxf(0.0121 - h * h, 0.0))) * soon # a boot coming down makes room in good time
+	var d := Vector3(b.x - p.x, 0, b.z - p.z); var on := d.dot(f); var side := absf(d.cross(f).y)
+	return 0.0 if side >= need or on < (-0.2 if held else -0.1) else clampf(sqrt(need * need - side * side) - on, 0.0, 0.3) * (1.0 if held and on > -0.02 else smoothstep(-0.12, 0.0, on))
 
 ## A leg comes to full stretch gently, or the knee would snap straight.
 func _ease(want: float, full: float, was: float) -> float:
 	var free := full * 0.965; var give := full * 0.034
 	return maxf(free + give * (1.0 - exp(-(want - free) / give)), minf(want, was)) if want > free else want
 
-func _bend(sk: Skeleton3D, id: Array, shift: Vector3) -> void:
+func _bend(sk: Skeleton3D, id: Array, shift: Vector3, turned := Vector3.ZERO) -> void:
 	var hip := sk.get_bone_global_pose(id[0]); var knee := sk.get_bone_global_pose(id[1]); var ankle := sk.get_bone_global_pose(id[2]); var toe := sk.get_bone_global_pose(id[3])
 	var a := hip.origin; var b := knee.origin; var c := ankle.origin; var l1 := a.distance_to(b); var l2 := b.distance_to(c); var t := c + shift; var d := t - a; var len := _ease(d.length(), l1 + l2, a.distance_to(c)); d = d.normalized(); t = a + d * len
-	var front: Vector3 = hip.basis.orthonormalized() * (sk.get_bone_global_rest(id[0]).basis.orthonormalized().inverse() * ahead) # a nearly straight knee still knows which way it bends
+	var front: Vector3 = hip.basis.orthonormalized() * (sk.get_bone_global_rest(id[0]).basis.orthonormalized().inverse() * ahead) + turned # a nearly straight knee still knows which way it bends
 	var was := (c - a).normalized(); var side := (b - a) - (b - a).dot(was) * was; side += front * (4.0 - minf(side.dot(front), 0.0)); # (the skeleton is in centimetres)
 	side -= side.dot(d) * d; if side.length_squared() < 1e-8: return
 	side = side.normalized(); var x := (l1 * l1 - l2 * l2 + len * len) / (2.0 * len); var b2 := a + d * x + side * sqrt(maxf(l1 * l1 - x * x, 0.0))

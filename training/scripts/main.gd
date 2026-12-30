@@ -1,14 +1,19 @@
 extends Node3D
-## Stage 4: warming up. WARM UP starts the exercises, and goes on to the next one; the stick ends them. Left thumb runs him and aims; hold PASS or SHOOT for power and let go; FOOT chooses the foot; he picks up any ball he runs to. CAMERA, SLOW and BALL are for judging.
+## Stage 5: passing between two men. PASS finds the team mate if the stick is let go or points his way; he plays it back. WARM UP starts the exercises, and goes on to the next one; the stick ends them. Left thumb runs him and aims; hold PASS or SHOOT for power and let go; FOOT chooses the foot; he picks up any ball he runs to. CAMERA, SLOW and BALL are for judging.
 var man: Runner
 var ball: Ball
 var cam := Camera3D.new()
-var view := 5
+var view := 6
 var warm := Warmup.new()
 var balls: Array[Ball] = []
 var homes := PackedVector3Array()
 var goal := Goal.new()
-var drill := "warm" ## what he does by himself: "warm" = warms up, "shoot", or "run"
+var mate: Runner
+var pals: Array[Pal] = []
+var _line := 0.0 ## the way from him to his team mate, for the camera
+var _free := 0.0 ## seconds the ball has been nobody's
+var _warmed := -1
+var drill := "pass" ## what he does by himself: "pass" with his team mate, "warm" = warms up, "shoot", or "run"
 var bare := false ## the ball was taken away on purpose
 var _hold := ""
 var _charge := 0.0
@@ -30,7 +35,7 @@ var info := Label.new()
 var ring: Panel
 var knob: Panel
 var _buttons := {}
-const VIEWS := ["Shot", "Side", "Match", "Behind", "Front", "Warm-up"]
+const VIEWS := ["Shot", "Side", "Match", "Behind", "Front", "Warm-up", "Pass"]
 const FEET := ["ANY FOOT", "LEFT", "RIGHT"]
 ## a training run: seconds, direction in degrees (0 = right, 90 = up the pitch), push, sprint
 const PLAN := [[2.0, 0, 0.0, false], [2.5, 0, 0.35, false], [2.5, 0, 0.75, false], [3.0, 0, 1.0, false], [3.5, 0, 1.0, true], [2.5, 0, 0.0, false], [2.5, 180, 1.0, false], [1.5, 215, 1.0, false], [1.5, 150, 1.0, false], [2.5, 180, 1.0, true], [2.2, 0, 1.0, false], [1.8, 90, 1.0, false], [1.8, 180, 0.9, false], [1.8, 270, 0.9, false], [2.5, 0, 0.0, false]]
@@ -41,31 +46,44 @@ func _ready() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
 	add_child(Pitch.new(-sun.basis.z))
 	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
+	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
 	for i in 6: # balls laid out for shooting
-		var b := Ball.new(); b.goal = goal; add_child(b); balls.append(b); homes.append(Vector3(25.0 - 1.2 * (i % 2), 0, -10.0 + 4.0 * i)); b.put(homes[i])
+		var b := Ball.new(); b.goal = goal; add_child(b); balls.append(b); homes.append(Vector3((41.0 if mate else 25.0) - 1.2 * (i % 2), 0, -10.0 + 4.0 * i)); b.put(homes[i])
 	add_child(warm); if drill == "warm": man.position = Vector3(10, 0, 5.5)
 	ball = balls[3]; give(drill != "warm"); if drill == "warm": ball.visible = true; ball.put(homes[3])
-	else: view = 0
-	Pitch.cast(man); Pitch.cast(goal); for b in balls: Pitch.cast(b)
+	elif drill != "pass": view = 0
+	Pitch.cast(man); if mate: Pitch.cast(mate)
+	Pitch.cast(goal); for b in balls: Pitch.cast(b)
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
 	cam.fov = 34; add_child(cam); _panel(); _look = man.position + Vector3.UP
 
 func give(on: bool) -> void:
-	bare = not on; man.touch.reset(); _hold = ""; ball.visible = on; man.ball = ball if on else null
+	bare = not on; man.touch.reset(); if mate and mate.ball: mate.touch.reset(); mate.ball = null
+	_hold = ""; ball.visible = on; man.ball = ball if on else null
 	if on: ball.put(man.position + Vector3(sin(man.facing), 0, cos(man.facing)) * (0.45 + man.pace * 0.3) + Vector3(0, Ball.R, 0))
 
 ## The kicked balls roll on by themselves; he takes the next one he comes to, and they are laid out again when nobody is looking.
 func _tend(dt: float) -> void:
 	for i in balls.size():
 		var b := balls[i]
-		if b == man.ball: continue
-		b.tick(); b.show_at(1.0); if b.position.distance_to(homes[i] + Vector3(0, Ball.R, 0)) < 0.5: continue
+		if b == man.ball or mate and b == mate.ball: continue
+		b.tick(); b.show_at(1.0); if b.position.distance_to(homes[i] + Vector3(0, Ball.R, 0)) < 0.5 or mate and b == ball: continue
 		_gone[b] = _gone.get(b, 0.0) + dt
 		if _gone[b] > 14.0 or _gone[b] > 4.0 and not cam.is_position_in_frustum(homes[i]) and man.position.distance_to(homes[i]) > 3.0: b.put(homes[i]); b.visible = true; _gone[b] = 0.0
-	if bare or (man.ball and (man.touch.mine() or man.touch.away < 0.45)) or man.state == "kick": return
+	if mate and ball.visible: # the two of them and the ball between them
+		for r: Runner in [man, mate]:
+			if r.touch.passed and r.touch.away > 0.08: var to: Runner = r.touch.passed; r.touch.reset(); r.ball = null; to.ball = ball; to.touch.expect(); _free = 0.0
+		var held := man.ball != null and man.touch.away < 0.0 or mate.ball != null and mate.touch.away < 0.0 or man.touch.passed != null or mate.touch.passed != null; _free = 0.0 if held else _free + dt
+		if _free > 0.45 and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
+			if man.ball == ball: man.ball = null; man.touch.reset()
+			mate.ball = ball; mate.touch.reset(); _free = 0.0
+	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state == "kick": return
 	for b in balls:
 		var d := b.spot - man.position; d.y = 0.0
-		if b.visible and d.length() < 1.7 and b.vel.length() < 5.0 and b.spot.y < 0.5: man.ball = b; ball = b; _gone[b] = 0.0; man.touch.reset(); return
+		if mate and b == mate.ball: continue
+		if b.visible and d.length() < 1.7 and b.vel.length() < 5.0 and b.spot.y < 0.5:
+			man.ball = b; ball = b; _gone[b] = 0.0; _free = 0.0; man.touch.reset(); if mate and mate.ball: mate.ball = null; mate.touch.reset()
+			return
 
 func _round(c: Color, r: int) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_border_width_all(2); s.border_color = Color(1, 1, 1, 0.35); return s
 
@@ -87,7 +105,7 @@ func _input(e: InputEvent) -> void:
 				if (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
 					elif b == "SHOOT" or b == "PASS":
-						if man.ball and man.touch.mine() and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _buttons[b].set_meta("by", e.index)
+						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _buttons[b].set_meta("by", e.index)
 					elif b == "FOOT": var f: int = (man.touch.prefer + 2) % 3; man.touch.prefer = f - 1; (_buttons[b].get_meta("label") as Label).text = FEET[f]
 					elif b == "WARM UP": _warm_up()
 					elif b == "CAMERA": view = (view + 1) % VIEWS.size()
@@ -109,13 +127,15 @@ func _warm_up() -> void:
 
 ## The player takes over: the exercises end and the balls are his again.
 func _leave() -> void:
-	if warm.on: warm.stop(); bare = false; man.want = Vector2.ZERO; if view == 5: view = 0
+	if warm.on: warm.stop(); bare = false; man.want = Vector2.ZERO; if view == 5: view = 6 if mate else 0
 
 ## the stick means "that way on the screen", whichever camera is on
 func _view_turn() -> float: var f := -cam.global_basis.z; return atan2(f.x, -f.z)
 
 ## Kicks where the stick points. A shot that would only just miss is brought inside the post.
 func _kick(kind: String, p: float) -> void:
+	if kind == "side" and mate:
+		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask(kind, p, mate); return
 	man.touch.ask(kind, p); if kind != "hard" or man.touch.asked == "": return
 	var d := Vector2(goal.position.x - man.position.x, 0); if d.x < 3.0: return
 	var low := atan2(d.x, -Goal.W + 0.5 - man.position.z); var high := atan2(d.x, Goal.W - 0.5 - man.position.z); var w: float = man.touch.way; var c := clampf(w, minf(low, high), maxf(low, high)); if absf(w - c) < 0.3: man.touch.way = c
@@ -145,19 +165,37 @@ func _shooting() -> void:
 	if p.x > at.x - 1.0: at += Vector3(-2.6, 0, clampf(p.z - at.z, -1.0, 1.0) * 1.3) # round behind the ball first
 	var go := Vector2(at.x - p.x, at.z - p.z); man.want = go.normalized() * clampf(go.length() * 0.4, 0.5, 0.9)
 
+## The ball, if it is nobody's and this man is the nearer one.
+func _loose(r: Runner) -> Ball:
+	if _free < 0.45 or bare or not ball.visible or ball.spot.x > 50.0: return null
+	return ball if r.position.distance_to(ball.spot) <= (mate if r == man else man).position.distance_to(ball.spot) else null
+
+func _apart() -> void: # they do not walk through each other
+	var d := mate.position - man.position; d.y = 0.0; var l := d.length(); if l < 0.62 and l > 0.01: d *= (0.62 - l) / l * 0.3; mate.position += d; man.position -= d
+
 func tick(dt: float) -> void:
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0
 	if _stick >= 0: man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 	elif drill == "warm" and _idle > 20.0 and not warm.on and _idle < 90.0: _idle = 100.0; _warm_up()
-	elif drill != "warm" and _idle > 6.0: _rehearse(dt)
+	elif drill == "pass" and _idle > 6.0 and not warm.on: pals[0].tick(dt, _loose(man))
+	elif drill in ["shoot", "run"] and _idle > 6.0: _rehearse(dt)
+	if mate:
+		pals[1].tick(dt, _loose(mate)); man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch
+		if warm._doing and _warmed != warm.next and mate.state in ["idle", "rest"] and mate.pace < 0.1: _warmed = warm.next; mate.mind.warm(warm.LIST[warm.next][0], warm.LIST[warm.next][2]) # his team mate does the same
+		elif not warm.on: _warmed = -1; if mate.state == "warm": mate.mind._go("idle", 0.7)
 	warm.tick(dt)
-	var t0 := Time.get_ticks_usec(); man.step(dt); _tend(dt); _cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
-	var p := man.position; if absf(p.x) > 60 or absf(p.z) > 42: man.position = Vector3(clampf(p.x, -60, 60), 0, clampf(p.z, -42, 42)); if man.ball and man.touch.mine() and man.state != "kick": give(true)
+	var t0 := Time.get_ticks_usec(); man.step(dt); if mate: mate.step(dt); _apart()
+	_tend(dt); _cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
+	for r: Runner in ([man, mate] if mate else [man]): var p := r.position; if absf(p.x) > 60 or absf(p.z) > 42: r.position = Vector3(clampf(p.x, -60, 60), 0, clampf(p.z, -42, 42))
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)
 	var see := Vector3.ZERO; if man.ball and not man.touch.mine() and view != 1: see = (ball.position - man.position).limit_length(12.0) * 0.18 * clampf(man.touch.away * 3.0, 0.0, 1.0)
 	# the view stays put under a held stick, or he would run in circles
 	_look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt)); _swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
+	if mate and _stick < 0: var d := mate.position - man.position; _line = lerp_angle(_line, atan2(d.x, d.z), 1.0 - exp(-1.3 * dt))
+	var aim := _look
 	match view:
+		6: # over his shoulder, with his team mate in the picture
+			var g := Vector3(sin(_line), 0, cos(_line)); var far := clampf(man.position.distance_to(mate.position), 4.0, 16.0) if mate else 9.0; cam.position = _look - g * 4.7 - g.cross(Vector3.UP) * 2.6 + Vector3(0, 0.75, 0); aim = _look + g * far * 0.34 + Vector3(0, -0.3, 0)
 		0: # behind him, a little to one side, always toward the goal
 			var g := Vector3(goal.position.x + 12.0 - _look.x, 0, -_look.z).normalized(); cam.position = _look - g * 6.6 + g.cross(Vector3.UP) * 1.9 + Vector3(0, 1.35, 0)
 		1: cam.position = _look + Vector3(0, 0.35, 7.0)
@@ -165,7 +203,7 @@ func tick(dt: float) -> void:
 		3: cam.position = _look - f * 6.0 + Vector3(0, 1.3, 0)
 		5: cam.position = _look + f.rotated(Vector3.UP, 0.5) * 6.4 + Vector3(0, 0.4, 0)
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
-	cam.look_at(_look)
+	cam.look_at(aim)
 
 func _process(dt: float) -> void:
 	tick(minf(dt, 0.125) * slow); _worst = maxf(_worst, dt); _since += dt

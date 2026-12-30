@@ -5,8 +5,8 @@ A separate Godot 4.8 project. The match game in `../game` does not use it yet. I
 1. Running alone: stand, walk, jog, run, sprint, turn, start, stop
 2. Running with the ball
 3. Kicking
-4. **Warming up** (now)
-5. Passing
+4. Warming up
+5. **Passing**, two men (now)
 
 Rules: plain training clothes and grass only; real recorded movement; at least 30 frames a second on the test phone (Helio G85).
 
@@ -14,6 +14,8 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 | --- | --- |
 | `art/runner.py` | Packs the body and all recordings into `assets/runner.glb` with Blender's Python module. Takes out the travel, lines strides up by foot, mirrors starts, stops and cuts |
 | `art/real.py` | Carries a recorded person onto the body, joint by joint, and mends frames where the cameras lost a foot |
+| `art/mate.py` | Makes the team mate: same clothes in orange, another man's head, hair and skin. Same skeleton, so he shares every recording |
+| `scripts/pal.gd` | What a man does without a thumb to lead him: finds space, takes a pass, looks up, plays it back |
 | `scripts/mover.gd` | Where he is and what he does next: pace, turning, which recording plays. Has no pictures, so a copy can be run ahead |
 | `scripts/runner.gd` | Shows him: plays the recordings the mover asks for |
 | `scripts/ball.gd` | The ball: skids, rolls and slows on grass. Only a boot moves it |
@@ -21,13 +23,13 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 | `scripts/quality.gd` | On a phone: draws the picture smaller or larger to keep the frame rate |
 | `scripts/warmup.gd` | The warm-up: cones, the list of exercises, and going from one to the next |
 | `scripts/goal.gd` | The goal: posts, and a net that gives |
-| `scripts/touch.gd` | Every kick: picks the run-up that fits his stride, with either foot, and pushes the ball to where the boot will strike it. Every touch: runs him ahead to find the next step that can play the ball, and strikes it so that it is there on time |
+| `scripts/touch.gd` | Every kick: picks the run-up that fits his stride, with either foot, and pushes the ball to where the boot will strike it. Every touch: runs him ahead to find the next step that can play the ball, and strikes it so that it is there on time. Every pass: weighted to reach the team mate at a pace he can take, and taken with the open inside of the foot |
 | `scripts/settle.gd` | Joins one recording to the next: joints keep their speed and ease into the new movement |
 | `scripts/plant.gd` | Keeps a landed boot where it landed, brings the swinging boot onto the ball, and stops it going into the ball |
 | `scripts/gaze.gd` | Turns the head and chest toward where he is going, and his eyes down to the ball |
 | `scripts/main.gd` | Training ground, touch controls, cameras, the self-running demo |
 
-Without a touch for 6 seconds he trains by himself.
+PASS goes to the team mate when the stick is let go or points his way; he plays it back. A man runs to meet a pass by himself, unless SPRINT is held. Without a touch for 6 seconds the two of them pass by themselves.
 
 ## Work by others
 

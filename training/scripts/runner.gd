@@ -8,6 +8,8 @@ const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch
+var looks := "" ## "mate" = the other man
+var watch: Ball ## the ball in play, which he keeps an eye on when it is not at his feet
 var want := Vector2.ZERO ## where the stick points, length 0..1 (x = right, y = toward the camera)
 var sprint := false
 var pace: float: ## m/s over the ground
@@ -46,8 +48,13 @@ func _ready() -> void:
 	body = load("res://assets/runner.glb").instantiate(); add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if looks != "": var from := (load("res://assets/%s.glb" % looks) as PackedScene).instantiate(); var o: MeshInstance3D = from.find_children("*", "MeshInstance3D", true, false)[0]; m.mesh = o.mesh; m.skin = o.skin; from.free() # every man has the same bones
 		for s in m.mesh.get_surface_count():
-			var k: String = ["body", "head"][s]; var mt := StandardMaterial3D.new(); mt.albedo_texture = load("res://assets/%s_color.jpg" % k); mt.albedo_color = Color(0.86, 0.84, 0.83); mt.normal_enabled = true; mt.normal_texture = load("res://assets/%s_normal.jpg" % k); mt.roughness = 0.85; mt.metallic_specular = 0.25; m.set_surface_override_material(s, mt)
+			var part: String = m.mesh.surface_get_material(s).resource_name; var k := "hair" if "opacity" in part else "head" if "head" in part else "body"; var own := "" if looks == "" or k == "body" else looks + "_"; var mt := StandardMaterial3D.new(); mt.roughness = 0.85; mt.metallic_specular = 0.25; mt.albedo_color = Color(0.86, 0.84, 0.83)
+			mt.albedo_texture = load("res://assets/%s%s_color.%s" % [looks + "_" if looks != "" else "", k, "png" if k == "hair" else "jpg"])
+			if k == "hair": mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; mt.alpha_scissor_threshold = 0.4; mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+			else: mt.normal_enabled = true; mt.normal_texture = load("res://assets/%s%s_normal.jpg" % [own, k])
+			m.set_surface_override_material(s, mt)
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
 	tree = AnimationTree.new(); var top := AnimationNodeBlendTree.new(); var gait := AnimationNodeBlendSpace1D.new(); gait.min_space = 0.0; gait.max_space = 10.0; gait.sync = true
@@ -81,4 +88,7 @@ func step(dt: float) -> void:
 	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.52 * clampf(pace / 4.0, 0.25, 1.0), -0.27, 0.27), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
 	_pitch = lerpf(_pitch, gain * 0.022, 1.0 - exp(-7.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
-	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, clampf(off, -1.0, 1.0) if state != "rest" and state != "kick" and state != "warm" else 0.0, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, touch.look() if ball else 0.0, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)
+	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state != "rest" and state != "kick" and state != "warm" else 0.0
+	if watch and not (ball and touch.mine()) and state != "warm" and (state != "kick" or mind.run_up == 0):
+		var d := watch.position - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); if absf(o) < 2.0: see = clampf(o, -1.1, 1.1); down = minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
+	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)

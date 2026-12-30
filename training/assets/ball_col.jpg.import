@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://oss8gwbn60mt"
-path="res://.godot/imported/ball_col.jpg-f2e64cfe3800aad0a2cb38aa12bde608.ctex"
+path.bptc="res://.godot/imported/ball_col.jpg-f2e64cfe3800aad0a2cb38aa12bde608.bptc.ctex"
+path.astc="res://.godot/imported/ball_col.jpg-f2e64cfe3800aad0a2cb38aa12bde608.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/ball_col.jpg"
-dest_files=["res://.godot/imported/ball_col.jpg-f2e64cfe3800aad0a2cb38aa12bde608.ctex"]
+dest_files=["res://.godot/imported/ball_col.jpg-f2e64cfe3800aad0a2cb38aa12bde608.bptc.ctex", "res://.godot/imported/ball_col.jpg-f2e64cfe3800aad0a2cb38aa12bde608.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

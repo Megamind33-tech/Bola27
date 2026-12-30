@@ -23,6 +23,8 @@ func put(p: Vector3) -> void:
 static func _slow(v: float, s: float) -> float: return maxf(v - (SLIDE if s > 0.0 else ROLL + 0.013 * v * v) * Mover.TICK, 0.0)
 
 func tick() -> void:
+	if absf(spot.z) > 40.8 and spot.z * vel.z > 0.0: vel.z *= -0.35 # the edge of the training ground gives it back
+	if absf(spot.x) > 58.8 and spot.x * vel.x > 0.0: vel.x *= -0.35
 	_was = spot; var v := vel.length(); var up := spot.y > R + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
 	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0)
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO

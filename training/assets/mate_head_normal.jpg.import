@@ -2,29 +2,31 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c06kfoxtfmofb"
-path="res://.godot/imported/grass_n.jpg-41434bbd698396b4529aeb18786c9abc.ctex"
+uid="uid://fhlvfsphmacp"
+path.bptc="res://.godot/imported/mate_head_normal.jpg-148e0d78417a9158d2135ed729de1f9a.bptc.ctex"
+path.astc="res://.godot/imported/mate_head_normal.jpg-148e0d78417a9158d2135ed729de1f9a.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/grass_n.jpg"
-dest_files=["res://.godot/imported/grass_n.jpg-41434bbd698396b4529aeb18786c9abc.ctex"]
+source_file="res://assets/mate_head_normal.jpg"
+dest_files=["res://.godot/imported/mate_head_normal.jpg-148e0d78417a9158d2135ed729de1f9a.bptc.ctex", "res://.godot/imported/mate_head_normal.jpg-148e0d78417a9158d2135ed729de1f9a.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

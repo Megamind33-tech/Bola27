@@ -31,14 +31,27 @@ var missed := 0.0 ## how far the ball was from where the boot struck, at the las
 var _due := -1 ## ticks until a kick that is already lined up begins
 var _next := []
 
-## Kick where the stick points, or straight on.
-func ask(kind: String, p: float) -> void:
+# a pass to a team mate, and taking one:
+const CATCH := 0.6 ## how far in front of him the waiting boot meets the ball
+var to = null ## who the pass is for
+var passed = null ## it has just left for him
+var coming := false ## a pass is on its way to this man
+var trap := -99 ## ticks until his boot meets it; below 0: he gives with it
+var traps := 0
+var _then := []
+var _roll := Vector3.ZERO
+var _lead_at := 0
+
+## Kick where the stick points, or straight on, or to a team mate.
+func ask(kind: String, p: float, mate = null) -> void:
+	if coming: _then = [kind, p, mate]; return # as soon as he has it under control
 	if away >= 0.0 or man.state == "kick": return
-	asked = kind; power = clampf(p, 0.0, 1.0); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; _due = -1; _was_want = Vector2(9, 9); if left < 0 or left > 8: _look_at = 0
+	asked = kind; power = clampf(p, 0.0, 1.0); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; to = mate; _lead_at = 0; if to: way = _lead(man.ball)[0]
+	_due = -1; _was_want = Vector2(9, 9); if left < 0 or left > 8: _look_at = 0
 
-func mine() -> bool: return away < 0.0
+func mine() -> bool: return away < 0.0 and not coming
 
-func reset() -> void: left = -1; asked = ""; away = -1.0; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+func reset() -> void: left = -1; asked = ""; away = -1.0; coming = false; trap = -99; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
 func _wish() -> Vector2: return Vector2(sin(way), cos(way)) * 0.85 if asked != "" else man.want
 
@@ -46,7 +59,7 @@ func _init(m) -> void: man = m
 
 func look() -> float:
 	if man.state == "kick": return 0.95 if man.mind.run_up > 0 else 0.0
-	if away >= 0.0: return 0.0
+	if away >= 0.0 or coming: return 0.0
 	if man.mind.want.length() < 0.12 and man.pace < 0.5: return 0.35 if man.state == "idle" else 0.0
 	return 0.75 if left >= 0 and left < 16 else 0.4
 
@@ -58,13 +71,15 @@ func tick() -> void:
 	var m: Mover = man.mind; var b: Ball = man.ball
 	if away >= 0.0: # it is gone; he runs on without it
 		away += Mover.TICK; man.plant.kick_in = 9.0; m.want = man.want; m.sprint = man.sprint; m.tick(); b.tick(); return
+	if coming: _receive(m, b); return
 	if m.state == "kick":
 		foot = Mover.clips[m.act].foot; was_toe = m.toe(foot); m.want = man.want; m.sprint = man.sprint; m.tick(); b.tick(); now_toe = m.toe(foot); left = -1
 		if m.run_up > 0 or m.struck: man.plant.kick = foot; man.plant.kick_in = m.run_up * Mover.TICK if m.run_up < 9 else 9.0; man.plant.kick_off = Vector3.ZERO
 		else: man.plant.kick_in -= Mover.TICK
 		if m.struck: _shoot(m, b)
 		return
-	var wish := _wish(); var fast: bool = man.sprint and asked == ""; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != ""
+	if asked != "" and to and _due < 0: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
+	var wish := _wish(); var fast: bool = man.sprint and asked == "" or asked != "" and b.spot.distance_to(m.pos) > 2.2; var news: bool = wish.distance_to(_was_want) > 0.15 or fast != _was_sprint; m.calm = asked != "" and b.spot.distance_to(m.pos) < 2.2
 	if _due >= 0:
 		if _due == 0: m.kick(_next[0], _next[1], _next[2], way); left = -1; man.plant.kick_in = 9.0
 		_due -= 1
@@ -80,6 +95,8 @@ func tick() -> void:
 func _shoot(m: Mover, b: Ball) -> void:
 	var hard := asked == "hard"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1
 	missed = Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length()
+	if to: # weighted so that it reaches him at a pace he can take
+		var l := _lead(b); way += clampf(wrapf(l[0] - way, -PI, PI), -0.25, 0.25); b.kick(way, l[1], 0.006, 0.0); passed = to; told = "%s foot pass %d km/h" % ["left" if foot == 0 else "right", roundi(l[1] * 3.6)]; return
 	var speed := lerpf(17.0, 29.0, power) if hard else lerpf(8.0, 18.0, power); b.kick(way, speed, deg_to_rad(lerpf(4.0, 13.0, power) if hard else lerpf(0.5, 4.0, power)), inward * (0.06 if hard else 0.12))
 	told = "%s foot %s %d km/h" % ["left" if foot == 0 else "right", "shot" if hard else "side-foot", roundi(speed * 3.6)]
 
@@ -186,8 +203,8 @@ func _chase() -> void:
 	if not pushing and gap.length() < 0.9: return
 	lost += 1; var near := gap.length() < 1.0 and pushing
 	var lead := gap + b.vel * 0.4; var side := absf(wrapf(atan2(lead.x, lead.z) - m.facing, -PI, PI)); var fetch := Vector2(lead.x, lead.z).normalized() * (0.35 if side > 0.6 and gap.length() < 1.6 else clampf(gap.length() / 1.5, 0.45, 1.0))
-	if _look_at > 0: m.want = _go; return
-	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn else fetch; m.want = _go; m.sprint = m.sprint and near
+	if _look_at > 0: m.want = _go; m.sprint = m.sprint and near or gap.length() > 2.6; return
+	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn else fetch; m.want = _go; m.sprint = m.sprint and near or gap.length() > 2.6
 	var c := m.copy(); var p := b.spot; var v := b.vel; var least := 9.0; var got := []
 	for i in 60:
 		c.tick(); v *= 1.0 - Ball.ROLL * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
@@ -206,3 +223,68 @@ func _aim() -> void: # moves the swinging boot onto the ball, from the side it h
 	if left > 13: pl.kick_in = 9.0; return
 	var f := _front(man.mind); var to: Vector3 = Vector3(_wish().x, 0, _wish().y) if _wish().length() > 0.12 else f; var u := (f * 1.2 + to.normalized() * 0.8).normalized()
 	pl.kick = foot; pl.kick_in = left * Mover.TICK; pl.kick_off = (spot - u * FRONT - toe).limit_length(0.24); pl.kick_off.y = clampf(0.085 - toe.y, -0.06, 0.08)
+
+## Where to send a pass and how hard: [direction, speed, seconds]. A man on the move gets it in front of him.
+func _lead(b: Ball) -> Array:
+	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := lerpf(3.4, 6.5, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
+	for i in 3:
+		gap = m.pos + run * minf(late, 1.6) - b.spot; gap.y = 0.0; var d := maxf(gap.length() - CATCH, 1.0); v = sqrt((arrive * arrive + 77.0) * exp(0.026 * d) - 77.0) / 0.885; late = d / ((v * 0.9 + arrive) * 0.5) + (0.25 if asked != "" else 0.0)
+	return [atan2(gap.x, gap.z), clampf(v, 4.0, 19.0), late]
+
+func expect() -> void: reset(); coming = true; lost = 0
+
+## Takes a pass standing: he turns to it, steps into its path, opens his foot, and gives with the ball so that it dies in front of him.
+## If the stick is pushed he takes it in his stride instead.
+func _receive(m: Mover, b: Ball) -> void:
+	var pl = man.plant; pl.kick_in = 9.0; m.sprint = false; left = -1; m.want = Vector2.ZERO
+	if trap > -99:
+		m.still = 0.0; m.tick(); _face(m, b, 1.2); trap -= 1
+		if trap > 0: b.tick()
+		else:
+			if trap == 0: _roll = b.vel.normalized(); last = foot; traps += 1; b.skid = 0.0; b._hop = 0.0; b.curl = 0.0
+			b.vel = _roll * 1.5 * maxf(1.0 + trap / 14.0, 0.0); b.tick()
+		var p := b.spot; var v := b.vel; var s := b.skid
+		for i in maxi(trap, 0): v = v.normalized() * Ball._slow(v.length(), s); s -= 3.5 * Ball.SLIDE * Mover.TICK; p += Vector3(v.x, 0, v.z) * Mover.TICK
+		var u := -(b.vel.normalized() if trap > 0 else _roll); pl.trap_at = Vector3(p.x, 0, p.z) - Vector3(u.x, 0, u.z) * (Ball.R + 0.045)
+		if trap > 0: var q := minf(trap * Mover.TICK, 0.15); pl.trap_at += Vector3(u.x, 0, u.z) * 1.5 * (q - q * q / 0.3) # the foot is already drawing back when the ball comes
+		if trap <= -15: pl.trap_on = false
+		if trap <= -20 and (man.want.length() > 0.12 or not _then.is_empty()) or trap <= -30: _done()
+		return
+	var gap := b.spot - m.pos; gap.y = 0.0
+	if man.want.length() > 0.12: # the thumb says which way he takes it; he runs to meet it by himself, unless he is told to sprint
+		var q := b.spot; var u := b.vel; var g := b.skid; m.want = man.want; m.sprint = man.sprint
+		if not man.sprint and m.state != "kick" and gap.length() > 1.6:
+			for i in 170:
+				u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK
+				var d := Vector2(q.x - m.pos.x, q.z - m.pos.z)
+				if i * Mover.TICK > d.length() / 3.6 + 0.25 or u.length() < 0.3 or i == 169: m.want = d.normalized() * clampf(d.length() * 0.5, 0.3, 1.0) if d.length() > 0.5 else Vector2(gap.x, gap.z).normalized() * 0.3; m.sprint = d.length() > 4.0; break
+		m.tick(); b.tick(); if gap.length() < 1.6 or gap.dot(b.vel) > 0.0 and b.vel.length() < 5.0: _done()
+		return
+	if m.state != "kick":
+		var p := b.spot; var v := b.vel; var s := b.skid; var near := 99.0; var at := p; var catch := -1; var n := 0; var best := 99.0; var there = null
+		while n < 170 and v.length() > 0.25:
+			v = v.normalized() * Ball._slow(v.length(), s); s -= 3.5 * Ball.SLIDE * Mover.TICK; p += Vector3(v.x, 0, v.z) * Mover.TICK; n += 1; var d := Vector2(p.x - m.pos.x, p.z - m.pos.z).length()
+			if d < best and n * Mover.TICK > d / 2.4 + 0.75: best = d; there = p # he can be there, and standing, before it comes
+			if d < near: near = d; at = p
+			elif d > near + 2.5: break
+			if catch < 0 and d <= CATCH: catch = n
+		var off := absf(wrapf(atan2(gap.x, gap.z) - m.facing, -PI, PI))
+		if gap.length() > CATCH and gap.dot(b.vel) > 0.0 or b.vel.length() < 0.3 or (catch < 0 and there == null and v.length() <= 0.25): m.tick(); b.tick(); _done(); return # it has gone past, or will not get here: he goes and fetches it
+		if near > 0.42 and there != null: at = there
+		var w := at - m.pos; w.y = 0.0
+		if near > (0.3 if m.pace > 0.3 else 0.42): m.want = Vector2(w.x, w.z).normalized() * clampf(0.3 + w.length() * 0.4, 0.3, 1.0)
+		elif off > (0.4 if m.state == "turn" else 0.85) and (catch < 0 or catch > 30): m.want = Vector2(gap.x, gap.z).normalized() * 0.2
+		elif catch >= 0 and catch <= 23 and m.pace < 1.0 and off < 1.25: # now the foot goes out
+			trap = catch; var side := (at - m.pos).dot(Vector3(cos(m.facing), 0, -sin(m.facing))); foot = prefer if prefer >= 0 and absf(side) < 0.2 else (0 if side > 0.07 else 1); pl.trap_foot = foot; pl.trap_on = true; pl.trap_at = m.pos + gap.normalized() * (CATCH - 0.15)
+			if m.state != "idle": m._go("idle", 0.3)
+		if m.state == "idle": m.still = 0.0
+		if m.want == Vector2.ZERO: _face(m, b, 2.0)
+	m.tick(); b.tick()
+
+func _face(m: Mover, b: Ball, rate: float) -> void:
+	if m.state != "idle" or m.pace > 0.2: return
+	var d := b.spot - m.pos; if Vector2(d.x, d.z).length() < 0.5: return
+	var off := wrapf(atan2(d.x, d.z) - m.facing, -PI, PI); m.facing = wrapf(m.facing + clampf(off * 0.12, -rate * Mover.TICK, rate * Mover.TICK), -PI, PI)
+
+func _done() -> void:
+	var t := _then; reset(); if not t.is_empty(): ask(t[0], t[1], t[2])
