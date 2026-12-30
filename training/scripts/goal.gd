@@ -44,6 +44,19 @@ static func _bounce(b: Ball, n: Vector3, gap: float, keep: float) -> void:
 	var v := Vector3(b.vel.x, b._hop, b.vel.z); var into := v.dot(n); b.spot += n * gap
 	if into < 0.0: v -= n * into * (1.0 + keep); b.vel = Vector3(v.x, 0, v.z); b._hop = v.y; b.curl = 0.0
 
+const BODY := 0.27 ## a man's half width
+## A man goes round the net, not through it: posts, sides and back keep him on the side he came from.
+func block(was: Vector3, now: Vector3) -> Vector3:
+	var o := global_position; var p := Vector2(now.x - o.x, now.z - o.z); var q := Vector2(was.x - o.x, was.z - o.z)
+	if maxf(p.x, q.x) < -BODY or minf(p.x, q.x) > DEEP + BODY or minf(absf(p.y), absf(q.y)) > W + 1.0: return now
+	var w := W + POST; var moved := false
+	for again in 2:
+		for l in [[Vector2(0, -w), Vector2(DEEP, -w)], [Vector2(0, w), Vector2(DEEP, w)], [Vector2(DEEP, -w), Vector2(DEEP, w)]]:
+			var n: Vector2 = (l[1] - l[0]).orthogonal().normalized(); var s := 1.0 if (q - l[0]).dot(n) >= 0.0 else -1.0; var c := Geometry2D.get_closest_point_to_segment(p, l[0], l[1])
+			if Geometry2D.segment_intersects_segment(q, p, l[0], l[1]) != null: p = c + n * s * BODY; moved = true
+			if p.distance_to(c) < BODY - 0.001: p = p.move_toward(c + ((p - c).normalized() if p.distance_to(c) > 0.001 else n * s) * BODY, 0.06); moved = true
+	return Vector3(p.x + o.x, now.y, p.y + o.z) if moved else now
+
 ## Called by a ball in every tick after it has moved.
 func meet(b: Ball) -> void:
 	var o := global_position; var p := b.spot - o; var was := b._was - o; var id := b.get_instance_id()

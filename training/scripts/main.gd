@@ -62,7 +62,7 @@ func _ready() -> void:
 	var we := WorldEnvironment.new(); we.environment = e; add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
 	add_child(Pitch.new(-sun.basis.z))
-	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
+	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.fence = goal; man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
 	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; mate.touch.style = Touch.FLAIR; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
 	for i in 6: # balls laid out for shooting
 		var b := Ball.new(); b.goal = goal; add_child(b); balls.append(b); homes.append(Vector3((41.0 if mate else 25.0) - 1.2 * (i % 2), 0, -10.0 + 4.0 * i)); b.put(homes[i])
@@ -357,7 +357,7 @@ func tick(dt: float) -> void:
 		elif high: cross.feed(dt)
 		elif keeping: keeper.tick(dt)
 		else: pals[1].tick(dt, _loose(mate))
-		man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch
+		man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch; mate.fence = goal
 		if warm._doing and _warmed != warm.next and mate.state in ["idle", "rest"] and mate.pace < 0.1: _warmed = warm.next; mate.mind.warm(warm.LIST[warm.next][0], warm.LIST[warm.next][2]) # his team mate does the same
 		elif not warm.on: _warmed = -1; if mate.state == "warm": mate.mind._go("idle", 0.7)
 	warm.tick(dt)

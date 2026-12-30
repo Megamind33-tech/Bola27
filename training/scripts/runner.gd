@@ -49,6 +49,7 @@ var plant
 var arms
 var solid
 var grab
+var fence: Goal = null ## the goal he has to walk round
 var grab_man: Node3D = null ## whom he looks for when he has the ball in his hands
 var swing
 
@@ -89,6 +90,7 @@ func step(dt: float) -> void:
 		_left -= Mover.TICK; _was_pos = mind.pos; _was_facing = mind.facing
 		if ball: touch.tick()
 		else: mind.want = want if not mind.back else Vector2.ZERO; mind.sprint = sprint; mind.tick()
+		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
 	plant.ball = ball if ball and touch.mine() else null
 	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
