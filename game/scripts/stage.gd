@@ -27,9 +27,26 @@ func _ready() -> void:
 		if _n == 0: _n = 9; _rise = 0.0
 		if _rise > 0.0: _stand(s[0] == "main", s[0] != "corner"); _seats()
 		if s[0] == "corner": continue
-		_at = Node3D.new(); _at.transform = s[2]; add_child(_at); _boards(s[0] == "main"); _at = sides[s[0]] # the boards stay when the camera's own stand is not drawn
+		_at = Node3D.new(); _at.transform = s[2]; add_child(_at); _boards(s[0] == "main", 13 if s[0] in ["main", "far"] else 9); _at = sides[s[0]] # the boards stay when the camera's own stand is not drawn
 		if night and _rise > 0.0: _flares()
+	if not measure(ground).corners: _fill_corners()
 	_goals()
+
+## A smaller ground does not stop at the end of its stand: a low old stand fills the touchline up to the corner, and a wall closes the corner.
+func _fill_corners() -> void:
+	var brick := _surface("wall", _flat(0.42 if night else 0.8)); var cap := _surface("green", _flat(0.6)); var m := measure(ground)
+	for side: String in ["main", "far"]:
+		var home: Node3D = sides[side]; var gap := (13 - int(m[side][0])) / 2
+		for e: float in [-1.0, 1.0]:
+			if gap > 0: _at = Node3D.new(); _at.position = Vector3(e * (52.0 - gap * 4.0), 0, 0); home.add_child(_at); _n = gap; _rise = 0.40 + 0.05 * float((int(ground.seed) + int(e)) % 3); _stand(false); _seats()
+			for w: Array in [[Vector3(52.0, 0, -9.0), Vector3(67.0, 0, -9.0)], [Vector3(67.0, 0, -9.0), Vector3(67.0, 0, 4.0)]]:
+				_wall(home, w[0] * Vector3(e, 1, 1), w[1] * Vector3(e, 1, 1), 3.2, brick); _wall(home, w[0] * Vector3(e, 1, 1), w[1] * Vector3(e, 1, 1), 0.28, cap, 3.2, 0.07)
+func _wall(on: Node3D, a: Vector3, b: Vector3, h: float, look: Material, y := 0.0, out := 0.0) -> void: ## both faces and the top, its pattern laid in metres
+	if a.x > b.x or a.x == b.x and a.z < b.z and a.x > 0.0: var t := a; a = b; b = t
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var l := a.distance_to(b); var along := (b - a) / l; var n := along.cross(Vector3.UP).normalized(); var w := 0.18 + out; var up := Vector3(0, h, 0); a.y = y; b.y = y
+	for f: Array in [[a + n * w, b + n * w, up, n, h], [b - n * w, a - n * w, up, -n, h], [a + n * w + up, b + n * w + up, n * -2.0 * w, Vector3.UP, 2.0 * w]]:
+		for k: Vector2 in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]: st.set_normal(f[3]); st.set_tangent(Plane(along, 1.0)); st.set_uv(Vector2(k.x * l, (1.0 - k.y) * f[4])); st.set_uv2(Vector2(0.5, 0.5)); st.set_color(Color.WHITE); st.add_vertex((f[0] as Vector3).lerp(f[1], k.x) + (f[2] as Vector3) * k.y)
+	var q := MeshInstance3D.new(); q.mesh = st.commit(); q.material_override = look; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; on.add_child(q)
 
 ## Every ground is built to its own measure: how many bays along each side, how high they climb, whether the corners are filled and an end is left open.
 static func measure(ground_: Dictionary) -> Dictionary:
@@ -255,10 +272,10 @@ func _flares() -> void:
 	for i in _n: bm.set_instance_transform(i, Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3((i - _n * 0.5 + 0.5) * BAY, 27.4 * _rise, FOOT - 2.5 * _rise)))
 	var h := MultiMeshInstance3D.new(); h.multimesh = bm; h.material_override = shader("beam", {}); h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _at.add_child(h)
 
-func _boards(first: bool) -> void:
+func _boards(first: bool, n: int) -> void: ## from corner to corner, however short the stand behind
 	var m := model("board"); var ads := tex("ads.png"); var frame := _surface("steeldark", _flat(0.8))
-	for i in _n:
-		var x := (i - _n * 0.5) * BAY
+	for i in n:
+		var x := (i - n * 0.5) * BAY
 		if first and absf(x + 4) < 18 and absf(x + 4) > 5: continue
 		var b := _put(m, Vector3(x, 0, 0))
 		for s in m.get_surface_count():

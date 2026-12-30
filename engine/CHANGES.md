@@ -18,7 +18,7 @@ Changed in `src/`:
 - Two step-overs on request: your man slows, follows the path of a recorded footballer while the ball rolls between his feet, then pushes off to one side; opponents within 4 m may fall for it and stand still for a moment (`bridge/match_api.cpp`, `humancontroller.cpp`, `elizacontroller.cpp`, `gamedefines.hpp`).
 - The man a pass is meant for runs to it; volleys, a flick-up and pass weight (`humancontroller.cpp`, `humanoid.cpp`).
 - A light bump no longer takes back a pass or shot you have asked for while the ball is at your man's feet, and he can kick his way out of a light stumble (`match.cpp`, `humanoid.cpp`).
-- Penalties by Law 14: the keeper stays on his line until the kick; everyone else stays outside the area, behind the mark and 9.15 m away. You choose where your keeper dives, the other keeper has to guess, and a right guess can stop the ball (`mentalimage.cpp`, `gamedefines.hpp`, `elizacontroller.cpp`, `bridge/match_api.cpp`).
+- Penalties by Law 14: the keeper stays on his line until the kick; everyone else stays outside the area, behind the mark and 9.15 m away. You choose where your keeper dives, the other keeper has to guess, and a right guess can stop the ball (`mentalimage.cpp`, `gamedefines.hpp`, `elizacontroller.cpp`, `bridge/match_api.cpp`). He remembers your last kicks, and a low straight ball can hit his trailing legs.
 - Opponents keep 9.15 m from kick-offs, free kicks and corners, 2 m from a throw-in and out of the area at a goal kick; nobody is offside straight from a goal kick (`bridge/match_api.cpp`, `referee.cpp`).
 - Formation posts, a substitution and a set piece can be asked for from the game (`player.cpp`, `referee.cpp`, `bridge/`).
 
@@ -26,7 +26,7 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 
 ## Laws and balance (0.9.9)
 - `referee.cpp`: fouls for standing challenges judged by closing speed, direction and tackling (Law 12); cards for stopping an obvious chance or a promising attack; no fixed half-time, the game calls halves, added time and extra time itself.
-- `match_api.cpp`: a keeper who holds the ball eight seconds gives a corner (Law 12); in a shoot-out everybody else waits in the centre circle and the game names the taker (Law 10).
+- `match_api.cpp`: a keeper who holds the ball eight seconds gives a corner (Law 12); in a shoot-out everybody else waits in the centre circle and the game names the taker (Law 10), and nobody is offside (`referee.cpp`).
 - `match.cpp`: fewer stumbles from shoulder contact; half-time restores a little stamina, not all of it.
 - `playerbase.cpp`: a wider spread of top speeds.
 - `humanoid.cpp`: a keeper at full stretch turns the ball round the post; handling decides whether he holds it; challenges near the touchline put the ball out.

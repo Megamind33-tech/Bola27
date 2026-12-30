@@ -30,6 +30,7 @@ func arrive() -> void:
 	if Fixture.kind == "career":
 		if not Fixture.result.is_empty(): C.finish_match()
 		go("last" if W.w.has("last") and not W.w.last.is_empty() else "hub")
+	elif Fixture.kind == "practice": C.finish_practice(); go("hub")
 	elif Fixture.kind in ["training", "international"] and not Fixture.result.is_empty(): go("after")
 func go(p: String) -> void: super(p); sel = "" if p != page else sel; note = ""; choosing = -1; month = -1
 func _process(_d: float) -> void:
@@ -54,6 +55,7 @@ func today() -> Array: var q := W.your_tie(); return q if not q.is_empty() else 
 func _carry_on() -> void:
 	if W.you_club() < 0 and W.w.you.kind == "player" and not (W.w.you.get("offers", []) as Array).is_empty(): go("offers"); return
 	running = 0 if running > 0 else 7
+func _practise() -> void: C.ready_practice(); Fixture.minutes = LENGTHS[length]; W.save(); page = "loading"; queue_redraw(); await get_tree().process_frame; await get_tree().process_frame; get_tree().change_scene_to_file("res://main.tscn")
 func _play() -> void:
 	var r := C.ready_match(); Fixture.minutes = LENGTHS[length]
 	if not r.ok: note = r.why; return
@@ -88,7 +90,7 @@ func _who() -> void: ## coach, owner or founder
 	_dark(); text(Vector2(64, 74), PATHS[form.path][0], 46, Color.WHITE); var x := size.x * 0.52; text(Vector2(x, 182), "Your name", 22, Color(SHEET, 0.75), body)
 	if form.path == 2:
 		text(Vector2(x, 282), "Club name", 22, Color(SHEET, 0.75), body); _field(400, "Country", lands()[form.land], "land", lands().size()); _field(500, "First colour", "", "a", W.INKS.size()); _field(600, "Second colour", "", "b", W.INKS.size()); _field(700, "Shirt", ["Stripes", "Sash", "Halves", "Chevron", "Band", "Plain", "Tonal"][form.pat], "pat", 7)
-		box(Rect2(x + 160, 510, 200, 36), Color(W.INKS[form.a])); box(Rect2(x + 160, 610, 200, 36), Color(W.INKS[form.b])); var c := {name = club_box.text, short = club_box.text.replace(" ", "").left(3).to_upper(), a = W.INKS[form.a], b = W.INKS[form.b], pattern = form.pat, shape = form.badge}; Badge.paint(self, c, Vector2(size.x * 0.26, 400), 190, tall); mid(Vector2(0, 670), size.x * 0.52, club_box.text, 46, Color.WHITE); zone(Rect2(size.x * 0.12, 200, size.x * 0.28, 420), _cycle.bind("badge", 4)); mid(Vector2(0, 708), size.x * 0.52, "Tap the badge to change its shape", 23, Color(SHEET, 0.7), body)
+		box(Rect2(x + 160, 510, 200, 36), Color(W.INKS[form.a])); box(Rect2(x + 160, 610, 200, 36), Color(W.INKS[form.b])); var c := {name = club_box.text, short = club_box.text.replace(" ", "").left(3).to_upper(), a = W.INKS[form.a], b = W.INKS[form.b], pattern = form.pat, shape = form.badge}; Badge.paint(self, c, Vector2(size.x * 0.26, 366), 158, tall); mid(Vector2(0, 670), size.x * 0.52, club_box.text, 46, Color.WHITE); zone(Rect2(size.x * 0.12, 200, size.x * 0.28, 420), _cycle.bind("badge", 4)); mid(Vector2(0, 708), size.x * 0.52, "Tap the badge to change its shape", 23, Color(SHEET, 0.7), body)
 	else:
 		var c: Dictionary = clubs[pick[0]]; Badge.paint(self, c, Vector2(x + 90, 380), 74, tall); text(Vector2(x + 190, 370), c.name, 40, Color.WHITE, bold, 420); text(Vector2(x + 190, 408), "%s   %s seats" % [c.ground.name, _thousands(int(c.ground.seats))], 24, Color(SHEET, 0.75), body); text(Vector2(x, 500), "Change the club on the left. Bigger clubs ask for more, sooner.", 24, Color(SHEET, 0.75), body)
 		var lg: String = c.league; var n := 0; var lgs := ["English League", "Spanish League", "Italian League", "German League", "French League", "African Clubs"]
@@ -139,7 +141,9 @@ func _hub() -> void:
 		for k in mini(rows, rk.size()): var i: int = rk[from + k]; var ry := 222 + k * 41.0; var mine_ := i == W.you_club(); box(Rect2(rx, ry, rw, 41), BLUE if mine_ else SHEET if k % 2 else ROW); var ink := Color.WHITE if mine_ else INK; right(Vector2(rx + 44, ry + 29), str(from + k + 1), 23, ink); Badge.paint(self, W.w.clubs[i], Vector2(rx + 72, ry + 20), 15, tall); text(Vector2(rx + 100, ry + 29), W.w.clubs[i].name, 23, ink, bold, rw - 210); right(Vector2(rx + rw - 90, ry + 29), str(c.table[i][0]), 22, ink, body); right(Vector2(rx + rw - 20, ry + 29), str(c.table[i][6]), 25, ink)
 	zone(Rect2(rx, 172, rw, bottom - 172), go.bind("tables")); _foot("home", note)
 	if on: _choice(Vector2(size.x - 64 - 300 - 250, size.y - 76), 236, "Simulate", _paper); _choice(Vector2(size.x - 64 - 300 - 500, size.y - 76), 236, "%d minutes" % LENGTHS[length], func() -> void: length = (length + 1) % LENGTHS.size()); _go_on("Play match", _play)
-	else: _go_on("Stop" if running > 0 else "Continue", _carry_on)
+	else:
+		if running == 0 and C.may_practise(): _choice(Vector2(size.x - 64 - 300 - 336, size.y - 76), 320, "Practice match", _practise)
+		_go_on("Stop" if running > 0 else "Continue", _carry_on)
 func _my_league() -> Dictionary:
 	for c: Dictionary in W.w.comps: if c.kind == "league" and W.you_club() in c.clubs: return c
 	return W.w.comps[0]
@@ -286,7 +290,8 @@ func _sign() -> void:
 func _shown_comps() -> Array: var mine_: Array = W.w.comps.filter(func(c: Dictionary) -> bool: return W.you_club() in c.clubs or W.w.you.get("team", -1) in c.clubs); return mine_ + W.w.comps.filter(func(c: Dictionary) -> bool: return not c in mine_ and c.get("tier", 0) == 0)
 func _tables() -> void:
 	var a := _shown_comps(); comp_at = posmod(comp_at, a.size()); var c: Dictionary = a[comp_at]; head(c.name, 4 if W.w.you.kind == "coach" else 4); var lw := size.x * 0.60 - 64; var bottom := size.y - 92.0; box(Rect2(64, 172, lw, bottom - 172), SHEET); shade(Rect2(64, 172, lw, 50), HEAD, Color("#1b5da8"), true); text(Vector2(80, 207), c.name, 28, Color.WHITE)
-	for h: Array in [["P", 330], ["W", 280], ["D", 230], ["L", 180], ["GD", 110], ["Pts", 30]]: right(Vector2(64 + lw - h[1], 206), h[0], 21, CYAN, body)
+	if c.table.is_empty(): right(Vector2(64 + lw - 24, 206), c.stage, 24, CYAN, body)
+	else: for h: Array in [["P", 330], ["W", 280], ["D", 230], ["L", 180], ["GD", 110], ["Pts", 30]]: right(Vector2(64 + lw - h[1], 206), h[0], 21, CYAN, body)
 	var y := 222.0 - scroll; var lists: Array = (c.groups as Array).map(func(g: Array) -> Array: return W.ranking(c, g)) if not (c.get("groups", []) as Array).is_empty() else [W.ranking(c)] if not c.table.is_empty() else []; var total := 0
 	for g in lists.size():
 		if lists.size() > 1:
@@ -297,7 +302,7 @@ func _tables() -> void:
 				var on: bool = i == W.you_club() or i == W.w.you.get("team", -2); var q: Array = c.table[i]; box(Rect2(64, y, lw, 38), BLUE if on else SHEET if k % 2 else ROW); var ink := Color.WHITE if on else INK; var z := _zone(c, k, lists[g].size()); if z.a > 0: box(Rect2(64, y, 6, 38), z)
 				right(Vector2(110, y + 27), str(k + 1), 22, ink); badge_of(i, Vector2(136, y + 19), 14); text(Vector2(162, y + 27), C.team_name(i), 22, ink, bold, lw - 460); for h: Array in [[q[0], 330], [q[1], 280], [q[2], 230], [q[3], 180], ["%+d" % (q[4] - q[5]), 110], [q[6], 30]]: right(Vector2(64 + lw - h[1], y + 27), str(h[0]), 22, ink, body)
 			y += 38; total += 38
-	if lists.is_empty(): mid(Vector2(64, 400), lw, c.stage, 34, INK)
+	if lists.is_empty(): _bracket(c, Rect2(64, 222, lw, bottom - 222))
 	scroll = minf(scroll, maxf(0.0, total - (bottom - 222))); var x := 64 + lw + 20; var w := size.x - x - 64; box(Rect2(x, 172, w, bottom - 172), Color(0.03, 0.07, 0.16, 0.96)); var ry := 206.0
 	if c.kind == "league" and W.scorers(c).size() > 0 and int(W.scorers(c)[0][0].get("lg", 0)) > 0:
 		text(Vector2(x + 18, ry), "Top scorers", 27, CYAN); for q: Array in W.scorers(c, "lg", 7): ry += 38; text(Vector2(x + 18, ry), q[0].name, 23, SHEET, body, w * 0.5); text(Vector2(x + w * 0.56, ry), W.w.clubs[q[1]].short, 21, Color(SHEET, 0.6), body); right(Vector2(x + w - 18, ry), str(int(q[0].lg)), 25, Color.WHITE)
@@ -307,6 +312,44 @@ func _tables() -> void:
 		ry += 34; if ry > bottom - 10: break
 		mid(Vector2(x + w * 0.5 - 50, ry), 100, _sc(t), 22, Color.WHITE); draw_string(body, Vector2(x + 14, ry), C.team_name(int(t.a)), HORIZONTAL_ALIGNMENT_RIGHT, w * 0.5 - 68, 21, SHEET); text(Vector2(x + w * 0.5 + 54, ry), C.team_name(int(t.b)), 21, SHEET, body, w * 0.5 - 68)
 	_foot("hub", W.w.you.get("want_", "")); _choice(Vector2(size.x - 64 - 300 - 320, size.y - 76), 300, "Previous", func() -> void: comp_at -= 1; scroll = 0.0); _go_on("Next competition", func() -> void: comp_at += 1; scroll = 0.0)
+## A cup as it stands: the ties of an early round in columns, and from the last sixteen on a bracket, each winner led to the match that waits for him.
+func _bracket(c: Dictionary, r: Rect2) -> void:
+	var rounds: Array = []; var names: Array = []
+	for t: Dictionary in c.ties:
+		if t.get("leg", 0) == 2: continue
+		if names.is_empty() or names[-1] != t.r: names.append(t.r); rounds.append([])
+		rounds[-1].append(t)
+	if rounds.is_empty(): mid(Vector2(r.position.x, r.position.y + 180), r.size.x, c.stage, 34, INK); return
+	if rounds[-1].size() > 8:
+		var n: int = rounds[-1].size(); var cols := 2; var rows := ceili(n / float(cols)); var ch := minf(66.0, (r.size.y - 20) / rows); var cw := (r.size.x - 36) / cols
+		for i in n: _slot(rounds[-1][i], c, Rect2(r.position.x + 12 + (i / rows) * (cw + 12), r.position.y + 10 + (i % rows) * ch, cw, ch - 6))
+		return
+	while rounds[0].size() > 8: rounds.pop_front(); names.pop_front()
+	for k in range(rounds.size() - 2, -1, -1): # those who feed a match stand beside it
+		var next: Array = rounds[k + 1]; var order: Array = []
+		for t: Dictionary in next: for side: int in [int(t.a), int(t.b)]: for u: Dictionary in rounds[k]: if side in [int(u.a), int(u.b)] and not u in order: order.append(u)
+		for u: Dictionary in rounds[k]: if not u in order: order.append(u)
+		rounds[k] = order
+	var first: int = rounds[0].size(); var all := 1; while (1 << (all - 1)) < first: all += 1
+	var w := (r.size.x - 24) / all; var top := r.position.y + 40.0; var h := r.size.y - 50.0
+	for k in all:
+		var n := maxi(1, first >> k); var bh := minf(62.0, h / n - 6.0); var at := func(i: int, m: int) -> float: return top + h * (i + 0.5) / m
+		var title: String = names[k] if k < names.size() else {1: "Final", 2: "Semi-final", 4: "Quarter-final"}.get(n, ""); mid(Vector2(r.position.x + 12 + k * w, r.position.y + 28), w - 22, title, 20, DIM, body)
+		for i in n:
+			var y: float = at.call(i, n); var b := Rect2(r.position.x + 12 + k * w, y - bh * 0.5, w - 22, bh)
+			if k > 0: var y0: float = at.call(i * 2, n * 2); var y1: float = at.call(i * 2 + 1, n * 2); var x := b.position.x; draw_polyline(PackedVector2Array([Vector2(x - 22, y0), Vector2(x - 11, y0), Vector2(x - 11, y1), Vector2(x - 22, y1)]), Color(DIM, 0.6), 2); draw_line(Vector2(x - 11, y), Vector2(x, y), Color(DIM, 0.6), 2)
+			if k < rounds.size() and i < rounds[k].size(): _slot(rounds[k][i], c, b)
+			else: pill(b, ROW, 6); mid(Vector2(b.position.x, y + 7), b.size.x, "To be drawn", 18, DIM, body)
+func _slot(t: Dictionary, c: Dictionary, b: Rect2) -> void:
+	var back := {}; if t.get("leg", 0) == 1: for u: Dictionary in c.ties: if u.get("leg", 0) == 2 and u.r == t.r and u.a == t.b and u.b == t.a: back = u
+	var over: bool = not t.s.is_empty() and (t.get("leg", 0) != 1 or not back.is_empty() and not back.s.is_empty()); var win := W.winner(c, back if not back.is_empty() else t) if over else -1; var mine_: bool = W.you_club() in [int(t.a), int(t.b)]
+	pill(b, BLUE if mine_ else ROW, 6); var s := mini(20, int(b.size.y * 0.36))
+	for e in 2:
+		var i: int = [t.a, t.b][e]; var y := b.position.y + b.size.y * (0.42 if e == 0 else 0.86); var ink := Color.WHITE if mine_ else INK; if over and win != i: ink.a = 0.5
+		badge_of(i, Vector2(b.position.x + 16, y - s * 0.34), minf(11.0, b.size.y * 0.2)); var goals := "" if t.s.is_empty() else str(int(t.s[e])); if not back.is_empty() and not back.s.is_empty(): goals += "  %d" % int(back.s[1 - e])
+		var p: Array = (back if not back.is_empty() else t).get("p", []); if not p.is_empty(): goals += "  (%d)" % int(p[e if back.is_empty() else 1 - e])
+		if goals == "" and e == 0: goals = W.date_text(int(t.d)).substr(4)
+		var gw := body.get_string_size(goals, 0, -1, s).x; fit(Vector2(b.position.x + 32, y), C.team_name(i), s, b.size.x - 46 - gw, ink); right(Vector2(b.end.x - 8, y), goals, s, ink, body)
 func _sc(t: Dictionary) -> String: return W.date_text(int(t.d)).substr(4) if t.s.is_empty() else "%d-%d%s" % [t.s[0], t.s[1], "p" if t.has("p") else ""]
 func _zone(c: Dictionary, k: int, n: int) -> Color: ## Europe, promotion, play-offs and the drop at the edge of the table
 	if c.kind == "league" and W.LANDS.has(c.land):
@@ -322,8 +365,9 @@ func _calendar() -> void:
 		var u: int = first - lead + i; var d := u - int(W.w.start); var q := Time.get_date_dict_from_unix_time(u * 86400); var r := Rect2(64 + i % 7 * cw, 216 + i / 7 * ch, cw - 4, ch - 4); var in_: bool = q.month == d0.month; box(r, Color(BLUE, 0.9) if d == int(W.w.day) else Color(SHEET, 0.95 if in_ else 0.4)); var ink := Color.WHITE if d == int(W.w.day) else INK; text(r.position + Vector2(8, 24), str(q.day), 21, ink, body)
 		for z: Array in W.cal.get(d, []):
 			var g: Dictionary = z[1]; if not W.yours(g) and int(g.a) != W.w.you.get("team", -1) and int(g.b) != W.w.you.get("team", -1): continue
-			var home: bool = int(g.a) == W.you_club() or int(g.a) == W.w.you.get("team", -1); var o: int = g.b if home else g.a; badge_of(o, r.position + Vector2(r.size.x - 34, r.size.y * 0.5), minf(24, r.size.y * 0.32)); text(r.position + Vector2(40, 26), "Home" if home else "Away", 20, ink, bold); text(r.position + Vector2(8, 50), C.team_name(o), 19, ink, body, r.size.x - 70); text(r.position + Vector2(8, 72), _sc(g) if not g.s.is_empty() else (z[0].name as String), 18, ink, body, r.size.x - 70)
-	_foot("hub", "The transfer window: until 1 September, and 1 January to 2 February"); _choice(Vector2(size.x - 64 - 300 - 320, size.y - 76), 300, "Earlier", func() -> void: month = maxi(0, month - 1)); _go_on("Later", func() -> void: month += 1)
+			var home: bool = int(g.a) == W.you_club() or int(g.a) == W.w.you.get("team", -1); var o: int = g.b if home else g.a; badge_of(o, r.position + Vector2(r.size.x - 26, 22), 16); text(r.position + Vector2(40, 24), "Home" if home else "Away", 20, ink, bold); if not g.s.is_empty(): right(r.position + Vector2(r.size.x - 50, 24), _sc(g), 21, ink)
+			fit(r.position + Vector2(8, 50), C.team_name(o), 20, r.size.x - 16, ink); fit(r.position + Vector2(8, 72), z[0].name as String, 18, r.size.x - 16, Color(ink, 0.75), body)
+	_foot("hub", "Windows: until 1 September, and 1 January to 2 February"); _choice(Vector2(size.x - 64 - 300 - 320, size.y - 76), 300, "Earlier", func() -> void: month = maxi(0, month - 1)); _go_on("Later", func() -> void: month += 1)
 
 # ---- staff, news, office
 var role := 0
@@ -352,8 +396,8 @@ func _board() -> void: ## the board, your licence, your name, the money, and job
 	text(Vector2(84, 510), "Licence: %s" % W.LICENCES[int(y.get("licence", 1))], 25, INK, bold, w - 40); button(Rect2(84, 530, w - 40, 54), "Take the next course", func() -> void: note = W.study()); text(Vector2(84, 640), "Matches %d   Won %d" % [int(y.get("played", 0)), int(y.get("wins", 0))], 23, DIM, body)
 	var x := 64 + w + 20
 	if W.you_club() >= 0:
-		var c := W.mine(); text(Vector2(x + 20, 214), "Money", 32, CYAN); var g := W.gate(c, {kind = "league"}); var ln := [["Funds", W.money(c.cash)], ["Since July", W.money(float(c.cash) - float(c.get("season_cash", c.cash)))], ["Wages a week", W.money(W.wages(W.you_club()))], ["Staff a week", W.money(float(c.get("staff_cost", 0)))], ["A home gate", W.money(g)], ["Seats", _thousands(int(c.ground.seats))]]
-		for i in ln.size(): var ry := 260 + i * 44.0; text(Vector2(x + 20, ry), ln[i][0], 24, SHEET, body); right(Vector2(x + w - 20, ry), ln[i][1], 26, Color.WHITE)
+		var c := W.mine(); text(Vector2(x + 20, 214), "Money", 32, CYAN); var g := W.gate(c, {kind = "league"}); var ln := [["Funds", W.money(c.cash)], ["Since July", W.money(float(c.cash) - float(c.get("season_cash", c.cash)))], ["Wages a week", W.money(W.wages(W.you_club()))], ["Staff a week", W.money(float(c.get("staff_cost", 0)))], ["Running the club a week", W.money(W.running(W.you_club()))], ["A home gate", W.money(g)], ["Seats", _thousands(int(c.ground.seats))]]
+		for i in ln.size(): var ry := 256 + i * 40.0; text(Vector2(x + 20, ry), ln[i][0], 24, SHEET, body); right(Vector2(x + w - 20, ry), ln[i][1], 26, Color.WHITE)
 		if y.get("owner", false): var cost := float(c.ground.seats) * 0.1 * 2600.0; button(Rect2(x + 20, 540, w - 40, 54), "Add a tenth more seats: %s" % W.money(cost), _build.bind(cost), false)
 	x += w + 20; text(Vector2(x + 20, 214), "Jobs", 32, CYAN); var jobs: Array = W.w.get("jobs", [])
 	if jobs.is_empty(): draw_multiline_string(body, Vector2(x + 20, 256), "Nobody has called. Good results, a good name and a higher licence bring offers.", HORIZONTAL_ALIGNMENT_LEFT, w - 40, 24, 4, Color(SHEET, 0.8))
@@ -391,7 +435,7 @@ func _open_media() -> void:
 	var o: Array = []
 	if ev.kind == "awards": for q: Array in W.w.get("awards", {}).get("world", []).slice(0, 3): var f := W.find(q[0]); if not f.is_empty(): o.append([f[1], W.w.clubs[f[0]]])
 	if ev.kind == "trophy" and W.you_club() >= 0: for q: Dictionary in Fixture.pick(W.mine().men, W.mine().plays).slice(0, 8): o.append([q, c])
-	set3d = Media.new(); add_child(set3d); set3d.build(ev, c, m, o); asked = C.questions(ev) if ev.kind in ["press", "paparazzi"] and ev.get("topic", "") != "sacked" else []; ask_at = 0; page = "media"; _angle = 0; queue_redraw()
+	set3d = Media.new(); add_child(set3d); ev.coach = W.w.you.name if W.w.you.kind != "player" else W.mine().name; set3d.build(ev, c, m, o); asked = C.questions(ev) if ev.kind in ["press", "paparazzi"] and ev.get("topic", "") != "sacked" else []; ask_at = 0; page = "media"; _angle = 0; queue_redraw()
 var _angle := 0
 func _lines() -> Array: ## who speaks, and what is said, when there is nothing to answer
 	match ev.kind:

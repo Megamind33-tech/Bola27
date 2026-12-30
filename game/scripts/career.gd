@@ -99,6 +99,31 @@ static func eleven(i: int) -> Array:
 		used[a[k].name] = true
 	var rest := fit.filter(func(m: Dictionary) -> bool: return not used.has(m.name)); rest.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.all > y.all); var gk := rest.filter(func(m: Dictionary) -> bool: return m.pos == "GK").slice(0, 1)
 	return a + gk + rest.filter(func(m: Dictionary) -> bool: return m.pos != "GK").slice(0, 11)
+## A practice match between your first eleven and your reserves, once a week and never the day before a game. It does what training does: legs get tired and men learn.
+static func may_practise() -> bool:
+	if W.you_club() < 0 or int(W.w.you.get("practised", -99)) > int(W.w.day) - 6 or not me().is_empty() and int(me().get("out", 0)): return false
+	var q := W.next_tie(); return not q.is_empty() and int(q[1].d) - int(W.w.day) >= 2 and W.mine().men.size() >= 16
+static func ready_practice() -> void:
+	var c: Dictionary = W.mine(); W.fit(W.you_club()); var first := eleven(W.you_club()).slice(0, 11) if W.w.you.kind == "coach" and c.has("eleven") else Fixture.pick(c.men, c.plays).slice(0, 11); var rest: Array = c.men.filter(func(m: Dictionary) -> bool: return not m in first and not int(m.get("out", 0)))
+	if not rest.any(func(m: Dictionary) -> bool: return m.pos == "GK"): rest.append(W.person("GK", float(c.power) - 12.0, 18, c.land))
+	while rest.size() < 11: rest.append(W.person(["CB", "RB", "LB", "CM", "RW", "LW", "CF"][rest.size() % 7], float(c.power) - 12.0, 18, c.land)) # boys from the academy make up the number
+	var b := c.duplicate(); b.name = c.name + " Reserves"; b.short = "RES"; b.a = c.b; b.b = c.a; b.men = rest; var ours: bool = me().is_empty() or me() in first
+	Fixture.venue = {}; Fixture.kind = "practice"; Fixture.home = "res://front.tscn"; Fixture.human = 0; Fixture.must_win = false; Fixture.night = false
+	if ours: Fixture.set_up(c, b, "", "", first)
+	else: Fixture.set_up(b, c, "", "", [], first)
+	if not me().is_empty():
+		for i in range(1, 11): if Fixture.sides[0].men[i].name == W.w.you.man: Fixture.only = i
+		if Fixture.only < 0: Fixture.sides[0].men[9] = me(); Fixture.only = 9 # he always gets his game
+	W.w.you.practised = int(W.w.day)
+static func finish_practice() -> void:
+	var r: Dictionary = Fixture.result; Fixture.result = {}; if r.is_empty(): return
+	var by := {}; for g: Array in r.goals: if not (g.size() > 3 and g[3]): by[g[1]] = int(by.get(g[1], 0)) + 1
+	for s: Dictionary in Fixture.sides:
+		for m: Dictionary in s.men.slice(0, 11): m.month = int(m.get("month", 0)) + 40; m.fresh = maxf(20.0, float(m.get("fresh", 100.0)) - 9.0); m.xp = float(m.get("xp", 0.0)) + 0.02 * int(by.get(m.name, 0)) * float(m.cap > m.all)
+	var top := ""; for n: String in by: if top == "" or by[n] > by[top]: top = n
+	var m := me(); var line := "%s %d-%d %s." % [Fixture.sides[0].club.name, r.score[0], r.score[1], Fixture.sides[1].club.name] + (" %s scored %s." % [top, ["", "once", "twice", "three times"][mini(by[top], 3)]] if top != "" else "")
+	if not m.is_empty(): W.w.you.trust = clampf(float(W.w.you.trust) + 0.8 + 1.5 * int(by.get(m.name, 0)) + signf(int(r.score[0]) - int(r.score[1])) * 0.6, 0.0, 100.0); m.trusted = earned(); line += " The coach was watching."
+	W.news("training", "Practice match at %s" % W.mine().name, line, W.you_club(), m if not m.is_empty() else null); W.save()
 ## Back from the pitch: what happened goes into the same books as every other match.
 static func finish_match() -> void:
 	var r: Dictionary = Fixture.result.duplicate(true); Fixture.result = {}; var q := W.your_tie(); var n := false

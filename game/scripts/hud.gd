@@ -148,6 +148,7 @@ func _pad() -> void:
 	if g.facing_penalty(): _dive_pad(); return
 	if g.taking_penalty(): _spot_kick(); return
 	if g.at_penalty(): return
+	if g._reset > 0.0 or g.set_piece in ["corner", "freekick", "goalkick", "throw"] and g.owner_side() != 0: return # nothing to press: the ball is out of play and theirs to bring back, or the goal is being cheered
 	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0], "east": [0, 1, 3]} if attacking else {"south": [0]}
 	if g.owner_of_ball == g.me:
 		if g.set_piece == "kickoff": names = {"south": "Pass"}; flicks = {}

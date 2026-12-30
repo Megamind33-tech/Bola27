@@ -336,7 +336,7 @@ void Referee::BallTouched() {
     }
   }
 
-  if (!GetScenarioConfig().offsides) {
+  if (!GetScenarioConfig().offsides || Bola27Taker >= 0) {  // Bola27: nobody is offside in a shoot-out
     DO_VALIDATION;
     return;
   }
