@@ -1,5 +1,6 @@
 extends Node3D
 ## Two big screens in the corners of the ground, showing the score, the clock and what has just happened.
+const Fixture := preload("res://scripts/fixture.gd")
 class Board extends Control:
 	var g: Node
 	func _draw() -> void:
@@ -8,9 +9,9 @@ class Board extends Control:
 		if big == "GOAL" or big == "REPLAY":
 			var t: Color = g.COLOURS[g.banner_side]; draw_rect(Rect2(0, 0, w, h), t.darkened(0.45))
 			for i in 9: draw_colored_polygon([Vector2(i * 130 - 200, h), Vector2(i * 130 - 130, h), Vector2(i * 130 + 60, 0), Vector2(i * 130 - 10, 0)], Color(t.lightened(0.15), 0.35))
-			draw_string(bold, Vector2(0, h * 0.60), big, HORIZONTAL_ALIGNMENT_CENTER, w, 200); draw_string(bold, Vector2(0, h * 0.86), "%s  %d - %d  %s" % [g.CLUBS[0], g.score[0], g.score[1], g.CLUBS[1]], HORIZONTAL_ALIGNMENT_CENTER, w, 70); return
+			draw_string(bold, Vector2(0, h * 0.60), big, HORIZONTAL_ALIGNMENT_CENTER, w, 200); draw_string(bold, Vector2(0, h * 0.86), "%s  %d - %d  %s" % [g.CLUBS[Fixture.host], g.score[Fixture.host], g.score[1 - Fixture.host], g.CLUBS[1 - Fixture.host]], HORIZONTAL_ALIGNMENT_CENTER, w, 70); return
 		for s in 2:
-			var x := 0.0 if s == 0 else w * 0.5; draw_rect(Rect2(x, 90, w * 0.5, 14), g.COLOURS[s]); draw_string(bold, Vector2(x, 210), g.CLUBS[s], HORIZONTAL_ALIGNMENT_CENTER, w * 0.5, 110); draw_string(bold, Vector2(x, 400), str(g.score[s]), HORIZONTAL_ALIGNMENT_CENTER, w * 0.5, 210)
+			var x := 0.0 if s == Fixture.host else w * 0.5; draw_rect(Rect2(x, 90, w * 0.5, 14), g.COLOURS[s]); draw_string(bold, Vector2(x, 210), g.CLUBS[s], HORIZONTAL_ALIGNMENT_CENTER, w * 0.5, 110); draw_string(bold, Vector2(x, 400), str(g.score[s]), HORIZONTAL_ALIGNMENT_CENTER, w * 0.5, 210)
 		draw_string(bold, Vector2(0, 72), g.log.clock_text(), HORIZONTAL_ALIGNMENT_CENTER, w, 72, Color(1, 0.82, 0.2)); draw_string(body, Vector2(0, h - 20), big if big != "" else (g.stage.ground.name as String).to_upper(), HORIZONTAL_ALIGNMENT_CENTER, w, 44, Color(1, 1, 1, 0.8))
 
 var _view := SubViewport.new()

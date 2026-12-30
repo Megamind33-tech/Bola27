@@ -239,6 +239,8 @@ void Humanoid::Process() {
     mayReQueue = cutShort = true;
   }
 
+  if (seesImagined && interruptAnim == e_InterruptAnim_None && currentAnim.functionType == e_FunctionType_Movement) mayReQueue = true;  // Bola27: a keeper at a penalty goes the moment he has made up his mind
+
   // okay, see if we need to requeue
 
   if (mayReQueue) {
@@ -1941,7 +1943,7 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
       assert(exists);
 
       // out of bounds?
-      if (match->GetBallRetainer() != player) {
+      if (match->GetBallRetainer() != player && !seesImagined) {  // Bola27: a keeper who has guessed dives, whether or not the ball will be in by then
         DO_VALIDATION;
         Vector3 absBallPos = match->GetBall()->Predict(animTouchFrame * 10);
         if (fabs(absBallPos.coords[0]) > pitchHalfW + lineHalfW + 0.11f ||

@@ -43,7 +43,7 @@ static func pick(men: Array, form: String) -> Array:
 		var best: Variant = null; var top := -999.0
 		for m: Dictionary in fit:
 			if used.has(m.name): continue
-			var v := suits(m, s[3]) + (float(m.get("fresh", 100.0)) - 100.0) * 0.18
+			var v := suits(m, s[3]) + float(m.get("trusted", 0.0)) + (float(m.get("fresh", 100.0)) - 100.0) * 0.18
 			if v > top: top = v; best = m
 		used[best.name] = true; a.append(best)
 	var rest := fit.filter(func(m: Dictionary) -> bool: return not used.has(m.name)); rest.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.all > y.all)
@@ -59,7 +59,7 @@ static func kit(main: Color, second: Color, pattern: int, seed_: int) -> Diction
 
 ## Home wears its own colours. Away changes when the referee could not tell the two apart.
 static func set_up(a: Dictionary, b: Dictionary, form_a := "", form_b := "", men_a: Array = [], men_b: Array = []) -> void:
-	sides = []; result = {}
+	sides = []; result = {}; host = 0; only = -1; from = {}; agg = [0, 0]
 	for s in 2:
 		var c: Dictionary = [a, b][s]; var form: String = [form_a, form_b][s] if [form_a, form_b][s] != "" else c.get("plays", "4-3-3"); var men: Array = [men_a, men_b][s]
 		if men.size() < 11: men = pick(c.men, form)
@@ -80,11 +80,19 @@ static func set_up(a: Dictionary, b: Dictionary, form_a := "", form_b := "", men
 			if d > top + 0.05: top = d; best = KEEPERS[(i + s * 3) % KEEPERS.size()]
 		var gk := kit(Color(best), Color("#15171d"), 5, 3); gk.shorts = Color("#15171d"); gk.sock = Color(best); sides[s].keeper = gk
 
+static func turn() -> void: sides.reverse(); host = 1 - host ## you are the visitors: your men are the engine's first side, the ground stays theirs
+
 static func ready() -> void: ## started without a menu (tests): two clubs all the same
 	if sides.is_empty(): all(); set_up(clubs[21], clubs[1])
 
 static func surname(n: String) -> String: return n.substr(n.find(" ") + 1)
-static func ground() -> Dictionary: return sides[0].club.get("ground", {name = "Bola27 Park", seats = 40000, seed = 1})
+static var host := 0              ## whose ground it is: the side under the thumbs always plays as side 0 of the engine
+static var agg := [0, 0]          ## goals of the first leg
+static var from := {}             ## the match is joined on the way: {minute, score, goals, out, on}
+static var only := -1             ## a career as a player: the one man under the thumbs
+static func host_side() -> Dictionary: return sides[host]
+static var venue := {}            ## another ground than the home club's, when it is chosen
+static func ground() -> Dictionary: return venue if not venue.is_empty() else sides[host].club.get("ground", {name = "Bola27 Park", seats = 40000, seed = 1})
 static func posts(side: int) -> PackedFloat32Array:
 	var a := PackedFloat32Array()
 	for p: Array in FORMS[sides[side].form]: a.append_array([p[0], p[1], float(p[2])])

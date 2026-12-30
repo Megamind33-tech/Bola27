@@ -54,6 +54,7 @@ class TeamAIController {
     e_GameMode GetSetPieceType() { DO_VALIDATION; return setPieceType; }
     void ApplyAttackingRun(Player *manualPlayer = 0);
     void ApplyTeamPressure();
+    void Bola27Press(Player* man, unsigned long until_ms) { teamPressurePlayer = man; endApplyTeamPressure_ms = until_ms; }  // the game names the man who goes to the ball
     void ApplyKeeperRush();
     void CalculateSituation();
 

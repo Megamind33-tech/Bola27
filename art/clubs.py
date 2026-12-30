@@ -167,7 +167,7 @@ def line_up(cid):
             if q==k: return v
     return "4-3-3"
 # Heads: 0..11 are the twelve scans, +12 the same man with a fade. A name's language only shifts the odds; every head turns up everywhere. Nothing is read from a real player's picture.
-ODDS={"wa":[0,8,2,0,14,14,2,0,0,1,1,1],"ng":[0,8,2,0,14,14,2,0,0,1,1,1],"ar":[4,4,7,1,1,1,9,1,1,3,6,5],"pt":[5,4,6,2,3,4,6,0,2,3,4,4],"es":[6,2,5,4,1,1,6,0,3,4,5,5],"jp":[1,0,1,0,0,0,1,14,0,1,2,2],"kr":[1,0,1,0,0,0,1,14,0,1,2,2],"fr":[4,4,3,3,4,4,3,1,3,3,3,3],"en":[4,3,2,4,3,3,3,1,4,4,4,4],"nl":[4,3,2,4,3,3,3,1,5,4,3,4]}
+ODDS={"wa":[0,9,0,0,14,14,2,0,0,0,0,0],"ng":[0,9,0,0,14,14,2,0,0,0,0,0],"ar":[3,5,7,2,2,2,10,0,0,0,3,3],"pt":[5,4,6,2,3,4,6,0,2,3,4,4],"es":[6,2,5,4,1,1,6,0,3,4,5,5],"jp":[1,0,1,0,0,0,1,14,0,1,2,2],"kr":[1,0,1,0,0,0,1,14,0,1,2,2],"fr":[4,4,3,3,4,4,3,1,3,3,3,3],"en":[4,3,2,4,3,3,3,1,4,4,4,4],"nl":[4,3,2,4,3,3,3,1,5,4,3,4]}
 def look(key,k):
     g=random.Random(hashlib.sha256(("look"+key).encode()).hexdigest()); h=g.choices(range(12),ODDS.get(k,[5,1,2,5,1,1,3,1,5,5,5,5]))[0]; return h+12*(g.random()<.42 and h not in (1,5)),round(g.uniform(.82,1.16),2)
 used=set()
@@ -221,14 +221,22 @@ def ground(cid,name,lang,n):
     g=random.Random("ground"+name); a=name.split()[0]; b=name.split()[-1]
     kind=dict(en=["{} Park","{} Road","{} Lane","{} Stadium"],es=["Estadio {}","Campo de {}","Nuevo {}"],it=["Stadio {}","Arena {}","Comunale {}"],de=["{}-Arena","{}stadion","{} Park"],fr=["Stade {}","Parc {}","Arena {}"],ar=["{} International Stadium","Stade {}"],ng=["{} Stadium","{} National Stadium"],wa=["Stade {}"])[lang]
     return dict(name=g.choice(kind).format(b if a in("Real","Paris","Royal","Port","Catalana") else a),seats=n or 15000,seed=g.randrange(10**6))
-def shirts(men): # a number each: the real one where it is known, then the lowest free one that suits
+DARK={"wa":7,"ng":7,"ar":2,"pt":3,"fr":4,"en":2,"nl":2,"es":1} # five faded heads also come in a dark skin
+LAND={"South Korea":"Korea, South","Ivory Coast":"Cote d'Ivoire"}
+def heads(men): # in one squad the same head comes back as seldom as it can: every time it is used its odds drop
+    used=collections.Counter()
+    for m in sorted(men,key=lambda m:-m["all"]):
+        g=random.Random(hashlib.sha256(("head"+m["name"]).encode()).hexdigest()); k=W.get(LAND.get(m["nation"],m["nation"]),"ng" if m["nation"] in("Tanzania","DR Congo","South Africa","Uganda") else "sl"); w=ODDS.get(k,[5,1,2,5,1,1,3,0,5,5,5,5])
+        o=[((h+12*f,0),w[h]*(.7 if f else 1)*(.45 if h in (1,5) else 1)) for h in range(12) for f in (0,1) if not (f and h in (1,5,11)) and w[h]]+[((h,1),DARK.get(k,0)) for h in (12,14,15,18,22) if k in DARK]
+        (n,d)=g.choices([x for x,_ in o],[q/(1+6*used[x]+(2*used[(x[0]+12)%24,x[1]]))**2 for x,q in o])[0]; used[n,d]+=1; m["look"]=[n,round(g.uniform(.34,.60) if d else g.uniform(.80,1.16),2)]
+USUAL={"GK":[1,12,13,31,32],"RB":[2,22,20,24],"LB":[3,23,33,21],"CB":[4,5,15,6,14,25,26],"DM":[6,16,28,4],"CM":[8,14,18,20,26,27],"RM":[7,17,27],"LM":[11,17,21],"AM":[10,20,21,27],"RW":[7,17,19,27],"LW":[11,21,29,24],"CF":[9,19,18,29,30]}
+def shirts(men): # a number each: the real one where it is known, then the usual ones for his place, the best man choosing first
     got=set()
     for m in sorted(men,key=lambda m:-m["value"]):
         if not m["num"] or m["num"] in got: m["num"]=0
         got.add(m["num"])
-    for m in men:
-        if not m["num"]:
-            m["num"]=next(n for n in {"GK":[1,12,13,31,32]}.get(m["pos"],[])+list(range(2,99)) if n not in got); got.add(m["num"])
+    for m in sorted(men,key=lambda m:-m["all"]):
+        if not m["num"]: m["num"]=next(n for n in USUAL[m["pos"]]+list(range(12,99)) if n not in got); got.add(m["num"])
 out=[];by=collections.defaultdict(list)
 for r in P:
     if r["last_season"]>="2025": by[r["current_club_id"]].append(r)
@@ -242,5 +250,6 @@ for i,row in enumerate(AF.split("\n")):
     for j,(pos,off) in enumerate([("GK",0),("GK",-7),("GK",-12),("RB",0),("RB",-6),("CB",1),("CB",0),("CB",-4),("CB",-8),("LB",0),("LB",-6),("DM",1),("DM",-4),("CM",1),("CM",0),("CM",-5),("CM",-9),("AM",2),("AM",-5),("RW",2),("RW",-4),("LW",1),("LW",-5),("CF",2),("CF",-2),("CF",-7)]):
         at=random.Random(name+str(j)); home=at.random()<.8; men.append(invented(short+str(j),k,land if home else at.choice(["Nigeria","Ghana","Senegal","Mali","Cameroon","Ivory Coast","Zambia"]),int(lv)+off+at.gauss(0,1.5),pos,189 if pos=="GK" else 186 if pos=="CB" else 178))
     shirts(men); out.append(dict(name=name,short=short,league="African Clubs",a=a,b=b,pattern=int(pat),shape=(i*5+len(name))%4,plays=["4-2-3-1","4-3-3","4-4-2"][i%3],land=land,ground=ground("",name,k,int(cap)),men=men))
+for c in out: heads(c["men"])
 json.dump(dict(clubs=out),open("game/data/clubs.json","w"),ensure_ascii=False,separators=(",",":"))
 print(len(out),"clubs",sum(len(c["men"]) for c in out),"players"); top=sorted((m["all"],m["name"],m["pos"],m["age"],c["name"]) for c in out for m in c["men"])[::-1]; print(top[:8]); import statistics as S; print("median",S.median(t[0] for t in top),"lowest",top[-1][0]); print([ (c["name"],len(c["men"]),sum(1 for m in c["men"] if m["pos"]=="GK")) for c in out if len(c["men"])<24])

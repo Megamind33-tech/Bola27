@@ -32,3 +32,12 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 - `humanoid.cpp`: a keeper at full stretch turns the ball round the post; handling decides whether he holds it; challenges near the touchline put the ball out.
 - `elizacontroller.cpp`, `playercontroller.cpp`: crosses from wide, shots from distance, more sliding tackles, passers who watch the offside line, clearances towards the touchline.
 - `AIfunctions.cpp`: of two targets in the same direction the player's pass prefers the one with an open lane.
+- One man under the thumbs for a whole match (`match_only`, `bola_one_man`): the others play the ball, dribble, pass, shoot and slide by themselves.
+- A team-mate gives him the ball when he calls for it (`M_CALL`, `bola_called`).
+
+## Laws (0.10.0)
+- `referee.cpp`: the man who takes a kick or a throw may not play the ball twice (Laws 8, 13 to 17); a kick-off waits for its taker like any other kick, so it is passed first time.
+- `match.cpp`: no goal straight from a throw-in, nor into a side's own goal from its own restart; it becomes a goal kick or a corner.
+
+## Kick-off (0.11.0)
+- `bridge/match_api.cpp` `KickOffWaits`: until the ball is kicked everybody but the taker stays in his own half and the other side stays out of the circle (Law 8). The other side also holds off until the pass reaches a second player, or for 2.5 seconds at most: this part is our own rule, not the Law's.

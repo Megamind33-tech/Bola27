@@ -64,12 +64,16 @@ static struct { bool waiting = false; int by = 0; unsigned long struck = 0; bool
 static float grip = 0;  // seconds a keeper has had the ball in his hands
 static bool duel = false;  // a shoot-out is on
 static struct Shape { bool set = false; float at[11][3]; } shapes[2];
+extern Player* bola_called; extern bool bola_one_man; extern unsigned long bola_called_until;
+static int only = -1;
+void match_only(int slot) { only = slot; }
 void match_shape(int side, const float* p) { shapes[side].set = true; memcpy(shapes[side].at, p, sizeof(shapes[side].at)); }
 
 static float before[M_STATE], after[M_STATE], owed = 0;
 
 void match_start(unsigned seed, float ours, float theirs, float half, bool human) {
   match_stop();
+  bola_called = nullptr; bola_called_until = 0; bola_one_man = human && only >= 0;
   if (!env) env = new GameEnv();
   if (!started) { env->start_game(); started = true; }
   played = human;
@@ -82,7 +86,7 @@ void match_start(unsigned seed, float ours, float theirs, float half, bool human
   for (int side = 0; side < 2; side++) for (int i = 0; i < 11 && shapes[side].set; i++) {
     const float* a = shapes[side].at[i]; e_PlayerRole role = e_PlayerRole(int(a[2])); bool front = side == 0 && role == e_PlayerRole_CF && a[0] > -0.02f && std::fabs(a[1]) < 0.09f;
     auto& to = side ? c->right_team : c->left_team;
-    to.push_back(FormationEntry(front ? 0.0f : a[0] > -0.03f && side ? -0.05f : a[0], front ? a[1] + 0.02f : a[1], role, false, role != e_PlayerRole_GK));
+    to.push_back(FormationEntry(front ? 0.0f : a[0] > -0.03f && side ? -0.05f : a[0], front ? a[1] + 0.02f : a[1], role, false, role != e_PlayerRole_GK && (side || only < 0 || only == i)));
   }
   for (auto& s : shape) {
     bool striker = s.role == e_PlayerRole_CF, keeper = s.role == e_PlayerRole_GK;
@@ -101,15 +105,19 @@ void match_start(unsigned seed, float ours, float theirs, float half, bool human
   running = true; owed = 0; Read(after); memcpy(before, after, sizeof(after)); memset(heldFor, 0, sizeof(heldFor)); EndOver(); overAsked = burst = 0; duel = false; grip = 0; Bola27Taker = -1; pen.waiting = false; pen.chosen = true; pen.struck = 0; imagined.on = false; for (auto& f : fooled) f = Fooled(); buttons = 0; stickX = stickY = 0;
 }
 
+static float weight = 0.45f;  // of the last kick asked for
 void match_kick(unsigned b, float power) {
   if (!running) return;
+  weight = power;
   ContextHolder c(env);
   Player* p = match()->GetTeam(0)->MainSelectedPlayer();
   HumanController* h = p ? p->ExternalController() : nullptr;
   if (h) h->Kick(b & M_SHOOT ? e_ButtonFunction_Shot : b & M_LOFT ? e_ButtonFunction_HighPass : b & M_THROUGH ? e_ButtonFunction_LongPass : e_ButtonFunction_ShortPass, std::fmax(0.0f, std::fmin(power, 1.0f)));
 }
 
-void match_input(float x, float y, unsigned b) { stickX = x; stickY = y; buttons = b; if (b & M_FLICK) flickAsked_ms = 1200; if (b & (M_OVER_R | M_OVER_L) && !over.man) { overAsked = 70; overSide = b & M_OVER_L ? -1 : 1; } }
+void match_input(float x, float y, unsigned b) {
+  if ((b & M_CALL) && only >= 0 && running) { ContextHolder h(env); std::vector<Player*> all; match()->GetTeam(0)->GetAllPlayers(all); if (only < int(all.size())) { bola_called = all[only]; bola_called_until = match()->GetActualTime_ms() + 2500; } }
+  stickX = x; stickY = y; buttons = b; if (b & M_FLICK) flickAsked_ms = 1200; if (b & (M_OVER_R | M_OVER_L) && !over.man) { overAsked = 70; overSide = b & M_OVER_L ? -1 : 1; } }
 void match_toss(const float* v) { if (!running) return; ContextHolder c(env); Ball* b = match()->GetBall(); b->SetPosition(Vector3(v[0], v[1], v[2])); b->Touch(Vector3(v[3], v[4], v[5])); }
 
 static void Drive() {
@@ -199,7 +207,7 @@ static void PlaceOver() {
 
 // ---- penalties. The keeper has to decide where to dive before he can know. The user does it with the stick; the other keeper guesses.
 static void Decide(Match* m) {
-  Ball* b = m->GetBall(); float yc = 0, zc = 0; int t = 0;
+  Ball* b = m->GetBall(); float yc = 0, zc = 0, p0 = b->Predict(0).coords[0]; int t = 0;
   for (; t < 2500; t += 10) { Vector3 p = b->Predict(t); yc = p.coords[1]; zc = p.coords[2]; if (std::fabs(p.coords[0]) >= pitchHalfW) break; }
   int real = std::fabs(yc) < 1.1f ? 0 : yc > 0 ? 1 : -1, side; bool high = zc > 1.2f, up;
   if (pen.by == 1 && played) {  // up the screen is towards the goal the ball flies at, which is ours at -x
@@ -208,11 +216,33 @@ static void Decide(Match* m) {
     float r = boostrandom(0.0f, 1.0f); side = r < 0.10f ? 0 : r < 0.56f ? real : -real; if (r >= 0.10f && side == 0) side = r < 0.55f ? 1 : -1; up = boostrandom(0.0f, 1.0f) < 0.72f ? high : !high;
   }
   pen.chosen = true;
-  if (side == real && up == high) { imagined.on = false; pen.stops = boostrandom(0.0f, 1.0f) < (std::fabs(yc) < 2.7f ? 0.62f : 0.42f); return; }  // the right way: now it is up to his hands
-  imagined.to[1] = side * 2.9f; imagined.to[2] = up ? 1.75f : 0.35f; imagined.to[0] = b->Predict(0).coords[0] > 0 ? pitchHalfW : -pitchHalfW;
+  if (side == real && up == high) pen.stops = boostrandom(0.0f, 1.0f) < (std::fabs(yc) < 2.7f ? 0.85f : 0.60f);  // the right way: now it is up to his hands
+  // he throws himself at a place, not at the ball: low along the ground, or up and across
+  float reach = up ? 1.75f : 2.45f, wide = std::fmin(std::fabs(yc), reach); imagined.to[1] = side == 0 ? 0.0f : side * (pen.stops ? std::fmax(1.2f, wide) : reach); imagined.to[2] = side == 0 ? (up ? 1.7f : 0.9f) : up ? 1.55f : 0.2f;
+  imagined.to[0] = (p0 > 0 ? 1.0f : -1.0f) * (pitchHalfW - 0.45f);
   Vector3 p = b->Predict(0); for (int i = 0; i < 3; i++) imagined.from[i] = p.coords[i];
-  imagined.start = m->GetActualTime_ms(); imagined.end = imagined.start + (t > 100 ? t : 400);
+  imagined.start = m->GetActualTime_ms(); imagined.end = imagined.start + 330;
   if (pen.by == 0) for (float* v : {imagined.from, imagined.to}) { v[0] = -v[0]; v[1] = -v[1]; }  // the other team sees the pitch turned round
+}
+extern Player* Bola27Once; extern int Bola27Piece_; extern unsigned long Bola27At;
+/// Law 8, and stricter at the wish of the owner: everybody stays in his own half until the ball is kicked, and nobody of the other side goes for it before a second man of the side that kicks off has it.
+static void KickOffWaits(Match* m, const RefereeBuffer& ref) {
+  bool waiting = ref.active && ref.desiredSetPiece == e_GameMode_KickOff && m->GetActualTime_ms() >= ref.prepareTime, passing = !waiting && Bola27Once && Bola27Piece_ == e_GameMode_KickOff && m->IsInPlay() && m->GetActualTime_ms() < Bola27At + 2500;
+  if (!waiting && !passing) return;
+  int by = waiting ? ref.teamID : Bola27Once->GetTeamID();
+  for (int side = 0; side < 2; side++) {
+    if (passing && side == by) continue;
+    std::vector<Player*> all; m->GetTeam(side)->GetAllPlayers(all); float s = side ? -1.0f : 1.0f, own = side ? 1.0f : -1.0f;  // which end is his, seen from above
+    for (Player* p : all) {
+      if (!p->IsActive() || (waiting && p == ref.taker)) continue;
+      Vector3 at = p->GetPosition() * s, to = at; at.coords[2] = to.coords[2] = 0;
+      if (to.coords[0] * own < 0.3f) to.coords[0] = own * 0.3f;
+      float d = to.GetLength(); if (side != by && d < 9.15f) to = to.GetNormalized(Vector3(own, 0, 0)) * 9.15f;
+      if (to.coords[0] * own < 0.3f) to.coords[0] = own * 0.3f;
+      Vector3 off = to - at; float l = off.GetLength(); if (l < 0.001f) continue;
+      p->OffsetPosition(off * std::fmin(1.0f, 0.12f / l) * s);
+    }
+  }
 }
 /// Law 14: until the ball is struck the keeper stays on his goal line, between the posts, and everyone else outside the area, behind the mark and 9.15 m away.
 /// Laws 8, 13, 15, 16, 17: the side without the ball keeps 9.15 m off a kick-off, free kick or corner, 2 m off a throw-in, and out of the area at a goal kick.
@@ -223,27 +253,27 @@ static void Distances(Match* m, const RefereeBuffer& ref) {
     for (int side = 0; side < 2; side++) {
       std::vector<Player*> all; m->GetTeam(side)->GetAllPlayers(all); Player* gk = m->GetTeam(side)->GetGoalie();
       for (Player* p : all) {
-        k++; if (!p->IsActive() || p == ref.taker || (p == gk && side != ref.teamID)) continue;
-        Vector3 to = p == gk ? Vector3((side == 0 ? 1.0f : -1.0f) * (pitchHalfW - 0.3f), 20.2f, 0) : Vector3(side == 0 ? -1.6f : 1.6f, (k % 11 - 5) * 1.25f, 0); if (all[std::max(0, Bola27Taker)] == p && side == ref.teamID) continue;
-        Vector3 off = to - p->GetPosition(); off.coords[2] = 0; p->OffsetPosition(off);
+        k++; if (!p->IsActive() || (ref.active && p == ref.taker) || (p == gk && side != pen.by)) continue;
+        Vector3 to = p == gk ? Vector3((side == 0 ? 1.0f : -1.0f) * (pitchHalfW - 0.3f), 20.2f, 0) : Vector3(side == 0 ? -1.6f : 1.6f, (k % 11 - 5) * 1.25f, 0); if (all[std::max(0, Bola27Taker)] == p && side == pen.by) continue;
+        float s = side ? -1.0f : 1.0f; Vector3 off = to * s - p->GetPosition(); off.coords[2] = 0; p->OffsetPosition(off);
       }
     }
   }
   if (!ref.active || !m->IsInSetPiece()) return;
   Vector3 b = m->GetBall()->Predict(0); b.coords[2] = 0; int by = ref.teamID; e_GameMode what = ref.desiredSetPiece; const float step = 0.045f, areaX = pitchHalfW - 16.5f - 0.4f, areaY = 20.16f + 0.4f;
   for (int side = 0; side < 2; side++) {
-    std::vector<Player*> all; m->GetTeam(side)->GetActivePlayers(all);
+    std::vector<Player*> all; m->GetTeam(side)->GetActivePlayers(all); const float s = side ? -1.0f : 1.0f;  // the other team is kept turned round
     for (Player* p : all) {
-      Vector3 at = p->GetPosition(), move(0); at.coords[2] = 0;
+      Vector3 at = p->GetPosition() * s, move(0); at.coords[2] = 0;
       if (what == e_GameMode_Penalty && side != by && p == m->GetTeam(side)->GetGoalie()) {
-        float e = b.coords[0] > 0 ? 1.0f : -1.0f; move.coords[0] = e * (pitchHalfW - 0.02f) - at.coords[0]; float y = std::fmax(-3.2f, std::fmin(3.2f, at.coords[1])); move.coords[1] = y - at.coords[1]; p->OffsetPosition(move); continue;
+        float e = b.coords[0] > 0 ? 1.0f : -1.0f; move.coords[0] = e * (pitchHalfW - 0.02f) - at.coords[0]; float y = std::fmax(-3.2f, std::fmin(3.2f, at.coords[1])); move.coords[1] = y - at.coords[1]; p->OffsetPosition(move * s); continue;
       }
       if (p == ref.taker) continue;
       float room = what == e_GameMode_ThrowIn ? 2.0f : what == e_GameMode_GoalKick ? 0.0f : 9.15f; bool foe = side != by; Vector3 away = at - b; float d = away.GetLength();
       if ((foe || what == e_GameMode_Penalty) && d < room && !(what == e_GameMode_FreeKick && std::fabs(at.coords[0]) > pitchHalfW - 0.6f && std::fabs(at.coords[1]) < 3.7f)) move = away.GetNormalized(Vector3(b.coords[0] > 0 ? -1.0f : 1.0f, 0, 0)) * std::fmin(step, room - d);
       bool boxed = (what == e_GameMode_GoalKick && foe) || what == e_GameMode_Penalty;
       if (boxed && at.coords[0] * b.coords[0] > 0 && std::fabs(at.coords[0]) > areaX && std::fabs(at.coords[1]) < areaY) move.coords[0] = (at.coords[0] > 0 ? -step : step);
-      if (move.GetLength() > 0.0001f) p->OffsetPosition(move);
+      if (move.GetLength() > 0.0001f) p->OffsetPosition(move * s);
     }
   }
 }
@@ -252,21 +282,52 @@ static void Eight() {
   Match* m = match(); Player* p = m->GetBallRetainer();
   if (!p || !m->IsInPlay() || m->IsInSetPiece() || p != p->GetTeam()->GetGoalie()) { grip = 0; return; }
   grip += 0.01f; if (grip < 8.0f) return;
-  grip = 0; int by = 1 - p->GetTeam()->GetID(); float side = p->GetTeam()->GetDynamicSide();
-  m->GetReferee()->Bola27Piece(e_GameMode_Corner, by, Vector3(side * (pitchHalfW - 0.2f), (p->GetPosition().coords[1] < 0 ? -1.0f : 1.0f) * (pitchHalfH - 0.2f), 0), m->GetActualTime_ms(), 2500);
+  grip = 0; int by = 1 - p->GetTeam()->GetID(); float side = by == 1 ? -1.0f : 1.0f, turn = by == 1 ? 1.0f : -1.0f;
+  m->GetReferee()->Bola27Piece(e_GameMode_Corner, by, Vector3(side * (pitchHalfW - 0.2f), (p->GetPosition().coords[1] * turn < 0 ? -1.0f : 1.0f) * (pitchHalfH - 0.2f), 0), m->GetActualTime_ms(), 2500);
+}
+// A man who stands on the ball with an opponent at his side has it hooked away from him. Shielding buys a second or so, longer for a strong man.
+static float dallied = 0, dwelt = 0;
+static void Rob() {
+  Match* m = match(); Player* o = m->GetDesignatedPossessionPlayer();
+  if (!o || !o->HasPossession() || !m->IsInPlay() || m->IsInSetPiece() || m->GetBallRetainer() || o == o->GetTeam()->GetGoalie() || o->GetMovement().GetLength() > 1.8f) { dallied = std::fmax(0.0f, dallied - 0.03f); dwelt = std::fmax(0.0f, dwelt - 0.05f); return; }
+  dwelt += 0.01f; if (dwelt > 0.8f && !(played && o->GetTeam()->GetID() == 1)) {  // the nearest man goes to him
+    int ours = o->GetTeam()->GetID(); std::vector<Player*> men; m->GetTeam(1 - ours)->GetActivePlayers(men); Player* first = nullptr; float near = 99;
+    for (Player* p : men) { float d = (p->GetPosition() + o->GetPosition()).GetLength(); if (p != p->GetTeam()->GetGoalie() && d < near) { near = d; first = p; } }  // the two teams are kept turned round to each other
+    if (first) m->GetTeam(1 - ours)->GetController()->Bola27Press(first, m->GetActualTime_ms() + 400);
+  }
+  int us = o->GetTeam()->GetID(); float so = us ? -1.0f : 1.0f; Ball* ball = m->GetBall(); Vector3 b = ball->Predict(0), at = o->GetPosition() * so; if (b.coords[2] > 0.5f || (at - b.Get2D()).GetLength() > 1.6f) return;
+  std::vector<Player*> all; m->GetTeam(1 - us)->GetActivePlayers(all); Player* thief = nullptr; float best = 1.7f;
+  for (Player* p : all) { e_FunctionType f = p->GetCurrentFunctionType(); if (f == e_FunctionType_Trip || f == e_FunctionType_Sliding) continue; float d = (p->GetPosition() * -so - b.Get2D()).GetLength(); if (d < best) { best = d; thief = p; } }
+  if (!thief) { dallied = std::fmax(0.0f, dallied - 0.005f); return; }
+  dallied += 0.01f; if (dallied < 0.55f + 0.7f * o->GetStat(physical_balance)) return;
+  dallied = 0; Vector3 side = thief->GetPosition() * -so - at; side.coords[2] = 0; side = side.GetNormalized(Vector3(us ? 1.0f : -1.0f, 0, 0));
+  Vector3 across(-side.coords[1], side.coords[0], 0); if (across.GetDotProduct(b.Get2D() - at) < 0) across = across * -1.0f;
+  ball->Touch((side * 0.75f + across * 0.65f) * boostrandom(4.5f, 6.5f) + Vector3(0, 0, 0.6f)); m->GetTeam(1 - us)->SetLastTouchPlayer(thief, e_TouchType_Intentional_Kicked);
+}
+/// The user's own penalty goes where he pointed: the stick is the side, how long he held the button is the height and the pace. The harder it is hit and the poorer the taker, the further it may stray.
+static void Aim(Match* m) {
+  Ball* b = m->GetBall(); Player* p = m->GetLastTouchPlayer(); float skill = p ? p->GetStat(technical_shot) * 0.6f + p->GetStat(mental_calmness) * 0.4f : 0.6f, w = std::fmax(0.1f, std::fmin(1.0f, weight));
+  float stray = (0.10f + 0.95f * std::pow(w, 3.0f)) * (1.25f - skill); const float pi2 = 6.2832f; float a = boostrandom(0.0f, pi2), r = boostrandom(0.0f, 1.0f) * stray;
+  float y = std::fmax(-1.0f, std::fmin(1.0f, stickY)) * 3.35f + std::cos(a) * r, z = std::fmax(0.15f, 0.15f + 2.15f * std::pow(w, 1.4f) + std::sin(a) * r * 0.7f), pace = 21.0f + 9.0f * w;
+  Vector3 from = b->Predict(0); float run = pitchHalfW - std::fabs(from.coords[0]), e = from.coords[0] > 0 ? 1.0f : -1.0f, vy = (y - from.coords[1]) * pace / run, vz = (z - 0.11f) * pace / run + 4.9f * run / pace;
+  for (int k = 0; k < 4; k++) {  // the air and the grass take a little: correct for it
+    b->Touch(Vector3(e * pace, vy, vz)); int t = 0; Vector3 at; for (; t < 1500; t += 10) { at = b->Predict(t); if (at.coords[0] * e >= pitchHalfW) break; }
+    float s = std::fmax(0.2f, t * 0.001f); vy += (y - at.coords[1]) / s; if (z > 0.3f) vz += (z - at.coords[2]) / s;
+  }
 }
 static void Penalty() {
-  Match* m = match(); const RefereeBuffer& ref = m->GetReferee()->GetBuffer(); Distances(m, ref);
+  Match* m = match(); const RefereeBuffer& ref = m->GetReferee()->GetBuffer(); KickOffWaits(m, ref); Distances(m, ref);
   if (ref.active && ref.desiredSetPiece == e_GameMode_Penalty) { pen.waiting = true; pen.by = ref.teamID; pen.struck = 0; pen.stops = false; imagined.on = false; return; }
   if (pen.waiting && m->IsInPlay()) {  // struck: for a moment he only sees it leave the spot
+    if (pen.by == 0 && played && std::fabs(m->GetBall()->GetMovement().coords[0]) > 4.0f) Aim(m);
     pen.waiting = false; pen.struck = m->GetActualTime_ms(); pen.chosen = false; Vector3 p = m->GetBall()->Predict(0);
     imagined.man = m->GetTeam(1 - pen.by)->GetGoalie(); imagined.on = true; for (int i = 0; i < 3; i++) imagined.from[i] = imagined.to[i] = p.coords[i] * (pen.by == 0 && i < 2 ? -1.0f : 1.0f); imagined.start = pen.struck; imagined.end = pen.struck + 1000;
   }
-  if (!pen.chosen && m->GetActualTime_ms() >= pen.struck + (pen.by == 1 && played ? 120 : 60)) Decide(m);
+  if (!pen.chosen && m->GetActualTime_ms() >= pen.struck + (pen.by == 1 && played ? 10 : 10)) Decide(m);
   if (pen.chosen && pen.stops) {  // he guessed right and got there: his hands turn it away just in front of the line
     Ball* b = m->GetBall(); Vector3 p = b->Predict(0), v = b->GetMovement(); Player* k = m->GetTeam(1 - pen.by)->GetGoalie(); float side = p.coords[1] > 0 ? 1.0f : -1.0f;
     if (!m->IsInPlay() || m->GetActualTime_ms() > pen.struck + 1500 || std::fabs(p.coords[1]) > 3.6f || p.coords[2] > 2.4f) pen.stops = false;
-    else if (std::fabs(p.coords[0]) > pitchHalfW - 0.75f && std::fabs(p.coords[0]) < pitchHalfW && v.GetLength() > 6 && std::fabs(k->GetPosition().coords[1] - p.coords[1]) < 3.0f) {
+    else if (std::fabs(p.coords[0]) > pitchHalfW - 0.75f && std::fabs(p.coords[0]) < pitchHalfW && v.GetLength() > 6 && std::fabs(k->GetPosition().coords[1] * (pen.by == 0 ? -1.0f : 1.0f) - p.coords[1]) < 3.0f) {
       pen.stops = false; b->Touch(Vector3(-v.coords[0] * boostrandom(0.12f, 0.30f), side * boostrandom(3.5f, 8.0f), boostrandom(0.5f, 3.0f)));
     }
   }
@@ -279,7 +340,7 @@ void match_swap(int side, int slot, const float* v) {
 }
 void match_piece(int piece, int side, float x, float y, float wait) {
   if (!running) return;
-  duel = piece == 6 && wait >= 100.0f; Bola27Taker = duel ? int(wait / 100.0f) : -1; if (duel) wait = std::fmod(wait, 100.0f);  // a shoot-out: 100 times the taker's place in the team is added to the wait
+  duel = piece == 6 && wait >= 100.0f; Bola27Taker = duel ? int(wait / 100.0f) : -1; if (duel) { wait = std::fmod(wait, 100.0f); pen.by = side; }  // a shoot-out: 100 times the taker's place in the team is added to the wait
   ContextHolder c(env); match()->GetReferee()->Bola27Piece(e_GameMode(piece), side, Vector3(x, y, 0), match()->GetActualTime_ms(), int(wait * 100) * 10);
 }
 
@@ -292,7 +353,7 @@ void match_step(int ticks) {
     if (flickAsked_ms > 0) flickAsked_ms -= 10;
     env->context->gameTask->ProcessPhase();
     if (on) PlaceOver();
-    Penalty(); Eight();
+    Penalty(); Eight(); Rob();
     if (played && buttons & M_KEEPER) match()->GetTeam(0)->GetController()->ApplyKeeperRush();
     env->context->step++;
   }

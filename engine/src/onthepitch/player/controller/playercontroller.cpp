@@ -28,6 +28,8 @@
 
 #include "../../../main.hpp"
 
+extern bool bola_one_man; // Bola27
+
 PlayerController::PlayerController(Match *match) : IController(match) {
   DO_VALIDATION;
   Reset();
@@ -496,7 +498,7 @@ void PlayerController::_InterfereCommand(PlayerCommandQueue &commandQueue,
 
 void PlayerController::_SlidingCommand(PlayerCommandQueue &commandQueue) {
   DO_VALIDATION;
-  if (team->GetHumanGamerCount() != 0) return;
+  if (team->GetHumanGamerCount() != 0 && !bola_one_man) return;
   if (match->GetBallRetainer() != 0) return;
   if (CouldWinABallDuelLikeliness() < 0.55f) return;
   // Bola27: a slide is a decision, taken now and then, not whenever it would reach

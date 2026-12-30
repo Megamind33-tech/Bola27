@@ -1,7 +1,14 @@
 # Bola27
 
-A realistic football game for Android. Playable now: an eleven-a-side match with goalkeepers in a four-sided stadium, by floodlight or by day, with touch controls, a broadcast camera, radar, stamina and an opposing side.
-What happens on the pitch comes from an open match engine that we are changing into our own. Not in yet: tactics, menus and franchise modes.
+A realistic football game for Android: eleven-a-side matches with touch controls, a broadcast camera, replays, referee and assistants, and careers around them.
+
+- Kick Off, internationals, training and penalties, with a choice of ground.
+- Dynasty as coach, owner or founder of a club: squad, transfer market with exchanges, staff, board, tables and calendar.
+- Player career: join a club, win a place, play as that one man and earn a national call-up.
+- Press conferences, pundits, photographers, signings and awards are 3D scenes that follow what happened in the matches.
+- Players grow through games and training only.
+
+Clubs and players are built from open data with changed names and emblems, and their faces are generic, not likenesses. Not yet tested on a phone.
 
 - `game/` is the Godot 4.8 project (Compatibility renderer, OpenGL ES 3). Open it, or run `godot --path game`.
 - `engine/` is the match engine in C++ (public domain and Apache 2.0) and our bridge to Godot, see `engine/CHANGES.md`.

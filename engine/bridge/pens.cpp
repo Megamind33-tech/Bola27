@@ -18,9 +18,11 @@ int main(int n, char** a) {
       float x = q[1], y = q[2], vx = q[4], vy = q[5];
       if (std::fabs(vx) > 6 && state == 0) { state = 1; aim = y + vy * (52.5f - std::fabs(x)) / std::fabs(vx); }
       if (state == 0 && t > 15 && int(q[11]) == 6 && q[10] > 0.5f) {  // Law 14, up to the kick
-        float* gk = q + M_HEAD + (1 - side) * 11 * M_PERSON; off_line = std::fmax(off_line, std::fabs(52.5f - std::fabs(gk[1])));
+        float* gk = q + M_HEAD + (1 - side) * 11 * M_PERSON; off_line = std::fmax(off_line, std::fabs(52.5f - gk[1] * e));
         for (int p = 0; p < 22; p++) { float* m = q + M_HEAD + p * M_PERSON; if (p == (1 - side) * 11 || m[0] < .5f) continue; float d = std::hypot(m[1] - 41.5f * e, m[2]); if (d < 5) continue; near = std::fmin(near, d); if (t > 60 && m[1] * e > 36.0f && std::fabs(m[2]) < 20.1f) boxed++; }
       }
+      if (getenv("TRACE") && t % 25 == 0) { float* gk = q + M_HEAD + (1 - side) * 11 * M_PERSON; printf("k%d t%d ball %.1f %.1f keeper %.1f %.1f kind %d waiting %.0f piece %.0f play %.0f\n", k, t, x, y, gk[1], gk[2], int(gk[5]), q[10], q[11], q[9]); }
+      if (getenv("DIVE") && state) { float* gk = q + M_HEAD + (1 - side) * 11 * M_PERSON; static int since = 0; if (state == 1) { since = 0; state = 2; } if (since++ % 8 == 0 && since < 130) printf("k%d +%.2f ball %.1f %.1f %.1f | keeper x%.2f y%.2f kind %d frame %d/%d touch %d hip %.2f\n", k, since * .0108f, x, y, q[3], gk[1], gk[2], int(gk[5]), int(gk[6]), int(gk[7]), int(gk[8]), gk[14]); }
       if (who && state) match_input(0, who == 1 ? (std::fabs(aim) < 1.1f ? 0 : aim > 0 ? 1 : -1) : (aim > 0 ? -1 : 1), 0);
       if (state) for (int p = 0; p < 2; p++) { float* m = q + M_HEAD + p * 11 * M_PERSON; if (int(m[5]) == 9 && p != side) dived = true; }
       if (int(q[7] + q[8]) > was) { goal++; over = true; }

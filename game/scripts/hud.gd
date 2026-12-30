@@ -6,6 +6,7 @@ extends Control
 signal pressed(slot: String)
 signal released(slot: String, power: float, flick: Vector2)
 signal dashed
+const Fixture := preload("res://scripts/fixture.gd")
 const SLOTS := {"south": Vector2(-0.98, 0.10), "west": Vector2(0.10, -1.02), "north": Vector2(-0.86, -0.92), "east": Vector2(0.06, 0.06), "far": Vector2(-1.80, -0.36)}
 const SIZE := {"south": 62.0, "west": 60.0, "north": 60.0, "east": 76.0, "far": 54.0}
 const ATTACK := {"south": "Pass", "west": "Shoot", "north": "Through", "east": "Dash", "far": "Lob"}
@@ -72,7 +73,8 @@ func _text(f: Font, at: Vector2, w: float, s: String, px: int, c := Color.WHITE,
 
 func _draw() -> void:
 	if g == null or g.squad.is_empty(): return
-	_score(); _radar(); _marks()
+	_score()
+	if not g.at_penalty(): _radar(); _marks()
 	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or g.demo: _pad()
 
 func _score() -> void:
@@ -84,8 +86,8 @@ func _score() -> void:
 	if g.log.added > 0: draw_rect(Rect2(x, y + h, 82, 32), Color(0.96, 0.76, 0.12)); _text(bold, Vector2(x, y + h + 25), 82, "+%d" % g.log.added, 25, Color(0.05, 0.06, 0.08))
 	if not g.log.kicks.is_empty() or g.log.period == 4: _kicks(x + 82, y + h)
 	for s in 2:
-		var tx := x + 82 + (0 if s == 0 else 172); draw_rect(Rect2(tx + (0 if s == 0 else 84), y, 6, h), g.COLOURS[s]); _text(bold, Vector2(tx + 4, y + 32), 82, g.CLUBS[s], 30)
-	draw_rect(Rect2(x + 172, y, 82, h), Color(1, 1, 1, 0.10)); _text(bold, Vector2(x + 172, y + 32), 82, "%d  %d" % [g.score[0], g.score[1]], 32); draw_rect(Rect2(x + 212, y + 13, 2, 16), Color(1, 1, 1, 0.5))
+		var tx := x + 82 + (0 if s == Fixture.host else 172); draw_rect(Rect2(tx + (0 if s == Fixture.host else 84), y, 6, h), g.COLOURS[s]); _text(bold, Vector2(tx + 4, y + 32), 82, g.CLUBS[s], 30)
+	draw_rect(Rect2(x + 172, y, 82, h), Color(1, 1, 1, 0.10)); _text(bold, Vector2(x + 172, y + 32), 82, "%d  %d" % [g.score[Fixture.host], g.score[1 - Fixture.host]], 32); draw_rect(Rect2(x + 212, y + 13, 2, 16), Color(1, 1, 1, 0.5))
 	if g.banner != "":
 		var c := size.x * 0.5; draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 500, 60), DARK); draw_rect(Rect2(c - 250, size.y * 0.20 - 72, 8, 60), g.COLOURS[g.banner_side])
 		_text(bold, Vector2(c - 226, size.y * 0.20 - 29), 230, g.banner, 40, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT); _text(body, Vector2(c - 60, size.y * 0.20 - 32), 290, g.banner_note, 26, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
@@ -114,7 +116,7 @@ func _marks() -> void:
 		_tag(me, gold, true)
 		var foe = g.nearest(1, g.sim.pos)
 		if (foe.position - g.sim.pos).length() < 9.0 and (g.cam.unproject_position(foe.position) - g.cam.unproject_position(me.position)).length() > 90.0: _tag(foe, Color(1, 1, 1, 0.8), false)
-		if g.next_up and not attacking: # the man Switch would give you
+		if g.next_up and not attacking and Fixture.only < 0: # the man Switch would give you
 			var b: Vector2 = g.cam.unproject_position(g.next_up.position + Vector3(0, 2.05, 0)); draw_colored_polygon([b, b + Vector2(-8, -11), b + Vector2(8, -11)], Color(1, 1, 1, 0.7))
 		if power > 0.0:
 			var at: Vector2 = g.cam.unproject_position(me.position) + Vector2(-48, 20); draw_rect(Rect2(at - Vector2(2, 2), Vector2(100, 11)), Color(0, 0, 0, 0.6))
@@ -133,19 +135,32 @@ func _dive_pad() -> void:
 	draw_line(o + Vector2(0, h), o, Color.WHITE, 5); draw_line(o, o + Vector2(w, 0), Color.WHITE, 5); draw_line(o + Vector2(w, 0), o + Vector2(w, h), Color.WHITE, 5)
 	var d: Vector2i = g.dive(); var at := o + Vector2(w * (0.5 + d.x * 0.33), h * (0.30 if d.y > 0 else 0.72)); draw_rect(Rect2(at - Vector2(w / 6.0 - 4, h * 0.22), Vector2(w / 3.0 - 8, h * 0.44)), Color(1, 0.82, 0.2, 0.55)); draw_circle(at, 9, Color(1, 0.82, 0.2))
 
+## Our own penalty: a mark in the goal mouth where it is meant to go, and one button.
+func _spot_kick() -> void:
+	var to: Vector2 = g.cam.unproject_position(g.pen_aim()); var r := 20.0 + 26.0 * maxf(power, 0.0); draw_arc(to, r, 0, TAU, 48, Color(0, 0, 0, 0.45), 6, true); draw_arc(to, r, 0, TAU, 48, Color(1, 0.82, 0.2, 0.95), 3, true); draw_circle(to, 4, Color(1, 0.82, 0.2))
+	var p := spot("west"); draw_circle(p, SIZE.west, Color(1, 1, 1, 0.34) if held("west") else Color(0.03, 0.05, 0.07, 0.46), true, -1.0, true); draw_arc(p, SIZE.west, 0, TAU, 64, Color(1, 1, 1, 0.95), 2.5, true); _text(bold, p + Vector2(-SIZE.west, 9), SIZE.west * 2, "Shoot", 25, Color.WHITE)
+	_text(bold, Vector2(size.x - 700 - safe, size.y - 40), 640, "Stick: side.  Hold Shoot: height and pace", 22, Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
+
 func _pad() -> void:
 	var on := held("stick"); var c := _origin if on else Vector2(206 + safe, size.y - 190)
 	draw_circle(c, 104, Color(0, 0, 0, 0.12)); draw_arc(c, 104, 0, TAU, 72, Color(1, 1, 1, 0.45 if on else 0.25), 2, true)
 	draw_circle(c + stick * 104.0, 40, Color(1, 1, 1, 0.42 if on else 0.18)); draw_arc(c + stick * 104.0, 40, 0, TAU, 48, Color(1, 1, 1, 0.6 if on else 0.35), 2, true)
 	if g.facing_penalty(): _dive_pad(); return
+	if g.taking_penalty(): _spot_kick(); return
+	if g.at_penalty(): return
 	var names := (ATTACK if attacking else DEFEND).duplicate(); var flicks := {"south": [0], "north": [0], "east": [0, 1, 3]} if attacking else {"south": [0]}
 	if g.owner_of_ball == g.me:
-		if g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash", "far": "Throw"}; flicks = {}
+		if g.set_piece == "kickoff": names = {"south": "Pass"}; flicks = {}
+		elif g.set_piece == "throw": names = {"south": "Throw", "west": "Throw", "north": "Throw", "east": "Dash", "far": "Throw"}; flicks = {}
 		elif g.me.holding: names = {"south": "Roll", "west": "Kick", "north": "Kick", "east": "Dash", "far": "Kick"}; flicks = {}
 		elif g.set_piece == "corner": names.north = "Cross"; names.west = "Cross"; flicks = {}
 		elif g.set_piece == "goalkick": names.north = "Long"; names.west = "Long"; flicks = {}
 		elif g.clearing(g.me): names.west = "Clear"
+	if Fixture.only >= 0: # one man: he cannot be switched or send the keeper out, but he can shout for the ball
+		if not attacking: names.erase("far"); names.erase("north")
+		elif g.calling(): names = {"south": "Call", "east": "Dash"}; flicks = {}
 	for n: String in SLOTS:
+		if not names.has(n): continue
 		var p := spot(n); var d := held(n); var r: float = SIZE[n]; draw_circle(p, r, Color(1, 1, 1, 0.34) if d else Color(0.03, 0.05, 0.07, 0.46), true, -1.0, true); draw_arc(p, r, 0, TAU, 64, Color(1, 1, 1, 0.95 if d else 0.55), 2.5, true)
 		var px := 28 if n == "east" else 25; draw_string_outline(bold, p + Vector2(-r, px * 0.34), names[n], HORIZONTAL_ALIGNMENT_CENTER, r * 2, px, 4, Color(0, 0, 0, 0.4)); _text(bold, p + Vector2(-r, px * 0.34), r * 2, names[n], px, Color(1, 1, 1, 0.97))
 		for k in flicks.get(n, []): # small arrows: this button can be flicked that way

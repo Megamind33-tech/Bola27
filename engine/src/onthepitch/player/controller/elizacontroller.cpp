@@ -29,6 +29,9 @@
 #include "strategies/strategy.hpp"
 #include "../playerofficial.hpp"
 
+Player* bola_called = nullptr; unsigned long bola_called_until = 0; // Bola27: who shouts for the ball, and until when
+bool bola_one_man = false; // Bola27: the thumbs hold one man for the whole match, so the others must play the ball by themselves
+
 ElizaController::ElizaController(Match *match, bool lazyPlayer)
     : PlayerController(match), lazyPlayer(lazyPlayer) {
   DO_VALIDATION;
@@ -47,6 +50,19 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
   _CalculateSituation();
 
   _Preprocess(); // calculate some variables
+
+  if (seesImagined) {  // Bola27: the keeper at a penalty: on his toes until he dives
+    _KeeperDeflectCommand(commandQueue, false);
+    PlayerCommand command;
+    command.desiredFunctionType = e_FunctionType_Movement;
+    command.useDesiredMovement = true;
+    command.desiredDirection = player->GetDirectionVec();
+    command.desiredVelocityFloat = idleVelocity;
+    command.useDesiredLookAt = true;
+    command.desiredLookAt = Vector3(0, player->GetPosition().coords[1], 0);
+    commandQueue.push_back(command);
+    return;
+  }
 
   for (auto& f : fooled) if (f.man == player && match->GetActualTime_ms() < f.until_ms && match->IsInPlay()) {
     PlayerCommand command;  // Bola27: he bought the step-over
@@ -348,7 +364,7 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
   // dribble, pass, etcetera
   else if (match->IsInPlay() && !match->IsInSetPiece() &&
            match->GetDesignatedPossessionPlayer() == player &&
-           (team->GetHumanGamerCount() == 0 ||
+           (team->GetHumanGamerCount() == 0 || (bola_one_man && !CastPlayer()->ExternalController()) ||
            (!CastPlayer()->ExternalControllerActive() && CastPlayer()->ExternalController())) &&
            CastPlayer()->GetFormationEntry().role != e_PlayerRole_GK) {
     DO_VALIDATION;
@@ -589,6 +605,11 @@ float ElizaController::GetLazyVelocity(float desiredVelocityFloat) {
   breathLeftFactor = clamp(breathLeftFactor * 1.2f, 0.0f, 1.0f); // make sure beginning of sprint is full speed
   breathLeftFactor = breathLeftFactor * lazyFactor + 1.0f * (1.0f - lazyFactor); // sometimes, we really need to force it
   resultingVelocityFloat = std::min(resultingVelocityFloat, sprintVelocity * breathLeftFactor);
+
+  // Bola27: a footballer covers some eleven kilometres, not twenty. Away from the ball he lets the game come to him: near enough to his place he stands, and he is only flat out when he is badly out of it.
+  float off = desiredVelocityFloat / distanceToVelocityMultiplier, far = NormalizedClamp(actionDistance, 10.0f, 38.0f), moving = NormalizedClamp(CastPlayer()->GetFloatVelocity(), 0.5f, 3.0f);
+  if (off < (0.8f + far * (3.2f + (1.0f - workRate) * 5.0f)) * (1.0f - 0.72f * moving)) return idleVelocity;
+  if (actionDistance > 14.0f && off < 7.0f + far * 5.0f) resultingVelocityFloat = std::min(resultingVelocityFloat, off < 5.0f + far * 3.0f ? dribbleVelocity : walkVelocity);
 
   return resultingVelocityFloat;
 }
@@ -955,6 +976,13 @@ void ElizaController::GetOnTheBallCommands(
       }
 
     }  // !self
+  }
+
+  // Bola27: a team-mate who is one man under somebody's thumbs has called for the ball. He gets it: along the grass when he is near or free, over their heads when he is not.
+  if (bola_called && bola_called != CastPlayer() && bola_called->GetTeam() == team && match->GetActualTime_ms() < bola_called_until) {
+    float far = (bola_called->GetPosition() - CastPlayer()->GetPosition()).GetLength();
+    bool open = std::max(_GetPassingOdds(bola_called, e_FunctionType_ShortPass, opponentPlayerImages), _GetPassingOdds(bola_called, e_FunctionType_LongPass, opponentPlayerImages)) > 0.10f;
+    if (far > 3.0f && far < 45.0f) _AddPass(commandQueue, bola_called, far < 16.0f ? e_FunctionType_ShortPass : open && far < 30.0f ? e_FunctionType_LongPass : e_FunctionType_HighPass);
   }
 
   // panic

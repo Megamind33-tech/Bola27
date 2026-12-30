@@ -132,7 +132,7 @@ void MentalImage::UpdateBallPredictions() {
 
 Vector3 MentalImage::GetBallPrediction(int time_ms) const {
   if (seesImagined) {  // Bola27
-    float k = (float(match->GetActualTime_ms()) + time_ms - float(imagined.start)) / float(imagined.end - imagined.start); if (k < 0) k = 0;
+    float k = (float(match->GetActualTime_ms()) + time_ms - float(imagined.start)) / float(imagined.end - imagined.start); if (k < 0) k = 0; if (k > 1.0f) k = 1.0f;
     return Vector3(imagined.from[0] + (imagined.to[0] - imagined.from[0]) * k, imagined.from[1] + (imagined.to[1] - imagined.from[1]) * k, std::fmax(0.11f, imagined.from[2] + (imagined.to[2] - imagined.from[2]) * k));
   }
 

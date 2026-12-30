@@ -66,10 +66,15 @@ void RefereeBuffer::ProcessState(EnvState *state) {
   state->process(endPhase);
 }
 
+// Bola27: Laws 8, 13 to 17. The man who takes a kick or a throw may not play the ball again until another man has touched it, and some restarts cannot score directly.
+Player *Bola27Once = 0; bool Bola27First = false; int Bola27Piece_ = 0; unsigned long Bola27At = 0;
+bool Bola27NoGoal(bool own) { return (Bola27Once || Bola27First) && (own || Bola27Piece_ == e_GameMode_ThrowIn); }
+
 Referee::Referee(Match *match, bool animations) : match(match), animations(animations) {
   DO_VALIDATION;
   buffer.desiredSetPiece = e_GameMode_KickOff;
   buffer.teamID = match->FirstTeam();
+  Bola27Once = 0; Bola27First = false;
   buffer.setpiece_team = match->GetTeam(match->FirstTeam());
   buffer.stopTime = 0;
   buffer.prepareTime = 0;
@@ -249,10 +254,11 @@ void Referee::Process() {
   if (match->IsInSetPiece()) {
     DO_VALIDATION;
     // check if set piece has been taken
-    if (buffer.desiredSetPiece == e_GameMode_KickOff ||
+    if ((buffer.desiredSetPiece == e_GameMode_KickOff && !buffer.taker) ||  // Bola27: a kick-off is taken like any other kick
         (buffer.taker && buffer.taker->TouchAnim() && !buffer.taker->TouchPending())) {
       DO_VALIDATION;
       buffer.active = false;
+      Bola27Once = buffer.taker; Bola27First = Bola27Once == 0; Bola27Piece_ = buffer.desiredSetPiece; Bola27At = match->GetActualTime_ms();
       match->StopSetPiece();
       match->GetTeam(0)->GetController()->PrepareSetPiece(e_GameMode_Normal, match->GetTeam(1), -1, -1);
       match->GetTeam(1)->GetController()->PrepareSetPiece(e_GameMode_Normal, match->GetTeam(0), -1, -1);
@@ -316,6 +322,19 @@ void Referee::AlterSetPiecePrepareTime(unsigned long newTime_ms) {
 
 void Referee::BallTouched() {
   DO_VALIDATION;
+  if ((Bola27Once || Bola27First) && match->IsInPlay() && !match->IsInSetPiece() && !buffer.active) {
+    Player *by = match->GetLastTouchPlayer();
+    if (Bola27First) { Bola27Once = by; Bola27First = false; Bola27At = match->GetActualTime_ms(); }
+    else if (by != Bola27Once) Bola27Once = 0;
+    else if (match->GetActualTime_ms() > Bola27At + 600) {
+      Bola27Once = 0; foul.advantage = false;
+      if (!CheckFoul()) {
+        match->StopPlay();
+        buffer.desiredSetPiece = e_GameMode_FreeKick; buffer.stopTime = match->GetActualTime_ms(); buffer.prepareTime = buffer.stopTime + 2000; buffer.startTime = buffer.prepareTime + 2000;
+        buffer.restartPos = by->GetPitchPosition(); buffer.teamID = 1 - by->GetTeamID(); buffer.active = true; offsidePlayers.clear(); return;
+      }
+    }
+  }
 
   if (!GetScenarioConfig().offsides) {
     DO_VALIDATION;

@@ -28,6 +28,7 @@ const KEEPER := 1024
 const FLICK := 2048
 const OVER_RIGHT := 4096        ## step-overs, right foot first: he leaves to his left
 const OVER_LEFT := 8192
+const CALL := 16384 ## one man under the thumbs asks a team-mate for the ball
 const PIECES := ["", "kickoff", "goalkick", "free", "corner", "throw", "penalty"] ## as the engine numbers them, less one
 const TITLES := {kickoff = "KICK-OFF", goalkick = "GOAL KICK", free = "FREE KICK", corner = "CORNER", throw = "THROW-IN", penalty = "PENALTY"}
 enum Act {NONE, MOVE, CONTROL, TRAP, PASSED, LONG, HIGH, HEADER, SHOT, DEFLECT, CATCH, BLOCK, TRIP, SLIDING, SPECIAL}
@@ -94,10 +95,10 @@ var menu := PanelContainer.new()
 var sounds := {}
 
 func _ready() -> void:
-	Fixture.ready(); Player._mats.clear(); Fixture.print_kits(self)
+	Fixture.ready(); Player._mats.clear(); Player.choose_referee([Fixture.sides[0].kit.main, Fixture.sides[1].kit.main, Fixture.sides[0].kit.second, Fixture.sides[1].kit.second].slice(0, 2)); Fixture.print_kits(self)
 	for i in 2: CLUBS[i] = Fixture.sides[i].club.short; COLOURS[i] = Fixture.sides[i].kit.main
 	if Fixture.far(COLOURS[0], COLOURS[1]) < 0.3: COLOURS[1] = Fixture.sides[1].kit.second
-	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.sides[0].club; stage.ground = Fixture.ground(); add_child(stage)
+	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage)
 	ball = MeshInstance3D.new(); ball.mesh = stage.model("ball"); ball.layers = 2; add_child(ball)
 	ball.material_override = stage.shader("ball", {albedo_tex = stage.tex("ball_col.png"), normal_tex = stage.tex("ball_nor.png"), orm_tex = stage.tex("ball_orm.png")})
 	for i in 22:
@@ -122,7 +123,7 @@ func _others() -> void:
 		else: cloths.append(Gear.assistant(p, i))
 	crew = Crew.new(); crew.fixture(Fixture.sides); add_child(crew)
 	var q := PlaneMesh.new(); q.size = Vector2(0.92, 0.92); ring.mesh = q; ring.sorting_offset = -4.0; ring.material_override = stage.shader("ring", {}); add_child(ring)
-	add_child(screens); screens.setup(self); add_child(posts); Gear.corner_flags(posts, Fixture.sides[0].kit.main, Fixture.sides[0].kit.second)
+	add_child(screens); screens.setup(self); add_child(posts); Gear.corner_flags(posts, Fixture.host_side().kit.main, Fixture.host_side().kit.second)
 
 func _exit_tree() -> void:
 	if core: core.stop(); core.free()
@@ -132,11 +133,13 @@ func new_match(human := true, seed_ := 0) -> void:
 	if Fixture.human < 0: human = false
 	_seed = seed_ if seed_ else randi() % 1000000; _hero = null; _reset = 0.0; _over = 0.0; banner = ""; _toucher = [null, null]; score = [0, 0]; log = Log.new(); log.start(self)
 	for side in 2: core.shape(side, Fixture.posts(side)); core.team(side, _sheet(side))
+	core.only(Fixture.only if human else -1)
 	core.start(_seed, 0.75, 0.75, Fixture.minutes * 30.0, human); _whistle = 1.6; _piece = 0; _play = -1.0; _tape.clear(); _goal_at = -1; _tag.hide()
 	for i in 8: core.run(0.1) # both sides take their places before the first picture
 	s = core.read(); _before.clear()
 	for p in squad: p.cheer(false); _before.append([0, 0])
 	_show(0.0); _look_at = flat(sim.pos)
+	if not Fixture.from.is_empty() and human: _come_on(Fixture.from)
 var _whistle := 0.0             ## seconds until the referee starts it
 
 ## A side as the engine wants it: post (-9 keeps the one core.shape gave), height, then 22 abilities from 0 to 1.
@@ -172,7 +175,7 @@ func _ui() -> void:
 	(col.get_node("Camera") as Button).pressed.connect(func(): show_view(VIEWS[(VIEWS.find(view) + 1) % VIEWS.size()]))
 	(col.get_node("Light") as Button).pressed.connect(_swap_light)
 	(col.get_node("Restart") as Button).pressed.connect(func(): new_match(); _pause()); (col.get_node("Restart") as Button).visible = Fixture.home == ""
-	(col.get_node("Team") as Button).pressed.connect(func(): _pause(); get_tree().paused = true; report.open("team")); (col.get_node("Leave") as Button).pressed.connect(_leave); (col.get_node("Leave") as Button).visible = Fixture.home != ""; report.g = self; layer.add_child(report)
+	(col.get_node("Team") as Button).pressed.connect(func(): _pause(); get_tree().paused = true; report.open("team")); (col.get_node("Leave") as Button).pressed.connect(_leave); (col.get_node("Leave") as Button).visible = Fixture.home != ""; (col.get_node("Leave") as Button).text = "Leave match" if Fixture.kind != "career" else "Give up: lose 0-3" if Fixture.only < 0 else "Come off now"; report.g = self; layer.add_child(report)
 	readout.add_theme_font_override("font", hud.body); readout.add_theme_font_size_override("font_size", 20); readout.modulate.a = 0.6; col.add_child(readout); _label()
 
 func _button(t: String, w: float) -> Button:
@@ -190,7 +193,7 @@ func _pause() -> void:
 
 func _swap_light() -> void:
 	var was: bool = stage.night
-	remove_child(stage); stage.queue_free(); stage = Stage.new(); stage.night = not was; stage.club = Fixture.sides[0].club; stage.ground = Fixture.ground(); add_child(stage); turn_round(flipped); show_view(view)
+	remove_child(stage); stage.queue_free(); stage = Stage.new(); stage.night = not was; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage); turn_round(flipped); show_view(view)
 
 func play(n: String, loud := 0.0) -> void: ## small pitch changes, so no two touches sound the same
 	if n == "whistle": _blow = 0.0
@@ -214,14 +217,36 @@ func nearest(side: int, to: Vector3, but: Player = null) -> Player:
 
 func _clear(r: float) -> void: ## nobody else stands in the scorer's picture
 	for p in squad:
-		if p != _hero and flat(p.position - _hero.position).length() < r: p.visible = false
+		if p != _hero and not p in _joy and flat(p.position - _hero.position).length() < r: p.visible = false
+## Three team-mates come running from behind to share it: one at each shoulder and one a step back.
+var _joy: Array[Player] = []
+const SPOTS := [Vector2(1.05, 0.45), Vector2(-1.15, 0.55), Vector2(-2.15, 1.3)] ## to his side, behind him
+func _gather() -> void:
+	var men := squad.filter(func(p: Player) -> bool: return p.side == _hero.side and p.slot > 0 and p != _hero and s[HEAD + squad.find(p) * PERSON] > 0.5)
+	men.sort_custom(func(a: Player, b: Player) -> bool: return flat(a.position - _hero.position).length() < flat(b.position - _hero.position).length())
+	var back := -_shot; var left := back.cross(Vector3.UP)
+	for k in mini(3, men.size()):
+		var p: Player = men[k]; p.position = flat(_hero.position) + left * SPOTS[k].x * 1.8 + back * (4.0 + 1.0 * k); p.turn_to(-back, 1.0); p.visible = true; _joy.append(p)
+func _join(dt: float) -> void:
+	if _joy.is_empty():
+		if _shot != Vector3.ZERO and _reset < 4.0: _gather() # by then he has turned to where he will stay
+		return
+	var front := _shot; var left := (-front).cross(Vector3.UP)
+	for k in _joy.size():
+		var p := _joy[k]; var way: Vector3 = flat(_hero.position) + left * SPOTS[k].x - front * SPOTS[k].y - flat(p.position)
+		if p.cheering or way.length() < 0.7: p.cheer(true, ["cheer_arms", "cheer", "cheer_leap"][k])
+		p.move(way.normalized() * clampf(way.length() * 2.6, 1.0, 6.0 - 0.4 * k), dt)
+		if p.cheering: p.turn_to(front, 1.0 - exp(-5.0 * dt))
 func _close_up(on: bool) -> void: ## long-lens shot of the scorer, background out of focus
 	_hero_on = on; hud.visible = not on
 	if _lens == null: _lens = stage.lens(cam, 4.2)
 	_lens.visible = on
 	_combed = null
 	if _hero: _hero.groom(on); _hero.cheer(on)
-	if on: _clear(3.0)
+	if on: _clear(4.0)
+	else:
+		for p in _joy: p.cheer(false)
+		_joy.clear()
 	if not on:
 		for p in squad: p.visible = true
 	_shot = Vector3.ZERO
@@ -253,10 +278,14 @@ func over_way(flick: Vector2) -> int:
 ## before the ball arrives and plays it first time. Without the ball the buttons act at once.
 func _press(slot: String) -> void:
 	if hud.attacking: return
+	if Fixture.only >= 0 and slot == "far": return
 	if slot == "far": _tap[SWITCH] = 0.05
 	elif slot == "west": _tap[SLIDE] = 0.40
 
+var _shout := 0.0
+func calling() -> bool: return Fixture.only >= 0 and hud.attacking and set_piece == "" and owner_of_ball != null and owner_of_ball != me and owner_of_ball.side == 0
 func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
+	if calling() and slot != "east": _tap[CALL] = 0.05; _shout = 0.9; return
 	var up := flick.y < -0.5
 	if slot == "east" and up and hud.attacking: _tap[FLICK] = 0.05
 	elif slot == "east" and hud.attacking and flick != Vector2.ZERO and flick.y < 0.7: _tap[over_way(flick)] = 0.05; tricks += 1
@@ -264,7 +293,7 @@ func _release(slot: String, power: float, flick := Vector2.ZERO) -> void:
 	if not hud.attacking:
 		if up and slot == "south": _tap[TEAM_PRESS] = 3.5
 		return
-	if slot == "west": core.kick(SHOOT, power)
+	if slot == "west" or set_piece == "penalty": core.kick(SHOOT, power)
 	elif up or slot == "far" or slot == "north" and set_piece in ["corner", "goalkick"] or slot == "west" and set_piece == "goalkick": core.kick(LOFT, power)
 	else: core.kick(PASS if slot == "south" or set_piece == "throw" else THROUGH, power)
 
@@ -272,7 +301,7 @@ func _thumbs(dt: float) -> void:
 	var go := wish(); var bits := 0
 	if hud.held("east"): bits |= SPRINT
 	if not hud.attacking and hud.held("south"): bits |= PRESS
-	if not hud.attacking and hud.held("north"): bits |= KEEPER
+	if not hud.attacking and hud.held("north") and Fixture.only < 0: bits |= KEEPER
 	if go.length() > 0.05 and go.length() < 0.55 and not hud.held("east"): bits |= CLOSE
 	for b: int in _tap.keys():
 		bits |= b; _tap[b] -= dt
@@ -281,13 +310,19 @@ func _thumbs(dt: float) -> void:
 		bits &= ~(PRESS | TEAM_PRESS)
 		if _tap.get(SLIDE, 0.0) > 0.35: bits &= ~SLIDE
 	if facing_penalty(): var d := dive(); core.input(-1.0 if d.y > 0 else 0.0, float(d.x) * 0.9, 0) # to his side, high or low (see Decide in the engine)
+	elif taking_penalty(): core.input(1.0, -hud.stick.x, 0)
 	else: core.input(go.x, -go.z, bits)
 	_waited = _waited + dt if s[10] > 0.5 and owner_of_ball == me and hud.power <= 0.0 else 0.0
 	if _waited > (3.0 if set_piece == "kickoff" else 7.0): _waited = 0.0; core.kick(LOFT if set_piece in ["corner", "goalkick"] else SHOOT if set_piece == "penalty" else PASS, 0.45) # a sleepy thumb does not stop the match
 
 ## The other side has a penalty: you are the keeper until the ball is away. The camera stands behind the taker, so left on the stick is left on the screen.
 var _pen_left := 0.0
-func facing_penalty() -> bool: return _pen_left > 0.0 and not replaying() and _reset <= 0.0
+var _pen_side := 1
+func at_penalty() -> bool: return _pen_left > 0.0 and not replaying() and (_reset <= 0.0 or log.period == 4)
+func facing_penalty() -> bool: return at_penalty() and _pen_side == 1
+func taking_penalty() -> bool: return set_piece == "penalty" and at_penalty() and _pen_side == 0
+## Where our penalty is meant to go, in the goal mouth: the stick is the side, the time the button is held the height.
+func pen_aim() -> Vector3: return Vector3(52.5, 0.15 + 2.15 * pow(clampf(maxf(hud.power, 0.1), 0.0, 1.0), 1.4), 34.0 + clampf(hud.stick.x, -1.0, 1.0) * 3.35)
 func dive() -> Vector2i: return Vector2i(0 if absf(hud.stick.x) < 0.35 else int(signf(hud.stick.x)), 1 if hud.stick.y < -0.38 else -1)
 
 # ---- each picture
@@ -302,7 +337,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if log.period == 4: _duel(dt)
 	if replaying(): _replay(dt); return
-	_pen_left = 1.3 if set_piece == "penalty" and int(s[12]) == 1 else maxf(_pen_left - dt, 0.0)
+	if set_piece == "penalty": _pen_side = int(s[12]); _pen_left = 2.4 if log.period == 4 else 1.4
+	else: _pen_left = maxf(_pen_left - dt, 0.0)
 	_thumbs(dt); core.run(dt); s = core.read(); _record(); _due_ += dt; _listen(); _mood_of_crowd(dt); _shot_age += dt
 	if not thrifty: _draw(); 
 	if _reset > 0.0:
@@ -324,13 +360,15 @@ func _show(dt: float) -> void:
 	if moved.length() > 0.001 and moved.length() < 1.2: sim.rot = (Quaternion(Vector3.UP.cross(moved).normalized(), moved.length() / RADIUS) * sim.rot).normalized()
 	owner_of_ball = null; _last = clampi(int(s[17]), 0, 1); set_piece = PIECES[clampi(int(s[11]) - 0, 0, 6)] if s[9] < 0.5 or s[10] > 0.5 else ""
 	for i in 22:
-		var at := HEAD + i * PERSON; var p := squad[i]; p.visible = s[at] > 0.5 and (p.visible or not _hero_on)
+		var at := HEAD + i * PERSON; var p := squad[i]
+		if p in _joy: continue
+		p.visible = s[at] > 0.5 and (p.visible or not _hero_on)
 		if s[at + 9] > 0.5: me = p
 		if s[at + 10] > 0.5: owner_of_ball = p
 		p.stamina = s[at + 12]; p.resting = s[9] < 0.5; p.alert = clampf(1.15 - flat(p.position - sim.pos).length() / 26.0, 0.0, 1.0); p.thrower = set_piece == "throw" and s[at + 10] > 1.5
 		p.later = thrifty and _busy_ and (i % 2 == 0) == _even and p != me and flat(p.position - sim.pos).length() > 5.0; p.follow(s, at, dt, sim.pos)
 		if thrifty and dt > 0.0: p.seen = cam.is_position_in_frustum(p.position + Vector3(0, 0.9, 0)) or p == me or p == owner_of_ball or p.holding or flat(p.position - _look_at).length() < 12.0
-	if _hero_on and _hero: _clear(1.6)
+	if _hero_on and _hero: _clear(4.0); _join(dt)
 	for i in 3:
 		var at := HEAD + (22 + i) * PERSON; var p := officials[i]; p.visible = s[at] > 0.5 and not _hero_on; p.resting = false; p.alert = 0.2; p.follow(s, at, dt, sim.pos)
 	var shown := int(s[15]) if int(s[HEAD + 22 * PERSON + 5]) == Act.SPECIAL else 0; card.visible = shown > 1; whistle.visible = shown < 2; _signals(dt)
@@ -360,6 +398,7 @@ func _show(dt: float) -> void:
 ## The referee lifts his whistle to blow it; the assistant on that side raises his flag when the ball has gone out.
 func _signals(dt: float) -> void:
 	_blow += dt; var g: Vector3 = Gear.grip() * Vector3(0.004, 0.050, 0); officials[0].to_lips(smoothstep(0.0, 0.16, _blow) * (1.0 - smoothstep(0.75, 1.15, _blow)) if not card.visible else 0.0, g)
+	if _shout > 0.0: _shout -= dt; me.raise_card(sin(clampf(_shout / 0.9, 0.0, 1.0) * PI)) # his arm goes up
 	_shown = move_toward(_shown, 1.0 if card.visible else 0.0, dt / 0.5); officials[0].raise_card(smoothstep(0.0, 1.0, _shown))
 	if set_piece == "throw" or set_piece == "corner": _up = 2.0 if _was_piece != set_piece else _up
 	_was_piece = set_piece; _up -= dt; var who := officials[1] if absf(officials[1].position.x - sim.pos.x) + absf(officials[1].position.z - sim.pos.z) < absf(officials[2].position.x - sim.pos.x) + absf(officials[2].position.z - sim.pos.z) else officials[2]
@@ -538,7 +577,7 @@ func _listen() -> void:
 	if _aim_at > 0:
 		_aim_at -= 1
 		if _aim_at == 0: _aimed(_aim_by)
-	if log.pause != "" and _over <= 0.0: _over = 0.01 if demo else 1.6; _say(log.pause, "%s %d  %d %s" % [CLUBS[0], score[0], score[1], CLUBS[1]], 0, 9.0)
+	if log.pause != "" and _over <= 0.0: _over = 0.01 if demo else 1.6; _say(log.pause, "%s %d  %d %s" % [CLUBS[Fixture.host], score[Fixture.host], score[1 - Fixture.host], CLUBS[1 - Fixture.host]], 0, 9.0)
 var _piece := 0
 var _netted := 0.0
 var _waited := 0.0
@@ -583,7 +622,26 @@ func bring_on(side: int, slot: int) -> void:
 	if _combed == old: _combed = null
 	old.queue_free(); _tape.clear(); _goal_at = -1
 
-func _leave() -> void: Fixture.result = {}; get_tree().paused = false; get_tree().change_scene_to_file(Fixture.home)
+## Joined on the way: the first hour has been played on paper, your man stands on the touchline and the fourth official holds up his number.
+func _come_on(f: Dictionary) -> void:
+	log.period = 1; log.began = clock - (float(f.minute) - 45.0) * 60.0; log.goals = (f.goals as Array).duplicate(true); log.changes[0] = [[f.out, f.on, "%d'" % int(f.minute)]]; log.off[f.out] = true; log.windows[0] = 1
+	for k in 2: score[k] = int(f.score[k]); _extra[k] = int(s[7 + k]) - score[k]
+	turn_round(true); core.piece(5, 0, -4.0, 34.0, 2.0); _say("SUBSTITUTION", "%s for %s" % [Fixture.surname(f.on), Fixture.surname(f.out)], 0, 4.0)
+## Nobody walks away from a career match and plays it again. A coach who takes his team off loses three-nil or by more; a player who comes off reads the rest in the paper.
+func _leave() -> void:
+	if Fixture.kind == "career" and not log.over:
+		get_tree().paused = false; var pens: Array = []
+		if Fixture.only < 0:
+			if score[0] - score[1] > -3: score = [0, 3]; log.goals = []
+		else:
+			var left := maxf(0.0, 90.0 - log.at() / 60.0) if log.period < 2 else 0.0
+			for k in 2:
+				for j in preload("res://scripts/world.gd")._poisson(1.36 * left / 90.0): score[k] += 1; log.goals.append([k, (Fixture.sides[k].men[randi_range(7, 10)] as Dictionary).name, "%d'" % randi_range(90 - int(left), 90), false, ""])
+		if Fixture.must_win and log.level(): pens = [0, 1] if Fixture.only < 0 or randf() < 0.5 else [4, 3]
+		log.over = true; finish()
+		if not pens.is_empty(): Fixture.result.pens = pens
+		return
+	Fixture.result = {}; get_tree().paused = false; get_tree().change_scene_to_file(Fixture.home)
 func finish() -> void:
 	var won := -1 if score[0] == score[1] else 0 if score[0] > score[1] else 1
 	if not log.kicks.is_empty(): won = log.settled()
@@ -652,12 +710,12 @@ func _camera(k: float) -> void:
 	if _hero_on: # from the front quarter, a little below the eyes, easing in
 		var e := _hero.eyes()
 		for p in squad: # nobody walks through the shot
-			var to := flat(p.position - _hero.position); var front := _shot if _shot != Vector3.ZERO else _hero.facing; var ahead := to.dot(front); p.visible = p == _hero or ahead < 0.6 or ahead > 7.0 or absf(to.dot(front.cross(Vector3.UP))) > 2.6
-		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, -0.10, 0)); cam.fov = lerpf(10.0, 14.0, clampf(_reset / 4.2, 0, 1)); stage.grow_blades(stage.to_local(cam.position), 0.0); return
+			var to := flat(p.position - _hero.position); var front := _shot if _shot != Vector3.ZERO else _hero.facing; var ahead := to.dot(front); p.visible = p == _hero or p in _joy or ahead < 0.6 and to.length() > 4.0 or ahead > 7.0 or absf(to.dot(front.cross(Vector3.UP))) > 2.6
+		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, lerpf(0.02, -0.10, smoothstep(2.2, 3.8, _reset)), 0)); cam.fov = lerpf(19.0, 12.5, smoothstep(2.2, 3.8, _reset)); stage.grow_blades(stage.to_local(cam.position), 0.0); return
 	if replaying(): # low behind the corner of the box, as a pitch-side camera sees it
 		_look_at = _look_at.lerp(sim.pos, clampf(k * 1.6, 0.0, 1.0)); cam.position = Vector3(_side * 57.0, 2.6, 34.0 + 23.0); cam.look_at(_look_at + Vector3(0, 0.6, 0)); cam.fov = clampf(rad_to_deg(2.0 * atan(4.0 / cam.position.distance_to(_look_at))), 9.0, 40.0); stage.grow_blades(stage.to_local(cam.position), 0.0); return
-	if facing_penalty(): # behind the man who takes it, looking at our goal
-		cam.position = Vector3(-52.5 + 11.0 + 7.5, 2.35, 34.0 + 0.9); _look_at = flat(sim.pos); cam.look_at(Vector3(-52.5, 1.15, 34.0)); cam.fov = 34; stage.grow_blades(stage.to_local(cam.position), 5.0 if _step_down < 2 else 0.0); return
+	if at_penalty(): # behind the man who takes it, looking at the goal
+		var e := -1.0 if _pen_side == 1 else 1.0; cam.position = Vector3(e * (52.5 - 11.0 - 7.5), 2.35, 34.0 - 0.9 * e); _look_at = flat(sim.pos); cam.look_at(Vector3(e * 52.5, 1.15, 34.0)); cam.fov = 34; stage.grow_blades(stage.to_local(cam.position), 5.0 if _step_down < 2 else 0.0); return
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
 			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + (-5.0 * smoothstep(22.0, 38.0, -f.x) if flipped else 5.0 * smoothstep(22.0, 38.0, f.x)), -46.5 if flipped else -41.0, 41.0 if flipped else 46.5); f.z = clampf(f.z, 10, 58); _look_at = _look_at.lerp(f, k)
@@ -688,5 +746,5 @@ func _pace_check(dt: float) -> void:
 		_step_down += 1; _slow = 0.0; get_viewport().scaling_3d_scale = [1.0, 0.8, 0.65, 0.5][_step_down]
 		if _step_down == 2: get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 
-func _specs() -> void: readout.text = "%s\n%s\n%d fps, sharpness %d%%" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version().left(40), Engine.get_frames_per_second(), roundi(get_viewport().scaling_3d_scale * 100)]
+func _specs() -> void: readout.text = "%d frames a second" % Engine.get_frames_per_second()
 

@@ -1727,6 +1727,7 @@ Vector3 HumanoidBase::CalculatePhysicsVector(Animation *anim, bool useDesiredMov
   assert(adaptedDesiredMovement.coords[2] == 0.0f);
 
   float maxVelocity = player->GetMaxVelocity();
+  if (!touch && adaptedDesiredMovement.GetLength() > sprintVelocity - 0.6f) adaptedDesiredMovement = adaptedDesiredMovement.GetNormalized(0) * std::max(maxVelocity, float(adaptedDesiredMovement.GetLength()));  // Bola27: flat out is his own top speed, not everybody's
   if (touch) maxVelocity *= 0.92f;
 
   Vector3 resultingMovement;
