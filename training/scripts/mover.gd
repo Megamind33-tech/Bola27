@@ -173,7 +173,7 @@ func _follow(dt: float) -> void:
 	var a := t; ahead = dt * fast; t += ahead; var f0 := _at(act, "face", a); var on := _at(act, "road", t) - _at(act, "road", a); var side := _at(act, "side", t) - _at(act, "side", a)
 	var w := facing - f0; pos += Vector3(sin(w), 0, cos(w)) * on + Vector3(cos(w), 0, -sin(w)) * side; pace = Vector2(on, side).length() / dt; facing += (_at(act, "face", t) - f0) * warp
 
-func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, 1.15)
+func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, 1.0 + 0.08 * skill) # his own weight has to be got moving: no quicker than the man who was recorded
 
 func tick() -> void:
 	var dt := TICK; struck = false; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
@@ -185,23 +185,23 @@ func tick() -> void:
 		"idle", "rest":
 			pace = move_toward(pace, 0.0, dt * 3.0); go = pace * dt; still += dt; t += dt
 			if goal > 0.0 and absf(off) > 0.8:
-				var big := absf(off) > 2.2; _enter(("turn_180" if big else "turn_90") + ("" if off >= 0.0 else "_m"), 0.12, 0.15, (2.0 if goal > 2.0 else 1.5) * (1.0 + 0.25 * nimble()), clampf(absf(off) / (PI if big else PI / 2), 0.5, 1.5))
+				var big := absf(off) > 2.2; _enter(("turn_180" if big else "turn_90") + ("" if off >= 0.0 else "_m"), 0.12, 0.15, (1.6 if goal > 2.0 else 1.3) * (1.0 + 0.25 * nimble()), clampf(absf(off) / (PI if big else PI / 2), 0.5, 1.5))
 			elif goal > 2.0: _start()
-			elif goal > 0.0: pace = 0.55; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
+			elif goal > 0.0: pace = 0.35; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
 			elif state == "rest" and t > clips[act].length - 0.5: _go("idle", 0.45)
 			elif state == "idle" and still > 1.6: var pick: String = REST.filter(func(c): return c != last).pick_random(); last = pick; _enter(pick, 0.0, 0.45)
 		"turn":
 			_follow(dt); pace = 0.0
 			if t > clips[act].length * 0.78 or absf(off) < 0.12 and t > 0.5:
 				if goal > 2.0: _start()
-				elif goal > 0.0: pace = 0.55; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
+				elif goal > 0.0: pace = 0.35; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
 				elif t > clips[act].length - 0.3: _go("idle", 0.3)
 		"run_start":
 			_follow(dt); steer = 2.5
 			if goal == 0.0 and pace < 1.5: _go("idle", 0.3)
 			elif t > 1.0 or pace > goal or (absf(off) > 0.9 and pace > 2.0) or (goal == 0.0 and pace > 2.0): move_from(_meet(act, t), 0.28)
 		"run_stop":
-			_follow(dt); steer = 1.5
+			fast = maxf(fast - dt * 0.6, 1.0); _follow(dt); steer = 1.5
 			if goal > 0.0 and pace > 1.2 and t < 0.9: move_from(_meet(act, t), 0.2)
 			elif goal > 0.0 and pace <= 1.2: pace = 0.0; _go("idle", 0.2)
 			elif t > clips[act].length - 0.25: _go("idle", 0.4)
@@ -261,10 +261,10 @@ func tick() -> void:
 					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 1.5))
 			else: wait = 0.0
 			if state == "move":
-				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 + 4.0 * nimble() if sharp or brake else (5.0 if pace > 3.3 else 3.0))))
-				if goal == 0.0 and before > 1.9:
+				var up := lerpf(4.5, 1.3, clampf(pace / TOP, 0.0, 1.0)) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 + 4.0 * nimble() if brake else (6.0 + 3.0 * nimble() if sharp else (5.0 if pace > 3.3 else 3.0)))))
+				if goal == 0.0 and before > 1.9 and pace < 4.4: # out of a sprint he first takes some braking steps
 					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
-					if not c.is_empty(): _enter(c[0], c[1], 0.28, 1.1)
+					if not c.is_empty(): _enter(c[0], c[1], 0.28, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3))
 				elif goal == 0.0 and pace < 0.75: _go("idle", 0.4)
 				go = pace * dt
 				if running != (pace > (1.75 if running else 2.0)): running = not running; if was == "move": fade = 0.32; serial += 1

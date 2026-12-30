@@ -95,7 +95,7 @@ func step(dt: float) -> void:
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
 	elif mind.act != "idle": tree.set("parameters/%s_at/seek_request" % mind.act, maxf(mind.t - (1.0 - k) * Mover.TICK * mind.fast, 0.0))
 	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.52 * clampf(pace / 4.0, 0.25, 1.0), -0.27, 0.27), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
-	_pitch = lerpf(_pitch, gain * 0.022, 1.0 - exp(-7.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(1, 0, 0), _pitch)
+	_pitch = lerpf(_pitch, gain * 0.026, 1.0 - exp(-7.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0):
@@ -104,4 +104,25 @@ func step(dt: float) -> void:
 	gaze.stoop = lerpf(gaze.stoop, maxf(0.35 * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
 	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to
 	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
-	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)
+	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt); tree.advance(dt); skel.advance(dt); _land(dt)
+
+# --- his weight
+signal step_down(foot: int, hard: float)
+var _sink := 0.0
+var _fall := 0.0 ## how fast his hips are going down over his feet
+var _felt := 0.0
+var _speed_was := 0.0
+var _since := [1.0, 1.0]
+var _was_down := [false, false]
+## Every landing pushes his hips down and his knees push them up again: a stiff spring, well damped. Braking, turning hard and pushing off keep him low.
+func _weigh(dt: float) -> void:
+	var a := (pace - _speed_was) / maxf(dt, 0.001); _speed_was = pace; _felt = lerpf(_felt, clampf(a, -8.0, 6.0), 1.0 - exp(-9.0 * dt)); var on := state in ["move", "run_stop", "run_start", "cut"]
+	var rest_at := clampf(maxf(-_felt * 0.0095, _felt * 0.004) + absf(pace * _turn) * 0.003, 0.0, 0.065) if on else 0.0
+	_fall += ((rest_at - _sink) * 420.0 - _fall * 30.0) * dt; _sink = clampf(_sink + _fall * dt, -0.012, 0.09); plant.sink = _sink
+func _land(dt: float) -> void:
+	for i in 2:
+		_since[i] += dt
+		if plant.down[i] and not _was_down[i] and _since[i] > 0.2 and state in ["move", "run_stop", "run_start", "cut", "step", "roll", "drag", "kick"]:
+			_since[i] = 0.0; var hard := clampf(pace / Mover.TOP, 0.0, 1.0); step_down.emit(i, hard)
+			if state in ["move", "run_stop", "run_start", "cut"]: _fall += 0.25 + 0.65 * hard
+		_was_down[i] = plant.down[i]

@@ -8,6 +8,7 @@ var warm := Warmup.new()
 var balls: Array[Ball] = []
 var homes := PackedVector3Array()
 var goal := Goal.new()
+var sounds := Sounds.new()
 var mate: Runner
 var pals: Array[Pal] = []
 var cross := Cross.new(self)
@@ -67,6 +68,7 @@ func _ready() -> void:
 	Pitch.cast(man); if mate: Pitch.cast(mate)
 	Pitch.cast(goal); for b in balls: Pitch.cast(b)
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
+	add_child(sounds); sounds.hear(man); if mate: sounds.hear(mate)
 	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP
 
 func give(on: bool) -> void:
@@ -76,6 +78,7 @@ func give(on: bool) -> void:
 
 ## The kicked balls roll on by themselves; he takes the next one he comes to, and they are laid out again when nobody is looking.
 func _tend(dt: float) -> void:
+	sounds.watch(balls)
 	for i in balls.size():
 		var b := balls[i]
 		if b == man.ball or mate and b == mate.ball: continue

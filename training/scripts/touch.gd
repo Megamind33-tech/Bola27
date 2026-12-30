@@ -241,8 +241,22 @@ func tick() -> void:
 	_look_at -= 1; _snap_at -= 1; was_toe = m.toe(maxi(foot, 0)); m.tick(); b.tick(); now_toe = m.toe(maxi(foot, 0))
 	if left != 1 and _due < 0: _nudge(m, b)
 	if left >= 0: left -= 1
-	if left == 0: _strike()
+	if left == 0:
+		var before := b.vel; _strike(); var gone := b.vel - before; gone.y = 0.0
+		if gone.length() > 0.8: man.plant.follow = b.vel.normalized() if b.vel.length() > 0.5 else gone.normalized(); man.plant.follow_for = 0.32; man.plant.follow_foot = last
+	_off_boots(m, b)
 	_aim()
+
+## The ball never goes through a boot: it comes off it, a little deadened, and he plays on from there.
+var met := 0
+func _off_boots(m: Mover, b: Ball) -> void:
+	if man.plant.sole or man.plant.over or b.spot.y > 0.3: return
+	for k in 2:
+		var at: Vector3 = man.plant.toes[k]; var boot := Vector3.ZERO if man.plant.down[k] else _front(m) * m.pace * 1.4; var d := b.spot - at; var soon := d + (b.vel - boot) * Mover.TICK * 1.5; if minf(d.length(), soon.length()) > 0.165 or at.distance_to(m.pos) > 1.2: continue
+		var n := Vector3(d.x, 0, d.z); if n.length() < 0.02: n = _front(m)
+		n = n.normalized(); var into := (b.vel - boot).dot(n)
+		b.spot += n * clampf(0.165 - d.length(), 0.0, 0.05)
+		if into < -0.3: b.vel -= n * into * 1.05; b.curl = 0.0; met += 1; left = -1; _look_at = 0
 
 ## A boot that catches the ball up again pushes it along; it does not go through it.
 func _nudge(m: Mover, b: Ball) -> void:
@@ -408,6 +422,7 @@ func _strike() -> void:
 	if asked != "" and _line_up(b): return
 	if next != "" and _begin(man.mind, b): return
 	if asked == "" and next == "" and man.mind.pace > 4.6 and has.drag_sprint and _able(man.mind, _wish()): _settle(man.mind, b); return
+	var off_boot: Vector3 = b.spot - now_toe - man.plant.kick_off; off_boot.y = 0.0; off_boot = off_boot.normalized() * smoothstep(0.02, 0.1, off_boot.length()) # a ball leaves the side of the boot it lies on; it cannot go through it
 	var m: Mover = man.mind.copy(); var from := m.facing; var aim := atan2(m.want.x, m.want.y) if m.want.length() > 0.12 else m.facing; var bend := absf(wrapf(aim - m.facing, -PI, PI)); var stop := m.want.length() <= 0.12
 	if bend > 1.9 and m.pace < 1.3 and not stop and why != "roll": # he wants to go back the way he came: first he rolls it round to his side
 		var a := from + signf(wrapf(aim - from, -PI, PI)) * 1.45; for i in 26: m.tick()
@@ -423,7 +438,7 @@ func _strike() -> void:
 			break
 		if m.tap < 0 or s < 0.2: continue
 		var at := m.toe(m.tap); var p := at + _front(m) * FRONT; var go := Vector3(p.x - b.spot.x, 0, p.z - b.spot.z)
-		var e := absf(s - often) + _through(boots, b.spot, p, i + 1) + (0.08 if m.tap == 0 else 0.0) + (0.5 if other and m.tap == last and bend < 0.3 else 0.0) + (0.4 if m.state == "cut" else 0.0) + (0.8 if need >= 0 and m.tap != need else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25
+		var e := absf(s - often) + _through(boots, b.spot, p, i + 1) + (0.08 if m.tap == 0 else 0.0) + (0.5 if other and m.tap == last and bend < 0.3 else 0.0) + (0.4 if m.state == "cut" else 0.0) + (0.8 if need >= 0 and m.tap != need else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25 + maxf(-0.1 - off_boot.dot(go.normalized()), 0.0) * 2.0
 		if e < best: best = e; pick = [i + 1, m.tap, at, p]
 		if s > often + 0.3 and best < 0.4: break
 	if pick.is_empty(): return
@@ -473,7 +488,9 @@ func _aim() -> void: # moves the swinging boot onto the ball, from the side it h
 	var pl = man.plant; if left < 0: pl.kick_in -= Mover.TICK; return
 	if left > 13: pl.kick_in = 9.0; return
 	var f := _front(man.mind); var to: Vector3 = Vector3(_wish().x, 0, _wish().y) if _wish().length() > 0.12 else f; var u := (f * 1.2 + to.normalized() * 0.8).normalized()
-	pl.kick = foot; pl.kick_in = left * Mover.TICK; pl.kick_off = (spot - u * FRONT - toe).limit_length(0.24); pl.kick_off.y = clampf(0.085 - toe.y, -0.06, 0.08)
+	var m: Mover = man.mind; var next_at := m.pos + f * m.pace * left * Mover.TICK + to.normalized() * (0.45 + m.pace * 0.45); var go := Vector3(next_at.x - spot.x, 0, next_at.z - spot.z); var off_line := absf(go.cross(f).y) / maxf(go.length(), 0.01)
+	u = u.lerp(go.normalized(), smoothstep(0.35, 0.75, off_line)).normalized() # a ball beside him is brought in from its far side
+	pl.kick = foot; pl.kick_in = left * Mover.TICK; pl.kick_off = (spot - u * FRONT - toe).limit_length(lerpf(0.36, 0.24, clampf((m.pace - 1.8) / 1.5, 0.0, 1.0))); pl.kick_off.y = clampf(0.085 - toe.y, -0.06, 0.08)
 
 ## Where to send a pass and how hard: [direction, speed, seconds]. A man on the move gets it in front of him.
 func _lead(b: Ball) -> Array:

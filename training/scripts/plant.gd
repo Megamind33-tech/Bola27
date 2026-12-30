@@ -26,7 +26,12 @@ var sole := false ## his sole is on the ball, or just coming down on it
 var sole_foot := 1
 var sole_in := 0.0 ## seconds until it is there
 var over := false ## that foot goes over the ball or round it: it must not be held back, only lifted enough
+var follow := Vector3.ZERO ## the way the ball has just been sent; the boot that sent it stays behind it on that line
+var follow_for := 0.0
+var follow_foot := -1
+var _line := [Vector3.ZERO, Vector3.ZERO]
 var _high := 0.0
+var _top := [0.0, 0.0]
 var _lift := [0.0, 0.0]
 var _aside := Vector3.ZERO ## to his standing side as he began to brake
 var brace := false ## he turns on that foot: it stays where it is, however far he turns
@@ -37,6 +42,7 @@ var _wide := 0.0
 var _beat := 0.0
 var _trap_in := Vector3.ZERO
 var trap := 0.0 ## how far he is into it, 0..1
+var sink := 0.0 ## how far his weight pushes his hips down over his feet; the knees give, the boots stay on their paths
 func reset() -> void: _new = true
 func _process_modification_with_delta(dt: float) -> void:
 	var sk := get_skeleton(); if dt <= 0.0: return
@@ -49,8 +55,10 @@ func _process_modification_with_delta(dt: float) -> void:
 	_on = minf(_on + (1.0 - _on) * dt / maxf(sole_in + dt, dt), 1.0) if sole and ball else move_toward(_on, 0.0, dt * 6.0); var press := smoothstep(0.0, 1.0, _on)
 	if not brace and _aside != Vector3.ZERO: # he runs off: what that foot stood aside dies away from there
 		_off[1 - sole_foot] += _aside * _round[1 - sole_foot]; _hold[1 - sole_foot] += _aside * _round[1 - sole_foot]; _round[1 - sole_foot] = 0.0; _aside = Vector3.ZERO
+	var low := sink * (1.0 - maxf(open, press)); if low != 0.0: sk.set_bone_pose_position(0, sk.get_bone_pose_position(0) + to_sk.basis * Vector3(0, -low, 0))
+	follow_for -= dt
 	for i in 2:
-		var id: Array = _ids[i]; var toe := to_world * sk.get_bone_global_pose(id[3]).origin; var far := lead.limit_length(0.36) if i != sole_foot else Vector3.ZERO; toe += far; var v: Vector3 = Vector3.ZERO if _new else (toe - _raw[i]) / dt; _raw[i] = toe
+		var id: Array = _ids[i]; var toe := to_world * sk.get_bone_global_pose(id[3]).origin; var far := lead.limit_length(0.36) if i != sole_foot else Vector3.ZERO; far.y += low; toe += far; var v: Vector3 = Vector3.ZERO if _new else (toe - _raw[i]) / dt; _raw[i] = toe
 		var flat := Vector2(v.x, v.z).length(); var on: bool = toe.y < (0.055 if down[i] else 0.03) and flat < (9.0 if brace and down[i] else 3.2 if down[i] else 2.0) and v.y < 0.7
 		if i == kick and kick_in < 0.2 and kick_in > -0.04: on = false
 		if on and not down[i]: _hold[i] = toe + _off[i]
@@ -59,16 +67,21 @@ func _process_modification_with_delta(dt: float) -> void:
 			if o.length() > (0.42 if brace else REACH): on = false
 			else: _off[i] = _off[i].lerp(o, 1.0 - exp(-45.0 * dt))
 		if not on:
-			if i == kick and kick_in < 0.2 and kick_in > -0.04: _off[i] = _off[i].lerp(kick_off + (expect - toe).limit_length(0.15), clampf(dt / maxf(kick_in, dt), 0.0, 1.0))
-			else: _off[i] *= exp(-13.0 * dt)
+			if i == kick and kick_in < 0.2 and kick_in > -0.04:
+				var to_ball: Vector3 = _off[i].lerp(kick_off + (expect - toe).limit_length(0.15 if strike else 0.34), clampf(dt / maxf(kick_in, dt), 0.0, 1.0)); _off[i] = to_ball if strike else _off[i].move_toward(to_ball, 2.5 * dt) # in a dribble the leg reaches, it does not jump
+			else: _off[i] *= exp(-(6.0 if follow_for > 0.0 and i == follow_foot and ball else 13.0) * dt) # a leg that reached out for the ball comes back behind it, not through it
 		else: _off[i].y = 0.0
 		_lift[i] = lerpf(_lift[i], clampf((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 if brace and not on and i != sole_foot else 0.0, 1.0 - exp(-22.0 * dt)); toe.y += _lift[i] # a step to brake is lifted, not dragged
 		down[i] = on; var o: Vector3 = _off[i]; o.y = maxf(0.006 - toe.y, o.y)
-		var f := to_world.basis.orthonormalized() * ahead; var hold := _clear(toe + o, f, _back[i] > 0.01) if ball and not brace and not (over and i == sole_foot) and not (strike and i == kick and swing) else 0.0; _back[i] = minf(lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)), _back[i] + 5.0 * dt); o -= f * _back[i]
+		var f := to_world.basis.orthonormalized() * ahead; var line := follow if follow_for > 0.0 and i == follow_foot else f; if _line[i] == Vector3.ZERO or _back[i] < 0.005: _line[i] = line
+		_line[i] = _line[i].lerp(line, 1.0 - exp(-30.0 * dt)); if _line[i].length() > 0.1: _line[i] = _line[i].normalized()
+		var hold := _clear(toe + o, _line[i], _back[i] > 0.01) if ball and not brace and not (over and i == sole_foot) and not (strike and i == kick and swing) else 0.0; _back[i] = minf(lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)), _back[i] + 5.0 * dt); o -= _line[i] * _back[i]
 		toe -= far; o += far; toe.y -= _lift[i]; o.y += _lift[i]
 		if press > 0.0 and ball: strike = true
 		if i == sole_foot: # his boot clears the top of the ball
 			var e: Vector3 = toe + o; var near := Vector2(e.x - ball.position.x, e.z - ball.position.z).length() if ball and over else 9.0; _high = lerpf(_high, maxf(0.265 - e.y, 0.0) * (1.0 - smoothstep(0.12, 0.3, near)), 1.0 - exp(-30.0 * dt)); o.y += _high
+		if ball and not (i == sole_foot and (over or sole)) and (i != kick or kick_in > 0.2): # any other boot passing over the ball does not brush through it
+			var e: Vector3 = toe + o - ball.position; var flat_off := Vector2(e.x, e.z).length(); _top[i] = lerpf(_top[i], maxf(sqrt(maxf(0.0289 - flat_off * flat_off, 0.0)) - e.y, 0.0) if e.y > 0.05 else 0.0, 1.0 - exp(-60.0 * dt)); o.y += _top[i] * (1.0 - press if i == sole_foot else 1.0)
 		var away := 0.0; var out := f.cross(Vector3.UP) * (1.0 if i == 1 else -1.0)
 		if brace and i != sole_foot:
 			if _aside == Vector3.ZERO: _aside = out
