@@ -29,6 +29,29 @@ HumanController::HumanController(Match *match, AIControlledKeyboard *hid)
   Reset();
 }
 
+unsigned long bola_dive_until = 0;  // Bola27: he has been told to dive, and until when it counts
+
+bool HumanController::_KeeperSaves(PlayerCommandQueue &commandQueue, const MentalImage *mentalImage, bool stick) {
+  goalieStrategy.CalculateIfBallIsBoundForGoal(this, mentalImage);
+  Ball *ball = match->GetBall();
+  float side = float(team->GetDynamicSide()), fast = ball->GetMovement().Get2D().GetLength();
+  // how far to his side it will pass him
+  Vector3 at = ball->Predict(0), go = ball->GetMovement();
+  float to_him = std::fabs(go.coords[0]) > 0.5f ? (player->GetPosition().coords[0] - at.coords[0]) / go.coords[0] : 0.0f;
+  float across = at.coords[1] + go.coords[1] * clamp(to_him, 0.0f, 1.5f) - player->GetPosition().coords[1];
+  bool shot = goalieStrategy.IsBallBoundForGoal() && fast > 9.0f && go.coords[0] * side > 0.0f;
+  dives = match->GetActualTime_ms() < bola_dive_until;
+  if (dives) {
+    if (shot && stick && std::fabs(across) > 0.8f && std::fabs(inputDirection.coords[1]) > 0.6f && inputDirection.coords[1] * across < 0.0f) dives = false;  // the wrong way
+    else _KeeperDeflectCommand(commandQueue, false);
+  } else {
+    // without being asked he only picks up what rolls to him and blocks what is hit straight at him
+    bool straight = std::fabs(across) < 0.55f;
+    if (!shot || straight) _KeeperDeflectCommand(commandQueue, !shot);
+  }
+  return shot;
+}
+
 HumanController::~HumanController() { DO_VALIDATION; }
 
 void HumanController::SetPlayer(PlayerBase *player) {
@@ -54,6 +77,19 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     command.desiredVelocityFloat = idleVelocity;
     command.useDesiredLookAt = true;
     command.desiredLookAt = CastPlayer()->GetPosition() + CastPlayer()->GetDirectionVec() * 10.0f;
+    commandQueue.push_back(command);
+    return;
+  }
+
+  if (seesImagined) {  // Bola27: he faces a penalty: on his toes until he dives (as in elizacontroller.cpp)
+    _KeeperDeflectCommand(commandQueue, false);
+    PlayerCommand command;
+    command.desiredFunctionType = e_FunctionType_Movement;
+    command.useDesiredMovement = true;
+    command.desiredDirection = player->GetDirectionVec();
+    command.desiredVelocityFloat = idleVelocity;
+    command.useDesiredLookAt = true;
+    command.desiredLookAt = Vector3(0, player->GetPosition().coords[1], 0);
     commandQueue.push_back(command);
     return;
   }
@@ -133,6 +169,11 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
   // execute buffer?
 
+  // Bola27: out of a goalkeeper's hands there are throws and punts, nothing else
+  bool inHands = match->GetBallRetainer() == player && !match->IsInSetPiece();
+  if (actionMode == 2 && inHands &&
+      (actionButton == e_ButtonFunction_LongPass || actionButton == e_ButtonFunction_Shot)) actionButton = e_ButtonFunction_HighPass;
+
   if (actionMode == 2) {
     DO_VALIDATION;
 
@@ -187,6 +228,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.touchInfo.inputPower = inputPower;
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_shortpass_autodirection", _default_ShortPass_AutoDirection);
         command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_shortpass_autopower", _default_ShortPass_AutoPower);
+        if (inHands) command.touchInfo.autoDirectionBias = command.touchInfo.autoPowerBias = 1.0f;  // Bola27: hands are surer than feet
         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
 
         commandQueue.push_back(command);
@@ -221,6 +263,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
         command.touchInfo.inputPower = inputPower;
         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_highpass_autodirection", _default_HighPass_AutoDirection);
         command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_highpass_autopower", _default_HighPass_AutoPower);
+        if (inHands) command.touchInfo.autoDirectionBias = command.touchInfo.autoPowerBias = 0.9f;  // Bola27: hands are surer than feet
         AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
 
         commandQueue.push_back(command);
@@ -281,6 +324,23 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     }
   }
 
+  // Bola27: the ball is in his hands. He turns to where he will play it and lets it go; until then he may walk with it.
+  if (match->GetBallRetainer() == player && match->IsInPlay() && !match->IsInSetPiece()) {
+    PlayerCommand command;
+    command.desiredFunctionType = e_FunctionType_Movement;
+    command.useDesiredMovement = true;
+    bool walks = actionMode != 2 && inputVelocityFloat > idleDribbleSwitch;
+    Vector3 out = Vector3(-team->GetDynamicSide(), 0, 0);
+    if (!commandQueue.empty() && commandQueue.back().touchInfo.desiredDirection.GetLength() > 0.0f) out = commandQueue.back().touchInfo.desiredDirection.Get2D().GetNormalized(out);
+    else if (inputVelocityFloat > idleDribbleSwitch) out = inputDirection;
+    command.desiredDirection = out;
+    command.desiredVelocityFloat = walks ? walkVelocity : idleVelocity;
+    command.useDesiredLookAt = true;
+    command.desiredLookAt = player->GetPosition() + out * 10.0f;
+    commandQueue.push_back(command);
+    return;
+  }
+
   // set piece?
   if ((match->IsInSetPiece() &&
        team->GetController()->GetPieceTaker() == player &&
@@ -303,7 +363,14 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
   inputDirection = steadyDirection;
   //SetBlueDebugPilon(player->GetPosition() + inputDirection * (inputVelocityFloat * 0.5f + 0.6f));
 
-  if (match->IsInPlay() && !match->IsInSetPiece()) {
+  // Bola27: the goalkeeper under the thumbs
+  bool keeping = CastPlayer()->GetFormationEntry().role == e_PlayerRole_GK && match->IsInPlay() && !match->IsInSetPiece() &&
+      match->GetBallRetainer() != player && actionMode != 2;
+  bool onStick = inputVelocityFloat > idleDribbleSwitch, shotComing = false;
+  if (keeping) shotComing = _KeeperSaves(commandQueue, _mentalImage, onStick);
+  bool holdsAngle = keeping && !CastPlayer()->HasPossession();
+
+  if (match->IsInPlay() && !match->IsInSetPiece() && !shotComing) {
     DO_VALIDATION;
 
     bool idleTurnToOpponentGoal = false;
@@ -389,6 +456,16 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
       team->GetLastTouchPlayer() != player && !team->GetLastTouchPlayer()->HasPossession();
   Vector3 stick = inputDirection;
   float stickVelocity = inputVelocityFloat;
+  bool rushing = holdsAngle && team->GetController()->GetEndApplyKeeperRush_ms() > match->GetActualTime_ms();
+  if (rushing && match->GetBallRetainer() == 0 && (match->GetBall()->Predict(300).Get2D() - player->GetPosition()).GetLength() < 14.0f) forceMagnet = extraHaste = true;
+  if (shotComing && !dives && !onStick) {  // set, on his toes: his feet do not make the save for him
+    inputDirection = player->GetDirectionVec();
+    inputVelocityFloat = idleVelocity;
+    receiving = false;
+  } else if (holdsAngle && (!onStick || dives) && !forceMagnet) {
+    goalieStrategy.RequestInput(this, _mentalImage, inputDirection, inputVelocityFloat);
+    receiving = false;
+  }
   if (receiving) {
     DO_VALIDATION;
     // where he can first be waiting for it, and whether the way he is running already brings him there
@@ -414,6 +491,8 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
       inputVelocityFloat = way.GetLength() > 1.2f ? sprintVelocity : idleVelocity;
     }
   }
+  Vector3 inputDirectionHeld = inputDirection;
+  float inputVelocityHeld = inputVelocityFloat;
   _MovementCommand(commandQueue, forceMagnet, extraHaste);
   inputDirection = stick;
   inputVelocityFloat = stickVelocity;
@@ -431,6 +510,13 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
       if (command.desiredVelocityFloat < idleDribbleSwitch) command.desiredDirection = (_mentalImage->GetBallPrediction(500).Get2D() - player->GetPosition()).GetNormalized(inputDirection);
       //command.desiredLookAt = CastPlayer()->GetPosition() + inputDirection * 10;
       command.desiredLookAt = _mentalImage->GetBallPrediction(500).Get2D();
+    }
+
+    if (holdsAngle && !forceMagnet) {  // sideways and backwards with his eyes on the ball, never with his back to it
+      command.desiredDirection = inputDirectionHeld;
+      command.desiredVelocityFloat = inputVelocityHeld;
+      command.useDesiredLookAt = true;
+      command.desiredLookAt = match->GetBall()->Predict(100).Get2D();
     }
 
     // super cancel

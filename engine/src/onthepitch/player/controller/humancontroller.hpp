@@ -21,6 +21,7 @@
 #include "playercontroller.hpp"
 
 #include "../../../hid/ihidevice.hpp"
+#include "strategies/offtheball/goalie_default.hpp"
 
 class Player;
 
@@ -70,6 +71,12 @@ class HumanController : public PlayerController {
     virtual void Reset();
 
   protected:
+
+    // Bola27: the thumbs hold the goalkeeper (a career as one). He keeps his angle by himself until the stick says otherwise;
+    // a save has to be asked for in time, and not to the wrong side. Returns whether a shot is on its way.
+    bool _KeeperSaves(PlayerCommandQueue &commandQueue, const MentalImage *mentalImage, bool stick);
+    GoalieDefaultStrategy goalieStrategy;
+    bool dives = false;
 
     void _GetHidInput(Vector3 &rawInputDirection, float &rawInputVelocityFloat);
 

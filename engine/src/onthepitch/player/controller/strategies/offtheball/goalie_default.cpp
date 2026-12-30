@@ -22,7 +22,7 @@
 #include "../../../../../main.hpp"
 #include "../strategy.hpp"
 
-void GoalieDefaultStrategy::RequestInput(ElizaController *controller,
+void GoalieDefaultStrategy::RequestInput(PlayerController *controller,
                                          const MentalImage *mentalImage,
                                          Vector3 &direction, float &velocity) {
   DO_VALIDATION;
@@ -235,7 +235,7 @@ void GoalieDefaultStrategy::RequestInput(ElizaController *controller,
 }
 
 void GoalieDefaultStrategy::CalculateIfBallIsBoundForGoal(
-    ElizaController *controller, const MentalImage *mentalImage) {
+    PlayerController *controller, const MentalImage *mentalImage) {
   DO_VALIDATION;
 
   ballBoundForGoal = false;

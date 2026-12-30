@@ -3,7 +3,7 @@
 #include <cstddef>
 extern "C" {
 enum { M_PEOPLE = 25, M_BONES = 21, M_HEAD = 24, M_PERSON = 20 + M_BONES * 4, M_STATE = M_HEAD + M_PEOPLE * M_PERSON };
-enum { M_PASS = 1, M_THROUGH = 2, M_LOFT = 4, M_SHOOT = 8, M_SPRINT = 16, M_CLOSE = 32, M_PRESS = 64, M_TEAMPRESS = 128, M_SLIDE = 256, M_SWITCH = 512, M_KEEPER = 1024, M_FLICK = 2048, M_OVER_R = 4096, M_OVER_L = 8192, M_CALL = 16384 };
+enum { M_PASS = 1, M_THROUGH = 2, M_LOFT = 4, M_SHOOT = 8, M_SPRINT = 16, M_CLOSE = 32, M_PRESS = 64, M_TEAMPRESS = 128, M_SLIDE = 256, M_SWITCH = 512, M_KEEPER = 1024, M_FLICK = 2048, M_OVER_R = 4096, M_OVER_L = 8192, M_CALL = 16384, M_DIVE = 32768 };
 /// The engine's data files, packed as: name length, size, name, bytes (lengths are 32-bit).
 void match_data(const unsigned char* bytes, size_t size);
 /// One team's 11 players: x, y (-1..1), height, then 22 abilities (0..1) each.

@@ -297,6 +297,8 @@ void Team::HumanGamersSelectAnyone() {
     if (mainSelectedPlayer == nullptr) {
       mainSelectedPlayer = AI_GetClosestPlayer(
           this, match->GetBall()->Predict(0).Get2D(), true, 0, true);
+      // Bola27: one man held all match long never lets go of the thumbs, so nobody else is free to be found
+      if (!mainSelectedPlayer && !humanGamers.empty()) mainSelectedPlayer = humanGamers[0]->GetSelectedPlayer();
     }
     for (unsigned int i = 0; i < humanGamers.size(); i++) {
       DO_VALIDATION;

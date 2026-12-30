@@ -20,7 +20,7 @@
 
 #include "../../../../../defines.hpp"
 
-class ElizaController;
+class PlayerController;
 class MentalImage;
 namespace blunted {
   class Vector3;
@@ -28,8 +28,8 @@ namespace blunted {
 
 class GoalieDefaultStrategy {
   public:
-    void RequestInput(ElizaController *controller, const MentalImage *mentalImage, blunted::Vector3 &direction, float &velocity);
-    void CalculateIfBallIsBoundForGoal(ElizaController *controller, const MentalImage *mentalImage);
+    void RequestInput(PlayerController *controller, const MentalImage *mentalImage, blunted::Vector3 &direction, float &velocity);
+    void CalculateIfBallIsBoundForGoal(PlayerController *controller, const MentalImage *mentalImage);
     bool IsBallBoundForGoal() const { return ballBoundForGoal; }
     void ProcessState(EnvState* state);
 
