@@ -22,6 +22,7 @@ static func on(p: Node3D, bone: String, t: Transform3D) -> Node3D:
 
 ## The right hand of the footballer's body closed round a stick (art/extras.py fist).
 static func close_hand(p: Node3D, body_mesh: MeshInstance3D) -> void:
+	p._shut = true
 	if _fist.is_empty(): _fist = (load("res://assets/athlete/fist.json") as JSON).data
 	if _closed == null:
 		var src := body_mesh.mesh as ArrayMesh; var a := src.surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var at: Array = _fist.at; var by: Array = _fist.by; var where := {}

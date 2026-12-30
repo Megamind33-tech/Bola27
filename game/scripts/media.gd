@@ -85,7 +85,8 @@ static func _head_of(f: int) -> Array: ## [mesh, skin]: the scan without the sho
 		var q := a.surface_get_arrays(i); var v: PackedVector3Array = q[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = q[Mesh.ARRAY_INDEX]; var keep := PackedInt32Array()
 		for t in range(0, ix.size(), 3): if maxf(v[ix[t]].y, maxf(v[ix[t + 1]].y, v[ix[t + 2]].y)) > 1.572: keep.append_array([ix[t], ix[t + 1], ix[t + 2]])
 		q[Mesh.ARRAY_INDEX] = keep; out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q, a.surface_get_blend_shape_arrays(i))
-	_heads[f] = [out, h.skin]; src.free(); return _heads[f]
+	var sk := Skin.new(); for i in h.skin.get_bind_count(): if i < 21: sk.add_named_bind(h.skin.get_bind_name(i), h.skin.get_bind_pose(i)) # the staff have no finger joints
+	_heads[f] = [out, sk]; src.free(); return _heads[f]
 
 func _person(who: String, clip: String, at: Vector3, yaw: float, sits := false, tint := Color("#20242c"), start := 0.0, face := -2) -> Dictionary: ## staff of the benches in another job
 	if face == -2: face = _deck.pop_front() if not _deck.is_empty() else -1
