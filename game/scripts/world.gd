@@ -284,7 +284,7 @@ static func _africa() -> void:
 	a = _ranked(a); var hold: int = w.get("africa_holder", -1)
 	if hold >= 0 and not hold in a: a[-1] = hold
 	var c := _comp("African Champions", "africa", "", a, {tie = ["h2h", "h2hgd", "gd", "gf"], stage = "Second round", tier = 0, step = 0, groups = []}); var low: Array = a.slice(12); _shuffle(low)
-	for k in 4: _two_legs(c, low[k * 2], low[k * 2 + 1], midweek(5), midweek(9), "Second round")
+	for k in 4: _two_legs(c, low[k * 2], low[k * 2 + 1], midweek(4), midweek(9), "Second round")
 static func _groups(c: Dictionary, clubs: Array, n: int, days: Array, home: bool) -> void:
 	var g: Array = []; var p := _ranked(clubs) if c.kind == "africa" else clubs; c.stage = "Groups"
 	for k in n: g.append([])
