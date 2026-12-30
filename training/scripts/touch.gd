@@ -101,6 +101,7 @@ func _shoot(m: Mover, b: Ball) -> void:
 	missed = Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length()
 	if to: # weighted so that it reaches him at a pace he can take
 		var l := _lead(b); way += clampf(wrapf(l[0] - way, -PI, PI), -0.25, 0.25); b.kick(way, l[1], 0.006, 0.0); passed = to; told = "%s foot pass %d km/h" % ["left" if foot == 0 else "right", roundi(l[1] * 3.6)]; return
+	m.flow = 0.9 if hard else 0.5
 	var speed := lerpf(17.0, 29.0, power) if hard else lerpf(8.0, 18.0, power); b.kick(way, speed, deg_to_rad(lerpf(4.0, 13.0, power) if hard else lerpf(0.5, 4.0, power)), inward * (0.06 if hard else 0.12))
 	told = "%s foot %s %d km/h" % ["left" if foot == 0 else "right", "shot" if hard else "side-foot", roundi(speed * 3.6)]
 

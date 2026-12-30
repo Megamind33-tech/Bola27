@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow"]
 var want := Vector2.ZERO
 var sprint := false
 var ball := false ## he has the ball: a little slower, shorter quicker steps
@@ -41,6 +41,7 @@ var twist := 0.0 ## turned and moved each tick so that the strike goes the right
 var slide := Vector3.ZERO
 var again := 0 ## repetitions still to do of a warm-up exercise
 var rush := 0.0 ## what he brings from his run
+var flow := 0.0 ## after a shot: seconds of jogging on that his run still has in it
 var struck := false ## the boot met the ball in this tick
 # for the pictures:
 var serial := 0
@@ -83,7 +84,10 @@ func warm(clip: String, times: int) -> void: again = times if clips[clip].has("a
 ## The middle of the ball at the strike, if this tick is the strike.
 func spot() -> Vector3: var a: Array = clips[act].spot; return pos + Basis(Vector3.UP, facing) * Vector3(a[0], 0, a[2])
 
-func move_from(p: float, f: float) -> void: phase = fposmod(p, 1.0); _go("move", f)
+func move_from(p: float, f: float) -> void: phase = fposmod(p, 1.0); running = pace > (1.75 if running else 2.0); _pick(); _go("move", f)
+
+## Which of the six gaits his speed calls for. Known from the first picture on, or he would show a stride of his last run for one frame.
+func _pick() -> void: var short := pace * (0.86 if ball else 1.0); gait = clampf(short, paces[2], paces[-1]) if running else clampf(short, paces[0], paces[1])
 
 static func stride(v: float) -> float:
 	for i in range(1, paces.size()):
@@ -140,6 +144,8 @@ func tick() -> void:
 	var dt := TICK; struck = false; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
 	var top := TOP_BALL if ball else TOP; var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
 	if calm: goal = minf(goal, 3.6)
+	if goal > 0.0 and state == "move": flow = 0.0
+	elif flow > 0.0 and state == "move": flow -= dt; goal = 1.6
 	match state:
 		"idle", "rest":
 			pace = move_toward(pace, 0.0, dt * 3.0); go = pace * dt; still += dt; t += dt
@@ -171,8 +177,9 @@ func tick() -> void:
 			if run_up > 0:
 				facing += twist; var k := float(run_up) / n; pos += slide + Vector3(sin(facing), 0, cos(facing)) * rush * k * k * dt; run_up -= 1; struck = run_up == 0
 			_follow(dt); var over: float = t - clips[act].hit
-			if run_up == 0 and over > (0.42 if goal > 0.0 else 0.75): 
-				if goal > 0.0: pace = maxf(pace, 0.9); running = false; move_from(0.3 if clips[act].foot == 1 else 0.8, 0.35)
+			if flow > 0.0 and over > 0.0: var on := 1.2 * smoothstep(0.06, 0.3, over); pos += Vector3(sin(facing), 0, cos(facing)) * on * dt; pace += on # his weight goes on over the standing foot
+			if run_up == 0 and over > (0.42 if goal > 0.0 or flow > 0.0 else 0.75):
+				if goal > 0.0 or flow > 0.0: pace = maxf(pace, 0.9); running = false; move_from(0.3 if clips[act].foot == 1 else 0.8, 0.35)
 				elif t > clips[act].length - 0.15: _go("idle", 0.45)
 		"warm":
 			_follow(dt); pace = 0.0; var c: Dictionary = clips[act]
@@ -195,7 +202,7 @@ func tick() -> void:
 				elif goal == 0.0 and pace < 0.75: _go("idle", 0.4)
 				go = pace * dt
 				if running != (pace > (1.75 if running else 2.0)): running = not running; if was == "move": fade = 0.32; serial += 1
-				var short := pace * (0.86 if ball else 1.0); gait = clampf(short, paces[2], paces[-1]) if running else clampf(short, paces[0], paces[1])
+				_pick()
 				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
 	# he can only bend his run as hard as his boots grip
 	var grip := minf(minf(8.0 / maxf(pace, 0.9), 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
