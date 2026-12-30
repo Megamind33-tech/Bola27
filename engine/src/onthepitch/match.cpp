@@ -47,6 +47,8 @@ const std::vector<Vector3> &Match::GetAnimPositionCache(Animation *anim) const {
   return GetContext().animPositionCache.find(anim)->second;
 }
 
+bool Bola27NoGoal(bool own);
+
 Match::Match(MatchData *matchData, const std::vector<AIControlledKeyboard *> &controllers, bool animations)
     : matchData(matchData),
       first_team(GetScenarioConfig().reverse_team_processing ? 1 : 0),
@@ -937,6 +939,10 @@ bool Match::Process() {
         CheckForGoal(teams[first_team]->GetDynamicSide(), previousBallPos);
     second_team_goal =
         CheckForGoal(teams[second_team]->GetDynamicSide(), previousBallPos);
+  }
+  if ((first_team_goal || second_team_goal) && lastTouchTeamID >= 0) {  // Bola27: not straight from a throw-in, nor into a man's own goal from a kick
+    int team = first_team_goal ? second_team : first_team;
+    if (Bola27NoGoal(teams[team]->GetID() != lastTouchTeamID)) first_team_goal = second_team_goal = false;
   }
   bool goal = first_team_goal | second_team_goal;
   ballIsInGoal |= goal;
