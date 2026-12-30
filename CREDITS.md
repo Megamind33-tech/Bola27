@@ -29,6 +29,12 @@ Match sounds are cut from recordings by `art/snd.py`:
 Side-foot pass, standing tackle, ready stances, throw-in, step-overs and three celebrations: "Free mocap pack 05: Soccer" by Anderson Rohr, <https://andersonrohr.gumroad.com/l/mocap_pack5>. Free for commercial use inside a game; the source files may not be passed on, so they are not in this repository. `art/rko.py` reads them.
 Clubs, players and sponsors are invented. No PES, GAFFER or club material is used.
 
+## The master footballer (`training/master`, made by `training/art/master`)
+
+- Body and first layout: [MakeHuman](https://github.com/makehumancommunity/makehuman) base mesh and system assets, CC0.
+- Skin of face, body and hands, the fade and the shape of the hairline: person HSR0042, scans 045 and 018, from [HSRD-100](https://huggingface.co/datasets/digitalrealitylab/HSRD-100) by Digital Reality Lab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: laid on another body and face, cleaned, evened out in tone; the shape of the face is a mixture of three heads and is meant to be nobody's likeness.
+- Fine relief of the skin and part of the face's shape: "Infinite, 3D Head Scan" by Lee Perry-Smith, [ir-ltd.net](https://www.ir-ltd.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: wrapped on another head and mixed.
+
 ## The streets round the grounds
 
 Buildings and trees are models published on Sketchfab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), taken from the [Objaverse](https://objaverse.allenai.org/) mirror. Changed: small loose parts removed, textures resized and packed together (`art/city.py`); trees rendered onto cards and regraded.
