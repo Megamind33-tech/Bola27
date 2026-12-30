@@ -1,6 +1,6 @@
 # Bola27 Training
 
-A separate Godot 4.8 project. The match game in `../game` does not use it yet. It is built one stage at a time, and each stage is approved on a phone before the next begins:
+This Godot 4.8 project grows into the whole game; the plan and the next step are in [`../WORKFLOW.md`](../WORKFLOW.md). The older game in `../game` stays as it is until then. It is built one stage at a time, and each stage is approved on a phone before the next begins:
 
 1. Running alone: stand, walk, jog, run, sprint, turn, start, stop
 2. Running with the ball
@@ -8,7 +8,7 @@ A separate Godot 4.8 project. The match game in `../game` does not use it yet. I
 4. Warming up
 5. **Passing**, two men (now)
 
-Rules: plain training clothes and grass only; real recorded movement; at least 30 frames a second on the test phone (Helio G85).
+Rules: plain training clothes and grass only; real recorded movement; 60 frames a second on the test phone (Helio G85).
 
 **Step-overs and sole rolls** (TRICK). Stick ahead or let go: a step-over; pressed again while he does it: a second one with the other foot; stick to the side: he rolls the ball there under his sole. Both are the footballer of Anderson Rohr's pack (`Dribble_02`), who did them almost on the spot; `quick.stride` in `art/quick.py` lets him travel meanwhile with his standing foot still. `Mover.trick` plays them, `Touch._begin` plays the ball to where the move will find it.
 
@@ -16,11 +16,19 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 
 **Moves stand side by side.** A new move never replaces an older one that is sound football. Each man has his own set (`Touch.has`, listed in `Touch.MOVES`) and his own habit (`Touch.style`: safe, mixed, flair); then the situation and the thumb decide. To add a move: put it in `MOVES`, ask `has` where it is chosen, and leave the plain way as it was.
 
+**Two bodies in one man.** Movement, ball contact and every correction are worked out on the training man's skeleton (`assets/runner.glb`, not drawn). `scripts/wear.gd` runs last and dresses it all in the master footballer: his feet and hands come exactly where the other's are, and his own longer legs, shorter back, twist and elbow bones follow. `scripts/looks.gd` makes the man who is seen.
+
+    bash tools/setup.sh    # a new machine: fetch Godot, import
+    bash tools/check.sh    # every check, four at a time
+    bash tools/apk.sh bola27-training-X.apk
+
 | File | What it does |
 | --- | --- |
+| `art/master/lite.py` | The master for a phone: skin only where it shows, shirt, shorts, socks and boots of their own, 15,400 triangles; curls, brows and lashes only close by |
+| `art/master/wear.py` | The table `wear.gd` needs, the phone-size pictures and the folds of the cloth |
 | `art/runner.py` | Packs the body and all recordings into `assets/runner.glb` with Blender's Python module. Takes out the travel, lines strides up by foot, mirrors starts, stops and cuts |
 | `art/real.py` | Carries a recorded person onto the body, joint by joint, and mends frames where the cameras lost a foot |
-| `art/mate.py` | Makes the team mate: same clothes in orange, another man's head, hair and skin. Same skeleton, so he shares every recording |
+| `art/mate.py` | (Before the master footballer) made the team mate: same clothes in orange, another man's head, hair and skin. Same skeleton, so he shares every recording |
 | `scripts/pal.gd` | What a man does without a thumb to lead him: finds space, takes a pass, looks up, plays it back |
 | `scripts/mover.gd` | Where he is and what he does next: pace, turning, which recording plays. Has no pictures, so a copy can be run ahead |
 | `scripts/runner.gd` | Shows him: plays the recordings the mover asks for |

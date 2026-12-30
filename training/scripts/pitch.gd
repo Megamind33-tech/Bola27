@@ -20,4 +20,4 @@ func _path(st: SurfaceTool, p: Array, closed: bool) -> void:
 
 ## Everything under this node throws its shadow on the ground.
 static func cast(on: Node) -> void:
-	for m: MeshInstance3D in on.find_children("*", "MeshInstance3D", true, false): if m.material_override != null or m.skin != null: m.material_overlay = shade
+	for m: MeshInstance3D in on.find_children("*", "MeshInstance3D", true, false): if m.visible and not m.has_meta("small") and (m.material_override != null or m.skin != null): m.material_overlay = shade

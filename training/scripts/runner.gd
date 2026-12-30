@@ -42,7 +42,9 @@ var _serial := -1
 var _pitch := 0.0
 var tree: AnimationTree
 var body: Node3D
-var skel: Skeleton3D
+var skel: Skeleton3D ## the training man: every movement and every touch is worked out on him
+var form: Node3D ## the man who is seen
+var wear: Wear
 var gaze
 var settle
 var plant
@@ -58,14 +60,8 @@ func _ready() -> void:
 	body = load("res://assets/runner.glb").instantiate(); add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	_chest = skel.find_bone("Bip01 Spine2")
-	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		if looks != "": var from := (load("res://assets/%s.glb" % looks) as PackedScene).instantiate(); var o: MeshInstance3D = from.find_children("*", "MeshInstance3D", true, false)[0]; m.mesh = o.mesh; m.skin = o.skin; from.free() # every man has the same bones
-		for s in m.mesh.get_surface_count():
-			var part: String = m.mesh.surface_get_material(s).resource_name; var k := "hair" if "opacity" in part else "head" if "head" in part else "body"; var own := "" if looks == "" or k == "body" else looks + "_"; var mt := StandardMaterial3D.new(); mt.roughness = 0.85; mt.metallic_specular = 0.25; mt.albedo_color = Color(0.86, 0.84, 0.83)
-			mt.albedo_texture = load("res://assets/%s%s_color.%s" % [looks + "_" if looks != "" else "", k, "png" if k == "hair" else "jpg"])
-			if k == "hair": mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; mt.alpha_scissor_threshold = 0.4; mt.cull_mode = BaseMaterial3D.CULL_DISABLED
-			else: mt.normal_enabled = true; mt.normal_texture = load("res://assets/%s%s_normal.jpg" % [own, k])
-			m.set_surface_override_material(s, mt)
+	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.visible = false # the training man only moves; who is seen is the master
+	form = Looks.make(looks); body.add_child(form)
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
 	tree = AnimationTree.new(); var top := AnimationNodeBlendTree.new(); var gait := AnimationNodeBlendSpace1D.new(); gait.min_space = 0.0; gait.max_space = 10.0; gait.sync = true
@@ -77,7 +73,7 @@ func _ready() -> void:
 	for i in acts.size():
 		var n := AnimationNodeAnimation.new(); n.animation = acts[i]; pick.set_input_name(2 + i, acts[i]); top.add_node(acts[i], n); top.add_node(acts[i] + "_x", AnimationNodeTimeScale.new()); top.add_node(acts[i] + "_at", AnimationNodeTimeSeek.new()); top.connect_node(acts[i] + "_x", 0, acts[i]); top.connect_node(acts[i] + "_at", 0, acts[i] + "_x"); top.connect_node("pick", 2 + i, acts[i] + "_at"); pick.set_input_reset(2 + i, false)
 	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); wear = Wear.new(); skel.add_child(wear); wear.dress(skel, form.find_children("*", "Skeleton3D", true, false)[0]); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)

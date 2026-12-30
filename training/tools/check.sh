@@ -1,0 +1,82 @@
+#!/bin/bash
+# Every check, four at a time, in about two minutes. Prints what fails; everything is kept in $WORK/check.
+export WORK=${WORK:-/tmp/bola27}; cd "$(dirname "$0")/.."; export G="$WORK/godot" O="$WORK/check"; rm -rf "$O"; mkdir -p "$O"
+[ -x "$G" ] || { echo "run tools/setup.sh first"; exit 1; }
+o=$(timeout 40 "$G" --headless --path . --quit-after 60 2>&1 | grep -A3 "SCRIPT ERROR"); [ -z "$o" ] || { echo "$o" | head -20; exit 1; }
+one(){ n=$1; s=$2; shift 2; timeout 150 "$G" --headless --fixed-fps 60 --path . -s "res://tools/$s.gd" -- "$@" > "$O/$n.txt" 2>&1; echo "$? $n" >> "$O/ends"; }; export -f one
+xargs -P4 -I{} bash -c 'one {}' <<'L'
+acts0 acts_all 0 4
+acts1 acts_all 1 4
+acts2 acts_all 2 4
+acts3 acts_all 3 4
+fit_pass fit pass 50 2
+fit_keep fit keep 60 3
+fit_run fit run 35 1
+fit_warm fit warm 60 1
+sq0 squeeze acts 0 3
+sq1 squeeze acts 1 3
+sq2 squeeze acts 2 3
+sq_pass squeeze play pass 50 2
+sq_keep squeeze play keep 50 3
+deep_high depth high 1 45
+deep_keep depth keep 3 50
+air1 airt 1 free
+air2 airt 2 free
+air3 airt 1 side
+air4 airt 1 hard
+duel1 duel 1 v
+duel2 duel 2 v
+duel3 duel 3 v
+duel4 duel 4 v
+neck5 neck 0.5
+neck8 neck 0.88
+drag12 dragt 0.12 0.85 150
+drag88 dragt 0.88 0.85 150
+kicks63 kicks63
+drib drib
+kwild kwild 1 60
+kwild2 kwild 2 30
+wild1 wild 1 60
+wild2 wild 2 30
+wild3 wild 3 45
+pals1 pals 60 1 60
+pals2 pals 60 2 30
+upass upass 1 60 18
+ppops ppops 40 1
+sticks sticks
+trail trail
+edge edge
+warms warms 110
+dm dm 1 60 r 0.88
+L
+python3 -I - "$O" <<'P'
+import glob,re,sys
+O=sys.argv[1];bad=[];t={f.split('/')[-1][:-4]:open(f,errors='ignore').read() for f in glob.glob(O+'/*.txt')}
+for l in open(O+'/ends'):
+    c,n=l.split()
+    if c!='0':bad.append(f'{n}: ended with {c}')
+for n,x in t.items():
+    if 'SCRIPT ERROR' in x or 'Parse Error' in x:bad.append(n+': script error')
+moves=0;top={}
+def most(k,v,w,limit,low=False):
+    if k not in top or (v<top[k][0] if low else v>top[k][0]):top[k]=(v,w)
+    if (v<limit if low else v>limit):bad.append(f'{k}: {v} (limit {limit}) in {w}')
+for n,x in t.items():
+    for m in re.finditer(r'^(\S+)\s+under\s+(-?[\d.]+) cm \S+\s+toe\s+([\d.]+)',x,re.M):moves+=1;most('in the grass, cm',-float(m[2]),m[1],2);most('foot off its place, cm',float(m[3]),m[1],2.5)
+    for m in re.finditer(r'palm gap cm\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('hand off its place, cm',float(m[1]),n+' '+m[2],1)
+    for m in re.finditer(r'extra jump deg\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('joint jump, degrees',float(m[1]),n+' '+m[2],30)
+    for m in re.finditer(r'^SQ\s+(\d+)% (.*)',x,re.M):most('squeezed to, %',int(m[1]),n+' '+m[2],70,True)
+if moves<94:bad.append(f'only {moves} recordings were checked')
+for k in('in the grass, cm','foot off its place, cm','hand off its place, cm','joint jump, degrees','squeezed to, %'):
+    if k not in top:bad.append(k+': not measured')
+    else:print(f'{k:26} worst {top[k][0]:6} {top[k][1]}')
+play=[]
+for n in sorted(t):
+    for l in t[n].splitlines():
+        if re.match(r'(AIR|DUEL|SUM|KWILD|WILD|TRAIL|DM|UPASS|PALS|STICKS?|PASS)\b',l):play.append(n+' '+re.sub(r'\|? ?(step mean .*|worst step .*)','',l))
+open(O+'/play.txt','w').write('\n'.join(play)+'\n')
+try:
+    old=open('tools/play.txt').read().splitlines();ch=[l for l in play if l not in old];print('play:',len(play),'results,',len(ch),'changed since the last version');[print('  now',l[:230]) for l in ch[:12]]
+except FileNotFoundError:print('play:',len(play),'results; copy',O+'/play.txt','to tools/play.txt to compare the next version with this one')
+print('FAILS' if bad else 'ALL PASS');[print(' ',b) for b in bad[:30]]
+P

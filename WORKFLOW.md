@@ -1,0 +1,157 @@
+# Bola27 workflow: from the training app to the finished game
+
+This is the plan every work session follows. The next step is always the first unticked box, unless "Asked for" holds something newer.
+Tick a box only when its check has passed and the proof (numbers, pictures or film) has been looked at. If something is left out or fails, write it under "Known faults", never leave it silent.
+
+## Decided
+
+- **One game, in Godot 4.8.** `training/` grows into the whole game. Players, movement, ball, tackling, goalkeeper and team play are new. Clubs, squads, competitions, careers, referee rules, grounds, crowd and sound come over from `game/` once checked. The C++ match engine in `engine/` is not carried over; its tactics and rules may be read as a guide.
+- `game/` and `engine/` stay as they are until the new game beats them at everything and the owner says so.
+- **60 pictures a second** on a Tecno Camon 19 class phone (Helio G85). Every addition is measured; what costs too much is made cheaper or left out.
+- **Broadcast view first.** Most of a match is seen from the main camera, as in PES 2021. Camera angles are measured from footage of it.
+- Movement is recorded, not driven by physics. Every action answers the situation. Nothing is stiff or generic.
+- Skin is photographed, never painted. Faces are our own mixes and nobody's likeness. No two team mates share a face.
+- Old moves stay beside new ones; only broken ones go. Players differ by position and from each other.
+- No real club names, badges or sponsors.
+- Screens and menus come last (stage 8).
+
+## How each step is worked
+
+1. Read "Asked for" and "Known faults", then take the next box.
+2. Look at the reference for that thing and write down what is to be matched.
+3. Build it.
+4. Run `training/tools/check.sh`. Look at pictures close up and film at true speed, picture by picture.
+5. Compare with the reference and with the last version. Fix, and go back to 4.
+6. Measure the cost against the budget below.
+7. Commit and push. Tick the box, with the numbers.
+8. At the end of a stage: a test APK, a true-speed film, and a short plain report. Work goes on with the next stage; whatever the owner reports goes to the top.
+
+### Checks that must pass every time
+
+| Check | Limit |
+|---|---|
+| Feet and hands where the ball expects them | feet within 2.5 cm, hands within 1 cm |
+| Any part of him in the grass | under 2 cm |
+| A joint jumping between two pictures that the recording does not | under 30 degrees |
+| Clothes or skin squeezed thin round a limb | never under 70% of their width |
+| Play itself (duels, passes, shots, high balls, saves) | not worse than the last version |
+| Script errors | none |
+
+### Budget for one picture: 16.6 ms on the phone
+
+| Part | At most |
+|---|---|
+| Thinking, movement and ball for 22 men and officials | 5 ms |
+| Drawing men | 4 ms |
+| Pitch, ground, crowd | 4 ms |
+| Light, shadow, picture effects | 2 ms |
+| Room to spare | 1.6 ms |
+
+The computer here has no phone graphics chip, so frame rate is only proven on the phone. Builds show the rate, the slowest picture and the drawing size, and the owner's screenshot is the proof.
+
+## Stages
+
+### 1. The footballer
+- [x] Master footballer: 72 bones, photographed skin, mixed face
+- [x] Phone version, wearing every recorded movement, in the training app (0.15.0)
+- [ ] Frame rate of 0.15.0 read from the phone
+- [ ] Movement for each man worked out in C++ instead of script (22 men do not fit in script)
+- [ ] Three levels of detail: close, play, broadcast
+- [ ] Life in the eyes: blinking, looking, moisture. Expressions: effort, pain, joy
+- [ ] Hair: less even; eight styles, beards
+- [ ] At least 24 faces, in several skin tones, ages and builds
+- [ ] Sweat, mud and grass stains that grow during a match
+
+### 2. Kit and equipment
+- [ ] Real shirts, shorts and socks: cut, seams, collar, folds that follow the movement, names and numbers
+- [ ] Boots with studs and laces; goalkeeper gloves
+- [ ] Home, away and goalkeeper kits for every club, with invented badges
+- [ ] Goalposts, a net that gives when the ball hits it, corner flags, benches, match ball
+
+### 3. Movement and skills
+- [x] Run, turn, kick, pass, first touch, dribble, step-over, sole roll, drag-back, thigh, chest, header, volley, bicycle kick
+- [x] Standing tackle, slide, shoulder to shoulder, falls, goalkeeper saves, throws and kicks
+- [ ] Jockeying, blocking, marking, holding a man off
+- [ ] Curled and lifted shots, juggling, roulette, more feints
+- [ ] Goalkeeper: low roll out, one against one, punch, coming for crosses
+- [ ] Throw-in, corner, free kick, penalty, wall
+- [ ] Celebrations, protest, injury, tiredness that can be seen
+- [ ] What each position does best, and differences between men
+
+### 4. Playing
+- [ ] 1 v 1, then 3 v 3, 5 v 5 and 11 v 11, each good to play before the next
+- [ ] Team play: shape, runs, pressing, cover, offside line, set pieces
+- [ ] Opponents that make choices like players, at several levels
+- [ ] Thumb controls: every press answered, passes and shots go where meant
+- [ ] Rules and referee: fouls, advantage, cards, offside, throw-ins, added time, substitutes
+- [ ] A whole match, start to finish, played by simulated thumbs 20 times without a fault
+
+### 5. Broadcast
+- [ ] Main camera measured from PES 2021 footage: height, distance, angle, zoom, how it leads the ball
+- [ ] Cuts, replays from several angles, close-ups, goal-line and behind-goal views
+- [ ] Walk-out, line-up, half time, full time
+
+### 6. Picture
+
+| # | Technique | How, on this phone |
+|---|---|---|
+| 1 | Procedural noise | grass wear, mud, cloth and crowd variation; worked out ahead into textures |
+| 2 | Normal maps | in use on skin and cloth; add pitch, ball, boots, stands |
+| 3 | Roughness maps | in use on skin; add wet grass, ball, boots |
+| 4 | Ambient occlusion | baked into men, kits and stands; a soft dark spot under each boot |
+| 5 | HDRI sky | photographed skies light the scene: noon, evening, cloud, night |
+| 6 | Soft shadows | soft edged shadow on the grass; several under floodlights |
+| 7 | Planar reflection | too dear as a true mirror and grass is not one; wet pitches get a sky shine |
+| 8 | Subsurface scattering | in use on skin (red light spreads further); add ears and nose against the light |
+| 9 | Particles | turf, water spray, breath in the cold, rain, snow, confetti |
+| 10 | Volumetric light | floodlight beams and haze from soft cards, not true volume |
+| 11 | Motion blur | ball and fast limbs; full picture in replays only, so play stays sharp |
+| 12 | Colour grade | one look per time of day, measured from broadcast footage |
+
+- [ ] 1-4 surfaces
+- [ ] 5, 6, 12 light and colour
+- [ ] 7, 8, 10 wet, skin and floodlights
+- [ ] 9, 11 particles and motion blur
+- [ ] Each one switched off by itself, dearest first, if the phone falls under 60
+
+### 7. Grounds, crowd and sound
+- [ ] Pitch grass that holds up close and from the main camera
+- [ ] A ground for every club in the manner of the ones it stands for, with town around it
+- [ ] Crowd that reacts to play; flags, songs, home and away sections
+- [ ] Weather and time of day
+- [ ] Ball, boots, whistle, crowd and commentary sound
+
+### 8. The game around the match
+- [ ] Clubs, squads, competitions and calendar brought over and checked
+- [ ] Player career, goalkeeper included; coach, owner and founder careers
+- [ ] Buying skills and attributes; position cards
+- [ ] Menus, team sheet, settings, saves
+- [ ] First run lesson
+
+### 9. Finish
+- [ ] A season played through by simulated thumbs without a fault
+- [ ] An hour on the phone: 60 pictures a second, heat, battery, memory
+- [ ] Every licence in `CREDITS.md`; no likeness, badge or trade mark
+- [ ] Side by side with the reference, picture by picture; faults fixed
+- [ ] Owner says it replaces the old game; release build
+
+## What only the owner can do
+- Read the frame rate on the phone and judge how each build looks and plays
+- Say when the new game replaces the old
+- Buy anything, accept terms for anything, sign the store release
+
+## Tools
+
+`training/tools/setup.sh` makes a new machine ready, `check.sh` runs every check (about 40 seconds), `apk.sh` builds the app, `film.gd` films it at true speed. New tools are added when a stage needs them: a match played by simulated thumbs for stage 4, a comparison with broadcast footage for stage 5, a cost table per picture for stage 6.
+The signing key is not in this repository. A machine without it makes an app the phone will not accept as an update, and the old one has to be removed first.
+
+## Asked for (newest first; goes before the stages)
+- Nothing waiting
+
+## Known faults
+- Keeper, one-handed save: for about half a second after landing the ball sits against his thigh with his hands off it
+- Throw: the hand sinks into the ball as he winds up
+- Balls left lying in a pile pass through the boots of a man standing among them
+- Goalkeeper wears short sleeves and no gloves
+- The two men have the same face; only the skin tone differs
+- Every man's movement is still worked out in script: fine for two, too slow for 22
