@@ -195,6 +195,16 @@ def stretch(fr,a,b,legs,much=1.):
         if w>0:
             _chain(f,'L',['UpperArm','Forearm'],'Hand',(up*.8+ahead*.6-l*.02,up*.93+ahead*.3-l*.12),w)
             _chain(f,'R',['UpperArm','Forearm'],'Hand',(up*.8+ahead*.55+l*.16,up*.93+ahead*.3+l*.2),w)
+        if w>0: # the hands go on where the forearms point, palms to the ball, thumbs to each other; the forearm turns half of the way with them
+            for x,sg in (('L',-1),('R',1)):
+                H=f[f'Bip01 {x} Hand'].translation.copy();E=f[f'Bip01 {x} Forearm'].translation.copy();ax=(H-E).normalized();F=lambda q:f[f'Bip01 {x} Finger{q}'].translation
+                def frame(a,c):
+                    a=a.normalized();c=(c-a*c.dot(a)).normalized();return Matrix((a,c,a.cross(c))).transposed()
+                q=(frame(ax*.98-ahead*.2,l*sg)@frame(F(2)-H,F(1)-F(4)).transposed()).to_quaternion();q=Quaternion().slerp(q if q.w>=0 else -q,w);t=2*np.arctan2(Vector((q.x,q.y,q.z)).dot(ax),q.w);T=Matrix.Translation(H)@Matrix.Rotation(t*.5,4,ax)@Matrix.Translation(-H);Q=Matrix.Translation(H)@q.to_matrix().to_4x4()@Matrix.Translation(-H)
+                for n in f:
+                    if n.startswith(f'Bip01 {x} '):
+                        if 'Forearm' in n:f[n]=T@f[n]
+                        elif 'Hand' in n or 'Finger' in n:f[n]=Q@f[n]
         if v>0:
             _chain(f,'L',['Thigh','Calf'],'Foot',(-up+ahead*.16-l*.03,-up-ahead*.12-l*.03),v)
             _chain(f,'R',['Thigh','Calf'],'Foot',(-up+ahead*.5+l*.05,-up-ahead*.45+l*.05),v)

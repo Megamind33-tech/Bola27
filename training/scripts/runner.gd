@@ -49,6 +49,7 @@ var plant
 var arms
 var solid
 var grab
+var grab_man: Node3D = null ## whom he looks for when he has the ball in his hands
 var swing
 
 func _ready() -> void:
@@ -75,7 +76,7 @@ func _ready() -> void:
 	for i in acts.size():
 		var n := AnimationNodeAnimation.new(); n.animation = acts[i]; pick.set_input_name(2 + i, acts[i]); top.add_node(acts[i], n); top.add_node(acts[i] + "_x", AnimationNodeTimeScale.new()); top.add_node(acts[i] + "_at", AnimationNodeTimeSeek.new()); top.connect_node(acts[i] + "_x", 0, acts[i]); top.connect_node(acts[i] + "_at", 0, acts[i] + "_x"); top.connect_node("pick", 2 + i, acts[i] + "_at"); pick.set_input_reset(2 + i, false)
 	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; grab.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
@@ -109,6 +110,8 @@ func step(dt: float) -> void:
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh", "chest", "head", "nod", "volley"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0) and not (state in ["chest", "head", "nod"] and mind.t < Mover.clips[mind.act].hit + 0.12):
 		var d := watch.position - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); if absf(o) < 2.0: see = clampf(o, -1.1, 1.1); down = clampf(atan2(0.75 - d.y, maxf(Vector2(d.x, d.z).length(), 0.8)), -0.6, 0.6) if touch.high or d.y > 1.0 else minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
+	gaze.eyes = 1.0 if mind.gloves and watch and state in ["gk_ready", "gk_side", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "idle", "rest", "turn", "move", "run_start", "run_stop"] else 0.0
+	if gaze.eyes > 0.0: var o := (watch.position if not grab_man else grab_man.position + Vector3(0, 1.4, 0)) - (position + Vector3(0, 1.6, 0)); gaze.pitch = clampf(atan2(o.y, maxf(Vector2(o.x, o.z).length(), 0.7)), -0.75, 0.45); down = 0.0
 	plant.alert = 0.0 if state not in ["idle", "rest"] or watch == null or pace > 0.3 else (1.0 if touch.coming else (0.4 if ball and touch.mine() else 0.6))
 	gaze.stoop = lerpf(gaze.stoop, maxf(0.35 * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
 	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to

@@ -7,10 +7,22 @@ var lean := 0.0
 var stoop := 0.0 ## chest over the ball, 0..1
 var ahead := Vector3.BACK
 var side := Vector3.RIGHT ## his left-right axis, in the skeleton's own directions
+var eyes := 0.0 ## 1 = whatever the recording did with his head, it comes up or down until he sees what he looks at
+var pitch := 0.0 ## how far up that is, in radians
+var _eyes := 0.0
+var _by := 0.0
 var _bones := [["Bip01 Spine", 0.0, 0.16], ["Bip01 Spine1", 0.0, 0.16], ["Bip01 Spine2", 0.22, 0.16], ["Bip01 Neck", 0.3, 0.15], ["Bip01 Head", 0.4, 0.2]]
-func _process_modification_with_delta(_d: float) -> void:
+func _process_modification_with_delta(dt: float) -> void:
+	_eyes = move_toward(_eyes, eyes, dt * 4.0); if _eyes > 0.0: _look_up(dt)
 	if absf(yaw) < 0.01 and absf(lean) < 0.004 and absf(down) < 0.01 and stoop < 0.01: return
 	var sk := get_skeleton()
 	for b in _bones:
 		var i := sk.find_bone(b[0]); if i < 0: continue
 		var g := sk.get_bone_global_pose(i); g.basis = Basis(Vector3.UP, yaw * b[1]) * Basis(side, down * b[1] + stoop * (0.1 if b[1] < 0.25 else -0.07)) * Basis(ahead, lean * b[2]) * g.basis; sk.set_bone_global_pose(i, g)
+
+func _look_up(dt: float) -> void:
+	var sk := get_skeleton(); var h := sk.find_bone("Bip01 Head"); if h < 0: return
+	var f := (sk.get_bone_global_pose(h).basis * (sk.get_bone_global_rest(h).basis.inverse() * ahead)).normalized(); var up := (sk.global_basis.inverse() * Vector3.UP).normalized()
+	_by = lerpf(_by, clampf(pitch - asin(clampf(f.dot(up), -1.0, 1.0)), -0.9, 0.9), 1.0 - exp(-14.0 * dt)); var axis := f.cross(up); if axis.length() < 0.2: return
+	for b in [["Bip01 Spine2", 0.12], ["Bip01 Neck", 0.36], ["Bip01 Head", 0.52]]:
+		var i := sk.find_bone(b[0]); var g := sk.get_bone_global_pose(i); g.basis = Basis(axis.normalized(), _by * b[1] * _eyes) * g.basis; sk.set_bone_global_pose(i, g)

@@ -61,7 +61,7 @@ func _choose(way: PackedVector3Array) -> Array:
 func tick(dt: float) -> void:
 	var b: Ball = main.ball; var m := me.mind; _since += dt; me.want = Vector2.ZERO; me.sprint = false; if _task == "" and m.pos.x < LINE + 0.5 and absf(m.pos.z) < 3.6: m.pos.x = minf(m.pos.x, LINE - 0.25)
 	if main.goal.hit != _goals: _goals = main.goal.hit; beaten += 1; told = "GOAL"; _saw = -1
-	if holds: _hold(dt); return
+	me.grab_man = main.man if holds else null; if holds: _hold(dt); return
 	if _task == "fetch":
 		if _saw < 0 and not (b.vel.x > 6.0 and b.spot.x < LINE - 3.0) and (_mine(b) or me.state == "gk_pick"): _fetch(b); return
 		_task = ""; _dull = 0.0
@@ -103,7 +103,7 @@ func _go(p: Array) -> void:
 func _saving(b: Ball) -> void:
 	if _left > 0:
 		_left -= 1; var w: int = _plan[5]; var foot: bool = SAVES[(_plan[1] as String).trim_suffix("_m")][3] == "foot"
-		if _left < 9 and not foot and _plan[6] < 0.32: me.grab.at = _plan[7]; me.grab.hands = [1.0 if w != 2 else 0.0, 1.0 if w != 1 else 0.0]
+		if _left < 9 and not foot and _plan[6] < TIPS: me.grab.at = _plan[7]; me.grab.hands = [1.0 if w != 2 else 0.0, 1.0 if w != 1 else 0.0]
 		if _left > 0: return
 		_meet(b, w, foot); return
 	if _saw >= 0 and not holds: _saw = -1
@@ -113,6 +113,7 @@ func _saving(b: Ball) -> void:
 ## The ball is where he planned to be: does he have it?
 func _meet(b: Ball, w: int, foot: bool) -> void:
 	var miss: float = _plan[6] + Geometry3D.get_closest_point_to_segment(_plan[7], b._was, b.spot + Vector3(b.vel.x, b._hop, b.vel.z) * Mover.TICK).distance_to(_plan[7]); var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); _saw = -1; if b.held or b.vel.x < 2.0: return
+	if not foot and miss > 0.3 and miss < TIPS and randf() < me.able.of("handling") + 0.2: _tip(b, v); return
 	if miss > (0.3 if not foot else 0.24) * (1.0 if randf() < me.able.of("handling") + 0.12 else 0.4): told = "BEATEN"; return
 	saves += 1; var man: Runner = main.man; if man.ball == b: man.touch.reset(); man.ball = null
 	main._free = 0.0
@@ -121,16 +122,25 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 	told = "SAVED"; var side := signf(b.spot.z - me.position.z); if absf(b.spot.z - me.position.z) < 0.15: side = 1.0 if b.spot.z > 0.0 else -1.0
 	var keep := randf_range(0.18, 0.32); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = maxf(b._hop, 0.0) * 0.3 + randf_range(0.3, 1.8); b.vel = Vector3(-v * keep * randf_range(0.2, 0.9), 0, side * v * (keep + 0.12)); b.skid = 1.0
 
+const TIPS := 0.52 ## as far as his fingertips get beyond a safe pair of hands, in metres
+## He only gets his fingers to it: it goes on, but further out and up, more so the better he reached it.
+func _tip(b: Ball, v: float) -> void:
+	saves += 1; tips += 1; told = "FINGERTIPS"; if main.man.ball == b: main.man.touch.reset(); main.man.ball = null
+	main._free = 0.0; var side := signf(b.spot.z - me.position.z); var out := randf_range(0.5, 1.0); var keep := randf_range(0.35, 0.6); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = randf_range(0.5, 2.5) + (2.0 if b.spot.y > 1.5 else 0.0); b.vel = Vector3(v * keep * cos(out), 0, side * v * keep * sin(out)); b.skid = 1.0
+
 ## A ball he has, or goes to get: he stands up with it, comes forward if there is room, looks for his man and plays it out to him: thrown, or out of his hands with the boot.
 func _hold(dt: float) -> void:
 	var b := _has; var m := me.mind; var face := Basis(Vector3.UP, m.facing); var clip: Dictionary = Mover.clips[m.act] if Mover.clips.has(m.act) else {}
-	var mid: Vector3 = m.pos + face * (m.hand_at(m.act, 1 if _send == "gk_throw" and m.t > OUT[0] else -1, m.t)[0] if clip.has("hand") and m.state != "gk_side" else Vector3(0, 1.05, 0.33))
-	if m.state == "gk_ready": mid = mid.lerp(m.pos + face * Vector3(0, 1.05, 0.33), 0.85)
+	var low: bool = m.act != "gk_ready" and m.state.begins_with("gk") and m.state != "gk_side" and clip.has("hand") # down with it, or throwing: where the recording has his hands. Else against his chest.
+	var chest := Vector3(0, 0.98, 0.37) if m.state == "gk_ready" else Vector3(0, 1.16, 0.29); if _send == "volley": chest = Vector3(-0.05, 1.05, 0.31).lerp(Vector3(-0.08, 1.0, 0.5), smoothstep(0.0, 0.12, m.t))
+	var mid: Vector3 = m.pos + face * (m.hand_at(m.act, 1 if _send == "gk_throw" and m.t > OUT[0] else -1, m.t)[0] if low else chest)
+	if m.state == "gk_pick": mid = mid.lerp(m.pos + face * chest, smoothstep(1.3, 2.0, m.t))
+	me.grab.hug = 0.0 if low and not (m.state == "gk_pick" and m.t > 1.3) else 1.0
 	mid.y = maxf(mid.y, Ball.R); if _mid != Vector3.ZERO and _mid.distance_to(mid) < 0.3: _at += mid - _mid # it goes where his hands go
 	_mid = mid; _at = _at.lerp(mid, 1.0 - exp(-(16.0 if _send else 11.0) * dt)); b._was = b.spot; b.spot = _at; b.vel = Vector3.ZERO; b._hop = 0.0; me.grab.at = b.spot; me.grab.hands = [0.0 if _send == "gk_throw" and m.t > OUT[0] else 1.0, 1.0]
 	if _send == "volley": # out of his hands: he lets it drop and strikes it before it lands
 		var hit: float = clip.get("hit", 0.0); if m.state != "volley" or m.struck: _let_go(b); return
-		var a: Array = Mover.clips[m.act].spot; var end := m.pos + face * Vector3(a[0], a[1], a[2]); var u := clampf((m.t - 0.1) / maxf(hit - 0.1, 0.05), 0.0, 1.0); if u == 0.0: _drop = _at; return
+		var a: Array = Mover.clips[m.act].spot; var end := m.pos + face * Vector3(a[0], a[1], a[2]); var u := clampf((m.t - 0.14) / maxf(hit - 0.14, 0.05), 0.0, 1.0); if u == 0.0: _drop = _at; return
 		b.spot = Vector3(lerpf(_drop.x, end.x, u), lerpf(_drop.y, end.y, u * u), lerpf(_drop.z, end.z, u)); b._was = b.spot; _at = b.spot; me.grab.hands = [0.0, 0.0]; return
 	if _send:
 		if m.state != _send or m.t >= OUT[1]: _let_go(b)
@@ -156,6 +166,7 @@ var _send := ""
 var _look := 0.9
 var _dull := 0.0 ## how long the ball has been lying about
 
+var tips := 0
 var _mid := Vector3.ZERO
 func _take(b: Ball) -> void: _mid = Vector3.ZERO; _has = b; b.held = true; holds = true; _task = "hold"; _since = 0.0; _at = b.spot; _send = ""; _look = randf_range(0.6, 1.3); b.curl = 0.0
 
