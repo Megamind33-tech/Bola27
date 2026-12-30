@@ -198,7 +198,7 @@ void Player::UpdatePossessionStats() {
   for (unsigned int ms = startTime_ms; ms < ballPredictionSize_ms;
        ms += timeStep_ms) {
     DO_VALIDATION;
-    if (match->GetBall()->Predict(ms).coords[2] < 1.5f) {
+    if (match->GetBall()->Predict(ms).coords[2] < 1.95f) {
       DO_VALIDATION;
       TimeNeeded result = AI_GetTimeNeededForDistance_ms(GetPosition(), GetMovement(), match->GetBall()->Predict(ms).Get2D(), GetMaxVelocity(), precise, ms);
       unsigned int timeNeeded = result.usual_ms;

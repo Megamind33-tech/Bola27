@@ -46,3 +46,9 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 - `teamAIcontroller.cpp`: the side without the kick-off starts outside the circle instead of running out of it.
 - `elizacontroller.cpp` `GetLazyVelocity`: men away from the ball stand and jog more, sprint less.
 - `elizacontroller.cpp` passing: a pass that arrives counts for more, high balls for less, the men at the back also play sideways and back, and clear it only with an opponent close.
+
+## Passing, marking and headers (0.13.0)
+- `teamAIcontroller.cpp`, `playercontroller.cpp`: five opponents are marked, not three, and the marker stands goal side of his man, tighter the nearer the goal.
+- `elizacontroller.cpp`: more passes and an earlier decision to pass; opponents back away from a keeper who holds the ball; the side that let in a goal turns and walks back.
+- `player.cpp`, `humanoid.cpp`: a ball at head height counts as within reach, and passes, clearances and challenges go up for it (it used to have to drop below 1.5 m first).
+- `referee.cpp`: the wait before a restart depends on the kind of restart, the score and the time left.

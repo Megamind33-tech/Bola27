@@ -95,6 +95,15 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
   if (!match->IsInPlay() && match->IsGoalScored()) {
     DO_VALIDATION;
+    if (match->GetLastGoalTeam() != team) {  // Bola27: the beaten side does not throw its arms about: they turn round and walk back
+      PlayerCommand command; Vector3 spot = CastPlayer()->GetFormationEntry().position * Vector3(-team->GetDynamicSide() * pitchHalfW, -team->GetDynamicSide() * pitchHalfH, 0);
+      if (CastPlayer()->GetFormationEntry().role == e_PlayerRole_GK) spot = Vector3(team->GetDynamicSide() * (pitchHalfW - 3.0f), 0, 0);
+      Vector3 way = spot - player->GetPosition(); bool stand = way.GetLength() < 3.0f || (match->GetActualTime_ms() - match->GetReferee()->GetBuffer().stopTime) < 700u + 350u * (player->GetStableID() % 5);
+      command.desiredFunctionType = e_FunctionType_Movement; command.useDesiredMovement = true;
+      command.desiredDirection = stand ? player->GetDirectionVec() : way.GetNormalized(player->GetDirectionVec()); command.desiredVelocityFloat = stand ? idleVelocity : dribbleVelocity * 0.5f;
+      command.useDesiredLookAt = true; command.desiredLookAt = player->GetPosition() + command.desiredDirection * 10.0f; commandQueue.push_back(command);
+      return;
+    }
     _AddCelebration(commandQueue);
     return;
   }
@@ -536,6 +545,16 @@ void ElizaController::RequestCommand(PlayerCommandQueue &commandQueue) {
 
     }  // !designated
 
+    // Bola27, Law 12: a keeper with the ball in his hands is left alone. They turn away and give him room.
+    Player *held = match->GetBallRetainer();
+    if (held && held->GetTeam() != team && held->GetFormationEntry().role == e_PlayerRole_GK) {
+      Vector3 off = player->GetPosition() - held->GetPosition(); float gap = off.GetLength();
+      if (gap < 9.0f) {
+        Vector3 home(team->GetDynamicSide(), 0, 0);
+        inputDirection = (off.GetNormalized(home) * (gap < 3.5f ? 1.0f : 0.4f) + home * 0.7f).GetNormalized(home); inputVelocityFloat = gap < 5.0f ? walkVelocity : dribbleVelocity; forceMagnet = extraHaste = false;
+      }
+    }
+
     inputVelocityFloat = RangeVelocity(inputVelocityFloat); // emulate controller quantization
 
     _MovementCommand(commandQueue, forceMagnet, extraHaste);
@@ -867,7 +886,7 @@ void ElizaController::GetOnTheBallCommands(
   float forwardWeight = 2.0f + AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role) * 6.0f;
 
   float totalWeight1 = forwardSpaceWeight + spaceWeight + forwardWeight;
-  float tacticalImprovementThreshold = 0.05f - 0.08f * (1.0f - AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role));  // Bola27: was 0.06 * (1 - mindset): the men at the back also play it sideways and back
+  float tacticalImprovementThreshold = -0.05f - 0.08f * (1.0f - AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role));  // Bola27: was 0.06 * (1 - mindset): the men at the back also play it sideways and back
   // only go on with pass selection if recipient has this much tactical advantage over current player
 
   // second selection
@@ -876,13 +895,13 @@ void ElizaController::GetOnTheBallCommands(
       std::pow(AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role),
                2.0f) *
           10.0f;
-  float passWeight = 2.2f;  // Bola27: was 1.0: a professional looks for the pass that arrives
-  float passMinimum = 0.2f * (1.0f - AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role)) - longPossessionFactor * 0.1f;
+  float passWeight = 3.5f;  // Bola27: was 1.0: a professional looks for the pass that arrives
+  float passMinimum = 0.2f * (1.0f - AI_GetMindSet(CastPlayer()->GetDynamicFormationEntry().role)) - longPossessionFactor * 0.1f + 0.25f;  // Bola27: + 0.25: no pass that has next to no chance
 
   float totalWeight2 = tacticalDiffWeight + passWeight;
 
   // name says it all
-  float passThreshold = 0.1f - longPossessionFactor * 0.05f;
+  float passThreshold = 0.05f - longPossessionFactor * 0.05f;
 
   // self rating
   const TacticalPlayerSituation &sit = CastPlayer()->GetTacticalSituation();

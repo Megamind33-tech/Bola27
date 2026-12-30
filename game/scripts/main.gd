@@ -95,7 +95,7 @@ var menu := PanelContainer.new()
 var sounds := {}
 
 func _ready() -> void:
-	Fixture.ready(); Player._mats.clear(); Player.choose_referee([Fixture.sides[0].kit.main, Fixture.sides[1].kit.main, Fixture.sides[0].kit.second, Fixture.sides[1].kit.second].slice(0, 2)); Fixture.print_kits(self)
+	Fixture.ready(); Player._mats.clear(); Player.choose_referee([Fixture.sides[0].kit.main, Fixture.sides[1].kit.main, Fixture.sides[0].kit.second, Fixture.sides[1].kit.second].slice(0, 2) + [Fixture.sides[0].keeper.main, Fixture.sides[1].keeper.main]); Fixture.print_kits(self)
 	for i in 2: CLUBS[i] = Fixture.sides[i].club.short; COLOURS[i] = Fixture.sides[i].kit.main
 	if Fixture.far(COLOURS[0], COLOURS[1]) < 0.3: COLOURS[1] = Fixture.sides[1].kit.second
 	stage = Stage.new(); stage.night = Fixture.night; stage.club = Fixture.host_side().club; stage.ground = Fixture.ground(); add_child(stage)
@@ -366,6 +366,7 @@ func _show(dt: float) -> void:
 		if s[at + 9] > 0.5: me = p
 		if s[at + 10] > 0.5: owner_of_ball = p
 		p.stamina = s[at + 12]; p.resting = s[9] < 0.5; p.alert = clampf(1.15 - flat(p.position - sim.pos).length() / 26.0, 0.0, 1.0); p.thrower = set_piece == "throw" and s[at + 10] > 1.5
+		p.down_ = lerpf(p.down_, 1.0 if _reset > 0.0 and _hero != null and p.side != _hero.side and log.period < 4 else 0.0, 1.0 - exp(-3.0 * dt))
 		p.later = thrifty and _busy_ and (i % 2 == 0) == _even and p != me and flat(p.position - sim.pos).length() > 5.0; p.follow(s, at, dt, sim.pos)
 		if thrifty and dt > 0.0: p.seen = cam.is_position_in_frustum(p.position + Vector3(0, 0.9, 0)) or p == me or p == owner_of_ball or p.holding or flat(p.position - _look_at).length() < 12.0
 	if _hero_on and _hero: _clear(4.0); _join(dt)
