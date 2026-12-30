@@ -5,8 +5,8 @@ class Board extends Control:
 	var g: Node
 	func _draw() -> void:
 		var bold: Font = g.hud.bold; var body: Font = g.hud.body; var w := size.x; var h := size.y; var c: Color = Color(0.015, 0.03, 0.05); draw_rect(Rect2(0, 0, w, h), c)
-		var big: String = "REPLAY" if g.replaying() else g.banner if g.banner != "" else ""
-		if big == "GOAL" or big == "REPLAY":
+		var big: String = "GOAL" if g.replaying() and g._goal_at > 0 else g.banner if g.banner != "" else ""
+		if big == "GOAL":
 			var t: Color = g.COLOURS[g.banner_side]; draw_rect(Rect2(0, 0, w, h), t.darkened(0.45))
 			for i in 9: draw_colored_polygon([Vector2(i * 130 - 200, h), Vector2(i * 130 - 130, h), Vector2(i * 130 + 60, 0), Vector2(i * 130 - 10, 0)], Color(t.lightened(0.15), 0.35))
 			draw_string(bold, Vector2(0, h * 0.60), big, HORIZONTAL_ALIGNMENT_CENTER, w, 200); draw_string(bold, Vector2(0, h * 0.86), "%s  %d - %d  %s" % [g.CLUBS[Fixture.host], g.score[Fixture.host], g.score[1 - Fixture.host], g.CLUBS[1 - Fixture.host]], HORIZONTAL_ALIGNMENT_CENTER, w, 70); return

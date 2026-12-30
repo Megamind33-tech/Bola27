@@ -206,6 +206,8 @@ static void PlaceOver() {
 }
 
 // ---- penalties. The keeper has to decide where to dive before he can know. The user does it with the stick; the other keeper guesses.
+// He has watched your last kicks: whoever always shoots the same way, or always down the middle, finds him waiting there.
+static float habit[3] = {0.0f, 0.0f, 0.0f};
 static void Decide(Match* m) {
   Ball* b = m->GetBall(); float yc = 0, zc = 0, p0 = b->Predict(0).coords[0]; int t = 0;
   for (; t < 2500; t += 10) { Vector3 p = b->Predict(t); yc = p.coords[1]; zc = p.coords[2]; if (std::fabs(p.coords[0]) >= pitchHalfW) break; }
@@ -213,10 +215,13 @@ static void Decide(Match* m) {
   if (pen.by == 1 && played) {  // up the screen is towards the goal the ball flies at, which is ours at -x
     side = std::fabs(stickY) < 0.35f ? 0 : stickY > 0 ? 1 : -1; up = -stickX > 0.38f; if (std::fabs(stickX) < 0.38f && zc < 1.7f) up = high;
   } else {
-    float r = boostrandom(0.0f, 1.0f); side = r < 0.10f ? 0 : r < 0.56f ? real : -real; if (r >= 0.10f && side == 0) side = r < 0.55f ? 1 : -1; up = boostrandom(0.0f, 1.0f) < 0.72f ? high : !high;
+    float seen = habit[0] + habit[1] + habit[2] + 1.0f, stay = 0.12f + 0.42f * habit[1] / seen, right = real == 0 ? 0.5f : 0.50f + 0.24f * (habit[real + 1] - habit[1 - real]) / seen;
+    side = boostrandom(0.0f, 1.0f) < stay ? 0 : (boostrandom(0.0f, 1.0f) < right ? 1 : -1) * (real == 0 ? 1 : real); up = boostrandom(0.0f, 1.0f) < 0.72f ? high : !high;
+    if (pen.by == 0) { for (float& h : habit) h *= 0.75f; habit[real + 1] += 1.0f; }
   }
   pen.chosen = true;
   if (side == real && up == high) pen.stops = boostrandom(0.0f, 1.0f) < (std::fabs(yc) < 2.7f ? 0.85f : 0.60f);  // the right way: now it is up to his hands
+  if (real == 0 && side != 0 && !high && !(pen.by == 1 && played)) pen.stops = boostrandom(0.0f, 1.0f) < 0.25f;  // low and straight: his legs are still there
   // he throws himself at a place, not at the ball: low along the ground, or up and across
   float reach = up ? 1.75f : 2.45f, wide = std::fmin(std::fabs(yc), reach); imagined.to[1] = side == 0 ? 0.0f : side * (pen.stops ? std::fmax(1.2f, wide) : reach); imagined.to[2] = side == 0 ? (up ? 1.7f : 0.9f) : up ? 1.55f : 0.2f;
   imagined.to[0] = (p0 > 0 ? 1.0f : -1.0f) * (pitchHalfW - 0.45f);

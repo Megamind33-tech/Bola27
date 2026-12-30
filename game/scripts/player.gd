@@ -280,7 +280,8 @@ const RUNNERS := ["09_01", "35_24", "16_45", "38_03", "128_02", "104_53", "02_03
 const SPRINTERS := ["143_01", "141_03"]
 var _runner := "09_01"
 var _sprinter := "143_01"
-func _own_gait(k: int) -> void: _way_of_back = float((k * 7) % 5) - 1.5; _runner = RUNNERS[k % RUNNERS.size()]; _sprinter = SPRINTERS[(k * 3 + k / 5) % SPRINTERS.size()]
+var _arms := Vector3.ZERO       ## elbows out, elbows bent, swing: radians on top of the recording
+func _own_gait(k: int) -> void: _arms = Vector3(float((k * 5) % 7 - 2) * 0.045, float((k * 3) % 9 - 5) * 0.085, float((k * 11) % 5 - 2) * 0.07); _way_of_back = float((k * 7) % 5) - 1.5; _runner = RUNNERS[k % RUNNERS.size()]; _sprinter = SPRINTERS[(k * 3 + k / 5) % SPRINTERS.size()]
 func _runs() -> Vector2: ## how much of the runner, then of the sprinter over that
 	return Vector2(smoothstep(1.9, 3.2, _gait) * 0.85, _sprints * 0.88)
 func _lay_gait(n: String, w: float, up := 1.0) -> void: ## `up`: chest and arms take less of it, they stay his own
@@ -323,6 +324,13 @@ func _carriage(dt: float) -> void:
 		var b := i + 1; var is_ := _pitch(b); _sag[i] = is_ if dt <= 0.0 or absf(_sag[i] - is_) > 0.9 else lerpf(_sag[i], is_, 1.0 - exp(-3.0 * dt)); _bend(b, Vector3.RIGHT, (deg_to_rad(want[i]) - _sag[i]) * w)
 	# chest and shoulders turn against the hips with every stride, the eyes stay ahead
 	var z := body.get_bone_global_pose(2).basis.z; var y := atan2(z.x, z.z); _twist_mean = lerpf(_twist_mean, y, 1.0 - exp(-3.0 * maxf(dt, 0.0))); var more := clampf((y - _twist_mean) * 0.7, -0.16, 0.16) * _going * w; _bend(1, Vector3.UP, more * 0.5); _bend(2, Vector3.UP, more * 0.5); _bend(3, Vector3.UP, -more)
+	var run_ := _going * w * smoothstep(1.6, 3.0, _gait)
+	if run_ > 0.02:
+		for k in 2: # no two men carry their arms alike: how far the elbows stand out, how much they are bent, how wide they swing
+			var s_ := 1.0 if k == 0 else -1.0; var c := 6 + k * 4; _bend(c, Vector3.BACK, _arms.x * s_ * run_)
+			var up_ := body.get_bone_global_pose(c); var el := body.get_bone_global_pose(c + 1); var ha := body.get_bone_global_pose(c + 2); var u1 := (el.origin - up_.origin).normalized(); var u2 := (ha.origin - el.origin).normalized(); var ax := u1.cross(u2)
+			if ax.length() > 0.2: _bend(c + 1, ax.normalized(), clampf(_arms.y, -0.9 * asin(clampf(ax.length(), 0.0, 1.0)), 0.5) * run_)
+			_bend(c, Vector3.RIGHT, sin((phase + (0.5 if k else 0.0)) * TAU) * _arms.z * run_)
 	for k in 2: # the collarbones lift a little: muscle runs from neck to shoulder, it does not drop away
 		var s_ := 1.0 if k == 0 else -1.0; _bend(5 + k * 4, Vector3.BACK, 0.10 * s_ * w); _bend(6 + k * 4, Vector3.BACK, -0.10 * s_ * w)
 var _way_of_back := 0.0         ## some run tall, some bent forward: degrees
@@ -381,7 +389,8 @@ func settle(before: float, dt: float) -> void: ## feet follow the ground covered
 	_going = move_toward(_going, clampf(step / 0.9, 0.0, 1.0), dt * 5.0); phase = fposmod(phase + step / _span(maxf(step, 1.0)) * dt, 1.0); _acting = move_toward(_acting, 0.0, dt / 0.24)
 	if _acting > 0.0: _t += dt
 	_rig.rotation = Vector3(_lean.y, 0, -_lean.x); _pose(dt)
-	if not cheering: _ground()
+	if not cheering: _ankles(); _ground(); _tread(dt, pace > 0.8 and _acting < 0.2)
+	_off_the_shirt()
 	if pace < 0.05 and not cheering and _acting <= 0.0: _plant(dt)
 	else: _planted.clear()
 
@@ -425,6 +434,7 @@ func follow(a: PackedFloat32Array, o: int, dt: float, eye := Vector3.INF) -> voi
 	holding = a[o + 10] > 1.5; var hands := holding # the ball is in his arms
 	var down := kind_ <= 1 and a[o + 14] < 0.80 # on the grass, or getting up from it: the whole of that recording is his
 	var own := 0.0 if kind_ <= 1 and not hands and not down else 1.0; var top := own
+	if kind_ in [4, 5, 6, 8] and a[o + 8] >= 0.0 and a[o + 6] > a[o + 8] + 34.0 and a[o + 14] > 0.85 and not hands: own = 0.0; top = 0.0; _ease(0.28) # the ball is gone and so is the swing: he does not stand there with his arms out
 	if kind_ == 2 and pace > 2.0: top = 0.30 # running with the ball the legs find it, the rest of him just runs
 	if cut: _mix = own; _top = top
 	elif own > 0.5 and _mix < 0.5 and dt > 0.0: _ease(0.16)
@@ -467,7 +477,7 @@ func follow(a: PackedFloat32Array, o: int, dt: float, eye := Vector3.INF) -> voi
 		Reel.lay(body, "over" if a[o + 7] < 1.5 else "overL", a[o + 6] / 30.0, 1.0)
 	if eye != Vector3.INF: _watch(eye, dt, 0.0 if kind_ in [7, 9, 12, 13] or hands or throwing > 0.0 else 0.55 if _mix > 0.5 else 0.85)
 	_soften(a[o + 6] < _frame or kind_ != _did, dt); _frame = a[o + 6]; _did = kind_
-	_touch(a, o, kind_, eye, dt); _ground()
+	_touch(a, o, kind_, eye, dt); _ankles(); _ground(); _tread(dt, pace > 0.5 and not cut and not down and kind_ in [0, 1, 2, 3, 4, 5, 6, 8] and a[o + 14] > 0.75); _ankles(); _off_the_shirt()
 
 ## A throw-in as a footballer was recorded taking one: he picks the ball up, brings it over his head, waits for a man to come short, takes it back
 ## behind his head and throws it with both hands. The moment it leaves his hands is the engine's.
@@ -588,6 +598,29 @@ func wear(p: Dictionary, w: float) -> void:
 
 ## The last word on every pose: nothing of him is ever under the grass. A body that is low is lifted, a leg that is low bends at the knee, toes tip up.
 const SOLE := 0.088             ## ankle above the grass with the boot flat
+## How deep a point is in the shirt (measured on the garment, with the thickness of a hand), as the way out of it. The trunk is an oval round the spine, fuller in front than behind.
+func _in_shirt(at: Vector3, room: float) -> Vector3:
+	var a := body.get_bone_global_pose(0); var b := body.get_bone_global_pose(1); var c := body.get_bone_global_pose(2); var f := b if (at - b.origin).dot(c.origin - b.origin) > 0.0 else a
+	var top: float = f.affine_inverse().basis.y.dot(at - f.origin) if f == a else (at - b.origin).dot((c.origin - b.origin).normalized()); if top < -0.20 or top > 0.36: return Vector3.ZERO
+	var q := f.basis.orthonormalized(); var d := q.inverse() * (at - f.origin); d.y = 0.0; var wide := (0.198 if f == a else 0.180 + 0.02 * absf(top)) + room; var deep := (0.145 if d.z > 0.0 else 0.110) + room
+	var e := Vector2(d.x / wide, d.z / deep); var l := e.length(); if l >= 1.0: return Vector3.ZERO
+	if l < 0.05: e = Vector2(0.0, 1.0); l = 1.0; d = Vector3(0, 0, 0.0)
+	var edge := Vector3(e.x / l * wide, 0, e.y / l * deep); return q * (edge - d)
+func _off_the_shirt() -> void:
+	for c: int in [6, 10]:
+		for go in 3:
+			var elbow := body.get_bone_global_pose(c + 1).origin; var h := body.get_bone_global_pose(c + 2); var palm := h.basis.get_rotation_quaternion() * _rest(c + 2).normalized(); var out := Vector3.ZERO
+			for p: Array in [[h.origin + palm * 0.13, 0.026], [h.origin + palm * 0.06, 0.036], [h.origin, 0.036], [h.origin.lerp(elbow, 0.35), 0.042]]:
+				var v := _in_shirt(p[0], p[1]); if v.length() > out.length(): out = v
+			if out.length() < 0.002: break
+			_limb(c, h.origin + out * 1.1)
+## An ankle is a hinge with a little play: toes up 45 degrees with the shin over a planted boot, stretched 54, turned 29, rolled over 22. What the leg asks beyond that the foot does not do.
+func _ankles() -> void:
+	for t in [15, 19]:
+		var e := body.get_bone_pose_rotation(t).get_euler(EULER_ORDER_YXZ)
+		if absf(e.y) > 1.6 and absf(e.z) > 1.6: e = Vector3(signf(e.x) * PI - e.x, e.y - signf(e.y) * PI, e.z - signf(e.z) * PI) # the same turn, said the short way
+		var c := Vector3(clampf(e.x, -0.78, 0.94), clampf(e.y, -0.50, 0.50), clampf(e.z, -0.38, 0.38))
+		if not c.is_equal_approx(e): body.set_bone_pose_rotation(t, Basis.from_euler(c, EULER_ORDER_YXZ).get_rotation_quaternion())
 func _ground() -> void:
 	if _ids.is_empty(): for n: String in FLESH: _ids[body.find_bone(n)] = FLESH[n]
 	var low := 0.0
@@ -661,6 +694,23 @@ func _limb(top: int, goal: Vector3) -> void:
 	var up := body.get_bone_global_pose(body.get_bone_parent(top)).basis.get_rotation_quaternion(); var q0 := g.basis.get_rotation_quaternion(); var q1 := body.get_bone_global_pose(top + 1).basis.get_rotation_quaternion()
 	var n0 := _arc(q0 * _rest(top + 1), first) * q0; var n1 := _arc(q1 * _rest(top + 2), second) * q1
 	body.set_bone_pose_rotation(top, (up.inverse() * n0).normalized()); body.set_bone_pose_rotation(top + 1, (n0.inverse() * n1).normalized())
+
+## A running boot that has come down stays where it came down until it lifts again: the leg gives, not the grass.
+var _sole: Array[Dictionary] = [{on = false, at = Vector3.ZERO, off = Vector3.ZERO, was = Vector3.INF}, {on = false, at = Vector3.ZERO, off = Vector3.ZERO, was = Vector3.INF}]
+func _tread(dt: float, able: bool) -> void:
+	var here := body.global_transform; var back := here.affine_inverse()
+	for i in 2:
+		var h := _sole[i]; var t := 13 + i * 4; var toe := here * body.get_bone_global_pose(t + 3).origin; var was: Vector3 = h.was; h.was = toe
+		if dt <= 0.0 or was == Vector3.INF or was.distance_to(toe) > 0.6: h.on = false; h.off = Vector3.ZERO; continue
+		var v := (toe - was) / dt; var flat_ := Vector2(v.x, v.z).length()
+		if h.on:
+			var gap: Vector3 = h.at - toe; gap.y = 0.0
+			if not able or toe.y > 0.060 or v.y > 0.9 or gap.length() > 0.26: h.on = false
+			else: h.off = gap
+		elif able and toe.y < 0.050 and absf(v.y) < 0.8 and flat_ < maxf(1.7, 0.35 + pace * 0.42): h.on = true; h.at = toe + h.off
+		if not h.on: h.off = (h.off as Vector3) * exp(-14.0 * dt)
+		var far := (h.off as Vector3).length()
+		if far > 0.002: _leg(t, back * (here * body.get_bone_global_pose(t + 2).origin + (h.off as Vector3) + Vector3(0, 0.0 if h.on or toe.y > 0.10 else minf(far * 0.45, 0.07), 0))) # let go: he lifts it over, he does not drag it
 
 func _leg(t: int, goal: Vector3) -> void:
 	var foot := body.get_bone_global_pose(t + 2).basis.get_rotation_quaternion(); _limb(t, goal); body.set_bone_pose_rotation(t + 2, (body.get_bone_global_pose(t + 1).basis.get_rotation_quaternion().inverse() * foot).normalized())

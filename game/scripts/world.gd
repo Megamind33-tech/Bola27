@@ -113,7 +113,7 @@ static func worth(m: Dictionary) -> float:
 	var lv := float(m.all) + clampf((24.0 - m.age) * 1.3, 0.0, 9.0) * 0.8 - clampf((m.age - 28) * 1.6, 0.0, 14.0); return snappedf(clampf(0.3 * pow(10.0, (lv - 52.0) / 13.6), 0.05, 220.0), 0.05)
 static func wage_for(m: Dictionary) -> int: return int(snappedf(clampf(700.0 * exp((float(m.all) - 50.0) * 0.142), 400.0, 420000.0), 100.0)) ## a week
 static func _settle_in(i: int) -> void:
-	var c: Dictionary = w.clubs[i]; var p := power(i); c.power = p; c.cash = clampf(exp((p - 60.0) * 0.21) * 2.2e6, 3e5, 1.9e8); c.coach = {name = _coach(c.land), skill = clampi(roundi(p + rng.randf_range(-6, 6)), 45, 92), since = 0}; c.trust = 60.0; c.hope = p
+	var c: Dictionary = w.clubs[i]; var p := power(i); c.power = p; c.cash = clampf(exp((p - 60.0) * 0.21) * 2.2e6, 3e5, 1.3e8); c.coach = {name = _coach(c.land), skill = clampi(roundi(p + rng.randf_range(-6, 6)), 45, 92), since = 0}; c.trust = 60.0; c.hope = p
 	for m: Dictionary in c.men: m.wage = wage_for(m); m.until = maxi(int(m.until), int(w.season) + 1); _byname[m.name] = [i, m]
 static func _coach(land: String) -> String: var p: Array = _names[land] if _names.has(land) and _names[land] is Array else _names["any"]; return "%s %s" % [_one(p[0]), _one(p[1])]
 ## The strength of the best eleven that is fit today.
@@ -168,13 +168,39 @@ static func _new_season() -> void:
 			field.append(bl[filler]); filler += 1
 		var slots: Array = [21, 25, 28, 33, 36, -1] if land == "England" else [2, 15, 21, 25, 28, -1] if l.field == 64 else [15, 21, 25, 28, -1]
 		_draw_round(_comp(l.cup, "cup", land, field, {slots = slots, two = l.two, step = 0}), field)
+		_super_cup(land, l)
+	var eng: Array = _ranked(w.leagues.England.tiers[0]) + _ranked(w.leagues.England.tiers[1]); eng = eng.slice(0, 32)
+	_draw_round(_comp("English League Cup", "cup", "England", eng, {slots = [2, 9, 15, 18, -1], two = [2], gap = 2, final = weekend(28) + 1, step = 0}), eng)
 	for land: String in AFRICA: var t: Array = w.leagues[land].tiers[0]; _league(land + " League", land, t, ["h2h", "h2hgd", "gd", "gf"], _days(18, 30), 0)
-	_europe(); _africa()
+	_europe(); _africa(); _holders_meet()
 	if story and not w.nations.is_empty(): story.qualifying()
 	for i in w.clubs.size():
 		var c: Dictionary = w.clubs[i]; c.hope = power(i); c.season_cash = c.cash
 		for m: Dictionary in c.men: m.app = 0; m.g = 0; m.lg = 0; m.as = 0; m.yc = 0; m.rc = 0; m.rat = 0.0; m.mins = 0
 	_index(); _targets()
+## The season opens with champions against cup winners; in Spain and Italy four clubs play for it in the winter.
+static func _super_cup(land: String, l: Dictionary) -> void:
+	var last: Array = w.leagues[land].last; var a: Array = []; var four: bool = land in ["Spain", "Italy"]
+	for i: int in [last[0], int(w.leagues[land].get("cup", last[1])), last[1], int(w.leagues[land].get("cup_second", last[2])), last[2], last[3]]: if not i in a and a.size() < (4 if four else 2): a.append(i)
+	var c := _comp((l.cup as String).replace("Cup", "Super Cup"), "cup", land, a, {slots = [20, -1], two = [], step = 0, neutral = true, final = midweek(24)})
+	if four: _draw_round(c, a)
+	else: c.stage = "Final"; _tie(c, weekend(-1), a[0], a[1], "Final", {n = true, ko = true})
+## The two European holders in August, and the champions of Europe and Africa in December.
+static func _holders_meet() -> void:
+	var top := _ranked(w.comps.filter(func(c: Dictionary) -> bool: return c.name == "Champions Trophy")[0].clubs); var one: int = w.get("holder", -1); var two: int = w.get("holder_two", -1); var afr: int = w.get("africa_holder", -1)
+	if one < 0: one = top[0]
+	if two < 0 or two == one: two = top[1] if top[1] != one else top[0]
+	if afr < 0: afr = _ranked(w.comps.filter(func(c: Dictionary) -> bool: return c.name == "African Champions")[0].clubs)[0]
+	for q: Array in [["European Super Cup", two, midweek(0)], ["Intercontinental Cup", afr, midweek(18)]]: var c := _comp(q[0], "cup", "", [one, q[1]], {slots = [-1], two = [], step = 0}); c.stage = "Final"; _tie(c, q[2], one, q[1], "Final", {n = true, ko = true})
+## A cup final on a league weekend: the league match waits for a free evening, as it does in life.
+static func _postpone(i: int, d: int) -> void:
+	for q: Array in cal.get(d, []).duplicate() + cal.get(d - 1, []).duplicate():
+		var t: Dictionary = q[1]; if q[0].kind != "league" or not i in [int(t.a), int(t.b)] or not t.s.is_empty(): continue
+		cal[int(t.d)].erase(q); t.d = midweek(32); while not _rested(t, 1) and int(t.d) < midweek(40): t.d = int(t.d) + 1
+		_book(q[0], t)
+static func _rested(t: Dictionary, by: int) -> bool:
+	for d in range(int(t.d) - by, int(t.d) + by + 1): if cal.get(d, []).any(func(q: Array) -> bool: return q[1] != t and (int(q[1].a) in [int(t.a), int(t.b)] or int(q[1].b) in [int(t.a), int(t.b)])): return false
+	return true
 static func _index() -> void:
 	cal = {}
 	for c: Dictionary in w.comps: for t: Dictionary in c.ties: _book(c, t)
@@ -196,7 +222,7 @@ static func _phase(name_: String, clubs: Array) -> void:
 	for i: int in clubs: c.table[i] = [0, 0, 0, 0, 0, 0, 0, 0]
 	# Eight rounds: against each of the other three pots twice, once at home and once away, and twice inside the own pot (nine is odd, so one from each pot steps outside it).
 	var best: Array = []; var least := 999
-	for go in 60: # of sixty draws, the one with the fewest meetings between clubs of one country
+	for go in 12: # drawn again until no two clubs of one country meet
 		for q: Array in pots: _shuffle(q)
 		var rounds: Array = []; var same := 0
 		for m: Array in [[0, 1, 2, 3], [0, 2, 1, 3], [0, 3, 1, 2]]:
@@ -209,12 +235,48 @@ static func _phase(name_: String, clubs: Array) -> void:
 			var a: Array = []
 			for q: Array in pots: for k in 4: a.append([q[k * 2 + turn], q[k * 2 + 1 + turn]])
 			var left := 8 if turn == 0 else 0; a.append([pots[0][left], pots[1][left]]); a.append([pots[2][left], pots[3][left]]); rounds.append(a)
+		_keep_apart(rounds)
 		for a: Array in rounds: for t: Array in a: same += int(w.clubs[t[0]].land == w.clubs[t[1]].land)
 		if same < least: least = same; best = rounds
-	_shuffle(best)
+		if least == 0: break
+	_shuffle(best); _home_and_away(best)
 	for k in 8:
 		var day := midweek([4, 8, 10, 11, 14, 16, 22, 23][k]) - (0 if name_ == "Champions Trophy" else -1)
 		for t: Array in best[k]: _tie(c, day, t[0], t[1], "Matchday %d" % (k + 1))
+## Clubs of one country do not meet, and nobody meets the same club twice: opponents from the same pots are exchanged until it holds.
+static func _keep_apart(rounds: Array) -> void:
+	var met := {}; var land := {}; var pot := {}; var i_ := 0
+	for a: Array in rounds: for t: Array in a: var k: int = mini(t[0], t[1]) * 100000 + maxi(t[0], t[1]); met[k] = int(met.get(k, 0)) + 1; land[t[0]] = w.clubs[t[0]].land; land[t[1]] = w.clubs[t[1]].land
+	var ids: Array = land.keys(); ids = _ranked(ids); for i in ids.size(): pot[ids[i]] = i / 9
+	var key := func(x: int, y: int) -> int: return mini(x, y) * 100000 + maxi(x, y)
+	for turn in 40:
+		var bad := 0
+		for a: Array in rounds:
+			for m in a.size():
+				var t: Array = a[m]
+				if land[t[0]] != land[t[1]] and met[key.call(t[0], t[1])] < 2: continue
+				bad += 1; i_ = rng.randi() % a.size()
+				for q in a.size():
+					var u: Array = a[(q + i_) % a.size()]; if u == t: continue
+					var x: Array = u if pot[u[1]] == pot[t[1]] and pot[u[0]] == pot[t[0]] else [u[1], u[0]]
+					if pot[x[1]] != pot[t[1]] or pot[x[0]] != pot[t[0]]: continue
+					var c1: int = key.call(t[0], x[1]); var c2: int = key.call(x[0], t[1])
+					if land[t[0]] == land[x[1]] or land[x[0]] == land[t[1]] or int(met.get(c1, 0)) > 0 or int(met.get(c2, 0)) > 0: continue
+					met[key.call(t[0], t[1])] -= 1; met[key.call(x[0], x[1])] -= 1; met[c1] = 1; met[c2] = 1; var old: int = t[1]; var other: int = x[1]; var xh: int = x[0]
+					t[1] = other; u[0] = xh; u[1] = old; bad -= 1; break
+		if bad == 0: return
+## Four at home and four away for everybody: walk from club to club along the matches, each one at home to the next, until every match is walked.
+static func _home_and_away(rounds: Array) -> void:
+	var of := {}
+	for a: Array in rounds: for t: Array in a: for i: int in t: of[i] = of.get(i, []); of[i].append(t)
+	var walked := {}
+	for first: int in of:
+		var at := first
+		while true:
+			var next: Array = []
+			for t: Array in of[at]: if not walked.has("%d %d" % [mini(t[0], t[1]), maxi(t[0], t[1])]): next = t; break
+			if next.is_empty(): break
+			walked["%d %d" % [mini(next[0], next[1]), maxi(next[0], next[1])]] = true; var to: int = next[1] if next[0] == at else next[0]; next[0] = at; next[1] = to; at = to
 ## Africa: sixteen clubs in four groups of four, home and away; two go through.
 static func _africa() -> void:
 	var a: Array = []
@@ -243,9 +305,12 @@ static func _draw_round(c: Dictionary, a: Array) -> void:
 		for i in big.size(): b += [small[i], big[i]]
 	else: _shuffle(b)
 	for i in range(0, n, 2):
-		if n == 2: _tie(c, weekend(41) - 1 if c.land != "England" else weekend(41), b[0], b[1], r, {n = true, ko = true})
-		elif n == 4 and 2 in c.two: _two_legs(c, b[i], b[i + 1], midweek(slot), midweek(slot + 3 if slot + 3 < 31 else 36), r)
-		else: _tie(c, midweek(slot) - (1 if i % 4 == 0 else 0), b[i], b[i + 1], r, {ko = true})
+		if n == 2:
+			var d: int = int(c.final) if c.has("final") else weekend(41) - 1 if c.land != "England" else weekend(41)
+			if c.has("final"): _postpone(b[0], d); _postpone(b[1], d)
+			_tie(c, d, b[0], b[1], r, {n = true, ko = true})
+		elif n == 4 and 2 in c.two: _two_legs(c, b[i], b[i + 1], midweek(slot), midweek(slot + int(c.gap) if c.has("gap") else slot + 3 if slot + 3 < 31 else 36), r)
+		else: _tie(c, midweek(slot) - (1 if i % 4 == 0 else 0), b[i], b[i + 1], r, {ko = true} if not c.has("neutral") else {ko = true, n = true})
 	c.step += 1
 
 # ---- standings
@@ -381,9 +446,10 @@ static func _after_day() -> void:
 		var at: int = c.ties.size(); _next_round(c)
 		for k in range(at, c.ties.size()):
 			var t: Dictionary = c.ties[k]
-			for j in 4: # nobody plays twice in a day
-				if not cal.get(int(t.d), []).any(func(q: Array) -> bool: return int(q[1].a) in [int(t.a), int(t.b)] or int(q[1].b) in [int(t.a), int(t.b)]): break
+			for j in 6: # nobody plays twice in a day, nor two days running if it can be helped
+				if _rested(t, 0 if t.has("n") else 1): break
 				t.d = int(t.d) + 1
+			while not _rested(t, 0): t.d = int(t.d) + 1
 			_book(c, t)
 static func _next_round(c: Dictionary) -> void:
 	var through: Array = []
@@ -415,8 +481,9 @@ static func w_prize(c: Dictionary) -> float: return 1.0 if c.name == "Champions 
 static func _crowned(c: Dictionary, i: int) -> void:
 	c.won = i
 	if c.kind == "world": return
-	var q: Dictionary = w.clubs[i]; q.cash += {"cup": 3e6, "europe": 2.5e7 * w_prize(c), "africa": 4e6}.get(c.kind, 0.0); q.cups = q.get("cups", []) + ["%s %d" % [c.name, int(w.season) + 1]]; w.honours.append([int(w.season) + 1, c.name, q.name])
+	var q: Dictionary = w.clubs[i]; q.cash += {"cup": 3e6 if c.clubs.size() > 4 else 1.5e6, "europe": 2.5e7 * w_prize(c), "africa": 4e6}.get(c.kind, 0.0); q.cups = q.get("cups", []) + ["%s %d" % [c.name, int(w.season) + 1]]; w.honours.append([int(w.season) + 1, c.name, q.name])
 	if c.name == "Champions Trophy": w.holder = i
+	elif c.name == "Continental Cup": w.holder_two = i
 	elif c.name == "African Champions": w.africa_holder = i
 	news("trophy", "%s win the %s" % [q.name, c.name], "Their supporters will not sleep tonight.", i)
 	if i == you_club(): w.media.append({kind = "trophy", title = c.name, day = int(w.day)}); trust(18.0)
@@ -445,16 +512,19 @@ static func _look_up(n: String) -> Array:
 
 # ---- money, week by week and month by month
 static func wages(i: int) -> float: return w.clubs[i].men.reduce(func(a: float, m: Dictionary) -> float: return a + float(m.get("wage", 0)), 0.0)
+static func running(i: int) -> float: return wages(i) * (0.60 + 0.65 * clampf((float(w.clubs[i].power) - 60.0) / 25.0, 0.0, 1.0)) + float(w.clubs[i].ground.seats) ## a week: travel, the ground, the academy, everybody who is not on the pitch
 static func _week() -> void:
 	for i in w.clubs.size():
 		var c: Dictionary = w.clubs[i]
 		if c.men.is_empty(): continue
-		var tv := exp((float(c.hope) - 60.0) * 0.135) * 5.0e4; c.cash += tv + float(c.ground.seats) * 0.8 - wages(i) - float(c.get("staff_cost", 0.0)); c.power = power(i)
+		var tv := exp((float(c.hope) - 60.0) * 0.135) * 5.0e4; c.cash += tv + float(c.ground.seats) * 0.8 - wages(i) - running(i) - float(c.get("staff_cost", 0.0)); c.power = power(i)
 	if you_club() >= 0: _staff_week()
 static func _month() -> void:
 	for i in w.clubs.size():
 		var c: Dictionary = w.clubs[i]
 		for m: Dictionary in c.men: grow(m, i)
+		if i != you_club() and float(c.cash) < 0.0 and c.men.size() > 20: # in debt: somebody has to be sold
+			var a: Array = c.men.filter(func(m: Dictionary) -> bool: return not m.has("loan") and not m.get("yours", false)); a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.value > y.value); if a.size() > 4: a[1 + rng.randi() % 3].listed = true
 	_manager_news()
 
 ## Men grow by playing and by training, never by buying: how much is left in him, his age, his minutes this month, how he played, and the coaches he works with. After thirty the legs go first.
@@ -597,18 +667,22 @@ static func _season_over() -> void:
 		elif _paper(a[a.size() - n - 1], b[2]) == b[2]: up.append(b[2]); down.append(a[a.size() - n - 1]) # the club above the drop meets the third from below
 		var cup: Dictionary = w.comps.filter(func(c: Dictionary) -> bool: return c.name == l.cup)[0]; var last := a.duplicate()
 		if cup.won in a and a.find(cup.won) >= int(l.europe): last.erase(cup.won); last.insert(int(l.europe), cup.won) # the cup winner goes to Europe too
+		w.leagues[land].cup = cup.won; var fin: Dictionary = cup.ties[-1]; w.leagues[land].cup_second = int(fin.b) if int(fin.a) == int(cup.won) else int(fin.a)
 		w.leagues[land].last = last; _league_done(top, a, l.top, 1); _league_done(low, b, l.low, 2)
-		w.leagues[land].tiers = [a.filter(func(i: int) -> bool: return not i in down) + up, b.filter(func(i: int) -> bool: return not i in up) + down]
+		w.leagues[land].tiers = [a.filter(func(i: int) -> bool: return not i in down) + up, _from_below(land, l.lang, b.filter(func(i: int) -> bool: return not i in up), b, 3) + down]
 		for i: int in up: if i == you_club(): news("trophy", "%s are up" % w.clubs[i].name, "Next season they play in the %s." % l.top, i); trust(25.0)
 		for i: int in down: if i == you_club(): news("board", "%s are down" % w.clubs[i].name, "Next season they play in the %s." % l.low, i); trust(-35.0)
-	for land: String in AFRICA: var c: Dictionary = w.comps.filter(func(x: Dictionary) -> bool: return x.name == land + " League")[0]; var a := ranking(c); w.leagues[land].last = a; _league_done(c, a, c.name, 1)
+	for land: String in AFRICA: var c: Dictionary = w.comps.filter(func(x: Dictionary) -> bool: return x.name == land + " League")[0]; var a := ranking(c); w.leagues[land].last = a; _league_done(c, a, c.name, 1); w.leagues[land].tiers = [_from_below(land, AFRICA[land], a, a, 3)]
 	_awards(); _judged(); w.season += 1; w.free = w.free.filter(func(m: Dictionary) -> bool: return m.age < 35).slice(0, 60)
 	for i in w.clubs.size():
 		var c: Dictionary = w.clubs[i]
 		if c.men.is_empty(): c.power = clampf(float(c.power) + rng.randfn(0.0, 1.0), 46.0, 80.0); continue
-		var room := exp((float(c.power) - 60.0) * 0.21) * 1.6e6
-		if i != you_club() and float(c.cash) > room: c.cash = room + (float(c.cash) - room) * 0.35 # owners take profit, grounds and training pitches cost money
-		c.cash = maxf(float(c.cash), room * 0.15) if i != you_club() else c.cash
+		var room := minf(exp((float(c.power) - 60.0) * 0.19) * 1.6e6, 1.3e8)
+		if float(c.cash) > room and (i != you_club() or not w.you.get("owner", false)): # owners take profit, grounds and training pitches cost money
+			var kept := room + (float(c.cash) - room) * 0.25
+			if i == you_club() and w.you.kind == "coach": news("board", "The board take %s out" % money(float(c.cash) - kept), "It pays old loans and the new training pitches. You keep %s for players." % money(kept), i)
+			c.cash = kept
+		if i != you_club(): c.cash = maxf(float(c.cash), -room * 0.5) # the bank waits no longer than that
 		for m: Dictionary in c.men.duplicate():
 			if m.age <= 28 and int(m.get("app", 0)) >= 15 and rate(m) > 6.7: m.cap = mini(95, int(m.cap) + rng.randi() % (4 if m.age <= 23 else 3)) # a good season shows there is more in him
 			m.age = int(m.age) + 1; m.career = m.get("career", []) + [[int(w.season), c.name, int(m.get("app", 0)), int(m.get("g", 0)), int(m.get("as", 0)), snappedf(float(m.get("rat", 0.0)) / maxf(1.0, float(m.get("app", 0))), 0.01)]]
@@ -631,6 +705,18 @@ static func _season_over() -> void:
 		_number(c)
 	w.start = int(w.start) + 364; if int(Time.get_date_dict_from_unix_time(int(w.start) * 86400).day) < 4: w.start += 7
 	_new_season()
+## The last `n` of the lowest league we follow go down, and as many come up from the leagues beneath it.
+static func _from_below(land: String, lang: String, stay: Array, order: Array, n: int) -> Array:
+	var out: Array = order.slice(order.size() - n)
+	if you_club() in out: # we do not follow the leagues below: a club above them is refused its licence instead, which does happen
+		out.erase(you_club()); var next: int = order[order.size() - n - 1]; out.append(next); news("board", "%s are spared" % mine().name, "They finished in the bottom three, but %s were refused a licence and go down in their place." % w.clubs[next].name, you_club()); trust(-35.0)
+	if not w.leagues[land].has("below"): w.leagues[land].below = []
+	var bl: Array = w.leagues[land].below; var level := 0.0; for i: int in order.slice(order.size() / 2): level += power(i) / float(order.size() - order.size() / 2)
+	while bl.size() < n + 3: bl.append(_invent(land, lang, level - rng.randf_range(1.0, 6.0))); w.clubs[bl[-1]].league = "Lower leagues"; _settle_in(bl[-1])
+	var up: Array = bl.duplicate(); up.sort_custom(func(x: int, y: int) -> bool: return float(w.clubs[x].power) > float(w.clubs[y].power)); up = up.slice(0, n)
+	for i: int in up: bl.erase(i); squad(i); _settle_in(i); if story and land == mine().get("land", ""): news("trophy", "%s come up" % w.clubs[i].name, "They have not played at this level before." if (w.clubs[i].get("cups", []) as Array).is_empty() else "They are back.", i)
+	for i: int in out: bl.append(i); w.clubs[i].league = "Lower leagues"
+	return stay.filter(func(i: int) -> bool: return not i in out) + up
 static func _academy(i: int) -> void:
 	var c: Dictionary = w.clubs[i]; var good := float(c.get("academy", clampf((float(c.power) - 50.0) / 40.0, 0.1, 0.9)))
 	for k in 2 + int(rng.randf() < good): var m := person(_one(POSTS), float(c.power) - rng.randf_range(12, 22), 16 + rng.randi() % 2, c.land if rng.randf() < 0.85 else ""); m.cap = roundi(clampf(float(m.all) + rng.randf_range(4, 16) + good * 10.0 * rng.randf(), m.all, 94)); m.wage = 600; m.until = int(w.season) + 3; m.home = true; c.men.append(m); _byname[m.name] = [i, m]; if i == you_club(): news("academy", "%s, %d, joins from the academy" % [m.name, m.age], "%s, rated %d now. The coaches think he could reach %d." % [m.pos, m.all, m.cap], i, m)
@@ -649,7 +735,7 @@ static func men_of_league(c: Dictionary) -> Array:
 	var a: Array = []
 	for i: int in c.clubs: for m: Dictionary in w.clubs[i].men: if int(m.get("app", 0)) > 0: a.append([m, i])
 	return a
-static func scorers(c: Dictionary, key := "lg", n := 10) -> Array: var a := men_of_league(c); a.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0].get(key, 0)) > float(y[0].get(key, 0)) or float(x[0].get(key, 0)) == float(y[0].get(key, 0)) and x[0].app < y[0].app); return a.slice(0, n)
+static func scorers(c: Dictionary, key := "lg", n := 10) -> Array: var a := men_of_league(c).filter(func(q: Array) -> bool: return float(q[0].get(key, 0)) > 0.0); a.sort_custom(func(x: Array, y: Array) -> bool: return float(x[0].get(key, 0)) > float(y[0].get(key, 0)) or float(x[0].get(key, 0)) == float(y[0].get(key, 0)) and x[0].app < y[0].app); return a.slice(0, n)
 static func rate(m: Dictionary) -> float: return float(m.get("rat", 0.0)) / maxf(1.0, float(m.get("app", 0)))
 static func season_mark(m: Dictionary) -> float: return rate(m) * minf(1.0, float(m.get("app", 0)) / 22.0) + float(m.get("g", 0)) * 0.018 + float(m.get("as", 0)) * 0.012 + float(m.all) * 0.012
 static func _awards() -> void:

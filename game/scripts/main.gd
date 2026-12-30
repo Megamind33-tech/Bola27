@@ -522,6 +522,10 @@ func _posts(p: Player, moved: Vector3) -> Vector3:
 		_pressed.append([e, where, way, minf(push, 0.5)]); var over := push - (0.10 if big else REACH)
 		if over > 0.0:
 			var home := -way * over; back = Vector3(home.x if absf(home.x) > absf(back.x) else back.x, 0, home.z if absf(home.z) > absf(back.z) else back.z)
+	for q: Array in [["uparm_L", "loarm_L"], ["loarm_L", "hand_L"], ["uparm_R", "loarm_R"], ["loarm_R", "hand_R"], ["thigh_L", "shin_L"], ["shin_L", "foot_L"], ["thigh_R", "shin_R"], ["shin_R", "foot_R"]]: # the length of the limb, not only its ends
+		var a := _in_goal(p.bone(q[0]) + moved, e); var b := _in_goal(p.bone(q[1]) + moved, e); var ap := Vector2(a.x, absf(a.z) - 3.72); var ab := Vector2(b.x, absf(b.z) - 3.72) - ap
+		var t := clampf(-ap.dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0); var c := ap + ab * t
+		if lerpf(a.y, b.y, t) < 2.5 and c.length() < 0.12: out = maxf(out, c.x + sqrt(0.0144 - c.y * c.y))
 	return Vector3(e * (back.x - out), 0, back.z)
 func _in_goal(at: Vector3, e: float) -> Vector3: return Vector3(at.x * e - 52.5, at.y, at.z - 34.0)
 func _press_nets(dt: float) -> void: ## tell both nets who is leaning on them; let go, they swing back
@@ -548,7 +552,7 @@ func _listen() -> void:
 			if squad[i] != _touched: _helper = _touched; _pass_ends(squad[i]); _touched = squad[i]
 			if act in [Act.PASSED, Act.LONG, Act.HIGH]: log.n.passes[i / 11] += 1; _passing = squad[i]
 			if act == Act.SHOT and log.period < 4: log.n.shots[i / 11] += 1; _aim_at = 4; _aim_by = i / 11
-			_toucher[i / 11] = squad[i]
+			_toucher[i / 11] = squad[i]; _alone = squad[i] if _fresh or _alone == squad[i] else null; _fresh = false
 			if act == Act.SHOT: play("kick"); _shot_age = 0.0
 			elif act in [Act.LONG, Act.HIGH]: play("kick", -3.0)
 			elif act in [Act.PASSED, Act.HEADER, Act.DEFLECT]: play("pass")
@@ -566,10 +570,13 @@ func _listen() -> void:
 		if kind in ["free", "penalty"]: play("whistle")
 		if kind == "goalkick" and _shot_age < 4.0: play("ooh", 3.0)
 		if kind == "corner": log.n.corners[clampi(int(s[12]), 0, 1)] += 1
-		if kind == "free" and int(s[16]) >= 0 and _offside(): log.n.offsides[1 - clampi(int(s[12]), 0, 1)] += 1; _say("OFFSIDE", CLUBS[1 - clampi(int(s[12]), 0, 1)], clampi(int(s[12]), 0, 1), 2.4)
+		if log.period == 4: pass # a shoot-out has no free kicks
+		elif kind == "free" and int(s[15]) == 0 and _alone != null and _alone.side == 1 - clampi(int(s[12]), 0, 1): _say("PLAYED TWICE", Fixture.surname(_alone.man.name), clampi(int(s[12]), 0, 1), 2.4)
+		elif kind == "free" and int(s[16]) >= 0 and _offside(): log.n.offsides[1 - clampi(int(s[12]), 0, 1)] += 1; _say("OFFSIDE", CLUBS[1 - clampi(int(s[12]), 0, 1)], clampi(int(s[12]), 0, 1), 2.4)
 		elif kind in ["free", "penalty"] and log.period < 4: log.n.fouls[1 - clampi(int(s[12]), 0, 1)] += 1; _say(TITLES[kind], CLUBS[clampi(int(s[12]), 0, 1)], clampi(int(s[12]), 0, 1), 2.4)
 		elif log.period < 4 and TITLES.has(kind): _say(TITLES[kind], CLUBS[clampi(int(s[12]), 0, 1)], clampi(int(s[12]), 0, 1), 2.2)
 	_piece = piece
+	if piece > 0: _fresh = true
 	if _whistle > 0.0:
 		_whistle -= 1.0 / 60.0
 		if _whistle <= 0.0: play("whistle")
@@ -579,6 +586,8 @@ func _listen() -> void:
 		if _aim_at == 0: _aimed(_aim_by)
 	if log.pause != "" and _over <= 0.0: _over = 0.01 if demo else 1.6; _say(log.pause, "%s %d  %d %s" % [CLUBS[Fixture.host], score[Fixture.host], score[1 - Fixture.host], CLUBS[1 - Fixture.host]], 0, 9.0)
 var _piece := 0
+var _fresh := false             ## the ball has been put down and nobody has played it yet
+var _alone: Player             ## the only man to have played it since: he may not touch it twice (Laws 13 to 17)
 var _netted := 0.0
 var _waited := 0.0
 
@@ -667,8 +676,8 @@ var _open_kick := false
 func score_pens(side: int) -> void:
 	_extra[side] += 1
 	if _open_kick: _settle(true)
-func _settle(in_: bool) -> void:
-	_open_kick = false; log.kicks.append([_kick_for, squad[_kick_for * 11 + _slot_of].man.name, in_]); play("roar" if in_ else "ooh", 0.0); _say("SCORED" if in_ else "MISSED", "%d - %d" % [log.tally(0), log.tally(1)], _kick_for, 2.6); _kick_for = 1 - _kick_for; _next = 2.8
+func _settle(in_: bool, saved := false) -> void:
+	_open_kick = false; log.kicks.append([_kick_for, squad[_kick_for * 11 + _slot_of].man.name, in_]); play("roar" if in_ else "ooh", 0.0); _say("SCORED" if in_ else "SAVED" if saved else "MISSED", "%d - %d" % [log.tally(0), log.tally(1)], _kick_for, 2.6); _kick_for = 1 - _kick_for; _next = 2.8
 var _slot_of := 1
 var _since_kick := 0.0
 func _duel(dt: float) -> void:
@@ -679,10 +688,14 @@ func _duel(dt: float) -> void:
 		_slot_of = _order[_kick_for][log.taken(_kick_for) % (_order[_kick_for] as Array).size()]; turn_round(_kick_for == 1); core.piece(6, _kick_for, 41.5 * fwd(_kick_for), 0.0, 100.0 * _slot_of + 1.4); _open_kick = true; _struck = false; _since_kick = 0.0
 		return
 	if not _open_kick: return
-	if absf(sim.vel.x) > 6.0 and set_piece == "": _struck = true
+	if absf(sim.vel.x) > 6.0 and set_piece == "" and not _struck: _struck = true; _hands = false; _flight = Vector3.ZERO
 	if _struck:
+		if _flight.length() > 6.0 and (sim.vel.normalized().dot(_flight.normalized()) < 0.93 or sim.vel.length() < _flight.length() * 0.7) and flat(sim.pos).distance_to(flat(squad[(1 - _kick_for) * 11].bone("chest"))) < 2.6 and absf(absf(sim.pos.z - 34.0) - 3.66) > 0.32 and sim.pos.y < 2.3: _hands = true # turned away or stopped beside the keeper: that is a save, wherever it goes next
+		_flight = sim.vel
 		_since_kick += dt
-		if absf(sim.pos.x) > 52.7 and _since_kick > 0.15 and (absf(sim.pos.z - 34.0) > 3.7 or sim.pos.y > 2.5) or _since_kick > 0.35 and sim.vel.x * fwd(_kick_for) < 0.5 or _since_kick > 3.0: _settle(false)
+		if absf(sim.pos.x) > 52.7 and _since_kick > 0.15 and (absf(sim.pos.z - 34.0) > 3.7 or sim.pos.y > 2.5) or _since_kick > 0.35 and sim.vel.x * fwd(_kick_for) < 0.5 or _since_kick > 3.0: _settle(false, _hands or squad[(1 - _kick_for) * 11].holding)
+var _hands := false
+var _flight := Vector3.ZERO
 
 func _say(t: String, note: String, side: int, long := 4.0) -> void: banner = t; banner_note = note; banner_side = side; _banner_left = long
 
@@ -701,6 +714,7 @@ func _comb(p: Player) -> void: ## strand hair for the one player seen close up
 	_combed = p
 	if p: p.groom(true)
 
+var _cut := false
 var _way := Vector3.RIGHT      ## the way the player camera looks
 var _behind: Player
 var _glide := 0.0
@@ -711,8 +725,14 @@ func _camera(k: float) -> void:
 		var e := _hero.eyes()
 		for p in squad: # nobody walks through the shot
 			var to := flat(p.position - _hero.position); var front := _shot if _shot != Vector3.ZERO else _hero.facing; var ahead := to.dot(front); p.visible = p == _hero or p in _joy or ahead < 0.6 and to.length() > 4.0 or ahead > 7.0 or absf(to.dot(front.cross(Vector3.UP))) > 2.6
-		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot; cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.look_at(_look_at + Vector3(0, lerpf(0.02, -0.10, smoothstep(2.2, 3.8, _reset)), 0)); cam.fov = lerpf(19.0, 12.5, smoothstep(2.2, 3.8, _reset)); stage.grow_blades(stage.to_local(cam.position), 0.0); return
+		_look_at = _look_at.lerp(e, clampf(k * 2.0, 0, 1)); var f := flat(_hero.body.global_transform.basis * _hero.body.get_bone_global_pose(2).basis.z).normalized(); _shot = f if _shot == Vector3.ZERO else _shot.slerp(f, clampf(k * 0.6, 0.0, 1.0)).normalized(); f = _shot
+		var in_ := Vector3(-signf(_hero.position.x), 0, 0) if absf(_hero.position.x + f.x * 4.0) > 50.5 else Vector3(0, 0, signf(34.0 - _hero.position.z)) if absf(_hero.position.z + f.z * 4.0 - 34.0) > 36.5 else Vector3.ZERO
+		if in_ != Vector3.ZERO and f.dot(in_) < 0.35: f = (f - in_ * f.dot(in_) + in_ * 0.35).normalized() if f.dot(in_) > -0.9 else in_
+		cam.position = _hero.position + Vector3(0, 1.55, 0) + f * 4.0 + f.cross(Vector3.UP) * 1.2; cam.position.x = clampf(cam.position.x, -51.5, 51.5); cam.look_at(_look_at + Vector3(0, lerpf(0.02, -0.10, smoothstep(2.2, 3.8, _reset)), 0)); cam.fov = lerpf(19.0, 12.5, smoothstep(2.2, 3.8, _reset)); stage.grow_blades(stage.to_local(cam.position), 0.0); return
+	if replaying() and _goal_at > 0 and _play < _goal_at - 80: # how it came about: a camera on the touchline side runs along with the ball, close enough to see who does what
+		_look_at = _look_at.lerp(sim.pos, clampf(k * 2.0, 0.0, 1.0)); cam.position = Vector3(clampf(_look_at.x - _side * 5.0, -50.0, 50.0), 2.9, minf(_look_at.z + 15.0, 72.5)); cam.look_at(_look_at + Vector3(0, 0.75, 0)); cam.fov = clampf(rad_to_deg(2.0 * atan(2.9 / cam.position.distance_to(_look_at))), 12.0, 40.0); stage.grow_blades(stage.to_local(cam.position), 0.0); _cut = true; return
 	if replaying(): # low behind the corner of the box, as a pitch-side camera sees it
+		if _cut: _cut = false; _look_at = sim.pos
 		_look_at = _look_at.lerp(sim.pos, clampf(k * 1.6, 0.0, 1.0)); cam.position = Vector3(_side * 57.0, 2.6, 34.0 + 23.0); cam.look_at(_look_at + Vector3(0, 0.6, 0)); cam.fov = clampf(rad_to_deg(2.0 * atan(4.0 / cam.position.distance_to(_look_at))), 9.0, 40.0); stage.grow_blades(stage.to_local(cam.position), 0.0); return
 	if at_penalty(): # behind the man who takes it, looking at the goal
 		var e := -1.0 if _pen_side == 1 else 1.0; cam.position = Vector3(e * (52.5 - 11.0 - 7.5), 2.35, 34.0 - 0.9 * e); _look_at = flat(sim.pos); cam.look_at(Vector3(e * 52.5, 1.15, 34.0)); cam.fov = 34; stage.grow_blades(stage.to_local(cam.position), 5.0 if _step_down < 2 else 0.0); return

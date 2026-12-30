@@ -85,6 +85,10 @@ func _gui_input(e: InputEvent) -> void:
 
 # ---- pieces
 func text(p: Vector2, t: String, s: int, c := SHEET, f := bold, w := -1.0, al := HORIZONTAL_ALIGNMENT_LEFT) -> void: draw_string(f, p, t, al, w, s, c)
+## As large as it can be and still fit: a name is never cut off.
+func fit(p: Vector2, t: String, s: int, w: float, c := SHEET, f := bold, al := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+	while s > 12 and f.get_string_size(t, 0, -1, s).x > w: s -= 1
+	draw_string(f, p, t, al, w, s, c)
 func mid(p: Vector2, w: float, t: String, s: int, c := SHEET, f := bold) -> void: draw_string(f, p, t, HORIZONTAL_ALIGNMENT_CENTER, w, s, c)
 func right(p: Vector2, t: String, s: int, c := SHEET, f := bold) -> void: draw_string(f, p - Vector2(400, 0), t, HORIZONTAL_ALIGNMENT_RIGHT, 400, s, c)
 func box(r: Rect2, c: Color) -> void: draw_rect(r, c)
@@ -138,9 +142,9 @@ func icon(n: int, c: Vector2, r: float, k: Color) -> void:
 
 # ---- pages
 func _home() -> void:
-	_dark(); var m: Array = MAIN[at]; var hero := pic("hero_%s.webp" % m[2]); var h := size.y * 0.98; var w := h * hero.get_width() / hero.get_height(); w = minf(w, size.x * 0.62); h = w * hero.get_height() / hero.get_width()
+	_dark(); var m: Array = MAIN[at]; var hero := pic("hero_%s.webp" % m[2]); var h := size.y * 0.98; var w := h * hero.get_width() / hero.get_height(); var from := 950.0; w = minf(w, size.x - from + 40.0); h = w * hero.get_height() / hero.get_width()
 	draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.62, 0), Vector2(size.x * 0.86, 0), Vector2(size.x * 0.62, size.y), Vector2(size.x * 0.38, size.y)]), Color(BLUE, 0.20)); draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.90, 0), Vector2(size.x * 0.94, 0), Vector2(size.x * 0.70, size.y), Vector2(size.x * 0.66, size.y)]), Color(CYAN, 0.28))
-	draw_texture_rect(hero, Rect2(size.x * 0.71 - w * 0.5, size.y * 0.5 - h * 0.5 + 10, w, h), false); shade(Rect2(0, 0, size.x * 0.56, size.y), Color(NAVY, 0.96), Color(NAVY, 0.0))
+	draw_texture_rect(hero, Rect2(clampf(size.x * 0.73 - w * 0.5, from - w * 0.05, size.x - w + 40.0), size.y * 0.5 - h * 0.5 + 10, w, h), false); shade(Rect2(0, 0, size.x * 0.56, size.y), Color(NAVY, 0.96), Color(NAVY, 0.0))
 	text(Vector2(96, 112), "BOLA", 46, Color.WHITE, tall); text(Vector2(96 + tall.get_string_size("BOLA", 0, -1, 46).x, 112), "27", 46, CYAN, tall)
 	text(Vector2(92, 470), m[0], 104, Color.WHITE); text(Vector2(98, 526), m[1], 30, Color(SHEET, 0.88), body)
 	var r := Rect2(96, 566, 236, 66); pill(r, BLUE if m[3] != "" else Color(SHEET, 0.16)); mid(Vector2(96, 610), 236, "Open" if m[3] != "" else "Coming soon", 29, Color.WHITE)
@@ -202,15 +206,16 @@ func _best(c: int) -> int:
 	return b
 
 func _club() -> void:
-	_light(); var c: Dictionary = clubs[club]; var lw := size.x * 0.555; var x := 48.0; var y0 := 186.0; var rh := 56.0; var bottom := size.y - 84.0; box(Rect2(x, 30, lw - 48, bottom - 30), SHEET); scroll = minf(scroll, maxf(0.0, c.men.size() * rh - (bottom - y0)))
-	var cols := [["Pos", 84.0], ["Player", 158.0], ["Age", lw - 440], ["Height", lw - 360], ["Foot", lw - 262], ["Form", lw - 176], ["Rating", lw - 84]]
+	_light(); var c: Dictionary = clubs[club]; var lw := size.x * 0.555; var x := 48.0; var y0 := 186.0; var rh := 56.0; var bottom := y0 + floorf((size.y - 84.0 - y0) / rh) * rh; box(Rect2(x, 30, lw - 48, bottom - 30), SHEET); scroll = minf(scroll, maxf(0.0, c.men.size() * rh - (bottom - y0)))
+	var cols := [["Pos", 84.0], ["Player", 158.0], ["Age", lw - 470], ["Height", lw - 400], ["Foot", lw - 306], ["Goals", lw - 226]]
 	for i in c.men.size():
-		var y: float = y0 + i * rh - scroll; if y < y0 - rh or y > bottom: continue
+		var y: float = y0 + i * rh - roundf(scroll / rh) * rh; if y < y0 - 1.0 or y > bottom - rh + 1.0: continue
 		var m: Dictionary = c.men[i]; var on: bool = i == man; var k := Color.WHITE if on else INK; var r := Rect2(x, y, lw - 48, rh); box(r, BLUE if on else SHEET if i % 2 else ROW); box(Rect2(x + 14, y + 3, 50, 50), Color(c.a as String).lerp(Color.WHITE, 0.25)); face(m, Rect2(x + 14, y + 3, 50, 50))
-		pill(Rect2(x + 78, y + 13, 56, 30), TINT[LINES[m.pos]], 5); mid(Vector2(x + 78, y + 36), 56, m.pos, 22, Color.WHITE); mid(Vector2(x + 140, y + 37), 44, str(int(m.num)), 24, k, body); text(Vector2(x + 194, y + 38), m.name, 27, k, bold, lw - 680); text(Vector2(cols[2][1] + 36, y + 37), str(int(m.age)), 25, k, body); text(Vector2(cols[3][1] + 36, y + 37), "%d cm" % m.cm, 25, k, body); text(Vector2(cols[4][1] + 36, y + 37), m.foot, 25, k, body); text(Vector2(cols[5][1] + 36, y + 37), "%d in %d" % [m.goals, m.games], 25, k, body); right(Vector2(x + lw - 66, y + 40), str(int(m.all)), 34, k)
+		pill(Rect2(x + 78, y + 13, 56, 30), TINT[LINES[m.pos]], 5); mid(Vector2(x + 78, y + 36), 56, m.pos, 22, Color.WHITE); mid(Vector2(x + 140, y + 37), 44, str(int(m.num)), 24, k, body); fit(Vector2(x + 194, y + 38), m.name, 27, lw - 690, k); text(Vector2(cols[2][1] + 36, y + 37), str(int(m.age)), 25, k, body); text(Vector2(cols[3][1] + 36, y + 37), "%d cm" % m.cm, 25, k, body); text(Vector2(cols[4][1] + 36, y + 37), m.foot, 25, k, body); text(Vector2(cols[5][1] + 36, y + 37), "%d in %d" % [m.goals, m.games], 25, k, body); right(Vector2(x + lw - 66, y + 40), str(int(m.all)), 34, k)
 		if y > y0 - 20: zone(r, func() -> void: man = i)
 	shade(Rect2(x, 30, lw - 48, 108), HEAD, Color("#1b5da8"), true); Badge.paint(self, c, Vector2(x + 58, 82), 36, tall); text(Vector2(x + 116, 80), c.name, 40, Color.WHITE); text(Vector2(x + 116, 116), "%s   %d players" % [c.league, c.men.size()], 24, Color(SHEET, 0.85), body); box(Rect2(x, 138, lw - 48, 48), DEEP)
-	for h: Array in cols: text(Vector2(h[1] + (36 if h[1] > 200 else 42 if h[0] == "Pos" else 42), 171), h[0], 23, CYAN, body)
+	for h: Array in cols: text(Vector2(h[1] + (36 if h[1] > 200 else 42), 171), h[0], 23, CYAN, body)
+	right(Vector2(x + lw - 62, 171), "Rating", 23, CYAN, body)
 	var m: Dictionary = c.men[man]; var px := lw + 20.0; var pw := size.x - px - 48.0; box(Rect2(px, 30, pw, bottom - 30), Color(0.03, 0.07, 0.16, 0.96)); shade(Rect2(px, 30, pw, 196), Color(c.a as String).darkened(0.35), Color(0.03, 0.07, 0.16, 1), true)
 	face(c.men[man], Rect2(px + 18, 46, 180, 180)); text(Vector2(px + 212, 92), m.name, 38, Color.WHITE, bold, pw - 330); right(Vector2(px + pw - 24, 118), str(int(m.all)), 84, Color.WHITE); right(Vector2(px + pw - 24, 146), "Could reach %d" % m.cap, 22, CYAN, body); pill(Rect2(px + 212, 110, 62, 32), TINT[LINES[m.pos]], 5); mid(Vector2(px + 212, 134), 62, m.pos, 24, Color.WHITE); text(Vector2(px + 286, 135), m.nation, 25, SHEET, body)
 	text(Vector2(px + 212, 178), "Age %d   %d cm   %s foot" % [m.age, m.cm, m.foot], 23, Color(SHEET, 0.85), body); text(Vector2(px + 212, 210), "Value  %s" % ("%.1f M" % m.value if m.value >= 1 else "%d K" % (m.value * 1000)), 23, Color(SHEET, 0.85), body)
@@ -269,5 +274,6 @@ func _plan() -> void:
 	_foot("pick"); var gr: Array = [clubs[pick[0]].ground, clubs[pick[1]].ground, clubs[0].ground, clubs[20].ground, clubs[40].ground, clubs[96].ground]; Fixture.venue = {} if ground_at == 0 else gr[ground_at]; _choice(Vector2(size.x - 64 - 300 - 872, size.y - 76), 336, (gr[ground_at].name as String).left(24), func() -> void: ground_at = (ground_at + 1) % 6); _choice(Vector2(size.x - 64 - 300 - 520, size.y - 76), 240, "Evening" if Fixture.night else "Afternoon", func() -> void: Fixture.night = not Fixture.night); _choice(Vector2(size.x - 64 - 300 - 264, size.y - 76), 248, "%d minutes" % LENGTHS[length], func() -> void: length = (length + 1) % LENGTHS.size()); _go_on("Kick off", play_match.bind(_what))
 func _choice(p: Vector2, w: float, t: String, f: Callable) -> void: var r := Rect2(p, Vector2(w, 64)); pill(r, Color(0.33, 0.36, 0.60, 0.98)); mid(Vector2(p.x, p.y + 43), w, t, 28, Color.WHITE); zone(r, f)
 func _again() -> void:
+	if Fixture.kind == "practice": go("hub"); return
 	if Fixture.kind in ["exhibition", "penalty"]: play_match(Fixture.kind)
 	else: go("train" if Fixture.kind == "training" else "nations")
