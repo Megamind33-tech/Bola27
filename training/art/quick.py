@@ -1,3 +1,4 @@
+import re
 # Two passes no free recording has, made out of recorded ones. Only the kicking leg is told when to do what; every joint keeps to angles a real man's leg went through.
 import numpy as np
 from mathutils import Matrix,Vector
@@ -76,6 +77,7 @@ def scissor(fr,knots,fps=120):
         for b in LEG:b=b.replace(' R ',' L ');f[b]=m@g[b]
         out.append(f)
     return out
+HANG=re.compile('Thigh|Calf|Foot|Toe') # they hang from his lowest back joint, but stay where they are when he bends it
 TOP=['Bip01 '+x for x in('Spine','Spine1','Spine2')]
 def lean(f,deg,axis,par):
     """his back bends by so much about an axis, a third at each joint; he keeps looking where he looked"""
@@ -85,13 +87,25 @@ def lean(f,deg,axis,par):
         for b in f:
             q=b
             while q and q!=t:q=par[q]
-            if q==t:f[b]=M@f[b]
+            if q==t and not HANG.search(b):f[b]=M@f[b]
     m=f['Bip01 Head'];o=m.translation.copy();q=m.to_quaternion();d=(q.slerp(head if q.dot(head)>=0 else -head,.6)@q.inverted()).to_matrix().to_4x4();M=Matrix.Translation(o)@d@Matrix.Translation(-o)
     for b in f:
         q=b
         while q and q!='Bip01 Head':q=par[q]
         if q:f[b]=M@f[b]
     return f
+def back(f,rest):
+    """degrees his chest is bent forward over his hips (backward: less than nothing), and his own left"""
+    a,b=((f[t].to_quaternion()@rest[t].to_quaternion().inverted()) for t in('Bip01 Pelvis','Bip01 Spine2'));u=a.inverted()@(b@Vector((0,0,1)));return float(np.degrees(np.arctan2(-u.y,u.z))),a@Vector((1,0,0))
+def brace(fr,want,rest,par,tuck=.75):
+    """a back that is hollower than wanted is filled out: mostly his hips tuck under him, his legs left where they stand, and his chest comes over a little"""
+    c=np.array([max(0,w-back(f,rest)[0]) for f,w in zip(fr,want)]);w=np.hanning(33)[1:-1];w/=w.sum();c=np.convolve(np.pad(c,15,'edge'),w,'valid');out=[]
+    for f,k in zip(fr,c):
+        if k>.2:
+            left=back(f,rest)[1];o=(f['Bip01 L Thigh'].translation+f['Bip01 R Thigh'].translation)/2;M=Matrix.Translation(o)@Matrix.Rotation(np.radians(-tuck*k),4,left)@Matrix.Translation(-o);g={b:(m.copy() if HANG.search(b) else M@m) for b,m in f.items()}
+            f=lean(g,float(k),left[:],par)
+        out.append(f)
+    return out,c
 def palms(fr,holds,rest,skin,loose,par,fps=120):
     """hands that carry his weight: the palm lies open and flat on the grass and stays on its spot while elbow and wrist give way. holds: (side, from frame, to frame, does he push himself up on it, how much further ahead it stands);
     rest: the body's world rest matrices (there the hands are open); skin: {bone: points}; loose: how open his fingers are when they rest on nothing, for every frame"""

@@ -103,6 +103,7 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
         if n=='rise': # over on to his side as one man did it (his hips would not stand the rest), then up over hands and one knee as another did, mirrored and quicker than he was
             up=real.carry(f'{CMU}/114_02.bvh',600,1310,RW,B,par,hands['_run'],0,0.,True);up,_=mirrored(up,120);up=quick.tempo(up,[(0,0),(.35,75),(.55,125),(.95,245),(1.2,285),(1.5,405),(1.9,480),(2.1,520),(2.65,625),(3.0,690),(3.1,705)])
             fr=quick.onto(fr,up,70,14,40)
+            at=np.arange(len(fr));fr,filled=quick.brace(fr,np.interp(at,[0,60,120,200,250,330,370,len(fr)-1],[-5,0,3,5,14,12,5,1]),RW,par);print('RISE back filled out by up to %.0f degrees, the last frame by %.0f'%(filled.max(),filled[-1])) # that man's hips are tipped forward even where he stands
         fr=lie(fr,n)
         if n=='rise':fr=quick.palms(fr,RISE_HANDS,RW,SK,.55*(1-quick.ramp(np.arange(len(fr)),330,390)),par)
         if n=='bike':fr=quick.palms(fr,[],RW,SK,.55*quick.ramp(np.arange(len(fr)),130,175),par)
@@ -112,6 +113,7 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
     if n=='kick_wide':fr=quick.wide(fr,.7583)
     if n=='kick_heel':fr=quick.heel(fr,125)
     clips[n]=(fr,120)
+print('BACK',*['%s:%.0f..%.0f'%(n,min(x),max(x)) for n,(fr,_) in clips.items() for x in [[quick.back(f,RW)[0] for f in fr[::4]]]])
 for n in list(ONCE):clips[n+'_m']=mirrored(*clips[n]);ONCE[n+'_m']=ONCE[n]
 for n in list(KICK):KICK[n+'_m']=KICK[n]
 CYC=32;OUTFPS=32;sc.render.fps=OUTFPS;poses={}
