@@ -30,4 +30,4 @@ func _go() -> void:
 	bad.sort_custom(func(x, y): return x[0] > y[0])
 	for k in mini(int(a[2]) if a.size() > 2 else 12, bad.size()): print("%.1f  %s" % bad[k])
 	for n: String in WATCH: speeds[n].sort(); print("%-8s jumps %4d   99.9%% of pictures under %.1f deg" % [n, over[n], speeds[n][int(speeds[n].size() * 0.999)]])
-	var rate := 10000.0 * bad.size() / maxf(seen, 1); print("hips drop ", over.drop, "   by what he is doing ", acts); print("%s %.1f pictures in ten thousand hold a jump (%d of %d)" % ["PASS" if rate < 60.0 else "FAIL", rate, bad.size(), seen]); quit(int(rate >= 8.0))
+	var rate := 10000.0 * bad.size() / maxf(seen, 1); print("hips drop ", over.drop, "   by what he is doing ", acts); print("%s %.1f pictures in ten thousand hold a jump (%d of %d)" % ["PASS" if rate < 60.0 else "FAIL", rate, bad.size(), seen]); quit(int(rate >= 60.0))

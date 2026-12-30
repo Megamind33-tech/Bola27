@@ -667,6 +667,10 @@ var _hip_rest := Vector3.ZERO
 var _left := 0.0
 var _long := 0.2
 var _due := 0.0
+var _pace_of: Array[Vector3] = [] ## how fast each joint is turning, radians a second
+var _go_of: Array[Vector3] = []
+static func _turn_by(v: Vector3) -> Quaternion: var l := v.length(); return Quaternion(v / l, l) if l > 0.0001 else Quaternion.IDENTITY
+static func _short(q: Quaternion) -> Quaternion: return -q if q.w < 0.0 else q
 func _ease(t: float) -> void: _due = maxf(_due, t)
 func _soften(fresh: bool, dt: float) -> void:
 	var now: Array[Quaternion] = []; now.resize(21); for i in 21: now[i] = body.get_bone_pose_rotation(i)
@@ -678,13 +682,18 @@ func _soften(fresh: bool, dt: float) -> void:
 		_step = gap; _climb = rise
 		if _due > 0.0 or (fresh and gap > 0.10) or jump:
 			_long = maxf(maxf(_due, 0.14), clampf(gap * 0.22, 0.0, 0.30)); if _hip_was.y < 0.55 and hip.y > _hip_was.y + 0.03: _long = 0.60
-			_left = 1.0; _hip_rest = _hip_was - hip; _rest_of.resize(21); for i in 21: _rest_of[i] = _was[i] * now[i].inverse()
+			_left = 1.0; _hip_rest = _hip_was - hip; _rest_of.resize(21); _go_of.resize(21)
+			for i in 21: # each limb goes on as it was going: were it handed over at rest, the legs would stop under a running man
+				var on := _pace_of[i] * (1.0 if i > 12 else 0.6 if i > 5 and i != 9 else 0.0) if _pace_of.size() == 21 else Vector3.ZERO; _rest_of[i] = _short((_turn_by(on * dt) * _was[i]) * now[i].inverse()); _go_of[i] = (on * 0.75).limit_length(0.55 / _long)
 		_due = 0.0; _left = maxf(_left - dt / _long, 0.0)
 		if _left > 0.0:
-			var k := _left * _left * (3.0 - 2.0 * _left)
-			for i in 21: now[i] = (Quaternion.IDENTITY.slerp(_rest_of[i], k) * now[i]).normalized(); body.set_bone_pose_rotation(i, now[i] if i > 0 else home.inverse() * now[0])
+			var k := _left * _left * (3.0 - 2.0 * _left); var run := (1.0 - _left) * _left * _left * _long
+			for i in 21: now[i] = (_turn_by(_go_of[i] * run) * Quaternion.IDENTITY.slerp(_rest_of[i], k) * now[i]).normalized(); body.set_bone_pose_rotation(i, now[i] if i > 0 else home.inverse() * now[0])
 			hip += _hip_rest * k; body.set_bone_pose_position(0, hip)
 			if hip.y < 0.6: _on_grass(); hip = body.get_bone_pose_position(0)
+	if _was.size() == 21 and dt > 0.0:
+		_pace_of.resize(21); for i in 21: var d := _short(now[i] * _was[i].inverse()); var l := d.get_angle(); _pace_of[i] = (d.get_axis() * (l / dt)).limit_length(16.0) if l > 0.0005 else Vector3.ZERO
+	else: _pace_of.clear()
 	_was = now; _hip_was = hip; _raw = raw; _raw_hip = raw_hip
 var _raw: Array[Quaternion] = []
 var _raw_hip := 0.0

@@ -4,7 +4,7 @@ A realistic football game for Android: eleven-a-side matches with touch controls
 
 - Kick Off, internationals, training and penalties, with a choice of ground.
 - Dynasty as coach, owner or founder of a club: squad, transfer market with exchanges, staff, board, tables and calendar.
-- Player career: join a club, win a place, play as that one man and earn a national call-up.
+- Player career: join a club, win a place, play as that one man, goalkeeper included, and earn a national call-up.
 - Press conferences, pundits, photographers, signings and awards are 3D scenes that follow what happened in the matches.
 - Players grow through games and training only.
 
@@ -20,16 +20,21 @@ Clubs and players are built from open data with changed names and emblems, and t
     godot --headless --path game --import
     godot --headless --path game -s tests/test_match.gd         # simulated thumbs play the real match for three minutes
     godot --headless --path game -s tests/test_feet.gd          # planted boots do not slide, knees bend the right way
+    godot --headless --path game -s tests/test_keeper.gd        # playing as the goalkeeper: timing decides, the right side matters
+    godot --headless --path game -s tests/test_snaps.gd -- 7 30 3  # no joint jumps from one picture to the next
+    godot --headless --path game -s tests/test_whole.gd -- 3 1  # a whole match with both halves (about three minutes to run)
     NDK=/path/to/android-ndk sh engine/build.sh                 # rebuild the match engine for this computer and Android
     godot --headless --path game --export-debug Android ../build/bola27.apk
 
 ## How the look is made
 
-The stand is a repeated 8 m bay. Its light is path-traced offline and stored in a second UV set, so phones only read a texture.
-Each seat carries its own paint and baked light. Each fan is one pre-rendered card with its own pose, clothes, skin and baked light.
+Every club has a ground of its own, in the manner of the real one it stands for. `art/grounds.py` holds the table (tiers, roof, masts, towers, seat pattern, running track, town around it) and writes `game/data/grounds.json`; `scripts/bowl.gd` builds the ground from it when a match loads.
+Each fan is one pre-rendered card with its own pose, clothes and skin. Visiting fans have their own block.
 The main light is live for the ball, pitch and players. Their shadows are flattened copies of a simple body, one per floodlight direction.
 Colour maths goes through `shaders/colour.gdshaderinc`, because the Compatibility renderer works in sRGB.
-Players move with recorded motion on the skeleton it was recorded for. Walk, jog and sprint are matched step for step, and playback follows the ground covered, so boots stay planted.
+Players move with recorded motion on the skeleton it was recorded for. Walk, jog and sprint are matched step for step, and playback follows the ground covered, so boots stay planted. Where one motion takes over from another, legs and arms keep the speed they had.
+Kits are fitted by `art/tailor.py`: cloth is hung on the body in poses taken from matches, then one shape and one set of weights is solved for all of them. `art/fingers.py` gives each hand its fingers.
+`art/apart.py` shares the heads out so that team mates look different; run it after `art/clubs.py`.
 Units are metres. In the game the near touchline is z = 0, the pitch runs to z = 68, and the stand is on the negative side.
 
 The `art/` scripts expect to run from one working folder in this order: fetch, ball_tex, ads, export (`0`, `1`, `n0`, `n1`, `misc`), crowd, pack. `pack.py` writes into `game/assets`.

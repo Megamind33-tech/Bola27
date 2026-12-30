@@ -52,3 +52,6 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 - `elizacontroller.cpp`: more passes and an earlier decision to pass; opponents back away from a keeper who holds the ball; the side that let in a goal turns and walks back.
 - `player.cpp`, `humanoid.cpp`: a ball at head height counts as within reach, and passes, clearances and challenges go up for it (it used to have to drop below 1.5 m first).
 - `referee.cpp`: the wait before a restart depends on the kind of restart, the score and the time left.
+
+## Playing in goal (0.14.0)
+- `team.cpp`, `bridge/match_api.cpp`: the thumbs can hold the goalkeeper for a whole match, with a dive to a side that has to be timed.

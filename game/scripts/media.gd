@@ -189,7 +189,7 @@ func _awards(others: Array) -> void: ## `others`: [man, club] of the first three
 	shots = {"wide": [Vector3(0.9, 1.7, 5.8), Vector3(0.0, 1.45, -0.5), 38.0], "close": [Vector3(0.35, 1.75, 2.0), Vector3(0.16, 1.55, -0.5), 30.0]}
 
 func _cup(club: Dictionary, others: Array) -> void: ## on the pitch, at night, with your own men round the cup
-	var st: Node3D = load("res://scripts/stage.gd").new(); st.night = true; st.club = club; st.ground = club.get("ground", {name = "Bola27 Park", seats = 40000, seed = 1}); add_child(st); cam.environment = null; var o := Vector3(0, 0, 34); _box(Vector3(7.2, 0.35, 2.6), o + Vector3(0, 0.175, 0), _paint(Color(club.get("a", "#1e4fa8") as String), 0.5));
+	var st: Node3D = load("res://scripts/stage.gd").new(); st.night = true; st.club = club; st.ground = club.get("ground", {name = "Bola27 Park", seats = 40000, seed = 1}); add_child(st); cam.environment = null; var o := Vector3(0, 0, 34); _box(Vector3(7.2, 0.35, 2.6), o + Vector3(0, 0.175, 0), _paint(Color(club.get("a", "#1e4fa8") as String).darkened(0.72), 0.8));
 	for i in mini(8, others.size()):
 		var x := (i - 3.5) * 0.78; var cap := i == 4; var d := _athlete(others[i][0], others[i][1], "calm0" if cap else "", o + Vector3(x if not cap else 0.12, 0.35, 0.55 if cap else -0.15 - 0.35 * (i % 2)), -x * 0.12); if cap: _lifts(d, _trophy(o, 0.68, Color("#dfe5ec") if absi(hash(e.get("title", ""))) % 2 else Color("#f0b53a")), 0.68, true); (d.p as Player).light_from(st.shadow_dirs()); (d.p as Player).shade.visible = false; continue
 		(d.p as Player).light_from(st.shadow_dirs()); (d.p as Player).shade.visible = false; (d.p as Player).cheer(true, "cheer" if i % 2 else "cheer_arms"); d.lift = 0.35
