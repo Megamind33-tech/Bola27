@@ -209,6 +209,7 @@ func _follow(dt: float) -> void:
 func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, clampf(burst, 0.94, 1.06) * (1.0 + 0.08 * skill)) # his own weight has to be got moving: no quicker than the man who was recorded
 
 func tick() -> void:
+	if state != "move": back = false # he only backs away on his feet: anything else ends it
 	var dt := TICK; struck = false; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
 	var top := best * lerpf(0.86, 0.92, skill) if ball and not hurry else best; var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
 	if calm: goal = minf(goal, 3.6)
