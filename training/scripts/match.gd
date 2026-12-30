@@ -60,7 +60,7 @@ func _ready() -> void:
 	for i in 2:
 		var s := Team.new(); sides.append(s); s.dir = 1.0 if i == 0 else -1.0; s.name = ["BLU", "RED"][i]
 		for k in 11:
-			var r := Runner.new(); r.light = true; r.looks = ("home" if i == 0 else "away") if k > 0 else ("keeper1" if i == 0 else "keeper2"); r.looks += "" if k % 3 == 0 else ("_b" if k % 3 == 1 else "_c"); add_child(r); sounds.hear(r); var j := Job.new(); j.side = i; j.no = k; r.job = j; men.append(r); s.men.append(r)
+			var r := Runner.new(); r.light = true; r.number = [1, 2, 4, 5, 3, 6, 8, 10, 11, 9, 7][k]; r._off_beat = (k + i) % 2 == 0; r.looks = ("home" if i == 0 else "away") if k > 0 else ("keeper1" if i == 0 else "keeper2"); r.looks += "" if k % 3 == 0 else ("_b" if k % 3 == 1 else "_c"); add_child(r); sounds.hear(r); var j := Job.new(); j.side = i; j.no = k; r.job = j; men.append(r); s.men.append(r)
 			if k > 0: j.home = Vector2(FORM[k - 1][0], FORM[k - 1][1])
 			_gifts(r, k); r.watch = ball
 		s.gk = s.men[0]; s.keeper = Keeper.new(s.kc); s.duel = Duel.new(s.dc); s.kc.ball = ball; s.dc.ball = ball; s.dc.balls = [ball]
@@ -128,7 +128,8 @@ func tick(dt: float) -> void:
 			if half == 2: _ends(); kickoff(1); return
 	if phase == "play": clock += dt; _whistle()
 	_think(dt); var t1 := Time.get_ticks_usec()
-	for r in men: r.step(dt)
+	for r in men:
+		r.easy = r.job.no > 0 and r != holder and r != me and r.position.distance_squared_to(ball.spot) > 144.0; r.step(dt)
 	cost_step = lerpf(cost_step, (Time.get_ticks_usec() - t1) / 1000.0, 0.05)
 	_apart(); _ball(dt); _camera(dt)
 	for r in men: r.seen_from(cam)

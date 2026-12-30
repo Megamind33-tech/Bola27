@@ -16,6 +16,7 @@ func _process(dt: float) -> void:
 	_t += dt; if _t <= 0.0: return
 	_n += 1; if _t < 1.0: return
 	var fps := _n / _t; _t = 0.0; _n = 0; var v := get_viewport(); var s := v.scaling_3d_scale; _since += 1
+	if fps < 56.0: Runner.thrift = true
 	if fps < 52.0:
 		_good = 0
 		if _since < 4: _top = maxf(s - 0.06, LOW) # that was too large: never again

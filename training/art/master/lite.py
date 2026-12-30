@@ -142,13 +142,13 @@ fewer('Brows',3,443,3)
 def whole(name,skin_n,cloth_n,head=.6):
     v,W,t,U,ms=thin(P,PW,ST,skin_n,SU,SM,np.clip(care*head,0,.97));n=normals(v,t);D,j=cKDTree(P).query(v);n=np.where((D<.002)[:,None],N0[j],n);u3=under[cKDTree(P).query(v,k=3)[1]].mean(1);v=v-n*(st(.004,-.010,u3)*.010)[:,None];see=(u3[t]>-.02).any(1);t,U,ms=t[see],U[see],ms[see]
     hi=np.unique(t[ms==1]);uq=np.zeros((len(v),2));uq[t[ms==1].ravel()]=U[ms==1].reshape(-1,2);px=np.clip((uq*2048).astype(int),0,2047);h=np.zeros(len(v));h[hi]=F(v[hi],F.mask[px[hi,1],px[hi,0]]>.5,uq[hi]);h*=uq[:,0]<.5;v=v+n*(h*.0055)[:,None] # his hair as a shape
-    U=U.copy();U[...,0]=U[...,0]*.5+np.where(ms==1,0,.5)[:,None];a,b_,c,e,f=split(v,n,W,t,U);rows=[(a,b_,c,e,f,np.zeros((len(a),2)),0.)]
+    U=U.copy();U[...,0]=U[...,0]*.5+np.where(ms==1,0,.5)[:,None];a,b_,c,e,f=split(v,n,W,t,U);rows=[(a,b_,c,e,f,np.zeros((len(a),2)),0.)];back=lambda v,n,z:np.stack([np.clip(.5-v[:,0]/.5,0,1),np.clip((1.52-v[:,1])/.5,0,1),(n[:,2]<-.25)*(z==1.)],1) # where on his back a number would be: across, down, and whether it is his back at all
     for z,(g,k) in enumerate(zip((SHIRT,SHORTS,SOCKS,BOOTS),cloth_n)):
         v,w,t=g;cr=np.zeros(len(v));cr[np.unique(rim(t))]=.9 if len(rim(t)) else 0;v,w,t,_,_=thin(v,w,t,k,care=cr);n=normals(v,t)
         if z==1:j=cKDTree(P).query(v,k=3)[1];v=v-n*(st(.012,-.012,f_shirt[j].mean(1))*.009)[:,None]
         a,b_,c,e,f=split(v,n,w,t,round_uv(v,t));rows.append((a,b_,np.zeros((len(a),2)),e,f,c,(z+1)*.2))
     at=np.cumsum([0]+[len(r[0]) for r in rows]);j=np.concatenate([r[4]+k for r,k in zip(rows,at)]);v=np.concatenate([r[0] for r in rows]);z=np.concatenate([np.full(len(r[0]),r[6]) for r in rows])
-    add(name,v,np.concatenate([r[1] for r in rows]),np.concatenate([r[2] for r in rows]),np.concatenate([r[3] for r in rows]),j,np.stack([z,z*0,z*0,z*0+1],1));UV2[name]=np.concatenate([r[5] for r in rows])
+    add(name,v,np.concatenate([r[1] for r in rows]),np.concatenate([r[2] for r in rows]),np.concatenate([r[3] for r in rows]),j,np.concatenate([z[:,None],np.where(z[:,None]==.2,back(v,np.concatenate([r[1] for r in rows]),np.ones(len(v))),0)],1));UV2[name]=np.concatenate([r[5] for r in rows])
 UV2={};whole('Mid',4200,(1300,700,500,420));whole('Far',1800,(620,300,200,200),1.25)
 for m in M:print('%-13s %6d triangles'%(m[0],len(m[6])))
 sys.argv=['x'];BB=b'';views=[];ac=[]

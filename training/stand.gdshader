@@ -23,5 +23,5 @@ void fragment() {
 	vec3 seat = mix(how.g > 0.5 ? vec3(0.12, 0.12, 0.13) : home * 0.5 + 0.01, vec3(0.05), step(0.6, f));
 	vec4 back = person(UV, row, f * 0.95, dx, dy, plain), front = person(UV, row - 1.0, (f + 1.0) * 0.95, dx, dy, plain);
 	vec3 c = mix(seat, back.rgb * mix(0.55, 1.0, f), back.a); c = mix(c, front.rgb, front.a); c = mix(c, vec3(0.30) * mix(0.6, 1.0, step(0.5, f)), stair);
-	ALBEDO = c * how.r;
+	ALBEDO = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.8) * how.r * 1.45;
 }

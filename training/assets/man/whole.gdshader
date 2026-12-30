@@ -10,12 +10,19 @@ uniform vec3 socks : source_color = vec3(0.62, 0.62, 0.6);
 uniform vec3 boots : source_color = vec3(0.035, 0.036, 0.04);
 uniform float folds = 0.35;
 uniform float lift = 0.0; // from far away he is only a few dots high: a little more light keeps his colours clean
-varying flat float zone;
-void vertex() { zone = COLOR.r; }
+uniform sampler2D digits : filter_linear_mipmap, repeat_disable;
+uniform int number = 0; // on his back
+uniform vec3 print : source_color = vec3(0.85);
+varying flat float zone; varying vec3 back;
+void vertex() { zone = COLOR.r; back = COLOR.gba; }
+float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, p.y), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
 void fragment() {
 	if (zone < 0.1) { ALBEDO = texture(whole_map, UV).rgb * tone; ROUGHNESS = 0.55; SPECULAR = 0.3; }
 	else {
 		ALBEDO = (zone < 0.3 ? shirt : zone < 0.5 ? shorts : zone < 0.7 ? socks : boots) * (FRONT_FACING ? 1.0 + lift : 0.35); ROUGHNESS = zone > 0.7 ? 0.5 : 0.95; SPECULAR = zone > 0.7 ? 0.4 : 0.1;
+		if (zone < 0.3 && number > 0 && back.z > 0.5) { // figures 23 cm high
+			vec2 p = vec2((back.x - 0.5) * 0.5 / 0.13, (back.y * 0.5 - 0.14) / 0.23); float f = number < 10 ? figure(p + vec2(0.5, 0.0), number) : max(figure(p + vec2(0.96, 0.0), number / 10), figure(p + vec2(0.04, 0.0), number % 10)); if (FRONT_FACING) ALBEDO = mix(ALBEDO, print, f);
+		}
 		NORMAL_MAP = texture(weave, UV2).rgb; NORMAL_MAP_DEPTH = folds;
 	}
 }

@@ -3,9 +3,9 @@ class_name Looks extends RefCounted
 static var KITS := {"": {"shirt": Color(0.07, 0.15, 0.40), "shorts": Color(0.05, 0.052, 0.06), "socks": Color(0.62, 0.62, 0.6), "boots": Color(0.035, 0.036, 0.04)}, "mate": {"shirt": Color(0.66, 0.23, 0.05), "shorts": Color(0.05, 0.052, 0.06), "socks": Color(0.62, 0.62, 0.6), "boots": Color(0.035, 0.036, 0.04)}}
 static var _skin: Skin
 ## who: "" or "mate" on the training ground, or any name put into KITS. bare: only what is seen from further off, for a man who is never close to a camera.
-static func make(who: String, bare := false) -> Node3D:
+static func make(who: String, bare := false, number := 0) -> Node3D:
 	var g: Node3D = (load("res://assets/man/man.glb") as PackedScene).instantiate(); var kit: Dictionary = KITS[who]; var tone: Vector3 = kit.get("tone", Vector3(0.84, 0.79, 0.77) if who == "mate" else Vector3.ONE); var one := ShaderMaterial.new()
-	one.shader = load("res://assets/man/whole.gdshader"); one.set_shader_parameter("whole_map", load("res://assets/man/whole.jpg")); one.set_shader_parameter("weave", load("res://assets/man/cloth_normal.jpg")); one.set_shader_parameter("tone", tone)
+	one.shader = load("res://assets/man/whole.gdshader"); one.set_shader_parameter("whole_map", load("res://assets/man/whole.jpg")); one.set_shader_parameter("weave", load("res://assets/man/cloth_normal.jpg")); one.set_shader_parameter("tone", tone); one.set_shader_parameter("digits", load("res://assets/man/digits.png")); one.set_shader_parameter("number", number); one.set_shader_parameter("print", kit.get("print", Color(0.85, 0.85, 0.83)))
 	for q in ["shirt", "shorts", "socks", "boots"]: one.set_shader_parameter(q, kit[q])
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
 		var n := String(m.name); if bare and n != "Mid" and n != "Far": m.free(); continue

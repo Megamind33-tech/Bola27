@@ -74,7 +74,7 @@ func _ready() -> void:
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	_chest = skel.find_bone("Bip01 Spine2")
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.visible = false # the training man only moves; who is seen is the master
-	form = Looks.make(looks, light); body.add_child(form)
+	form = Looks.make(looks, light, number); body.add_child(form)
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
 	tree = AnimationTree.new(); if _top == null: _top = _tree(_paces)
@@ -84,6 +84,7 @@ func _ready() -> void:
 
 	_parts = Looks.far(form, skel); see(0)
 
+var number := 0
 var light := false ## never seen from close by: he has no near body
 var _parts := []
 var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance, on whom only the feet are exact
@@ -103,6 +104,11 @@ func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pos
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
 func _stride(v: float) -> float: return Mover.stride(v)
 
+static var thrift := false ## the phone cannot keep up
+var easy := false ## nothing depends on him just now
+var _owed := 0.0
+var _off_beat := false
+var _posed := -1
 func step(dt: float) -> void:
 	if position != _shown: mind.pos += position - _shown; _was_pos = mind.pos # someone moved him by hand
 	mind.ball = ball != null and touch.mine(); var before := pace; var was := state; _left += dt
@@ -138,7 +144,9 @@ func step(dt: float) -> void:
 	gaze.stoop = lerpf(gaze.stoop, maxf(0.35 * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
 	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to
 	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
-	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt); tree.advance(dt); skel.advance(dt); _land(dt)
+	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt)
+	_owed += dt; _off_beat = not _off_beat; if thrift and easy and _off_beat and mind.serial == _posed: _land(dt); return # far from the ball, on a slow phone: a new pose every other picture
+	_posed = mind.serial; tree.advance(_owed); skel.advance(_owed); _owed = 0.0; _land(dt)
 
 # --- his weight
 signal step_down(foot: int, hard: float)

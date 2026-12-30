@@ -47,8 +47,9 @@ func tick(dt: float) -> void:
 	var c: float = game.clock / Match.HALF * 45.0; _since += dt; _worst = maxf(_worst, dt); _word -= dt; word.modulate.a = clampf(_word * 2.0, 0.0, 1.0)
 	score.text = "%s  %d - %d  %s    %02d:%02d" % [game.sides[0].name, game.sides[0].score, game.sides[1].score, game.sides[1].name, int(c), int(fmod(c, 1.0) * 60)]
 	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   drawn at %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, int(get_viewport().scaling_3d_scale * 100)]; _since = 0.0; _worst = 0.0
+	var live: bool = game.phase in ["kickoff", "play", "dead", "set"]; ring.visible = live; knob.visible = live; map.visible = live
 	var names := WITH if _ours() else WITHOUT
-	for k in WITH: keys[k][1].text = names[k]; keys[k][0].visible = names[k] != ""
+	for k in WITH: keys[k][1].text = names[k]; keys[k][0].visible = names[k] != "" and live
 	keys["AGAIN"][0].visible = game.phase == "over"; map.queue_redraw()
 	var h := full.size; var at := _from if _stick >= 0 else Vector2(180, h.y - 175); ring.position = at - ring.size / 2; knob.position = at + _thumb * 85.0 - knob.size / 2
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)

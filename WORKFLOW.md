@@ -57,7 +57,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [x] Frame rate of 0.15.0 read from the phone: 45 a second, drawn at 46%, slowest picture 40 ms, player 1.70 ms (0.13.0 gave 57)
 - [ ] Back to 60 with two men, then with a full match
 - [ ] Movement for each man worked out in C++ instead of script (22 men do not fit in script)
-- [ ] Three levels of detail: close, play, broadcast
+- [x] Three levels of detail: close, play, broadcast (all parts / 7,100 triangles in one draw / 3,100 in one draw)
 - [ ] Life in the eyes: blinking, looking, moisture. Expressions: effort, pain, joy
 - [ ] Hair: less even; eight styles, beards
 - [ ] At least 24 faces, in several skin tones, ages and builds
@@ -75,12 +75,13 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [ ] Jockeying, blocking, marking, holding a man off
 - [ ] Curled and lifted shots, juggling, roulette, more feints
 - [ ] Goalkeeper: low roll out, one against one, punch, coming for crosses
-- [ ] Throw-in, corner, free kick, penalty, wall
+- [x] Throw-in, corner, free kick, goal kick, penalty
+- [ ] Defensive wall at free kicks; curled free kicks
 - [ ] Celebrations, protest, injury, tiredness that can be seen
 - [ ] What each position does best, and differences between men
 
 ### 4. Playing
-- [ ] 1 v 1, then 3 v 3, 5 v 5 and 11 v 11, each good to play before the next
+- [x] 11 v 11 at once (far men turned out cheap enough), leading the game's first screen
 - [ ] Team play: shape, runs, pressing, cover, offside line, set pieces
 - [ ] Opponents that make choices like players, at several levels
 - [ ] Thumb controls: every press answered, passes and shots go where meant
@@ -88,7 +89,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [ ] A whole match, start to finish, played by simulated thumbs 20 times without a fault
 
 ### 5. Broadcast
-- [ ] Main camera measured from PES 2021 footage: height, distance, angle, zoom, how it leads the ball
+- [x] Main camera measured from PES 2021 footage: height, distance, angle, zoom, how it leads the ball
 - [ ] Cuts, replays from several angles, close-ups, goal-line and behind-goal views
 - [ ] Walk-out, line-up, half time, full time
 
@@ -143,7 +144,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 
 ## Tools
 
-`training/tools/setup.sh` makes a new machine ready, `check.sh` runs every check (about 40 seconds), `apk.sh` builds the app, `film.gd` films it at true speed. New tools are added when a stage needs them: a match played by simulated thumbs for stage 4, a comparison with broadcast footage for stage 5, a cost table per picture for stage 6.
+`training/tools/setup.sh` makes a new machine ready, `check.sh` runs every check (about 40 seconds), `apk.sh` builds the app, `film.gd` films it at true speed. New tools are added when a stage needs them: `game.gd` plays a match without pictures, by itself or with a wild thumb on the real buttons; `shots.gd` and `near.gd` take pictures of one. Still to come: a comparison with broadcast footage for stage 5, a cost table per picture for stage 6.
 The signing key is not in this repository. A machine without it makes an app the phone will not accept as an update, and the old one has to be removed first.
 
 ## Asked for (newest first; goes before the stages)
@@ -156,4 +157,6 @@ The signing key is not in this repository. A machine without it makes an app the
 - Balls left lying in a pile pass through the boots of a man standing among them
 - Goalkeeper wears short sleeves and no gloves
 - The two men have the same face; only the skin tone differs
-- Every man's movement is still worked out in script: fine for two, too slow for 22
+- Every man's movement is still worked out in script; how 22 of them run on the phone is not yet known
+- Match: all kits plain, no numbers; both sides share one face; no referee to be seen; no replays; no cards or substitutes; one stadium by day only
+- Match: a hard shot that comes near is saved by the goalkeeper less often than it should be

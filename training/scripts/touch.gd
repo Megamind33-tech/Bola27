@@ -379,7 +379,7 @@ func _fit(m: Mover, clip: String, at: float) -> float:
 	return e
 
 ## He gets no time to set himself: sprinting when he is told, or half a second gone and still not facing it. Then he hits it as he stands.
-func _hasty(m: Mover) -> bool: return asked != "" and asked != "lob" and (rushed and _asked_for > 6 or _asked_for > 30 and absf(wrapf(way - m.facing, -PI, PI)) > 0.6)
+func _hasty(m: Mover) -> bool: return asked != "" and man.job != null and _asked_for > 2 or asked != "" and asked != "lob" and (rushed and _asked_for > 6 or _asked_for > 30 and absf(wrapf(way - m.facing, -PI, PI)) > 0.6)
 
 ## The kicks that can send it the way it has to go from how he is facing: straight on he turns his body to it, to the side he opens his leg, behind him he uses his heel.
 func _ways(m: Mover) -> Array:
@@ -398,7 +398,7 @@ func _best(m: Mover) -> Array:
 			at += 1.0 / 32.0
 	return got
 
-func _quick() -> float: return lerpf(1.08, 1.3, power)
+func _quick() -> float: return lerpf(1.08, 1.3, power) if man.job == null else 1.32
 
 ## Runs a kick ahead: [ticks, where the ball has to be].
 func _rehearse(m: Mover, k: Array) -> Array:
@@ -408,11 +408,11 @@ func _rehearse(m: Mover, k: Array) -> Array:
 
 ## Can he step straight into the kick with the ball rolling as it is?
 func _snap(m: Mover, b: Ball) -> bool:
-	_snap_at = 3; if m.state != "move": return false
-	var k := _best(m); if k.is_empty() or k[2] > (2.0 if _hasty(m) else 1.45): return false
+	_snap_at = 3 if man.job == null else 2; if m.state != "move": return false
+	var k := _best(m); if k.is_empty() or k[2] > ((2.8 if man.job != null else 2.0) if _hasty(m) else 1.45): return false
 	var c := m.copy(); var r := _rehearse(c, k); var p := b.spot; var v := b.vel
 	for i in int(r[0]): v = v.normalized() * Ball._slow(v.length(), 0.0); p += v * Mover.TICK
-	var need: Vector3 = p - r[1]; need.y = 0.0; if need.length() > (0.42 if _hasty(m) else 0.32): return false
+	var need: Vector3 = p - r[1]; need.y = 0.0; if need.length() > ((0.52 if man.job != null else 0.42) if _hasty(m) else 0.32): return false
 	m.kick(k[0], k[1], _quick(), way); m.slide = need / m.n; left = -1; return true
 
 ## At a touch: he pushes the ball to where the kick will find it, by a way on which his standing foot does not tread on it.
