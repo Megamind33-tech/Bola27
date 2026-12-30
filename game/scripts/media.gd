@@ -104,7 +104,12 @@ func _person(who: String, clip: String, at: Vector3, yaw: float, sits := false, 
 	r.position = at; r.rotation.y = yaw; var d := {sk = sk, root = r, clip = clip, t = start + folk.size() * 2.7, sits = sits, k = 1.0, look = 0.0}; folk.append(d); return d
 func _athlete(m: Dictionary, club: Dictionary, clip: String, at: Vector3, yaw: float, sits := false) -> Dictionary:
 	var p := Player.new(); add_child(p); var k := Fixture.kit(Color(club.get("a", "#1e4fa8") as String), Color(club.get("b", "#ffffff") as String), int(club.get("pattern", 5)), absi(hash(club.get("name", ""))))
-	if m.pos == "GK": k = Fixture.kit(Color("#d9a210"), Color("#15171d"), 5, 3)
+	if m.pos == "GK": # the keeper colour furthest from his own team's shirts
+		var best := Color(Fixture.KEEPERS[0] as String); var top := -1.0
+		for h: String in Fixture.KEEPERS:
+			var d := minf(Fixture.far(Color(h), k.main), Fixture.far(Color(h), k.second) + 0.15)
+			if d > top + 0.05: top = d; best = Color(h)
+		k = Fixture.kit(best, Color("#15171d"), 5, 3); k.shorts = Color("#15171d"); k.sock = best
 	var blank := ImageTexture.create_from_image(Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)); p.dress_man(0, folk.size(), m, k, blank, blank); p.shade.visible = false; Reel.ready(p.body); p.position = at; p.turn_to(Vector3(sin(yaw), 0, cos(yaw)), 1.0)
 	for x: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false): x.layers = 3
 	var d := {sk = p.body, root = p, clip = clip, t = folk.size() * 3.1, sits = sits, k = 1.0, look = 0.0, p = p}; folk.append(d); return d

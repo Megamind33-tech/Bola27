@@ -2093,6 +2093,13 @@ Vector3 HumanoidBase::CalculatePhysicsVector(Animation *anim, bool useDesiredMov
       //   *= clamp(frameBias, 0.1f, 1.0f);
       // }
 
+      // Bola27: this let a man change his speed by 30 m/s2, three times what boots and grass can hold. Now he brakes, turns and sets off as a body of 75 kg does; near the ball he digs in a little harder.
+      bool onBall = false, keeper = false;
+      if (Player *me = dynamic_cast<Player*>(player)) {
+        onBall = me->GetTeam()->GetDesignatedTeamPossessionPlayer() == me && !me->HasPossession(); keeper = me->GetFormationEntry().role == e_PlayerRole_GK;  // the one going to meet it adjusts his feet all the time
+      }
+      if (keeper) maxChange *= 1.0f;  // short quick steps along his line, and the spring of a dive
+      else if (animType == e_DefString_Movement) maxChange *= onBall ? 0.7f : 0.35f; else if (animType != e_DefString_Sliding && animType != e_DefString_Trip) maxChange *= 0.7f;
       maxChange *= powerFactor;
 
       float desiredLength = toDesired.GetLength();

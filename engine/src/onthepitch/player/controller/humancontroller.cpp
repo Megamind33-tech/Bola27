@@ -41,12 +41,14 @@ bool HumanController::_KeeperSaves(PlayerCommandQueue &commandQueue, const Menta
   float across = at.coords[1] + go.coords[1] * clamp(to_him, 0.0f, 1.5f) - player->GetPosition().coords[1];
   bool shot = goalieStrategy.IsBallBoundForGoal() && fast > 9.0f && go.coords[0] * side > 0.0f;
   dives = match->GetActualTime_ms() < bola_dive_until;
+  goesWithIt = shot && stick && inputDirection.coords[1] * across > 0.0f;
+  if (dives && shot && to_him > 0.0f) bola_dive_until = std::max(bola_dive_until, (unsigned long)(match->GetActualTime_ms() + 200));  // told while the shot is on its way, he means that shot, however long it takes to come
   if (dives) {
     if (shot && stick && std::fabs(across) > 0.8f && std::fabs(inputDirection.coords[1]) > 0.6f && inputDirection.coords[1] * across < 0.0f) dives = false;  // the wrong way
     else _KeeperDeflectCommand(commandQueue, false);
   } else {
     // without being asked he only picks up what rolls to him and blocks what is hit straight at him
-    bool straight = std::fabs(across) < 0.55f;
+    bool straight = std::fabs(across) < (goesWithIt ? 1.5f : 0.55f);  // leaning the right way he also reaches what goes a step past him
     if (!shot || straight) _KeeperDeflectCommand(commandQueue, !shot);
   }
   return shot;
@@ -462,7 +464,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
     inputDirection = player->GetDirectionVec();
     inputVelocityFloat = idleVelocity;
     receiving = false;
-  } else if (holdsAngle && (!onStick || dives) && !forceMagnet) {
+  } else if (holdsAngle && (!onStick || dives || (shotComing && goesWithIt)) && !forceMagnet) {
     goalieStrategy.RequestInput(this, _mentalImage, inputDirection, inputVelocityFloat);
     receiving = false;
   }

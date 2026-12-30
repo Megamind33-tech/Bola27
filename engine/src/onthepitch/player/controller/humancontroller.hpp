@@ -77,6 +77,7 @@ class HumanController : public PlayerController {
     bool _KeeperSaves(PlayerCommandQueue &commandQueue, const MentalImage *mentalImage, bool stick);
     GoalieDefaultStrategy goalieStrategy;
     bool dives = false;
+    bool goesWithIt = false;  // the stick points where the shot is going: he shuffles across square to the ball, he does not turn and run
 
     void _GetHidInput(Vector3 &rawInputDirection, float &rawInputVelocityFloat);
 

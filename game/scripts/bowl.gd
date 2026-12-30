@@ -1,4 +1,5 @@
 extends RefCounted
+const City := preload("res://scripts/city.gd")
 ## Builds the stands of one ground from its description in data/grounds.json: the line the front row follows, the rows in each tier of each side, the roof,
 ## and what makes the place itself (towers, masts, pylons, a running track, the town outside). Everything is one low mesh for each side; the shader draws rows, seats and stairs.
 ## Sides go round from the main stand: 0 main (z-), 1 right (x+), 2 far (z+), 3 left (x-). Lengths are metres, all measured from the middle of the pitch.
@@ -97,8 +98,8 @@ func build() -> void:
 	for s: Array in sec: _terraces(s); _roof(s); if box: _ends(s)
 	if box: _corners()
 	for e: String in g.get("extra", []): call("_" + e)
-	if g.has("town"): _town(g.town)
-	var m: ShaderMaterial = st.shader("bowl", {cast_tex = st.tex("cast_col.jpg"), stain_tex = st.tex("stain.png"), night = float(st.night)})
+	_town(g.get("town", "city"))
+	var m: ShaderMaterial = st.shader("bowl", {cast_tex = st.tex("cast_col.jpg"), stain_tex = st.tex("stain.png"), night = float(st.night), surf = load("res://assets/city/surfaces.jpg")})
 	for i in 4:
 		var x: Array = _b[i]; if x[0].is_empty(): continue
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = x[0]; a[Mesh.ARRAY_NORMAL] = x[1]; a[Mesh.ARRAY_COLOR] = x[2]; a[Mesh.ARRAY_TEX_UV] = x[3]; a[Mesh.ARRAY_TEX_UV2] = x[4]
@@ -137,8 +138,8 @@ func _terraces(run: Array) -> void:
 				quad(own, _at(s, x[0] + a0 * DEEP, _up(x, a0)), _at(e, y[0] + b0 * DEEP, _up(y, b0)), _at(e, y[0] + b1 * DEEP, _up(y, b1)), _at(s, x[0] + a1 * DEEP, _up(x, a1)), Color(c, see), Rect2(s.u, r, e.u - s.u, to - r), 1.0, float(k == 0 and most > 15.0)); r = to
 		var ts := _top(s); var te := _top(e); if maxf(ts[0], te[0]) < 1.0: continue
 		var os := _over(s); var oe := _over(e); var hs: float = ts[1] + 1.1; var he: float = te[1] + 1.1; if not os.is_empty() and not oe.is_empty() and kind != "posts": hs = lerpf(hs, os[3], 0.62); he = lerpf(he, oe[3], 0.62) # the back wall, then what the street sees
-		quad(own, _at(s, ts[0], ts[1] - 0.4), _at(e, te[0], te[1] - 0.4), _at(e, te[0], he), _at(s, ts[0], hs), Color(wall.r * 0.7, wall.g * 0.7, wall.b * 0.7, 0.25))
-		quad(own, _at(e, te[0] + 0.5, 0), _at(s, ts[0] + 0.5, 0), _at(s, ts[0] + 0.5, hs), _at(e, te[0] + 0.5, he), Color(lin(g.glow), 0.8) if g.has("glow") else Color(wall, 0.8), Rect2(s.u, 0, e.u - s.u, hs), 6.0 if g.has("glow") else 0.0)
+		quad(own, _at(s, ts[0], ts[1] - 0.4), _at(e, te[0], te[1] - 0.4), _at(e, te[0], he), _at(s, ts[0], hs), Color(wall, 0.45), Rect2(s.u, 0, e.u - s.u, 1), 8.0)
+		quad(own, _at(e, te[0] + 0.5, 0), _at(s, ts[0] + 0.5, 0), _at(s, ts[0] + 0.5, hs), _at(e, te[0] + 0.5, he), Color(lin(g.glow), 0.8) if g.has("glow") else Color(wall, 0.8), Rect2(s.u, 0, e.u - s.u, hs), 6.0 if g.has("glow") else 7.0)
 
 func _roof(run: Array) -> void:
 	var skin := lin(g.get("roofing", "#8b9093")); var under := Color(.055, .058, .062, 0.35) if kind in ["flat", "posts", "barrel"] else Color(.34, .35, .36, 0.5); var rim := lin(g.get("rim", st.club.get("a", "#ffffff"))); var length: float = run[-1].u
@@ -181,7 +182,7 @@ func _ends(run: Array) -> void: ## a stand that stops shows its side
 		for k in 4:
 			var t := _tier(s, k); if t[2] < 1.0: continue
 			var r := 0.0
-			while r < t[2]: var to := minf(r + 8.0, t[2]); quad(s.own, _at(s, t[0] + r * DEEP, 0.0 if k == 0 else _up(t, r) - 2.0), _at(s, t[0] + to * DEEP, 0.0 if k == 0 else _up(t, to) - 2.0), _at(s, t[0] + to * DEEP, _up(t, to) + 1.0), _at(s, t[0] + r * DEEP, _up(t, r) + 1.0), wall); r = to
+			while r < t[2]: var to := minf(r + 8.0, t[2]); quad(s.own, _at(s, t[0] + r * DEEP, 0.0 if k == 0 else _up(t, r) - 2.0), _at(s, t[0] + to * DEEP, 0.0 if k == 0 else _up(t, to) - 2.0), _at(s, t[0] + to * DEEP, _up(t, to) + 1.0), _at(s, t[0] + r * DEEP, _up(t, r) + 1.0), wall, Rect2(r * DEEP, 0, (to - r) * DEEP, _up(t, r) + 1.0), 7.0); r = to
 		if not x.is_empty(): var d: float = tops[s.a][0]; var h: float = tops[s.a][1]; quad(s.own, _at(s, d * 0.55, _side_h(s, d * 0.55) + 1.0), _at(s, d, h), _at(s, x[2], x[3]), _at(s, lerpf(x[0], x[2], 0.5), lerpf(x[1], x[3], 0.5)), Color(.42, .47, .50, 0.8), Rect2(0, 0, 14, 1), 3.0)
 func _side_h(s: Dictionary, d: float) -> float:
 	var h := 1.0; for k in 4: var t := _tier(s, k); if t[2] >= 1.0 and d >= t[0]: h = _up(t, minf((d - t[0]) / DEEP, t[2]))
@@ -191,7 +192,7 @@ func _corners() -> void: ## where two stands do not meet: a wall in club colours
 	for i in 4:
 		var n: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][i]; var own := 0 if n.y < 0 else 2; var lx := minf(half.x, float(g.long[own]) * 0.5); var lz := minf(half.y, float(g.long[1 if n.x > 0 else 3]) * 0.5)
 		var p := Vector3(n.x * lx, 0, n.y * (half.y + 0.4)) + MID; var q := Vector3(n.x * (half.x + 9.0), 0, n.y * (half.y + 0.4)) + MID; var r := Vector3(n.x * (half.x + 9.0), 0, n.y * lz) + MID
-		for w: Array in [[p, q], [q, r]]: quad(own, w[0], w[1], w[1] + Vector3(0, 2.7, 0), w[0] + Vector3(0, 2.7, 0), wall); quad(own, w[0] + Vector3(0, 2.7, 0), w[1] + Vector3(0, 2.7, 0), w[1] + Vector3(0, 3.1, 0), w[0] + Vector3(0, 3.1, 0), a)
+		for w: Array in [[p, q], [q, r]]: quad(own, w[0], w[1], w[1] + Vector3(0, 2.7, 0), w[0] + Vector3(0, 2.7, 0), wall, Rect2(0, 0, w[0].distance_to(w[1]), 2.7), 7.0); quad(own, w[0] + Vector3(0, 2.7, 0), w[1] + Vector3(0, 2.7, 0), w[1] + Vector3(0, 3.1, 0), w[0] + Vector3(0, 3.1, 0), a)
 		if (i + int(st.ground.get("seed", 1))) % 3 == 0: block(own, Vector3(n.x * (half.x + 5.0), 0, n.y * (half.y + 4.5)) + MID, Vector3(5, 3.6, 4), 0.0, Color(.46, .45, .42, 0.9), 0.0, Color(.12, .12, .13, 0.9))
 
 # ---- what makes one place unlike another
@@ -258,16 +259,29 @@ func _arches() -> void: ## tall white arches behind one goal
 			var z := 34.0 + (k - 4) * 11.0; rod(1, Vector3(x, 0, z - 5.5), Vector3(x, 17, z - 5.5), 0.9, c, 6)
 			for i in 6: var a := PI * i / 6.0; var b := PI * (i + 1) / 6.0; quad(1, Vector3(x, 17 + sin(a) * 5.0, z - cos(a) * 5.5), Vector3(x, 17 + sin(b) * 5.0, z - cos(b) * 5.5), Vector3(x, 24, z - cos(b) * 5.5), Vector3(x, 24, z - cos(a) * 5.5), c)
 		rod(1, Vector3(x, 0, 34 + 5 * 11.0 - 5.5), Vector3(x, 17, 34 + 5 * 11.0 - 5.5), 0.9, c, 6)
-func _town(what: String) -> void: ## what shows over the walls and through the open corners
-	var o := _reach(); var far := Vector2(half.x + o.x + 16.0, half.y + o.x + 16.0); var n := 46 if what != "flats" else 22
-	for i in n:
-		var a := TAU * (i + _r.randf() * 0.6) / n; var q := Vector2(cos(a), sin(a)); var k := 1.0 / maxf(absf(q.x) / far.x, absf(q.y) / far.y); var p := Vector3(q.x * k, 0, q.y * k) + MID + Vector3(q.x, 0, q.y) * _r.randf_range(0.0, 14.0); var own: int = (0 if q.y < 0 else 2) if absf(q.y) / far.y > absf(q.x) / far.x else 1 if q.x > 0 else 3; var yaw := atan2(q.x, q.y) if what == "houses" else roundf(a / (PI * 0.5)) * PI * 0.5
-		match what:
-			"houses": block(own, p, Vector3(_r.randf_range(8, 15), _r.randf_range(6, 9), 9), yaw + PI * 0.5 * float(i % 3 == 0), [lin("#8f4a36", .95), lin("#a0644a", .95), lin("#b8a58c", .95)][i % 3], 0.0, Color(.10, .10, .115, 0.95))
-			"flats": var h := _r.randf_range(18, 38); block(own, p, Vector3(_r.randf_range(16, 26), h, 14), yaw, [lin("#c8b9a0", .95), lin("#a8a5a0", .95), lin("#b98a6c", .95)][i % 3]); for y in int(h / 3.2) - 1: block(own, p + Vector3(0, 2.0 + y * 3.2, 0), Vector3(14.0, 1.3, 14.3), yaw, Color(.06, .07, .09, 0.7))
-			_:
-				var h := _r.randf_range(9, 17); rod(own, p, p + Vector3(0, h * 0.4, 0), 0.35, Color(.09, .06, .04, 0.6), 5); var c := Color(.035, .075, .022, 0.95) * _r.randf_range(0.8, 1.35); c.a = 0.95
-				for b: Array in [[0.25, 0.55, 1.2, 4.2], [0.55, 0.85, 4.2, 3.0], [0.85, 1.0, 3.0, 0.5]]: rod(own, p + Vector3(0, h * b[0], 0), p + Vector3(0, h * b[1], 0), b[2] * h / 13.0, c, 7, b[3] * h / 13.0)
+const STREETS := { ## three streets deep: what stands in the first, the second and behind
+	"houses": [["592cc5", "65523e", "21818e", "592cc5", "8bf9f7", "9a6bbc"], ["65523e", "e6e105", "592cc5", "21818e"], ["9e8917", "4407c6", "e6e105", "4407c6"]],
+	"flats": [["cde0ef", "bbed1d", "8bf9f7", "d390f8", "ec891e", "cde0ef", "8fb848"], ["4407c6", "d390f8", "dcf171", "4407c6"], ["1f341f", "4407c6", "6488ad", "4d2c3f"]],
+	"city": [["dcf171", "d390f8", "1f341f", "4407c6"], ["4d2c3f", "6488ad", "1f341f", "9e8917"], ["1f341f", "4d2c3f", "f8c0a5", "6488ad"]],
+	"trees": [[], ["592cc5", "8fb848", "65523e", "d390f8", "ec891e"], ["4407c6", "9e8917", "e6e105"]]}
+func _town(what: String) -> void: ## what shows over the walls and through the open corners: real streets, house by house (city.gd)
+	if what == "flats" and absi(hash(st.club.get("name", ""))) % 3 == 0: what = "city"
+	var o := _reach(); var rows: Array = STREETS.get(what, STREETS.trees); var made := [City.empty(), City.empty(), City.empty(), City.empty()]; var leaves := []
+	for ring in 3:
+		var out: float = [20.0, 62.0, 118.0][ring]; var far := Vector2(half.x + o.x + out, half.y + o.x + out); var pick: Array = rows[ring]; if pick.is_empty(): continue
+		for i in 4:
+			var n: Vector2 = [Vector2(0, -1), Vector2(1, 0), Vector2(0, 1), Vector2(-1, 0)][i]; var along := Vector2(-n.y, n.x); var l: float = far.x if i % 2 == 0 else far.y; var d: float = far.y if i % 2 == 0 else far.x; var u := -l; var k := _r.randi() % pick.size()
+			while u < l:
+				var name_: String = pick[k % pick.size()]; k += 1 + _r.randi() % 2; var z: Vector3 = City.size(name_); u += z.x * 0.5; var p := n * (d + z.z * 0.5) + along * u
+				City.put(made[i], name_, Vector3(p.x, 0, p.y) + MID, atan2(-n.x, -n.y), _r.randf_range(0.94, 1.08)); u += z.x * 0.5 + (0.0 if _r.randf() < 0.75 and ring == 0 else _r.randf_range(4.0, 12.0) * (1 + ring))
+	var ring_ := Vector2(half.x + o.x + 13.0, half.y + o.x + 13.0); var many := 260 if what == "trees" else 90 # trees along the pavement, or a park
+	for i in many:
+		var a := TAU * (i + _r.randf() * 0.7) / many; var q := Vector2(cos(a), sin(a)); var k := 1.0 / maxf(absf(q.x) / ring_.x, absf(q.y) / ring_.y); var p := q * k + q * (_r.randf_range(0.0, 42.0) if what == "trees" else 0.0); leaves.append([Vector3(p.x, 0, p.y) + MID, _r.randf_range(9.0, 16.0)])
+	var m: ShaderMaterial = st.shader("town", {fronts = load("res://assets/city/fronts.jpg"), night = float(st.night), to_sun = st.sun(), haze = Vector3(.030, .038, .060) if st.night else Vector3(.42, .52, .66)})
+	for i in 4: if not made[i][0].is_empty(): _show(i, City.mesh(made[i]), m)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; var c := QuadMesh.new(); c.size = Vector2(1, 1); c.center_offset = Vector3(0, 0.49, 0); mm.mesh = c; mm.instance_count = leaves.size() * 2
+	for i in leaves.size() * 2: var t: Array = leaves[i / 2]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(-(t[0].x), 34.0 - t[0].z) + (i % 2) * 1.5) * Basis.from_scale(Vector3.ONE * t[1]), t[0])); mm.set_instance_custom_data(i, Color(float(_r.randi() % 3), _r.randf_range(0.7, 1.15), float(_r.randf() < 0.5), 0))
+	var x := MultiMeshInstance3D.new(); x.multimesh = mm; x.material_override = st.shader("tree", {pic = load("res://assets/city/trees.png"), night = float(st.night)}); x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; st.add_child(x)
 
 ## The lit band along the balcony, and flags on the rails behind both goals.
 func _bands() -> void:
@@ -303,7 +317,7 @@ func _people() -> void:
 	var sp := [0.54, 0.66, 0.78, 0.84]; var count := 0.0
 	for run: Array in sec: for i in run.size() - 1: for k in 4: count += minf(_tier(run[i], k)[2], _tier(run[i + 1], k)[2]) * (run[i].p + run[i].n * _tier(run[i], k)[0]).distance_to(run[i + 1].p + run[i + 1].n * _tier(run[i + 1], k)[0]) / sp[k]
 	var thin := maxf(1.0, count * 0.8 / MOST); var quad_ := QuadMesh.new(); quad_.size = Vector2(1.2, 2.4); quad_.center_offset = Vector3(0, 1.2, 0)
-	var fan: ShaderMaterial = st.shader("crowd", {atlas = st.tex("crowd.png"), level = 0.92 if st.night else 1.4}); var paint: ShaderMaterial = st.shader("seat", {sun_dir = st.sun(), level = 0.72 if st.night else 1.0}); var chair: Mesh = st.model("seat1")
+	var poles: Array = []; var fan: ShaderMaterial = st.shader("crowd", {atlas = st.tex("crowd.png"), level = 0.50 if st.night else 0.80}); var paint: ShaderMaterial = st.shader("seat", {sun_dir = st.sun(), level = 0.34 if st.night else 0.55}); st.fans = fan; var chair: Mesh = st.model("seat1")
 	for i in chair.get_surface_count(): chair.surface_set_material(i, paint if chair.surface_get_material(i).resource_name == "seat" else st._surface("steeldark", st._flat(0.6)))
 	var ta: Vector3 = st._tint; var tb: Vector3 = st._tint2; var ga: Vector3 = st._lin(st.guest.get("a", "#dddddd")); var gb: Vector3 = st._lin(st.guest.get("b", "#222222")); var tiny := Vector3(.004, .004, .004); var gate: float = g.get("gate", 0.92)
 	for run: Array in sec:
@@ -329,6 +343,7 @@ func _people() -> void:
 							if fence or _r.randf() > gate:
 								if r < 26 or fence: var a := _seat(u, floorf(r / 8.0) * 8.0, tier, own, s.p); e.append_array([-nn.y, 0, -nn.x, at.x - home.x, 0, 1, 0, at.y - home.y, nn.x, 0, -nn.y, at.z - home.z, a.r, a.g, a.b, 1, l.x, l.y, l.z, 0])
 								continue
+							if r > 2 and (away and _r.randf() < 0.022 or own == 3 and tier == 0 and absf(at.z - 34.0) < 24.0 and _r.randf() < 0.008): poles.append([at, away, own])
 							var o := _r.randf(); var one := ga if away else ta; var two := gb if away else tb; var t: Vector3
 							if o < (0.52 if away else 0.36): t = one * _r.randf_range(.45, .95) + tiny
 							elif o < (0.66 if away else 0.46): t = two * _r.randf_range(.4, .8) + tiny
@@ -343,6 +358,29 @@ func _people() -> void:
 					if v[3] > 0.0: nd.visibility_range_end = v[3]
 					st.sides[NAMES[own]].add_child(nd)
 			from = to
+	_flags(poles); _names()
+
+## The club's name in tall letters on the wall in front of the seats, where every picture of the match shows it.
+func _names() -> void:
+	var word := (st.club.get("name", "") as String).to_upper(); if word.is_empty(): return
+	var front := Color(st._tint.x * 0.6 + .004, st._tint.y * 0.6 + .004, st._tint.z * 0.6 + .004).linear_to_srgb(); var ink := Color("#e9e7df") if front.get_luminance() < 0.5 else Color("#16181d"); if st.night: ink = ink.darkened(0.12)
+	for run: Array in sec: for i in run.size() - 1:
+		var s: Dictionary = run[i]; var e: Dictionary = run[i + 1]; if s.t > 0.0 or e.t > 0.0: continue
+		var t := _tier(s, 0); if t[2] < 1.0: continue
+		var a := _at(s, -0.27, 0.0); var b := _at(e, -0.27, 0.0); var long_: bool = s.own in [0, 2]; var u := (a.x if long_ else a.z - 34.0); var v := (b.x if long_ else b.z - 34.0)
+		for want: float in ([-34.0, 0.0, 34.0] if long_ else [0.0]):
+			if (want - u) * (want - v) > 0.0 or want == v: continue
+			var k := inverse_lerp(u, v, want); var h: float = t[1] + 0.35; var tall := clampf(h * 0.62, 0.35, 1.0); var n: Vector2 = (s.n as Vector2).lerp(e.n, k).normalized()
+			var l := Label3D.new(); l.text = word; l.font = load("res://assets/ui/BarlowCondensed-Bold.ttf"); l.font_size = 128; l.pixel_size = tall / 90.0; l.outline_size = 0; l.modulate = ink; l.double_sided = false; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			var at := a.lerp(b, k); l.position = Vector3(at.x, h * 0.5, at.z) - Vector3(n.x, 0, n.y) * 0.03; l.rotation.y = atan2(-n.x, -n.y); st.sides[NAMES[s.own]].add_child(l)
+
+## Flags on their sticks: the travelling fans' in their block, and the home end's behind the other goal.
+func _flags(poles: Array) -> void:
+	var gear := load("res://scripts/gear.gd"); var stick := CylinderMesh.new(); stick.top_radius = 0.018; stick.bottom_radius = 0.022; stick.height = 2.6; stick.radial_segments = 6; stick.rings = 0; var n := {true: 0, false: 0}
+	for q: Array in poles:
+		if n[q[1]] >= 12: continue
+		n[q[1]] += 1; var c: Dictionary = st.guest if q[1] else st.club; var one := Color(c.get("a", "#dddddd") as String).darkened(0.25); var two := Color(c.get("b", "#222222") as String).darkened(0.25); var p := Node3D.new(); p.position = q[0] + Vector3(0, 1.5, 0); p.rotation = Vector3(_r.randf_range(-0.2, 0.2), _r.randf_range(0.9, 2.2), _r.randf_range(-0.25, 0.25)); st.sides[NAMES[q[2]]].add_child(p)
+		var x := MeshInstance3D.new(); x.mesh = stick; x.position.y = 0.6; x.material_override = st._surface("steeldark", st._flat(0.6)); p.add_child(x); var f: MeshInstance3D = gear.flag(one, two, _r.randf_range(1.4, 2.1), _r.randf_range(0.9, 1.25), _r.randf() < 0.3); f.position.y = 0.75; f.layers = 1; p.add_child(f); f.set_instance_shader_parameter("at", _r.randf() * 20.0)
 
 func _shine() -> void: ## a star on every lamp, and haze under the banks of them
 	var q := QuadMesh.new(); q.size = Vector2(2, 2); var b := QuadMesh.new(); b.size = Vector2(15, 24); b.center_offset = Vector3(0, -12, 0)

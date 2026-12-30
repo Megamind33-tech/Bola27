@@ -32,6 +32,7 @@ func _ready() -> void:
 			var p := Player.new(); add_child(p); p.dress_sub(side, 4 + i % 2 + i / 2 * -4); var out := -1.0 if side == 0 else 1.0
 			p.position = Vector3(out * (28.0 + i * 6.0), 0, TRACK - 0.55 + (i % 2) * 1.10); p.turn_to(Vector3(out, 0, 0), 1.0); warming.append({p = p, way = out, out = out, wait = 0.0, legs = i, lane = p.position.z})
 		_front(x0, side)
+	for i in 8: _photographer(pack, -1.0 if i < 4 else 1.0, i)
 
 func _strip(e: float) -> void: ## red rubber with three white lanes, where the substitutes run
 	var st := ImmediateMesh.new(); st.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -40,6 +41,20 @@ func _strip(e: float) -> void: ## red rubber with three white lanes, where the s
 	var a := minf(e * 23.0, e * 50.0); quad.call(a, a + 27.0, TRACK - 1.3, TRACK + 1.3, Color(0.42, 0.10, 0.06))
 	for z: float in [-1.22, 0.0, 1.22]: quad.call(a, a + 27.0, TRACK + z - 0.025, TRACK + z + 0.025, Color(0.85, 0.85, 0.82))
 	st.surface_end(); var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.roughness = 0.95; var x := MeshInstance3D.new(); x.mesh = st; x.material_override = m; x.sorting_offset = -8.0; add_child(x)
+
+## Behind the boards at both ends: the photographers on their stools, in the orange bibs of the press, long lenses on a single leg.
+func _photographer(pack: PackedScene, e: float, i: int) -> void:
+	var z: float = 34.0 + [-15.5, -9.0, 8.6, 14.0][i % 4] + 0.7 * float((i * 5) % 3); var at := Vector3(e * 56.75, 0.0, z); var to := Vector3(e * 38.0, 0.6, 34.0 + (z - 34.0) * 0.3); var way := (to - at).normalized(); var yaw := atan2(way.x, way.z)
+	_man(pack, "Track", 0, "sit%d" % ((i * 2 + 1) % 6), at - Vector3(0, 0.20, 0), yaw, true, i + 9); var r: Node3D = men[-1].root; men[-1]["lens"] = true; _lay(men[-1], 0.0)
+	for m: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
+		if String(m.name).ends_with("Body"): var bib: ShaderMaterial = m.material_override.duplicate(); bib.set_shader_parameter("club", Vector3(0.62, 0.13, 0.01)); m.material_override = bib
+	var black := StandardMaterial3D.new(); black.albedo_color = Color("#141519"); black.roughness = 0.5; var pale := black.duplicate(); pale.albedo_color = Color("#d9d8d2")
+	var n := Node3D.new(); add_child(n); var sk: Skeleton3D = men[-1].sk; var eyes := r.transform * (r.global_transform.affine_inverse() * sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin) + way * 0.19 + Vector3(0, 0.05, 0); n.look_at_from_position(eyes, to); var parts := []
+	var b := BoxMesh.new(); b.size = Vector3(0.15, 0.12, 0.09); parts.append([b, Vector3.ZERO, black, 0.0])
+	for q: Array in [[0.045, 0.20, -0.14, pale], [0.062, 0.18, -0.32, pale], [0.068, 0.05, -0.43, black]]: var c := CylinderMesh.new(); c.top_radius = q[0]; c.bottom_radius = q[0]; c.height = q[1]; c.radial_segments = 12; c.rings = 0; parts.append([c, Vector3(0, 0, q[2]), q[3], PI / 2])
+	var leg := CylinderMesh.new(); leg.top_radius = 0.014; leg.bottom_radius = 0.011; leg.height = eyes.y; leg.radial_segments = 6; leg.rings = 0; parts.append([leg, Vector3(0, -eyes.y * 0.5, -0.20), black, 0.0])
+	for q: Array in parts: var x := MeshInstance3D.new(); x.mesh = q[0]; x.position = q[1]; x.rotation.x = q[3]; x.material_override = q[2]; x.layers = 2; n.add_child(x)
+	var s := BoxMesh.new(); s.size = Vector3(0.36, 0.24, 0.32); var seat := MeshInstance3D.new(); seat.mesh = s; seat.material_override = black; seat.position = at + Vector3(0, 0.12, 0); seat.rotation.y = yaw; seat.layers = 2; add_child(seat)
 
 func _sub(side: int, i: int, clip: String, at: Vector3) -> void:
 	var p := Player.new(); add_child(p); p.dress_sub(side, i); Reel.ready(p.body); p.position = at; p.shade.visible = false
@@ -94,6 +109,14 @@ func light_from(dirs: Array) -> void:
 func _lay(d: Dictionary, dt: float) -> void:
 	d.t += dt; var sk: Skeleton3D = d.sk; Reel.lay(sk, d.clip, d.t, 1.0)
 	if d.sits: var h := sk.get_bone_pose_position(0); sk.set_bone_pose_position(0, Vector3(0, 0.845, 0) / (d.root as Node3D).scale.y + Vector3(h.x * 0.3, 0, 0))
+	if d.get("lens", false): _hands_up(sk)
+
+func _hands_up(sk: Skeleton3D) -> void: ## both hands on a camera before the eyes
+	var head := sk.get_bone_global_pose(sk.find_bone("head")).origin; for x: float in [1.0, -1.0]: _reach(sk, x, head + Vector3(x * 0.07, 0.03, 0.17), Vector3(x * 0.55, -1.0, 0.1))
+func _reach(sk: Skeleton3D, x: float, to: Vector3, bend: Vector3) -> void: ## one hand to a point, the elbow towards `bend`
+	var s := "_L" if x > 0.0 else "_R"; var u := sk.find_bone("uparm" + s); var f := sk.find_bone("loarm" + s); var h := sk.find_bone("hand" + s); var a := sk.get_bone_global_pose(u).origin; var l1 := sk.get_bone_rest(f).origin.length(); var l2 := sk.get_bone_rest(h).origin.length(); var d := minf(a.distance_to(to), l1 + l2 - 0.01)
+	var n := (to - a).normalized(); var c := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0); var elbow := a + (n * c + (bend - n * bend.dot(n)).normalized() * sqrt(1.0 - c * c)) * l1
+	var par := sk.get_bone_global_pose(sk.get_bone_parent(u)).basis.get_rotation_quaternion(); var q1 := Quaternion(sk.get_bone_rest(f).origin.normalized(), (par.inverse() * (elbow - a)).normalized()); sk.set_bone_pose_rotation(u, q1); var g := par * q1; var q2 := Quaternion(sk.get_bone_rest(h).origin.normalized(), (g.inverse() * (to - elbow)).normalized()); sk.set_bone_pose_rotation(f, q2); sk.set_bone_pose_rotation(h, Quaternion.IDENTITY)
 
 ## `eye` is the ball: the men on their feet turn to follow it.
 func watch(eye: Vector3, dt: float, cam: Camera3D, slow: bool) -> void:

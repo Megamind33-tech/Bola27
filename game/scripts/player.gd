@@ -243,8 +243,14 @@ func _hands(dt: float) -> void:
 			body.set_bone_pose_rotation(b, _finger_rest[b - 21].basis.get_rotation_quaternion() * Quaternion(Vector3.BACK, spread) * Quaternion(Vector3.RIGHT, bend.x * k)); body.set_bone_pose_rotation(b + 1, _finger_rest[b - 20].basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, bend.y * k))
 
 ## The men who were recorded run low. A footballer runs tall: the standing knee gives fifteen to twenty degrees and no more, so the hips come up and the legs reach.
-func _run_tall() -> void:
-	var up := 0.030 * smoothstep(1.7, 3.4, _gait) * _going * (1.0 - smoothstep(0.0, 1.0, _acting)) * (0.4 if _back else 1.0)
+var _tall := 0.0
+func _run_tall(dt := 0.016) -> void:
+	var w := smoothstep(1.4, 2.8, _gait) * _going * (1.0 - smoothstep(0.0, 1.0, _acting)) * (0.4 if _back else 1.0); var up := 0.030
+	for t in [13, 17]: # the hips ride on the leg that carries him: it gives a little under his weight, it does not squat
+		var hip := body.get_bone_global_pose(t).origin; var knee := body.get_bone_global_pose(t + 1).origin; var foot := body.get_bone_global_pose(t + 2).origin
+		var bears := 1.0 - smoothstep(0.10, 0.17, foot.y); var whole := (hip.distance_to(knee) + knee.distance_to(foot)) * 0.984; var flat_ := Vector2(hip.x - foot.x, hip.z - foot.z).length_squared()
+		up = maxf(up, (sqrt(maxf(whole * whole - flat_, 0.01)) - (hip.y - foot.y)) * bears * 0.85)
+	_tall = lerpf(_tall, clampf(up, 0.0, 0.085), 1.0 - exp(-16.0 * clampf(dt, 0.0, 0.1))) if dt > 0.0 else 0.030; up = _tall * w
 	if up < 0.002 or cheering: return
 	var l := body.get_bone_global_pose(15).origin; var r := body.get_bone_global_pose(19).origin; _nudge(Vector3(0, up, 0)); _leg(13, l); _leg(17, r)
 
@@ -464,7 +470,7 @@ func _pose(dt: float) -> void:
 	var runs := _runs() * _going * (1.0 - smoothstep(0.0, 1.0, _acting)); _lay_gait(_runner, runs.x); _lay_gait(_sprinter, runs.y, 0.6); _drive(_sprints * _going * (1.0 - smoothstep(0.0, 1.0, _acting)) * smoothstep(5.4, 8.0, _gait) * (0.0 if _back else 1.0))
 	var tilt := smoothstep(3.0, 7.8, _gait) * _going * (1.0 - _acting) * (-0.4 if _back else 1.0) # the faster, the further forward he runs
 	for x: Array in []: body.set_bone_pose_rotation(x[0], (body.get_bone_pose_rotation(x[0]) * Quaternion(Vector3.RIGHT, x[1] * tilt)).normalized())
-	if not cheering: _stand(dt); _run_tall()
+	if not cheering: _stand(dt); _run_tall(dt)
 	_carriage(dt); _hands(dt)
 	if cheering: for i in [3, 4]: var q := body.get_bone_pose_rotation(i); var a := q.get_angle(); body.set_bone_pose_rotation(i, Quaternion.IDENTITY.slerp(q, minf(1.0, 0.20 / maxf(a, 0.001)))) # chin up, but the neck stays in the collar
 
@@ -538,7 +544,7 @@ func follow(a: PackedFloat32Array, o: int, dt: float, eye := Vector3.INF) -> voi
 	if cheering: move(Vector3.ZERO, dt); return
 	if a[o] < 0.5: return # sent off
 	var kind_ := int(a[o + 5]); busy = kind_ in [5, 6, 7, 8, 9, 13]
-	var go := Vector3(a[o + 3], 0, -a[o + 4]); var to := Vector3(a[o + 1], 0, 34.0 - a[o + 2]); var cut := (position - aside).distance_to(to) > 1.5; position = to
+	var go := Vector3(a[o + 3], 0, -a[o + 4]); var to := Vector3(a[o + 1], 0, 34.0 - a[o + 2]); var cut := (position - aside - _glide_).distance_to(to) > 1.5; _glide(go, dt, cut or kind_ in [7, 9, 10] or a[o + 10] > 1.5); position = to + _glide_
 	var hips := Quaternion(a[o + 16], a[o + 17], a[o + 18], a[o + 19]); var ahead := hips * Vector3.BACK; ahead.y = 0.0
 	if kind_ == 20: ahead = Vector3(a[o + 100], 0, -a[o + 101])
 	if ahead.length() > 0.35: facing = ahead.normalized(); _swing_round(atan2(facing.x, facing.z), dt, cut)
@@ -590,6 +596,7 @@ func follow(a: PackedFloat32Array, o: int, dt: float, eye := Vector3.INF) -> voi
 	if eye != Vector3.INF: _watch(eye, dt, 0.0 if kind_ in [7, 9, 12, 13] or hands or throwing > 0.0 else 0.55 if _mix > 0.5 else 0.85)
 	_soften(a[o + 6] < _frame or kind_ != _did, dt); _frame = a[o + 6]; _did = kind_
 	_touch(a, o, kind_, eye, dt); _ankles(); _ground(); _tread(dt, pace > 0.5 and not cut and not down and kind_ in [0, 1, 2, 3, 4, 5, 6, 8] and a[o + 14] > 0.75 and _air < 0.02); _muscle(dt, cut); _ankles(); _off_the_shirt()
+	var low := minf(body.get_bone_global_pose(15).origin.y, body.get_bone_global_pose(19).origin.y); if low < 0.0: _nudge(Vector3(0, -low, 0)) # whatever the joints allowed, no boot ends up under the grass
 
 ## The engine turns a man on the spot in a tenth of a second. He has weight: the turn gathers pace, runs at 550 degrees a second at the most and settles.
 var _spin := 0.0
@@ -636,6 +643,16 @@ func _throw_in(a: PackedFloat32Array, o: int, kind_: int, dt: float) -> void:
 	if throwing > LEAVES + 0.45: _threw = move_toward(_threw, 0.0, dt / 0.35)
 	if _threw <= 0.0: throwing = 0.0; return
 	Reel.lay(body, "throw", minf(throwing, Reel.seconds("throw") * 0.5 - 0.05) * 2.0, smoothstep(0.0, 1.0, _threw))
+
+## Where one recording hands over to the next the engine may stop a man dead, or send him off at a run, between two pictures. He is drawn going on
+## as he was and catching up within a quarter of a second, a few centimetres off at the most.
+var _glide_ := Vector3.ZERO
+var _glide_v := Vector3.ZERO
+func _glide(go: Vector3, dt: float, off: bool) -> void:
+	if dt <= 0.0 or dt > 0.1: _glide_ = Vector3.ZERO; _glide_v = Vector3.ZERO; return
+	var d := go - _went; var most := 11.0 * dt
+	if not off and d.length() > most and d.length() < 6.0: _glide_v -= d - d.limit_length(most)
+	_glide_v += (-_glide_v * 22.0 - _glide_ * 121.0) * minf(dt, 0.033); _glide_ = (_glide_ + _glide_v * dt).limit_length(0.18)
 
 var aside := Vector3.ZERO       ## where he makes room for another man, see main.gd
 var seen := true               ## on screen

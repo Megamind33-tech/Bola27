@@ -32,7 +32,7 @@ static func look_of(c: Dictionary, on: Dictionary) -> Dictionary:
 	var big: Array = ["Highmoor", "Mainadler", "Royal Remparts", "Confluence Lyonnaise", "Neckartal", "Athletic Arriaga"]; var small: Array = ["Kraichfeld", "Armor Rouge", "Garonne Violette", "Port Normand"]
 	var from: Array = big if float(on.get("seats", 40000)) > 38000.0 else small; var q: Dictionary = _looks[from[absi(int(on.get("seed", 1))) % from.size()]].duplicate(); q.erase("glow"); q.erase("seat"); q.erase("seat2"); return q
 func _track() -> void: ## the running track, and room for the ground outside
-	var p := _lawn; (p.mesh as PlaneMesh).size = Vector2(320, 270); (p.mesh as PlaneMesh).subdivide_width = 24; (p.mesh as PlaneMesh).subdivide_depth = 20
+	var p := _lawn; (p.mesh as PlaneMesh).size = Vector2(820, 780); (p.mesh as PlaneMesh).subdivide_width = 24; (p.mesh as PlaneMesh).subdivide_depth = 20
 	if not bowl.g.has("track"): return
 	var m := p.material_override as ShaderMaterial; m.set_shader_parameter("oval", Vector4(bowl.half.x - 1.6, bowl.half.y - 1.6, bowl.bend - 1.6, 9.8 if bowl.g.back[0] > 14.5 else 6.1)); m.set_shader_parameter("track", _lin(bowl.g.track))
 var _tint := Vector3(.008, .07, .038)
@@ -43,6 +43,7 @@ func _paint(n: String) -> Array:
 	if n == "yellow": return [_tint2.x * 0.7, _tint2.y * 0.7, _tint2.z * 0.7, 0.1]
 	return PAINT[n]
 
+var fans: ShaderMaterial        ## all the people in the stands
 func sun() -> Vector3: return Vector3(0.18, 0.88, 0.44).normalized() if night else SUN_DIR
 
 func turned(on: bool) -> void: ## the sides have changed ends and the whole ground with them; the light stays with the ground
@@ -55,7 +56,7 @@ var club := {}
 var ground := {name = "Bola27 Park", seats = 40000, seed = 1}
 
 ## Where shadows fall from: [direction to the light, darkness].
-func shadow_dirs() -> Array: return [[sun() * _flip, 0.42], [Vector3(-0.62, 0.75, -0.35).normalized() * _flip, 0.20]] if night else [[SUN_DIR * _flip, 0.62]]
+func shadow_dirs() -> Array: return [[sun() * _flip, 0.42], [Vector3(-0.62, 0.75, -0.35).normalized() * _flip, 0.20]] if night else [[SUN_DIR * _flip, 0.46]]
 
 func tex(n: String) -> Texture2D: return load(DATA + "textures/" + n)
 
@@ -80,7 +81,7 @@ func _sky() -> void:
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX; e.tonemap_exposure = 1.7 if night else 1.55
 	e.glow_enabled = true; e.glow_intensity = 0.55 if night else 0.2; e.glow_bloom = 0.04; e.glow_hdr_threshold = 1.3; e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	e.fog_enabled = true; e.fog_light_color = Color(.30, .38, .50) if night else Color(.62, .72, .84); e.fog_light_energy = 0.35 if night else 0.5; e.fog_density = 0.0014; e.fog_sky_affect = 0.0; e.fog_aerial_perspective = 0.0
+	e.fog_enabled = true; e.fog_light_color = Color(.30, .38, .50) if night else Color(.62, .72, .84); e.fog_light_energy = 0.35 if night else 0.5; e.fog_density = 0.0008; e.fog_sky_affect = 0.0; e.fog_aerial_perspective = 0.0
 	e.adjustment_enabled = true; e.adjustment_contrast = 1.20 if night else 1.24; e.adjustment_saturation = 1.10
 	var w := WorldEnvironment.new(); w.environment = e; add_child(w)
 	var s: Array = light_info.sun; g = maxf(s[0], maxf(s[1], s[2]))
@@ -95,7 +96,7 @@ func _sky() -> void:
 func _pitch() -> void:
 	var p := PlaneMesh.new(); p.size = Vector2(150, 108); p.subdivide_width = 16; p.subdivide_depth = 10
 	var m := MeshInstance3D.new(); m.mesh = p; m.position = Vector3(0, 0, 34); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sm := shader("pitch", {turf = tex("turf.png"), stain_tex = _stain, gain = GAIN[int(night)]}); m.material_override = sm; _live.append(sm); add_child(m); _lawn = m
+	var sm := shader("pitch", {turf = tex("turf.png"), stain_tex = _stain, gain = GAIN[int(night)], surf = load("res://assets/city/surfaces.jpg"), night = float(night)}); m.material_override = sm; _live.append(sm); add_child(m); _lawn = m
 var _lawn: MeshInstance3D
 
 const GAIN := [Vector3(1.25, 1.2, .85), Vector3(1.75, 1.55, 1.6)] ## day, night: set so the lawn matches real match pictures

@@ -2,7 +2,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 #include "colour.gdshaderinc"
-uniform float power = 0.055;
+uniform float power = 0.012;
 void fragment() {
 	float x = abs(UV.x - 0.5) * 2.0; float w = mix(0.22, 1.0, UV.y); float side = 1.0 - smoothstep(0.15, 1.0, x / w);
 	float f = abs(dot(normalize(NORMAL), normalize(VIEW)));

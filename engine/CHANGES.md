@@ -55,3 +55,8 @@ Build: `NDK=/path/to/android-ndk sh engine/build.sh`. Data: `python3 engine/pack
 
 ## Playing in goal (0.14.0)
 - `team.cpp`, `bridge/match_api.cpp`: the thumbs can hold the goalkeeper for a whole match, with a dive to a side that has to be timed.
+
+## Weight, passing and the keeper (0.15.0)
+- `humanoidbase.cpp`: how fast a man can change his speed is limited, so he leans into a run and out of it: about a third of the old limit while he runs, seven tenths when he plays the ball or goes to meet it. Keepers, slides and falls are as before.
+- `AIfunctions.cpp`: the thumb's pass picks the man by the direction first, then by whether anyone can cut the ball out, and is played to where he gets it first. `humanoid.cpp`, `gamedefines.hpp`: its weight follows from the distance. Keepers keep the original choice.
+- `humancontroller.cpp`: a dive called while the shot is on its way counts until the ball is there; a stick held the right way makes the keeper shuffle across square to the ball.

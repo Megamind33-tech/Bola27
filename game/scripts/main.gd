@@ -706,7 +706,10 @@ var _flight := Vector3.ZERO
 
 func _say(t: String, note: String, side: int, long := 4.0) -> void: banner = t; banner_note = note; banner_side = side; _banner_left = long
 
+var _joy_ := 0.0
 func _sync() -> void:
+	var up := 1.0 if _reset > 0.0 and _hero != null and _hero.side == Fixture.host and log.period < 4 else 0.0; _joy_ = move_toward(_joy_, up, 0.03 if up > _joy_ else 0.004)
+	if stage.fans: stage.fans.set_shader_parameter("joy", _joy_)
 	var at := sim.pos + _carry; at.y = maxf(at.y, RADIUS); ball.position = at; ball.quaternion = sim.rot; stage.track_ball(sim.pos)
 	for m in ball_shade: m.position = at
 	stage.body_shade(cam.position.distance_to(_look_at))
@@ -745,8 +748,8 @@ func _camera(k: float) -> void:
 		var e := -1.0 if _pen_side == 1 else 1.0; cam.position = Vector3(e * (52.5 - 11.0 - 7.5), 2.35, 34.0 - 0.9 * e); _look_at = flat(sim.pos); cam.look_at(Vector3(e * 52.5, 1.15, 34.0)); cam.fov = 34; stage.grow_blades(stage.to_local(cam.position), 5.0 if _step_down < 2 else 0.0); return
 	match view:
 		"Broadcast": # high side-on camera on the halfway side, following play
-			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + (-5.0 * smoothstep(22.0, 38.0, -f.x) if flipped else 5.0 * smoothstep(22.0, 38.0, f.x)), -46.5 if flipped else -41.0, 41.0 if flipped else 46.5); f.z = clampf(f.z, 10, 58); _look_at = _look_at.lerp(f, k)
-			var e := -1.0 if flipped else 1.0; cam.position = _look_at + Vector3(0, 15.6, 38.0 * e); cam.look_at(_look_at + Vector3(0, 0.4, e * lerpf(-8.0, 0.6, smoothstep(40.0, 58.0, 34.0 + (_look_at.z - 34.0) * e)))); cam.fov = 30 # as wide as television shows it: a man is a twelfth of the picture, and you see who is free; near the touchline it tips down, so play never hides under the radar
+			var f := flat(sim.pos); f.x = clampf(f.x + (owner_of_ball.facing.x * 3.0 if owner_of_ball else 0.0) + (-5.0 * smoothstep(22.0, 38.0, -f.x) if flipped else 5.0 * smoothstep(22.0, 38.0, f.x)), -46.5 if flipped else -41.0, 41.0 if flipped else 46.5); f.x = clampf(f.x, -37.0, 37.0); f.z = clampf(f.z, 18.0 if flipped else 22.0, 46.0 if flipped else 50.0); _look_at = _look_at.lerp(f, k)
+			var e := -1.0 if flipped else 1.0; cam.position = _look_at + Vector3(0, 22.0, 56.0 * e); cam.look_at(_look_at + Vector3(0, 0.4, e * lerpf(-3.0, -2.0, smoothstep(34.0, 54.0, 34.0 + (_look_at.z - 34.0) * e)))); cam.fov = 21.5 # a long lens from high up in the stand, as television and as as wide as television shows it: a man is a twelfth of the picture, and you see who is free; near the touchline it tips down, so play never hides under the radar
 		"Close": # low tracking shot from the front quarter
 			if _combed != me: _comb(me)
 			_look_at = _look_at.lerp(me.position + Vector3(0, 1.0, 0), clampf(k * 2.5, 0, 1)); cam.position = _look_at + Vector3(3.4 * (1.0 if me.position.x < 45 else -1.0), -0.35, 4.4); cam.look_at(_look_at + Vector3(0, 0.05, 0)); cam.fov = 34; lawn = cam.position.lerp(_look_at, 0.72); lawn.y = 0.5

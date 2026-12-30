@@ -1,0 +1,31 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://dmic8ejbnlsl5"
+path.s3tc="res://.godot/imported/fronts.jpg-fcdf187c75d27ef6f45c44fd9e6b204c.s3tc.ctexarray"
+path.etc2="res://.godot/imported/fronts.jpg-fcdf187c75d27ef6f45c44fd9e6b204c.etc2.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/city/fronts.jpg"
+dest_files=["res://.godot/imported/fronts.jpg-fcdf187c75d27ef6f45c44fd9e6b204c.s3tc.ctexarray", "res://.godot/imported/fronts.jpg-fcdf187c75d27ef6f45c44fd9e6b204c.etc2.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/high_quality_mode=0
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=1
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=5
+slices/vertical=4

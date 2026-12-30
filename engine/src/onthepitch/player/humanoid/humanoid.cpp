@@ -519,6 +519,7 @@ void Humanoid::Process() {
 
         }  // else: just stick to original
 
+        bool ours_ = CastPlayer()->ExternalControllerActive();
         if (targetPlayer) {
           team->SelectPlayer(targetPlayer);
 
@@ -529,6 +530,12 @@ void Humanoid::Process() {
           // Bola27: a pass is weighted to be controlled: 10 to 18 m/s for most, about 24 at the very hardest
           float hard = touchVec.GetLength();
           if (hard > 14.0f) touchVec = touchVec.GetNormalized(0) * (14.0f + 10.0f * (1.0f - std::exp(-(hard - 14.0f) / 10.0f)));
+        }
+
+        if (ours_ && currentAnim.functionType != e_FunctionType_HighPass) {
+          // Bola27: the thumb's ball along the grass has the weight for the distance and stays down, so the man it is meant for can stop it
+          float far = 60.0f * std::pow(ballPower / 1.8f, 1.0f / 1.4f);
+          touchVec = ballDirection.Get2D().GetNormalized(0) * Bola27Weight(far) + Vector3(0, 0, 1.4f + far * 0.04f);
         }
 
         if (_PassFiddlingEnabled()) {

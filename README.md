@@ -32,6 +32,8 @@ Every club has a ground of its own, in the manner of the real one it stands for.
 Each fan is one pre-rendered card with its own pose, clothes and skin. Visiting fans have their own block.
 The main light is live for the ball, pitch and players. Their shadows are flattened copies of a simple body, one per floodlight direction.
 Colour maths goes through `shaders/colour.gdshaderinc`, because the Compatibility renderer works in sRGB.
+The streets beyond the walls (`scripts/city.gd`, `shaders/town.gdshader`) are openly licensed models of buildings with photographed fronts, packed by `art/city.py`; roof steel, glass fronts and brick on the stands are cut from a photograph of a real stadium. See CREDITS.md.
+
 Players move with recorded motion on the skeleton it was recorded for. Walk, jog and sprint are matched step for step, and playback follows the ground covered, so boots stay planted. Where one motion takes over from another, legs and arms keep the speed they had.
 Kits are fitted by `art/tailor.py`: cloth is hung on the body in poses taken from matches, then one shape and one set of weights is solved for all of them. `art/fingers.py` gives each hand its fingers.
 `art/apart.py` shares the heads out so that team mates look different; run it after `art/clubs.py`.

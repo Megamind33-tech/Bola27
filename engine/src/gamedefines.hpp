@@ -62,6 +62,8 @@ const float _default_Shot_AutoDirection = 0.2f;
 
 const float distanceToVelocityMultiplier = 2.6f; // for example: when we need to travel 4 meters, we need to go at velo 4 * distanceToVelocityMultiplier
 
+// Bola27: how hard a ball along the grass is struck for a man this many metres away
+inline float Bola27Weight(float metres) { float v = 13.0f + 0.45f * metres; return v < 23.0f ? v : 23.0f; }
 // Bola27: the thumb has asked for a flick-up; the next touch within this time lifts the ball
 inline int flickAsked_ms = 0;
 // Bola27: a recorded step-over is being played by the user's man (see bridge/match_api.cpp): he does not touch the ball himself meanwhile

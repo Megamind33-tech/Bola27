@@ -3,6 +3,7 @@
 | Item | Source | Licence |
 |---|---|---|
 | Sky: kloofendal_48d_partly_cloudy_puresky | Poly Haven | CC0 |
+| Roof steel, glass front and brick front of the stands, cut from the panorama stadium_01; red_brick_03, box_profile_metal_sheet, asphalt_02, exterior_wall_cladding (`game/assets/city/surfaces.jpg`) | Poly Haven | CC0 |
 | concrete_floor_worn_001, concrete_wall_008, brushed_concrete | Poly Haven | CC0 |
 | Fan bodies: base mesh, rig and weights | MakeHuman | CC0 |
 | Archivo Black, Anton, Racing Sans One, Poppins (drawn into sponsor boards) | Google Fonts | SIL OFL 1.1 |
@@ -27,3 +28,31 @@ Match sounds are cut from recordings by `art/snd.py`:
 
 Side-foot pass, standing tackle, ready stances, throw-in, step-overs and three celebrations: "Free mocap pack 05: Soccer" by Anderson Rohr, <https://andersonrohr.gumroad.com/l/mocap_pack5>. Free for commercial use inside a game; the source files may not be passed on, so they are not in this repository. `art/rko.py` reads them.
 Clubs, players and sponsors are invented. No PES, GAFFER or club material is used.
+
+## The streets round the grounds
+
+Buildings and trees are models published on Sketchfab under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), taken from the [Objaverse](https://objaverse.allenai.org/) mirror. Changed: small loose parts removed, textures resized and packed together (`art/city.py`); trees rendered onto cards and regraded.
+
+- "Cork Corner Shop 1 [Ireland]" by Lost_Gecko, <https://sketchfab.com/3d-models/21818eaa4c1c402a82baf9031ebaa93a>
+- "Nivelles House 9 [Belgium]" by Lost_Gecko, <https://sketchfab.com/3d-models/9a6bbcb6da704592b368e29b87cac11d>
+- "Nivelles House 1 [Belgium]" by Lost_Gecko, <https://sketchfab.com/3d-models/592cc5891ef34ab98abdeaa8b9b1fba8>
+- "Nivelles House 2 [Belgium]" by Lost_Gecko, <https://sketchfab.com/3d-models/65523e6f1e3c46d9930aa727a457cf0f>
+- "Guingamp Shop 1 [France]" by Lost_Gecko, <https://sketchfab.com/3d-models/8bf9f75a6aeb4b77b195cbc55f21edb8>
+- "Lenox Brownstones" by hamma085, <https://sketchfab.com/3d-models/cfcb6487165a4cd6ae24a787dae73acc>
+- "Warehouses" by 99.Miles, <https://sketchfab.com/3d-models/e6e105d35b3f486292c42ffa52f363c0>
+- "Bordeaux Flat 1 corner [France]" by Lost_Gecko, <https://sketchfab.com/3d-models/cde0ef76b4ab482bad79d29fe5fb7a88>
+- "Bordeaux Flat 2 corner [France]" by Lost_Gecko, <https://sketchfab.com/3d-models/d390f8d7c3064060b03a753ec02c1da1>
+- "Angers Shop 2 [France]" by Lost_Gecko, <https://sketchfab.com/3d-models/bbed1d3fdae3493b8f1872c9a9e7e8d4>
+- "Troyes Shop 7 [France]" by Lost_Gecko, <https://sketchfab.com/3d-models/8fb84880b9234a8a8cbc8b92b46e38a6>
+- "Angers Shop 1 [France]" by Lost_Gecko, <https://sketchfab.com/3d-models/ec891e10fe26403aa072173bb89861bb>
+- "9 storey residential building (updated)" by alwayshasbean, <https://sketchfab.com/3d-models/4407c6bd0d944a9c8ad0b9c08e65a1da>
+- "Low Rise Modern Condo 3" by aitortilla01, <https://sketchfab.com/3d-models/9e891744efb04f359c88aaed25c0b53f>
+- "Low rise wall to wall office building" by aitortilla01, <https://sketchfab.com/3d-models/dcf171dca9174000a0fa8d44660253d0>
+- "Low rise wall to wall office building" by aitortilla01, <https://sketchfab.com/3d-models/1f341f8261af4fb6a0dc910c2aae37a6>
+- "Mid rise wall to wall office building" by aitortilla01, <https://sketchfab.com/3d-models/4d2c3f3450ef4e849056b88b49873ce2>
+- "Low rise wall to wall office building" by aitortilla01, <https://sketchfab.com/3d-models/6488ad5edd1d454884b3fe030f5f04b1>
+- "Hi rise apartment building" by aitortilla01, <https://sketchfab.com/3d-models/f8c0a550cd1e441f85b46caeba6632f3>
+- "New York styled hi rise apartment building" by aitortilla01, <https://sketchfab.com/3d-models/14e3d5743f7546d5bb7f3befc72c9057>
+- "Oak tree" by evolveduk, <https://sketchfab.com/3d-models/6468dd4d3eb240ef902b9057d9913606>
+- "Birch trees" by Igor_K., <https://sketchfab.com/3d-models/de6263e5400b4a52a795decf84f06575>
+- "Oak tree" by greg-l, <https://sketchfab.com/3d-models/3dc59560f2d24345bdbe65c44636453b>

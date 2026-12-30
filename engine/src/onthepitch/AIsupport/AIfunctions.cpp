@@ -1016,6 +1016,56 @@ void AI_GetAutoPass(e_FunctionType passType, const Vector3 &vector,
       powerFactor;
 }
 
+// Bola27: how long a pass takes over a distance, and how likely it is cut out on the way: at every stride of the path, is an opponent there before the ball?
+static float Bola27Travel(e_FunctionType passType, float distance) {
+  if (passType == e_FunctionType_HighPass) return 0.5f + distance * 0.050f;
+  return distance / (Bola27Weight(distance) * 0.80f);
+}
+static float Bola27Risk(const std::vector<Player*> &them, const Vector3 &from, const Vector3 &to, e_FunctionType passType, float meet) {
+  Vector3 lane = to - from; float far = lane.GetLength(); if (far < 1.0f) return 0.0f;
+  float risk = 0.0f;
+  for (Player *o : them) {
+    Vector3 at = o->GetPosition() + o->GetMovement() * 0.22f;
+    int steps = passType == e_FunctionType_HighPass ? 1 : std::max(2, int(far / 1.5f));  // over their heads only the landing counts
+    for (int i = 1; i <= steps; i++) {
+      float along = far * i / steps;
+      float ball = Bola27Travel(passType, along); if (i == steps) ball = std::max(ball, meet);
+      float man = std::max(0.0f, (at - (from + lane * (along / far))).GetLength() - 0.75f) / 5.8f + 0.12f;
+      risk = std::max(risk, 1.0f - NormalizedClamp(man - ball, -0.25f, 0.35f));
+    }
+  }
+  return risk;
+}
+// Bola27: a thumb on glass points to within some fifteen degrees. So the man is chosen by where it points first, then by whether the ball gets to him,
+// then by the weight of the press; and the ball is played to the side of him, or as far ahead of him, where he is the first to it.
+static Player *Bola27Target(Player *player, e_FunctionType passType, const Vector3 &from, const Vector3 &pointed, float wanted, const std::vector<Player*> &mates, Vector3 &aim) {
+  std::vector<Player*> them; player->GetTeam()->Opponent()->GetActivePlayers(them);
+  Vector3 up(-player->GetTeam()->GetDynamicSide(), 0, 0); Player *best = 0; float least = 1000.0f;
+  bool through = passType == e_FunctionType_LongPass;
+  for (Player *mate : mates) {
+    if (mate == player) continue;
+    Vector3 at = mate->GetPosition(), run = mate->GetMovement(); float distance = (at - from).GetLength();
+    if (distance < 2.0f) continue;
+    float angle = std::fabs(float((at + run * 0.4f - from).GetNormalized(0).GetAngle2D(pointed)));
+    float cost = angle * (1.0f + angle * 0.5f) + std::fabs(distance - wanted) / 35.0f * 0.45f;
+    if (mate->GetFormationEntry().role == e_PlayerRole_GK) cost += 0.25f;
+    if (cost > least) continue;
+    float time = Bola27Travel(passType, distance);
+    for (int ahead = 0; ahead < 4; ahead++) for (int side = -1; side <= 1; side++) {
+      Vector3 to = at + run * (time * (through ? 0.75f : 0.25f + 0.25f * ahead));
+      Vector3 lane = (to - from).GetNormalized(up), across(-lane.coords[1], lane.coords[0], 0);
+      if (through) to += up * (2.0f + ahead * 2.5f) + Vector3(0, side * 2.5f, 0);
+      else to += across * (side * (passType == e_FunctionType_HighPass ? 1.5f : 0.9f));
+      if (std::fabs(to.coords[0]) > pitchHalfW - 2.0f || std::fabs(to.coords[1]) > pitchHalfH - 1.0f) continue;
+      float gets = std::max(0.0f, (to - (at + run * 0.25f)).GetLength() - 0.6f) / 6.6f + 0.1f;  // when he can be there himself
+      float reach = Bola27Travel(passType, (to - from).GetLength()), late = std::max(0.0f, gets - reach);
+      float sum = cost + 1.1f * Bola27Risk(them, from, to, passType, std::max(gets, reach)) + late * 0.35f + 0.012f * (std::fabs(float(side)) + (through ? 3 - ahead : std::fabs(ahead - 1.5f)));
+      if (sum < least) { least = sum; best = mate; aim = to; }
+    }
+  }
+  return best;
+}
+
 void AI_GetPass(Player *player, e_FunctionType passType,
                 const Vector3 &inputDirection, float inputPower,
                 float autoDirectionBias, float autoPowerBias,
@@ -1078,6 +1128,8 @@ void AI_GetPass(Player *player, e_FunctionType passType,
     autoTarget = forcedTargetPlayer->GetPosition() +
                  forcedTargetPlayer->GetMovement() * passDuration; // correct for pass duration
 
+  } else if (Player *man = player->ExternalControllerActive() && player->GetFormationEntry().role != e_PlayerRole_GK ? Bola27Target(player, passType, playerPos, inputDirection, clamp(inputPower * 60.0f, 1.0f, 100.0f), players, autoTarget) : 0) {
+    bestTargetPlayer = man;
   } else {
     float bestRating = 10000;
     autoTarget = playerPos;
@@ -1162,7 +1214,7 @@ void AI_GetPass(Player *player, e_FunctionType passType,
   }
 
   Vector3 offset;
-  if (passType == e_FunctionType_LongPass) {
+  if (passType == e_FunctionType_LongPass && !player->ExternalControllerActive()) {  // Bola27: the thumb's through ball already has its place
     DO_VALIDATION;
     float targetDistance = autoTargetRel.GetLength()   * adaptedAutoDirectionBias +
                            manualTargetRel.GetLength() * (1.0f - adaptedAutoDirectionBias);
