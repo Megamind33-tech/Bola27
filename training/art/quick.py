@@ -54,3 +54,25 @@ def stride(fr,ahead,side,stand,fps=120):
             for b in(F,T):f[b]=Matrix.Translation(Vector(g-c))@f[b]
         out.append(f)
     return out
+def between(fr,x):
+    x=float(np.clip(x,0,len(fr)-1.001));i=int(x);k=x-i;p,q=fr[i],fr[i+1];o={}
+    for b in p:
+        u=p[b].to_quaternion();v=q[b].to_quaternion();o[b]=Matrix.LocRotScale(p[b].translation.lerp(q[b].translation,k),u.slerp(v if u.dot(v)>=0 else -v,k),p[b].to_scale())
+    return o
+def skip(fr,a,b,n):
+    """leaves out what lies between frames a and b: over n frames the first part turns into the second"""
+    out=fr[:a]
+    for i in range(n):
+        p,q=fr[a+i],fr[b+i];k=float(ramp(i,0,n-1));o={}
+        for x in p:
+            u=p[x].to_quaternion();v=q[x].to_quaternion();o[x]=Matrix.LocRotScale(p[x].translation.lerp(q[x].translation,k),u.slerp(v if u.dot(v)>=0 else -v,k),p[x].to_scale())
+        out.append(o)
+    return out+fr[b+n:]
+def scissor(fr,knots,fps=120):
+    """a bicycle kick: the leg that does not kick goes up first and waits there while the other whips past it. knots: (second, second of the recording its left leg is taken from)"""
+    at=path(knots,len(fr),fps)*fps;out=[]
+    for i,f in enumerate(fr):
+        g=between(fr,at[i]);m=f['Bip01 Pelvis']@g['Bip01 Pelvis'].inverted();f=dict(f)
+        for b in LEG:b=b.replace(' R ',' L ');f[b]=m@g[b]
+        out.append(f)
+    return out

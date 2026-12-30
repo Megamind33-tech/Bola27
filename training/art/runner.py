@@ -19,6 +19,8 @@ f60=lambda x,o:(x-o)/60
 ONCE['step']=dict(f='rohr_skills.npz',a=784,b=970);ONCE['roll']=dict(f='rohr_skills.npz',a=420,b=544)
 TRAVEL=dict(step=(.75,0.,[[(f60(382,392),f60(407,392)),(f60(437,392),f60(457,392)),(f60(490,392),f60(505,392))],[(f60(403,392),f60(432,392)),(f60(459,392),f60(484,392))]]),
     roll=(.45,.62,[[(f60(206,210),f60(258,210)),(f60(282,210),f60(300,210))],[(f60(196,210),f60(212,210)),(f60(262,210),f60(284,210))]]))
+# high balls: the thigh that takes one down and the bicycle kick are Cosindra library motions, getting up off his back is a real man (CMU 140_09)
+AIR=dict(thigh=dict(f='cos_thigh.npz',a=4,b=164),bike=dict(f='cos_bike.npz',a=40,b=300),rise=dict(f='140_09',a=100,b=640));ONCE.update(AIR)
 # warming up: again = the frames between which one repetition can be done again
 WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
     warm_knees=dict(f='14_20',a=924,b=1596,again=(1079,1343)),warm_squat=dict(f='86_02',a=1010,b=1850),warm_legs=dict(f='42_01',a=546,b=1104,again=(786,842)),warm_jacks=dict(f='14_20',a=6,b=462,again=(157,300)),warm_shuffle=dict(f='102_28',a=6,b=700))
@@ -81,8 +83,24 @@ def ease(fr,o): # the step ends exactly in the pose its mirror image begins in
             c=(o[0][b].to_quaternion()@fr[-1][b].to_quaternion().inverted());c=Quaternion().slerp(c if c.w>=0 else -c,w);t=g[b].translation.copy();t.z+=w*(o[0]['Bip01 Pelvis'].translation.z-fr[-1]['Bip01 Pelvis'].translation.z) if not par[b] else 0;q[b]=Matrix.LocRotScale(t,c@g[b].to_quaternion(),g[b].to_scale())
         out.append(q)
     return out
+SK=[] # his skin, every fifth point, each on the bone that holds it most: enough to know what touches the ground
+for m in ms:
+    for v in list(m.data.vertices)[::5]:
+        w=[(x.weight,m.vertex_groups[x.group].name) for x in v.groups if m.vertex_groups[x.group].name in RW]
+        if w:b=max(w)[1];SK.append((b,(RW[b].inverted()@(m.matrix_world@v.co))[:]))
+SK={b:np.array([p for q,p in SK if q==b]) for b in {q for q,_ in SK}}
+def lie(fr,n):
+    """on the ground with his back, seat or hands he lies on it: neither above nor in it"""
+    low=np.array([min(float((P@np.array(f[b])[2,:3]+f[b].translation.z).min()) for b,P in SK.items()) for f in fr])+.012;up=-low if n=='rise' else np.maximum(-low,0)
+    if n!='rise':up=np.array([up[max(0,i-8):i+9].max() for i in range(len(up))])
+    w=np.hanning(33)[1:-1];w/=w.sum();up=np.convolve(np.pad(up,15,'edge'),w,'valid');print('REAL lies',n,'moved %.3f to %.3f'%(up.min(),up.max()))
+    return real.touch_grass([{b:Matrix.Translation((0,0,float(u)))@m for b,m in f.items()} for f,u in zip(fr,up)])
 for n,c in {**LOOP,**ONCE,**WARM}.items():
-    fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM or n in TRAVEL)
+    fr=real.carry(f"{CMU}/{c['f']}"+('' if '.' in c['f'] else '.bvh'),c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM or n in TRAVEL or n in AIR)
+    if n=='thigh':fr=quick.skip(fr,30,62,12)
+    if n in AIR:
+        if n=='bike':fr=quick.scissor(fr,[(0,0),(.43,.43),(.6,.69),(.87,.71),(1.2,1.2),(2.2,2.2)])
+        fr=lie(fr,n)
     if n in TRAVEL:fr=quick.stride(fr,*TRAVEL[n])
     if c.get('half'):
         o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]
@@ -100,6 +118,8 @@ for n in clips:
     face=np.zeros(N) # which way his body faces, left positive: where he travels if he runs, where his hips point if he turns on the spot
     if n in TURN or n.startswith(('drag','step','roll')):
         f=np.array([(x['Bip01 Pelvis'].to_quaternion()@RW['Bip01 Pelvis'].to_quaternion().inverted()@Vector((0,-1,0)))[:] for x in fr]);face=np.unwrap(np.arctan2(f[:,0],-f[:,1]));face=smooth(face[:,None],9)[:,0];face-=face[0]
+    if n.startswith('rise'): # his heading, once he is up far enough to have one
+        l=np.array([(f['Bip01 L Thigh'].translation-f['Bip01 R Thigh'].translation)[:] for f in fr]);face=np.unwrap(np.arctan2(l[:,1],l[:,0]));u=np.clip((H[:,2]-.45)/.4,0,1);u=np.maximum.accumulate(u);u=u*u*(3-2*u);face=smooth((face*u)[:,None],37)[:,0];face-=face[0];print('RISE turns',np.degrees(face[-1]).round())
     if n.startswith('cut'):
         g=np.gradient(road,axis=0);face=smooth(np.unwrap(np.arctan2(g[:,0],-g[:,1]))[:,None],37)[:,0];face-=face[0]
     TO=np.array([[(lambda v:(v[0],-v[1],v[2]))(Matrix.Rotation(-face[k],4,'Z')@(f[f'Bip01 {x} Toe0'].translation-Vector(road[k]))) for x in 'LR'] for k,f in enumerate(fr)]) # toes seen from the man: to his left, ahead, up
@@ -131,6 +151,12 @@ for n in clips:
         if 'heel' in n:v=np.gradient(smooth(an,9),axis=0)*fps;v[:,2]=0;sp=np.where(np.abs(np.arange(N)/fps-.5)<.12,v[:,1],0);k=int(sp.argmax());sp=np.linalg.norm(v,axis=1);d=v[k]/sp[k]
         c=an[k]+d*.17 if 'heel' in n else tp[k]*.55+an[k]*.45+d*.165;r0=np.array([np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,j]) for j in (0,1)])
         meta[n].update(hit=round(k/fps,4),foot=0 if x=='L' else 1,aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(sp[k]),2),spot=[round(float(c[0]-r0[0]),3),round(float(tp[k,2]),3),round(float(-(c[1]-r0[1])),3)]);print('KICK',n,{q:meta[n][q] for q in('hit','foot','aim','speed_hit','spot')})
+    if n.startswith('thigh'): # where the ball lies on his thigh when that is highest, and which way it then rolls off
+        x='L' if n.endswith('_m') else 'R';th=np.array([f[f'Bip01 {x} Thigh'].translation[:] for f in fr]);kn=np.array([f[f'Bip01 {x} Calf'].translation[:] for f in fr]);k=int(kn[:80,2].argmax());d=kn[k]-th[k];d/=np.linalg.norm(d);u=np.array([0,0,1.])-d[2]*d;u/=np.linalg.norm(u);c=th[k]*.38+kn[k]*.62+u*.195
+    if n.startswith('bike'): # the strike: the boot is over his head and moves backwards
+        x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;k=int(np.where(tp[:,2]>1.45,v[:,1]-np.abs(v[:,2]),-9).argmax());d=v[k]/np.linalg.norm(v[k]);c=tp[k]*.55+an[k]*.45+d*.165;meta[n].update(aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(np.linalg.norm(v[k])),2))
+    if n.startswith(('thigh','bike')):
+        r0=[np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,j]) for j in (0,1)];meta[n].update(hit=round(k/fps,4),foot=0 if n.endswith('_m') else 1,spot=[round(float(c[0]-r0[0]),3),round(float(c[2]),3),round(float(-(c[1]-r0[1])),3)]);print('AIR',n,{q:meta[n].get(q) for q in('hit','aim','speed_hit','spot')})
     if 'again' in WARM.get(n,{}):meta[n]['again']=[round((x-WARM[n]['a'])/120,4) for x in WARM[n]['again']]
     if n in PACE:meta[n]['speed'],meta[n]['stride']=PACE[n]
     if n in ONCE or n in TURN or n in WARM:meta[n]['face']=[round(float(x),4) for x in face];meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]

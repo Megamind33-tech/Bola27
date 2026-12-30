@@ -9,7 +9,7 @@ var ahead := Vector3.BACK
 var side := Vector3.RIGHT ## his left-right axis, in the skeleton's own directions
 var _bones := [["Bip01 Spine", 0.0, 0.16], ["Bip01 Spine1", 0.0, 0.16], ["Bip01 Spine2", 0.22, 0.16], ["Bip01 Neck", 0.3, 0.15], ["Bip01 Head", 0.4, 0.2]]
 func _process_modification_with_delta(_d: float) -> void:
-	if absf(yaw) < 0.01 and absf(lean) < 0.004 and down < 0.01 and stoop < 0.01: return
+	if absf(yaw) < 0.01 and absf(lean) < 0.004 and absf(down) < 0.01 and stoop < 0.01: return
 	var sk := get_skeleton()
 	for b in _bones:
 		var i := sk.find_bone(b[0]); if i < 0: continue

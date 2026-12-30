@@ -10,6 +10,8 @@ var homes := PackedVector3Array()
 var goal := Goal.new()
 var mate: Runner
 var pals: Array[Pal] = []
+var cross := Cross.new(self)
+var high := false ## high balls instead of passes along the ground
 var _line := 0.0 ## the way from him to his team mate, for the camera
 var _free := 0.0 ## seconds the ball has been nobody's
 var _warmed := -1
@@ -87,7 +89,7 @@ func _tend(dt: float) -> void:
 		if _free > 0.45 and mate.state != "kick" and mate.state != "warm" and not bare and mate.position.distance_to(ball.spot) < 1.7 and ball.vel.length() < 6.0 and ball.spot.y < 0.5:
 			if man.ball == ball: man.ball = null; man.touch.reset()
 			mate.ball = ball; mate.touch.reset(); _free = 0.0
-	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state == "kick": return
+	if bare or (man.ball and (man.touch.coming or man.touch.mine() or man.touch.away < 0.45)) or man.state in ["kick", "bike", "rise", "thigh"]: return
 	for b in balls:
 		var d := b.spot - man.position; d.y = 0.0
 		if mate and b == mate.ball: continue
@@ -101,15 +103,16 @@ func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(full)
 	info.position = Vector2(24, 16); info.add_theme_font_size_override("font_size", 24); info.add_theme_constant_override("outline_size", 6); info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); full.add_child(info)
 	ring = Panel.new(); ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.2), 95)); knob = Panel.new(); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.4), 40)); full.add_child(ring); full.add_child(knob)
-	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["TRICK", Vector2(-360, -340), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76]]:
+	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["TRICK", Vector2(-360, -340), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76], ["BALLS", Vector2(-910, 24), 76]]:
 		var p := Panel.new(); p.size = Vector2(150, d[2]); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if d[1].y < 0 else Control.PRESET_TOP_RIGHT); p.position = d[1]; p.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.3), int(d[2] / 2.0))); full.add_child(p)
 		p.offset_left = d[1].x; p.offset_top = d[1].y; p.offset_right = d[1].x + 150; p.offset_bottom = d[1].y + d[2]
 		var l := Label.new(); l.text = d[0]; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); p.add_child(l); _buttons[d[0]] = p; p.set_meta("label", l); if d[0] == "FOOT": l.text = FEET[0]
+		if d[0] == "BALLS": l.text = "LOW\nPASSES"
 	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 120; word.add_theme_font_size_override("font_size", 44); word.add_theme_constant_override("outline_size", 10); word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); word.modulate.a = 0.0; full.add_child(word); _rate()
-	_sheet.set_anchors_preset(Control.PRESET_CENTER_TOP); _sheet.offset_left = -530; _sheet.offset_right = 530; _sheet.offset_top = 210; _sheet.offset_bottom = 290 + 86 * ceili(Touch.MOVES.size() / 2.0); _sheet.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.88), 24)); _sheet.visible = false; full.add_child(_sheet)
+	_sheet.set_anchors_preset(Control.PRESET_CENTER_TOP); _sheet.offset_left = -530; _sheet.offset_right = 530; _sheet.offset_top = 110; _sheet.offset_bottom = 194 + 74 * ceili(Touch.MOVES.size() / 2.0); _sheet.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.88), 24)); _sheet.visible = false; full.add_child(_sheet)
 	var head := Label.new(); head.text = "HIS MOVES"; head.position = Vector2(30, 18); head.add_theme_font_size_override("font_size", 28); _sheet.add_child(head)
 	for k: String in Touch.MOVES:
-		var p := Panel.new(); p.position = Vector2(20 + 520 * (_rows.size() % 2), 66 + 86 * (_rows.size() / 2)); p.size = Vector2(500, 76); _sheet.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 24; l.offset_right = -24; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 26); l.text = Touch.MOVES[k]; p.add_child(l)
+		var p := Panel.new(); p.position = Vector2(20 + 520 * (_rows.size() % 2), 66 + 74 * (_rows.size() / 2)); p.size = Vector2(500, 66); _sheet.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 24; l.offset_right = -24; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 26); l.text = Touch.MOVES[k]; p.add_child(l)
 		var on := l.duplicate() as Label; on.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; p.add_child(on); p.set_meta("on", on); _rows[k] = p
 	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar)
 
@@ -124,12 +127,14 @@ func _input(e: InputEvent) -> void:
 			for b in _buttons:
 				if (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
+					elif b == "SHOOT" and high and (man.ball == null or man.touch.high): _kick("hard", 0.6) # told now, struck when it comes down
 					elif b == "SHOOT" or b == "PASS":
 						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; _buttons[b].set_meta("by", e.index)
 					elif b == "TRICK":
 						if man.ball: man.touch.trick()
 					elif b == "FOOT": var f: int = (man.touch.prefer + 2) % 3; man.touch.prefer = f - 1; (_buttons[b].get_meta("label") as Label).text = FEET[f]
 					elif b == "WARM UP": _warm_up()
+					elif b == "BALLS": _balls(not high)
 					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate(); _save()
 					elif b == "STYLE": man.touch.style = (man.touch.style + 2) % 3 - 1; _rate(); _save()
 					elif b == "MOVES": _sheet.visible = true; _show_moves()
@@ -161,7 +166,19 @@ func _load() -> void:
 ## How good he is on the ball, out of 100. It decides how quickly he gets round, how close he keeps it, and how much good timing is worth.
 func _rate() -> void: man.mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0); (_buttons["SKILL"].get_meta("label") as Label).text = "SKILL %d" % GIFTS[_gift]; var st: Label = _buttons["STYLE"].get_meta("label"); st.text = "STYLE\n" + STYLES[man.touch.style + 1]
 
+## High balls: he waits in front of goal with his back to it, and his team mate has the balls beside him.
+func _balls(on: bool) -> void:
+	if mate == null or on == high: return
+	_leave(); high = on; (_buttons["BALLS"].get_meta("label") as Label).text = "HIGH\nPASSES" if on else "LOW\nPASSES"; _hold = ""; bare = false; view = 0 if on else 6
+	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
+	for i in 6: homes[i] = Vector3(24.6 - 0.75 * (i % 2), 0, -4.6 - 0.65 * i) if on else Vector3(41.0 - 1.2 * (i % 2), 0, -10.0 + 4.0 * i); balls[i].put(homes[i]); balls[i].visible = true; _gone[balls[i]] = 0.0
+	man.position = Cross.HERE if on else Vector3(23, 0, 3); mate.position = Cross.THERE if on else Vector3(34, 0, -1); var d := mate.position - man.position; man.facing = atan2(d.x, d.z); mate.facing = atan2(-d.x, -d.z); _look = man.position + Vector3.UP; _line = man.facing
+	ball = balls[0]
+	if on: ball.put(mate.position + Vector3(sin(mate.facing), 0, cos(mate.facing)) * 0.5); mate.ball = ball; cross._wait = 1.2
+	else: give(true)
+
 func _warm_up() -> void:
+	if high: _balls(false)
 	if warm.on: warm.skip()
 	elif man.state != "kick": give(false); ball.put(homes[balls.find(ball)]); ball.visible = true; warm.start(man); view = 5
 
@@ -175,7 +192,12 @@ func _view_turn() -> float: var f := -cam.global_basis.z; return atan2(f.x, -f.z
 ## Kicks where the stick points. A shot that would only just miss is brought inside the post.
 func _kick(kind: String, p: float) -> void:
 	if kind == "side" and mate:
-		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask(kind, p, mate, _rush); return
+		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask("lob" if high else kind, p, mate, _rush); return
+	if high and kind == "hard" and (man.ball == null or man.touch.high):
+		var e := goal.position - man.position; var w := atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else atan2(e.x, e.z + randf_range(-2.4, 2.4))
+		if man.ball == null: man.touch.early = [kind, p, null, false, w]
+		else: man.touch.ask(kind, p, null, false, w)
+		return
 	man.touch.ask(kind, p, null, _rush); if kind != "hard" or man.touch.asked == "": return
 	var d := Vector2(goal.position.x - man.position.x, 0); if d.x < 3.0: return
 	var low := atan2(d.x, -Goal.W + 0.5 - man.position.z); var high := atan2(d.x, Goal.W - 0.5 - man.position.z); var w: float = man.touch.way; var c := clampf(w, minf(low, high), maxf(low, high)); if absf(w - c) < 0.3: man.touch.way = c
@@ -217,10 +239,13 @@ func tick(dt: float) -> void:
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0
 	if _stick >= 0: man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 	elif drill == "warm" and _idle > 20.0 and not warm.on and _idle < 90.0: _idle = 100.0; _warm_up()
+	elif high and _idle > 6.0: cross.meet(dt)
 	elif drill == "pass" and _idle > 6.0 and not warm.on: pals[0].tick(dt, _loose(man))
 	elif drill in ["shoot", "run"] and _idle > 6.0: _rehearse(dt)
 	if mate:
-		pals[1].tick(dt, _loose(mate)); man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch
+		if high: cross.feed(dt)
+		else: pals[1].tick(dt, _loose(mate))
+		man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch
 		if warm._doing and _warmed != warm.next and mate.state in ["idle", "rest"] and mate.pace < 0.1: _warmed = warm.next; mate.mind.warm(warm.LIST[warm.next][0], warm.LIST[warm.next][2]) # his team mate does the same
 		elif not warm.on: _warmed = -1; if mate.state == "warm": mate.mind._go("idle", 0.7)
 	warm.tick(dt)

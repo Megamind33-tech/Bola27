@@ -23,6 +23,10 @@ func put(p: Vector3) -> void:
 static func _slow(v: float, s: float) -> float: return maxf(v - (SLIDE if s > 0.0 else ROLL + 0.013 * v * v) * Mover.TICK, 0.0)
 
 func tick() -> void:
+	_move()
+	if goal: goal.meet(self)
+
+func _move() -> void:
 	if absf(spot.z) > 40.8 and spot.z * vel.z > 0.0: vel.z *= -0.35 # the edge of the training ground gives it back
 	if absf(spot.x) > 58.8 and spot.x * vel.x > 0.0: vel.x *= -0.35
 	_was = spot; var v := vel.length(); var up := spot.y > R + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
@@ -34,7 +38,22 @@ func tick() -> void:
 		spot.y = R
 		if _hop < -1.2: _hop *= -0.55; vel *= 0.84; skid = vel.length() * 0.2
 		else: _hop = 0.0
-	if goal: goal.meet(self)
+
+## Where it will be in each of the next n ticks if nobody touches it.
+func flight(n: int) -> PackedVector3Array:
+	var o := PackedVector3Array(); var was := [spot, vel, skid, _hop, curl, _was]
+	for i in n: _move(); o.append(spot)
+	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return o
+
+## How hard to hit it, at this lift, so that it comes down through the height of p just there.
+func lob(p: Vector3, lift: float) -> float:
+	var far := Vector2(p.x - spot.x, p.z - spot.z).length(); var a := 5.0; var b := 30.0; var was := [spot, vel, skid, _hop, curl, _was]
+	for i in 12:
+		var v := (a + b) / 2.0; spot = was[0]; kick(0.0, v, lift, 0.0); var k := 0
+		while k < 260 and (_hop > 0.0 or spot.y > p.y): _move(); k += 1
+		if spot.z - was[0].z < far: a = v
+		else: b = v
+	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return b
 
 ## A real kick: speed along the ground way, and lift.
 func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; spot.y = maxf(spot.y, R)

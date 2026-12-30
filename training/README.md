@@ -12,6 +12,8 @@ Rules: plain training clothes and grass only; real recorded movement; at least 3
 
 **Step-overs and sole rolls** (TRICK). Stick ahead or let go: a step-over; pressed again while he does it: a second one with the other foot; stick to the side: he rolls the ball there under his sole. Both are the footballer of Anderson Rohr's pack (`Dribble_02`), who did them almost on the spot; `quick.stride` in `art/quick.py` lets him travel meanwhile with his standing foot still. `Mover.trick` plays them, `Touch._begin` plays the ball to where the move will find it.
 
+**High balls** (LOW/HIGH PASSES). The team mate waits until his man looks up, then plays it high (`Ball.lob`). The other man knows the whole flight as soon as it is hit (`Ball.flight`), gets under it (`Touch._under_it`) and takes it on his thigh; told to SHOOT with the goal behind him, he goes for the bicycle kick. Out of reach, or with the move switched off, he lets it bounce. `Mover.air` brings thigh or boot to its spot at that tick, and most of a last correction is made in the air. `scripts/cross.gd` leads the two men in this drill.
+
 **Moves stand side by side.** A new move never replaces an older one that is sound football. Each man has his own set (`Touch.has`, listed in `Touch.MOVES`) and his own habit (`Touch.style`: safe, mixed, flair); then the situation and the thumb decide. To add a move: put it in `MOVES`, ask `has` where it is chosen, and leave the plain way as it was.
 
 | File | What it does |
@@ -41,6 +43,7 @@ PASS goes to the team mate when the stick is let go or points his way; he plays 
 
 ## Work by others
 
+- The thigh control and the bicycle kick: motions from the [Cosindra](https://cosindra.ai) library, used under its library licence; the files themselves are not in this repository. In the bicycle kick `quick.scissor` sends the other leg up first. Getting up afterwards is Carnegie Mellon recording 140_09.
 - Walking, running, sprinting, starts, stops, cuts and kicks: [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), free for any use. The data was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217. Recordings 14_14, 14_20, 42_01, 86_02 and 102_28 (warming up), 10_06 and 11_01 (kicks; the left foot is the same kick mirrored), 09_06, 16_21, 16_47, 16_51, 16_52, 104_53, 104_56. The trot, jog and full sprint are recording 09_06 played with less or more effort (`art/real.py`)
 - The drag-back: a real footballer from the soccer motion capture pack by Anderson Rohr, <https://andersonrohr.gumroad.com/l/mocap_pack5>. Free for commercial use inside a game; the source files may not be passed on, so they are not in this repository. `../art/rko.py` reads `01_Dribble_01`; its output goes beside the CMU files as `rohr_dribble.npz`.
 - Body, clothes, standing and turning on the spot: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), (c) 2020 Microsoft, MIT (`assets/LICENSE-Rocketbox.txt`)
