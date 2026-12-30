@@ -284,7 +284,7 @@ static func _africa() -> void:
 	a = _ranked(a); var hold: int = w.get("africa_holder", -1)
 	if hold >= 0 and not hold in a: a[-1] = hold
 	var c := _comp("African Champions", "africa", "", a, {tie = ["h2h", "h2hgd", "gd", "gf"], stage = "Second round", tier = 0, step = 0, groups = []}); var low: Array = a.slice(12); _shuffle(low)
-	for k in 4: _two_legs(c, low[k * 2], low[k * 2 + 1], midweek(5), midweek(9), "Second round")
+	for k in 4: _two_legs(c, low[k * 2], low[k * 2 + 1], midweek(4), midweek(9), "Second round")
 static func _groups(c: Dictionary, clubs: Array, n: int, days: Array, home: bool) -> void:
 	var g: Array = []; var p := _ranked(clubs) if c.kind == "africa" else clubs; c.stage = "Groups"
 	for k in n: g.append([])
@@ -754,6 +754,8 @@ static func _awards() -> void:
 static func trust(d: float) -> void: w.you.trust = clampf(float(w.you.get("trust", 60.0)) + d, 0.0, 100.0)
 static func _targets() -> void:
 	if you_club() < 0: return
+	for c: Dictionary in w.comps: # everybody you meet in your league is a real side with men, scorers and injuries
+		if c.kind == "league" and you_club() in c.clubs: for i: int in c.clubs: if w.clubs[i].men.is_empty(): squad(i); for m: Dictionary in w.clubs[i].men: m.wage = wage_for(m); m.until = maxi(int(m.until), int(w.season) + 1)
 	for c: Dictionary in w.comps:
 		if c.kind == "league" and you_club() in c.clubs: var k := _ranked(c.clubs).find(you_club()) + 1; w.you.want = clampi(k + 1, 1, c.clubs.size() - (int(LANDS[c.land].down) if LANDS.has(c.land) else 2)); w.you.league = c.name
 static func _board(c: Dictionary, t: Dictionary, s: int) -> void:

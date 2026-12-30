@@ -66,6 +66,14 @@ void RefereeBuffer::ProcessState(EnvState *state) {
   state->process(endPhase);
 }
 
+// Bola27: how long a side takes over a restart: a side that is behind late on hurries, one that is ahead does not, and no two are the same. In steps of 10 ms, as the clock runs.
+static unsigned long Bola27Pause(Match *match, e_GameMode piece, int team) {
+  float ms = piece == e_GameMode_ThrowIn ? 1500 : piece == e_GameMode_GoalKick ? 2300 : piece == e_GameMode_Corner ? 2600 : 2000;
+  float late = clamp((match->GetMatchTime_ms() / 60000.0f - 55.0f) / 30.0f, 0.0f, 1.0f); int lead = match->GetScore(team) - match->GetScore(1 - team);
+  if (lead < 0) ms *= 1.0f - 0.45f * late;
+  if (lead > 0) ms *= 1.0f + 0.7f * late;
+  ms *= boostrandom(0.6f, 1.45f); return (unsigned long)(ms / 10.0f) * 10;
+}
 // Bola27: Laws 8, 13 to 17. The man who takes a kick or a throw may not play the ball again until another man has touched it, and some restarts cannot score directly.
 Player *Bola27Once = 0; bool Bola27First = false; int Bola27Piece_ = 0; unsigned long Bola27At = 0;
 bool Bola27NoGoal(bool own) { return (Bola27Once || Bola27First) && (own || Bola27Piece_ == e_GameMode_ThrowIn); }
@@ -166,7 +174,7 @@ void Referee::Process() {
           DO_VALIDATION;
           buffer.desiredSetPiece = e_GameMode_Corner;
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + Bola27Pause(match, buffer.desiredSetPiece, 1 - lastTouchTeam->GetID());
           if (!animations) {
             match->BumpActualTime_ms(1900);
           }
@@ -179,7 +187,7 @@ void Referee::Process() {
         } else {
           buffer.desiredSetPiece = e_GameMode_GoalKick;
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + Bola27Pause(match, buffer.desiredSetPiece, 1 - lastTouchTeam->GetID());
           if (!animations) {
             match->BumpActualTime_ms(1900);
           }
@@ -207,7 +215,7 @@ void Referee::Process() {
           buffer.teamID = 1 - lastTouchTeam->GetID();
           buffer.desiredSetPiece = e_GameMode_ThrowIn;
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + Bola27Pause(match, buffer.desiredSetPiece, buffer.teamID);
           if (!animations) {
             match->BumpActualTime_ms(1900);
           }
@@ -360,7 +368,7 @@ void Referee::BallTouched() {
           match->StopPlay();
           buffer.desiredSetPiece = e_GameMode_FreeKick;
           buffer.stopTime = match->GetActualTime_ms();
-          buffer.prepareTime = match->GetActualTime_ms() + 2000;
+          buffer.prepareTime = match->GetActualTime_ms() + Bola27Pause(match, buffer.desiredSetPiece, 1 - lastTouchTeamID);
           if (!animations) {
             match->BumpActualTime_ms(1900);
           }
@@ -560,7 +568,7 @@ bool Referee::CheckFoul() {
       DO_VALIDATION;
       buffer.desiredSetPiece = e_GameMode_FreeKick;
       buffer.stopTime = match->GetActualTime_ms();
-      buffer.prepareTime = match->GetActualTime_ms() + 2000;
+      buffer.prepareTime = match->GetActualTime_ms() + Bola27Pause(match, buffer.desiredSetPiece, foul.foulVictim->GetTeam()->GetID());
       if (!animations) {
         match->BumpActualTime_ms(1900);
       }
@@ -576,7 +584,7 @@ bool Referee::CheckFoul() {
     } else {
       buffer.desiredSetPiece = e_GameMode_Penalty;
       buffer.stopTime = match->GetActualTime_ms();
-      buffer.prepareTime = match->GetActualTime_ms() + 2000;
+      buffer.prepareTime = match->GetActualTime_ms() + Bola27Pause(match, buffer.desiredSetPiece, foul.foulVictim->GetTeam()->GetID());
       if (!animations) {
         match->BumpActualTime_ms(1900);
       }

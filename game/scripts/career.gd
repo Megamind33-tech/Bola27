@@ -7,6 +7,7 @@ const EUROPE := ["Spain", "France", "Germany", "Italy", "England", "Netherlands"
 const AFRICA := ["Morocco", "Ivory Coast", "Egypt", "Zambia", "Algeria", "South Africa", "Senegal", "Nigeria", "Ghana", "Tanzania", "Mali", "Cameroon", "DR Congo", "Tunisia", "Burkina Faso", "Angola", "Guinea", "The Gambia", "Guinea-Bissau", "Zimbabwe", "Mauritania", "Gabon", "Cape Verde", "Togo", "Equatorial Guinea", "Niger", "Libya", "Benin", "Mozambique", "Central African Republic", "Comoros", "Burundi", "Sierra Leone", "Madagascar", "Uganda", "Kenya", "Ethiopia", "Sudan", "Rwanda", "Namibia", "Botswana", "Malawi", "Congo", "Liberia", "Lesotho", "Eswatini", "Chad", "South Sudan"]
 const ELSEWHERE := ["Brazil", "Argentina", "Uruguay", "Colombia", "Ecuador", "Paraguay", "Japan", "United States", "Mexico", "South Korea", "Canada", "Australia", "Iran", "Saudi Arabia", "Chile", "Venezuela", "Jamaica", "Uzbekistan", "Panama", "Costa Rica", "Qatar", "New Zealand", "Peru", "Iraq", "Jordan"]
 const FLAGS := {"Spain": ["#c60b1e", "#ffc400"], "France": ["#1c2c6e", "#ffffff"], "Germany": ["#f4f4f4", "#111111"], "Italy": ["#1b62b5", "#ffffff"], "England": ["#f6f6f6", "#1c2b5a"], "Netherlands": ["#f36c21", "#111111"], "Portugal": ["#a8122a", "#0f6b3a"], "Belgium": ["#c8102e", "#111111"], "Brazil": ["#f6d318", "#1b7a3d"], "Argentina": ["#7cb8e4", "#ffffff"], "Morocco": ["#b5121b", "#0a6b3b"], "Egypt": ["#c8102e", "#111111"], "Zambia": ["#0f7a35", "#e8701a"], "Nigeria": ["#0b8043", "#ffffff"], "Ghana": ["#f4f4f4", "#111111"], "Senegal": ["#f4f4f4", "#0b7a3b"], "Cameroon": ["#0b7a4b", "#c8102e"], "Ivory Coast": ["#f0801e", "#ffffff"], "Algeria": ["#f4f4f4", "#0b7a3b"], "Tunisia": ["#c8102e", "#ffffff"], "South Africa": ["#f3c316", "#0b6b3b"], "DR Congo": ["#1f7fd0", "#f0c31f"], "Mali": ["#f3c316", "#0b7a3b"], "Tanzania": ["#1c7fc4", "#f0c31f"], "Japan": ["#1c2f7c", "#ffffff"], "United States": ["#f4f4f4", "#1c2f6c"], "Mexico": ["#0b6b3f", "#c8102e"], "Croatia": ["#d3202e", "#ffffff"], "Uruguay": ["#69b2e2", "#111111"], "Denmark": ["#c8102e", "#ffffff"], "Sweden": ["#f7ca1d", "#1c4f9c"], "Norway": ["#ba1f2e", "#1c2f6c"], "Scotland": ["#1a2b5c", "#ffffff"], "Colombia": ["#f7d51e", "#1c2f7c"]}
+const U21 := 1000                  ## added to a nation's number: its Under-21 side
 const N0 := 10000                  ## national teams are numbered from here
 const HOST := ["World Championship", "European Nations Championship", "African Nations Championship"]
 
@@ -32,7 +33,7 @@ static func _born(more: Dictionary) -> void:
 	for i: int in near.slice(0, 3): y.offers.append({club = i, wage = 900 + W.rng.randi() % 9 * 100, years = 2 + W.rng.randi() % 2, fee = 0.0, until = 400})
 	W.news("scout", "Scouts watch %s" % m.name, "Three clubs saw him in a youth match on Sunday and want him to sign.", -1, m); W.save()
 static func me() -> Dictionary:
-	if W.w.you.kind != "player": return {}
+	if W.w.you.kind != "player" or not W.w.you.has("man"): return {}
 	var f := W.find(W.w.you.man); if not f.is_empty(): return f[1]
 	for m: Dictionary in W.w.free: if m.name == W.w.you.man: return m
 	return {}
@@ -204,14 +205,16 @@ static func names() -> Array: return EUROPE + AFRICA + ELSEWHERE
 static func side(i: int) -> Dictionary:
 	if i < N0: W.squad(i); return W.w.clubs[i]
 	return nation(i)
-static func team_name(i: int) -> String: return W.w.clubs[i].name if i < N0 else names()[i - N0]
+static func land_of(i: int) -> String: return names()[(i - N0) % U21]
+static func young(i: int) -> bool: return i >= N0 + U21
+static func team_name(i: int) -> String: return W.w.clubs[i].name if i < N0 else land_of(i) + (" U21" if young(i) else "")
 static func nation(i: int) -> Dictionary:
-	var n: String = names()[i - N0]; var q: Dictionary = W.w.nations.get(i, {}); if q.is_empty(): call_up(); q = W.w.nations[i]
+	var n: String = land_of(i); var q: Dictionary = W.w.nations.get(i, {}); if q.is_empty(): call_up(); q = W.w.nations[i]
 	var f: Array = FLAGS.get(n, [W.INKS[absi(hash(n)) % 11], W.INKS[absi(hash(n + "b")) % 11]]); var men: Array = []
 	for m: String in q.call: var g := W.find(m); if not g.is_empty() and int(g[1].get("hurt", -1)) <= int(W.w.day): men.append(g[1])
-	while men.size() < 20 or not men.any(func(m: Dictionary) -> bool: return m.pos == "GK"): var p := W.person(W.POSTS[men.size() % 24] if men.any(func(m: Dictionary) -> bool: return m.pos == "GK") else "GK", float(q.power) - 2.0 + W.rng.randf_range(-3, 3), 21 + W.rng.randi() % 10, n); p.fresh = 100.0; men.append(p)
+	while men.size() < 20 or not men.any(func(m: Dictionary) -> bool: return m.pos == "GK"): var p := W.person(W.POSTS[men.size() % 24] if men.any(func(m: Dictionary) -> bool: return m.pos == "GK") else "GK", float(q.power) - 2.0 + W.rng.randf_range(-3, 3), (18 + W.rng.randi() % 4) if young(i) else 21 + W.rng.randi() % 10, n); p.fresh = 100.0; men.append(p)
 	for m: Dictionary in men: m.out = 0
-	var c := {name = n, short = n.replace(" ", "").left(3).to_upper(), league = "National teams", a = f[0], b = f[1] if f[1] != f[0] else "#f4f5f3", pattern = 5, shape = absi(hash(n)) % 4, plays = ["4-3-3", "4-2-3-1", "4-4-2"][absi(hash(n)) % 3], ground = {name = "%s National Stadium" % n, seats = 62000, seed = absi(hash(n)) % 99999}, men = men, land = n, power = q.power}
+	var c := {name = team_name(i), short = n.replace(" ", "").left(3).to_upper(), league = "National teams", a = f[0], b = f[1] if f[1] != f[0] else "#f4f5f3", pattern = 5, shape = absi(hash(n)) % 4, plays = ["4-3-3", "4-2-3-1", "4-4-2"][absi(hash(n)) % 3], ground = {name = "%s National Stadium" % n, seats = 62000, seed = absi(hash(n)) % 99999}, men = men, land = n, power = q.power}
 	var seen := {} # a national squad wears 1 to 23
 	for m: Dictionary in men: m.nat = 0
 	return c
@@ -229,6 +232,20 @@ static func call_up(quiet := false) -> void:
 		if not quiet and W.w.you.kind == "player" and me().get("nation", "") == n:
 			var was: bool = W.w.you.get("capped", false); var now: bool = W.w.you.man in call; W.w.you.team = N0 + k if now else -1
 			if now: W.w.you.capped = true; W.news("nation", "%s call up %s" % [n, W.w.you.man], "His first call. He joins the squad on Monday." if not was else "He joins the squad on Monday.", -1, me()); if not was: W.w.media.append({kind = "unveil", man = W.w.you.man, nation = n, day = int(W.w.day)})
+	if W.w.you.kind == "player": _youths(by, quiet)
+## Under-21 sides of your part of the world: the way into the national team. A man who is with the seniors is not picked here.
+static func _youths(by: Dictionary, quiet: bool) -> void:
+	var home: String = me().get("nation", W.w.you.get("nation", "")); var part: Array = EUROPE if home in EUROPE else AFRICA if home in AFRICA else []; var all := names()
+	for n: String in part:
+		var k := all.find(n); var top: Array = W.w.nations[N0 + k].call; var a: Array = (by.get(n, []) as Array).filter(func(m: Dictionary) -> bool: return int(m.age) <= 21 and not m.name in top)
+		var worth := func(m: Dictionary) -> float: return float(m.all) + (W.rate(m) - 6.7) * 2.0 * minf(1.0, float(m.get("app", 0)) / 8.0) + minf(3.0, float(m.get("app", 0)) * 0.15) # boys who play every week are seen
+		a.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return worth.call(x) > worth.call(y)); var got := [0, 0, 0, 0]; var call: Array = []; var sum := 0.0; var cnt := 0
+		for m: Dictionary in a: var l: int = Fixture.LINE[m.pos]; if got[l] < [3, 8, 7, 5][l]: got[l] += 1; call.append(m.name); if cnt < 14: sum += float(m.all); cnt += 1
+		W.w.nations[N0 + U21 + k] = {power = (sum + (float(W.w.nations[N0 + k].power) - 9.0) * (14 - cnt)) / 14.0, call = call, coach = ""}
+		if quiet or n != home or W.w.you.man in top or not W.w.you.man in call: continue
+		W.w.you.team = N0 + U21 + k; var first: bool = not W.w.you.get("capped21", false); W.w.you.capped21 = true
+		W.news("nation", "%s Under-21 call up %s" % [n, W.w.you.man], "His first call for the young side. The seniors' coach goes to these matches too." if first else "He joins the young side on Monday.", -1, me())
+		if first: W.w.media.append({kind = "unveil", man = W.w.you.man, nation = n + " Under-21", day = int(W.w.day)})
 ## In even years the World Championship (48 teams) or the European one (24), in odd years Africa's (24). The season before it is spent qualifying: groups of four, home and away.
 static func summer() -> int: return int(W.w.season) + 1
 static func finals_of(y: int) -> String: return HOST[0] if y % 4 == 2 else HOST[1] if y % 4 == 0 else HOST[2]
@@ -238,6 +255,9 @@ static func qualifying() -> void:
 	for z: Array in [["European qualifying", ids.call(EUROPE)], ["African qualifying", ids.call(AFRICA)]]:
 		var c := W._comp(z[0], "world", "", z[1], {tie = ["gd", "gf", "h2h"], stage = "Groups", tier = 0, q = true, groups = []}); var d := [W.midweek(5), W.weekend(6), W.midweek(6), W.weekend(7) + 1, W.midweek(12), W.weekend(13)]
 		_draw_groups(c, _rank_n(z[1]), 12, d, true)
+		if W.w.you.kind != "player" or not W.w.you.get("nation", "") in names() or not N0 + names().find(W.w.you.nation) in z[1] or int(me().get("age", 17)) > 21: continue
+		var u: Array = (z[1] as Array).map(func(i: int) -> int: return i + U21); for i: int in u: if not W.w.nations.has(i): W.w.nations[i] = {power = 55.0, call = []}
+		var b := W._comp(z[0] + " Under-21", "world", "", u, {tie = ["gd", "gf", "h2h"], stage = "Groups", tier = 0, q = true, u21 = true, groups = []}); _draw_groups(b, _rank_n(u), 12, d, true)
 static func _draw_groups(c: Dictionary, p: Array, n: int, days: Array, home: bool) -> void:
 	var g: Array = []; for k in n: g.append([])
 	for row in p.size() / n: var pot := p.slice(row * n, row * n + n); W._shuffle(pot); for k in n: g[k].append(pot[k])
@@ -246,14 +266,15 @@ static func _draw_groups(c: Dictionary, p: Array, n: int, days: Array, home: boo
 		for i: int in g[k]: c.table[i] = [0, 0, 0, 0, 0, 0, 0, 0]
 		for d in days.size(): for e in 2: var x: int = g[k][r[d % 3][e * 2]]; var y: int = g[k][r[d % 3][e * 2 + 1]]; W._tie(c, days[d] + (k % 3 if not home else 0), x if d < 3 else y, y if d < 3 else x, "Group match %d" % (d + 1), {} if home else {n = true})
 static func world_round(c: Dictionary, through: Array) -> void:
+	if c.get("q", false) and c.get("u21", false): c.won = 0; _young_finals(c); return
 	if c.get("q", false):
-		c.won = 0; if W.w.comps.any(func(x: Dictionary) -> bool: return x.get("q", false) and int(x.won) < 0): return
+		c.won = 0; if W.w.comps.any(func(x: Dictionary) -> bool: return x.get("q", false) and not x.get("u21", false) and int(x.won) < 0): return
 		_finals(); return
 	if c.stage == "Groups":
 		var a: Array = []; var b: Array = []; var third: Array = []
 		for g: Array in c.groups: var q := W.ranking(c, g); a.append(q[0]); b.append(q[1]); third.append(q[2])
 		third.sort_custom(func(x: int, y: int) -> bool: var u: Array = c.table[x]; var v: Array = c.table[y]; return u[6] * 1000 + (u[4] - u[5]) * 20 + u[4] > v[6] * 1000 + (v[4] - v[5]) * 20 + v[4])
-		through = a + b + third.slice(0, 8 if c.groups.size() == 12 else 4); c.step = 0; var low := through.slice(through.size() / 2); low.reverse(); var hi := through.slice(0, through.size() / 2); through = []
+		through = a + b + third.slice(0, 8 if c.groups.size() == 12 else 4 if c.groups.size() == 6 else 0); c.step = 0; var low := through.slice(through.size() / 2); low.reverse(); var hi := through.slice(0, through.size() / 2); through = []
 		for i in hi.size(): through += [hi[i], low[i]]
 	var n := through.size()
 	if n < 2: return
@@ -262,7 +283,7 @@ static func world_round(c: Dictionary, through: Array) -> void:
 static func _finals() -> void:
 	var y := summer(); var name_ := finals_of(y); var g := {}
 	for c: Dictionary in W.w.comps:
-		if not c.get("q", false): continue
+		if not c.get("q", false) or c.get("u21", false): continue
 		var one: Array = []; var two: Array = []
 		for q: Array in c.groups: var o := W.ranking(c, q); one.append(o[0]); two.append(o[1])
 		two.sort_custom(func(x: int, z: int) -> bool: return c.table[x][6] * 100 + c.table[x][4] - c.table[x][5] > c.table[z][6] * 100 + c.table[z][4] - c.table[z][5]); g[c.name] = [one, two]
@@ -273,6 +294,13 @@ static func _finals() -> void:
 	var c := W._comp("%s %d" % [name_, y], "world", "", field, {tie = ["h2h", "h2hgd", "gd", "gf"] if name_ != HOST[0] else ["gd", "gf", "h2h"], stage = "Groups", tier = 0, groups = []}); _draw_groups(c, _rank_n(field), field.size() / 4, [334, 337, 340], false)
 	for t: Dictionary in c.ties: W._book(c, t)
 	W.news("nation", "The groups for the %s are drawn" % name_, "%d teams play from June." % field.size())
+## Sixteen young sides: the twelve group winners and the four best seconds.
+static func _young_finals(q: Dictionary) -> void:
+	var one: Array = []; var two: Array = []
+	for g: Array in q.groups: var o := W.ranking(q, g); one.append(o[0]); two.append(o[1])
+	two.sort_custom(func(x: int, z: int) -> bool: return q.table[x][6] * 100 + q.table[x][4] - q.table[x][5] > q.table[z][6] * 100 + q.table[z][4] - q.table[z][5]); var field := one + two.slice(0, 4)
+	var c := W._comp("%s Under-21 Championship %d" % ["European" if land_of(field[0]) in EUROPE else "African", summer()], "world", "", field, {tie = ["h2h", "h2hgd", "gd", "gf"], stage = "Groups", tier = 0, u21 = true, groups = []}); _draw_groups(c, _rank_n(field), 4, [334, 337, 340], false)
+	for t: Dictionary in c.ties: W._book(c, t)
 static func nation_tie() -> Array:
 	var i: int = W.w.you.get("team", -1); if i < 0: return []
 	for q: Array in W.cal.get(int(W.w.day), []): if q[0].kind == "world" and q[1].s.is_empty() and (int(q[1].a) == i or int(q[1].b) == i): return q
@@ -288,6 +316,6 @@ static func nation_record(c: Dictionary, t: Dictionary, r: Dictionary, men: Arra
 		for s in 2: var q: Array = c.table[int([t.a, t.b][s])]; var f: int = t.s[s]; var g: int = t.s[1 - s]; q[0] += 1; q[1 if f > g else 2 if f == g else 3] += 1; q[4] += f; q[5] += g; q[7] += f * s; q[6] += 3 if f > g else 1 if f == g else 0
 	for s in 2:
 		if men.is_empty(): # caps for the men who were called, so careers show them
-			for n: String in W.w.nations[int([t.a, t.b][s])].call.slice(0, 13): var x := W.find(n); if not x.is_empty(): x[1].caps = int(x[1].get("caps", 0)) + 1; x[1].fresh = maxf(30.0, float(x[1].get("fresh", 100.0)) - 14.0)
-		else: for m: Dictionary in men[s].slice(0, 11): m.caps = int(m.get("caps", 0)) + 1; m.cg = int(m.get("cg", 0)) + r.goals.filter(func(x: Array) -> bool: return x[1] == m.name).size(); m.fresh = maxf(30.0, float(m.get("fresh", 100.0)) - 18.0)
+			for n: String in W.w.nations[int([t.a, t.b][s])].call.slice(0, 13): var x := W.find(n); if not x.is_empty(): var cap := "caps21" if young(int(t.a)) else "caps"; x[1][cap] = int(x[1].get(cap, 0)) + 1; x[1].fresh = maxf(30.0, float(x[1].get("fresh", 100.0)) - 14.0)
+		else: for m: Dictionary in men[s].slice(0, 11): var cap := "caps21" if young(int(t.a)) else "caps"; m[cap] = int(m.get(cap, 0)) + 1; m.cg = int(m.get("cg", 0)) + r.goals.filter(func(x: Array) -> bool: return x[1] == m.name).size(); m.fresh = maxf(30.0, float(m.get("fresh", 100.0)) - 18.0)
 	if t.r == "Final": c.won = W.winner(c, t); W.w.honours.append([summer(), c.name, team_name(c.won)]); W.news("trophy", "%s win the %s" % [team_name(c.won), c.name], "The streets at home are full."); if c.won == W.w.you.get("team", -1): W.w.media.append({kind = "trophy", title = c.name, nation = team_name(c.won), day = int(W.w.day)})

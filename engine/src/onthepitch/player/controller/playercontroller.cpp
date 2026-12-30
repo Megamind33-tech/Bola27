@@ -157,6 +157,10 @@ void PlayerController::AddDefensiveComponent(Vector3 &desiredPosition,
 
       desiredPosition = desiredPosition * (1.0f - bias) +
                         defendPosition  * bias;
+      // Bola27: a marker stands by his man, between him and the goal: an arm's length off near the box, looser further out
+      float tight = (1.0f - NormalizedClamp(oppToGoalDistance, 20.0f, 55.0f)) * clamp(bias, 0.0f, 1.0f);
+      Vector3 beside = oppPos + (goalPos - oppPos).GetNormalized(0) * (1.4f + 0.05f * oppToGoalDistance);
+      if (opponent != match->GetDesignatedPossessionPlayer()) desiredPosition = desiredPosition * (1.0f - tight) + beside * tight;
     }
   }
 }

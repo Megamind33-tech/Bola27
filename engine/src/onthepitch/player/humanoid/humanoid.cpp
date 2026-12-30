@@ -2081,6 +2081,9 @@ signed int Humanoid::GetBestCheatableAnimID(const DataSet &sortedDataSet, bool u
           radiusFactor *= 0.3f;
         }
 
+        // Bola27: he goes up for a ball in the air, whether to pass it or only to get it away
+        if (animBallPos.coords[2] > 1.3f && (functionType == e_FunctionType_ShortPass || functionType == e_FunctionType_LongPass || functionType == e_FunctionType_HighPass || functionType == e_FunctionType_Interfere)) { if (ballPos.coords[2] > 1.45f) { radiusFactor *= 2.2f; radiusCheatOffset += 0.35f; } else radiusFactor *= 0.25f; }  // a ball at his chest is not for his head
+
         radiusCheatOffset *= (1.0f - touchFrameAwkwardness);
 
         float touchVelo = touchMovement.GetLength();
