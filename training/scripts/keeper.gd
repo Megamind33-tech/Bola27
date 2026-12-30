@@ -151,7 +151,7 @@ func _hold(dt: float) -> void:
 	var man: Runner = main.man; var o: Vector3 = man.position - me.position; var to := atan2(o.x, o.z); var out := LINE - (2.2 if absf(m.pos.z) < 3.2 else 1.0)
 	m.still = 0.0; m.way1 = to
 	if m.pos.x > out and m.state == "gk_ready": m._go("idle", 0.3)
-	if m.pos.x > out and o.x < 0.0: me.want = Vector2(minf(o.x, -3.0), -signf(m.pos.z) * maxf(absf(m.pos.z) - 3.0, 0.0) * 3.0).normalized() * 0.45; return # out of his net first
+	if m.pos.x > out and o.x < 0.0: me.want = Vector2(minf(o.x, -3.0), -signf(m.pos.z) * maxf(absf(m.pos.z) - 3.0, 0.0) * 3.0).normalized() * (0.75 if m.pos.x > LINE + 1.5 else 0.5); return # out of his net first
 	if absf(wrapf(to - m.facing, -PI, PI)) > 0.45: me.want = Vector2(o.x, o.z).normalized() * (0.2 if m.state != "gk_ready" else 0.0); return
 	if m.pace > 0.4 or m.state not in ["idle", "rest", "gk_ready"]: return
 	if _since < _look or _since < 6.0 and (man.state in ["slide", "rise", "bike", "kick", "volley", "nod", "head"] or man.touch.coming or absf(wrapf(to + PI - man.facing, -PI, PI)) > (1.2 if _since < 4.0 else 2.0)): return # looks where he is, and waits until he looks too

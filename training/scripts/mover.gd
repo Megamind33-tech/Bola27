@@ -127,7 +127,7 @@ func air(clip: String, ticks: int, way: float, on: Vector3) -> void:
 func tackle(foot: int, way: float, with := "slide") -> void:
 	var v := velocity(); var clip := with if (foot == 1) != (with == "hook") else with + "_m"; _enter(clip, 0.0, 0.14 if with == "slide" else 0.18, 1.0 if with == "slide" else 1.1); turn = 0.0; way0 = facing; way1 = way; n = 12; run_up = n; twist = wrapf(way - facing, -PI, PI) / n
 	var c := copy(); c.run_up = 0; c.pos = Vector3.ZERO; c.tick(); glide = v - c.pos / TICK
-const UP := {"slide": 1.3, "down": 1.9, "flail": 0.85, "flailb": 1.7, "hop": 1.0, "poke": 0.95, "block": 0.9, "hook": 0.72} ## from when he can run on
+const UP := {"slide": 2.05, "down": 3.45, "flail": 0.85, "flailb": 1.7, "hop": 1.0, "poke": 0.95, "block": 0.9, "hook": 0.72} ## from when he can run on
 ## Something took his legs, or nearly did: he goes down in his run and gets up again, or saves himself.
 func upset(clip: String, at := -1.0) -> void:
 	var v := velocity(); _enter(clip, at if at >= 0.0 else {"down": 0.12, "flail": 0.1, "flailb": 0.1}.get(clip, 0.0) as float, 0.16, 1.0); turn = 0.0; run_up = 0; n = 0; way0 = facing; way1 = facing
@@ -293,7 +293,7 @@ func tick() -> void:
 			elif state != "thigh": fast = move_toward(fast, 1.2, dt)
 			_follow(dt); var over: float = t - clips[act].hit; pace = 0.0
 			if state == "bike":
-				if t > 2.3: _enter("rise_m" if act == "bike_m" else "rise", 0.0, 0.32, 1.15) # his legs have come down; he lies as the other man lay before he got up
+				if t > 2.3: _enter("rise_m" if act == "bike_m" else "rise", 0.0, 0.32, 1.0) # his legs have come down; he lies as the other man lay before he got up
 			elif over > 0.5 and goal > 0.0: pace = 0.7; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.35)
 			elif t > clips[act].length - 0.1: _go("idle", 0.45)
 		"rise":

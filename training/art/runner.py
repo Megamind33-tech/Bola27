@@ -119,8 +119,9 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
     if n in('slide','down','flail','flailb','hop'): # laid along the way he runs, not the way his hips are twisted in the first frame
         d=fr[100]['Bip01 Pelvis'].translation-fr[0]['Bip01 Pelvis'].translation;R0=Matrix.Rotation(-float(np.arctan2(d[0],-d[1])),4,'Z');fr=[{b:R0@m for b,m in f.items()} for f in fr]
     if n in AIR:
-        if n=='down': # gets up as the man who slid does, seen in a mirror: that one lies as he does
-            up,_=mirrored(clips['slide'][0],120);fr=quick.onto(fr,up,DOWN[0],DOWN[1],DOWN[2])
+        if n=='slide':fr=quick.tempo(fr,[(0,0),(.4,48),(.8,96),(1.05,114),(1.45,140),(1.85,168),(2.2,192),(2.5,len(fr)-1)]) # he slides as he slid; then he has a body to lift
+        if n=='down': # he lies there a moment, then over and up through his hands and one knee, as the man on the ground does
+            hip=lambda f:(f['Bip01 R Thigh'].translation-f['Bip01 L Thigh'].translation).z;fal=quick.tempo(fr,[(0,0),(.9,108),(1.35,150),(1.75,168)]);gr=UPS;pk=min(range(8,60),key=lambda k:abs(abs(hip(gr[k]))-abs(hip(fal[-1]))));print('DOWN hips',round(hip(fal[-1]),2),'riser',round(hip(gr[pk]),2),'at',pk);gr=gr if hip(gr[pk])*hip(fal[-1])>0 else mirrored(gr,120)[0];fr=quick.onto(fal,gr,len(fal)-44,pk,44)
         if n=='bike':fr=quick.scissor(fr,[(0,0),(.43,.43),(.6,.69),(.87,.71),(1.2,1.2),(2.6,2.6)])
         if n=='rise': # over on to his side as one man did it (his hips would not stand the rest), then up over hands and one knee as another did, mirrored and quicker than he was
             up=real.carry(f'{CMU}/114_02.bvh',600,1310,RW,B,par,hands['_run'],0,0.,True);up,_=mirrored(up,120);up=quick.tempo(up,[(0,0),(.35,75),(.55,125),(.95,245),(1.2,285),(1.5,405),(1.9,480),(2.1,520),(2.65,625),(3.0,690),(3.1,705)])
@@ -153,6 +154,8 @@ for n in clips:
         f=np.array([(x['Bip01 Pelvis'].to_quaternion()@RW['Bip01 Pelvis'].to_quaternion().inverted()@Vector((0,-1,0)))[:] for x in fr]);face=np.unwrap(np.arctan2(f[:,0],-f[:,1]));face=smooth(face[:,None],9)[:,0];face-=face[0]
     if n.startswith('rise'): # his heading, once he is up far enough to have one
         l=np.array([(f['Bip01 L Thigh'].translation-f['Bip01 R Thigh'].translation)[:] for f in fr]);face=np.unwrap(np.arctan2(l[:,1],l[:,0]));u=np.clip((H[:,2]-.45)/.4,0,1);u=np.maximum.accumulate(u);u=u*u*(3-2*u);face=smooth((face*u)[:,None],37)[:,0];face-=face[0];print('RISE turns',np.degrees(face[-1]).round())
+    if n.removesuffix('_m') in('down','gk_dive','slide'): # the same for a man who went down first: from where he lies on
+        l=np.array([(f['Bip01 L Thigh'].translation-f['Bip01 R Thigh'].translation)[:] for f in fr]);face=np.unwrap(np.arctan2(l[:,1],l[:,0]));face-=2*np.pi*np.round(face[-1]/2/np.pi);lo=int(np.argmin(H[:,2]));lo=max(lo,int((1.75 if n[:4]=='down' else 1.0)*fps));u=np.clip((H[:,2]-.45)/.4,0,1);u[:lo]=0;u=np.maximum.accumulate(u);u[-1]=max(u[-1],.98);u/=u[-1];u=u*u*(3-2*u);face=smooth((face*u)[:,None],37)[:,0];print('STANDS UP',n,'turned by',np.degrees(face[-1]).round())
     if n.startswith('cut'):
         g=np.gradient(road,axis=0);face=smooth(np.unwrap(np.arctan2(g[:,0],-g[:,1]))[:,None],37)[:,0];face-=face[0]
     TO=np.array([[(lambda v:(v[0],-v[1],v[2]))(Matrix.Rotation(-face[k],4,'Z')@(f[f'Bip01 {x} Toe0'].translation-Vector(road[k]))) for x in 'LR'] for k,f in enumerate(fr)]) # toes seen from the man: to his left, ahead, up
