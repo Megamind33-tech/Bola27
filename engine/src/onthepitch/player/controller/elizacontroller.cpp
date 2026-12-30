@@ -1080,8 +1080,8 @@ void ElizaController::GetOnTheBallCommands(
     odds = std::pow(odds, 0.5f);
 
     // Bola27: from outside the box he needs a clear sight of goal and a moment to think of it
-    float metres = (Vector3(pitchHalfW * -team->GetDynamicSide(), 0, 0) - player->GetPosition()).GetLength(); unsigned thought = (match->GetActualTime_ms() / 900) * 2654435761u + CastPlayer()->GetStableID() * 40503u; bool far = metres > 17.0f; bool minded = !far || (odds > 0.3f && (thought >> 16) % 100 < 45);
-    if (minded && odds + boostrandom(0.0f, 0.5f) > 0.5f) {
+    float metres = (Vector3(pitchHalfW * -team->GetDynamicSide(), 0, 0) - player->GetPosition()).GetLength(); unsigned thought = (match->GetActualTime_ms() / 900) * 2654435761u + CastPlayer()->GetStableID() * 40503u; bool far = metres > 17.0f; bool minded = !far || (odds > 0.25f && (thought >> 16) % 100 < 65);
+    if (minded && odds + boostrandom(0.0f, 0.5f) > 0.40f) {  // Bola27: a defender with weight cannot be shaken off in one step any more, so he takes the half chance (it was 0.5)
       DO_VALIDATION;
       PlayerCommand command;
       command.desiredFunctionType = e_FunctionType_Shot;
