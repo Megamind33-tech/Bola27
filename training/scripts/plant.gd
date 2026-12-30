@@ -25,6 +25,8 @@ var trap_at := Vector3.ZERO ## where the middle of that boot has to be
 var sole := false ## his sole is on the ball, or just coming down on it
 var sole_foot := 1
 var sole_in := 0.0 ## seconds until it is there
+var over := false ## that foot goes over the ball or round it: it must not be held back, only lifted enough
+var _high := 0.0
 var _lift := [0.0, 0.0]
 var _aside := Vector3.ZERO ## to his standing side as he began to brake
 var brace := false ## he turns on that foot: it stays where it is, however far he turns
@@ -62,9 +64,11 @@ func _process_modification_with_delta(dt: float) -> void:
 		else: _off[i].y = 0.0
 		_lift[i] = lerpf(_lift[i], clampf((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 if brace and not on and i != sole_foot else 0.0, 1.0 - exp(-22.0 * dt)); toe.y += _lift[i] # a step to brake is lifted, not dragged
 		down[i] = on; var o: Vector3 = _off[i]; o.y = maxf(0.006 - toe.y, o.y)
-		var f := to_world.basis.orthonormalized() * ahead; var hold := _clear(toe + o, f, _back[i] > 0.01) if ball and not brace and not (strike and i == kick and swing) else 0.0; _back[i] = minf(lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)), _back[i] + 5.0 * dt); o -= f * _back[i]
+		var f := to_world.basis.orthonormalized() * ahead; var hold := _clear(toe + o, f, _back[i] > 0.01) if ball and not brace and not (over and i == sole_foot) and not (strike and i == kick and swing) else 0.0; _back[i] = minf(lerpf(_back[i], hold, 1.0 - exp(-(70.0 if hold > _back[i] else 22.0) * dt)), _back[i] + 5.0 * dt); o -= f * _back[i]
 		toe -= far; o += far; toe.y -= _lift[i]; o.y += _lift[i]
 		if press > 0.0 and ball: strike = true
+		if i == sole_foot: # his boot clears the top of the ball
+			var e: Vector3 = toe + o; var near := Vector2(e.x - ball.position.x, e.z - ball.position.z).length() if ball and over else 9.0; _high = lerpf(_high, maxf(0.265 - e.y, 0.0) * (1.0 - smoothstep(0.12, 0.3, near)), 1.0 - exp(-30.0 * dt)); o.y += _high
 		var away := 0.0; var out := f.cross(Vector3.UP) * (1.0 if i == 1 else -1.0)
 		if brace and i != sole_foot:
 			if _aside == Vector3.ZERO: _aside = out

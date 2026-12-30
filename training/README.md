@@ -10,6 +10,8 @@ A separate Godot 4.8 project. The match game in `../game` does not use it yet. I
 
 Rules: plain training clothes and grass only; real recorded movement; at least 30 frames a second on the test phone (Helio G85).
 
+**Step-overs and sole rolls** (TRICK). Stick ahead or let go: a step-over; pressed again while he does it: a second one with the other foot; stick to the side: he rolls the ball there under his sole. Both are the footballer of Anderson Rohr's pack (`Dribble_02`), who did them almost on the spot; `quick.stride` in `art/quick.py` lets him travel meanwhile with his standing foot still. `Mover.trick` plays them, `Touch._begin` plays the ball to where the move will find it.
+
 **Moves stand side by side.** A new move never replaces an older one that is sound football. Each man has his own set (`Touch.has`, listed in `Touch.MOVES`) and his own habit (`Touch.style`: safe, mixed, flair); then the situation and the thumb decide. To add a move: put it in `MOVES`, ask `has` where it is chosen, and leave the plain way as it was.
 
 | File | What it does |

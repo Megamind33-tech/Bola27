@@ -4,7 +4,7 @@ class_name Runner extends Node3D
 
 const GAITS := Mover.GAITS
 const REST := Mover.REST
-const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "kick_wide", "kick_wide_m", "kick_heel", "kick_heel_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "drag", "drag_m", "step", "step_m", "roll", "roll_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "kick_wide", "kick_wide_m", "kick_heel", "kick_heel_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch

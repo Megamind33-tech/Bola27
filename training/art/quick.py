@@ -29,3 +29,28 @@ def heel(fr,a,fps=120):
         if w>0:turn(f,Matrix.Rotation(.31*w,4,'Y')) # round the ball, and back beside the standing foot, so that the ball gets past it
         out.append(f)
     return out
+def stride(fr,ahead,side,stand,fps=120):
+    """a move recorded almost on the spot, done while he travels (metres a second, ahead and to his left). stand: for the left and the right foot, the seconds it stands, from and to:
+    there it stays on its spot, and it covers the way while it is in the air. The legs reach for it at hip and knee; if they cannot, the hips go down a little"""
+    n=len(fr);t=np.arange(n)/fps;V=np.array([side,-ahead,0.]);v3=lambda m:np.array(m.translation[:]);unit=lambda v:v/np.linalg.norm(v);go={}
+    for s,st in zip('LR',stand):
+        K=[(a,(a+b)/2) for a,b in st];x=np.zeros(n)
+        for q,(a,b) in enumerate(st):
+            x[(t>=a)&(t<=b)]=(a+b)/2
+            if q:p=st[q-1];w=(t>p[1])&(t<a);u=ramp(t[w],p[1],a);x[w]=(p[0]+p[1])/2*(1-u)+(a+b)/2*u
+        x[t<st[0][0]]=t[t<st[0][0]]+(st[0][0]+st[0][1])/2-st[0][0];x[t>st[-1][1]]=t[t>st[-1][1]]+(st[-1][0]+st[-1][1])/2-st[-1][1];go[s]=np.outer(x,V)
+    B=np.outer(t,V);low=np.zeros(n)
+    for s in 'LR':
+        for i,f in enumerate(fr):
+            h,k,c=(v3(f[f'Bip01 {s} {j}']) for j in('Thigh','Calf','Foot'));full=(np.linalg.norm(k-h)+np.linalg.norm(c-k))*.992;g=c+go[s][i]-B[i]-h;r=np.hypot(g[0],g[1]);low[i]=max(low[i],-g[2]-np.sqrt(max(full**2-r*r,.01)))
+    low=np.maximum(low,0);w=np.hanning(39)[1:-1];w/=w.sum();low=np.array([low[max(0,i-9):i+10].max() for i in range(n)]);low=np.convolve(np.pad(low,18,'edge'),w,'valid');print('STRIDE hips lower by at most %.3f'%low.max());out=[]
+    for i,f in enumerate(fr):
+        m=Matrix.Translation(Vector(B[i]-[0,0,low[i]]));f={b:m@x for b,x in f.items()}
+        for s in 'LR':
+            U,A,F,T=(f'Bip01 {s} {j}' for j in('Thigh','Calf','Foot','Toe0'));h,k,c=v3(f[U]),v3(f[A]),v3(f[F]);g=v3(fr[i][F])+go[s][i];l1=np.linalg.norm(k-h);l2=np.linalg.norm(c-k);d=g-h;r=min(np.linalg.norm(d),(l1+l2)*.999);d=unit(d);g=h+d*r
+            u=unit(c-h);bend=(k-h)-((k-h)@u)*u;bend=bend+np.array([0,-.01,0]);bend=unit(bend-(bend@d)*d);x=(l1*l1-l2*l2+r*r)/(2*r);k2=h+d*x+bend*np.sqrt(max(l1*l1-x*x,0))
+            for b,p,q,o in((U,k-h,k2-h,h),(A,c-k,g-k2,k2)):
+                R=Vector(p).rotation_difference(Vector(q)).to_matrix().to_4x4();M=f[b].copy();M.translation=(0,0,0);f[b]=Matrix.Translation(Vector(o))@R@M
+            for b in(F,T):f[b]=Matrix.Translation(Vector(g-c))@f[b]
+        out.append(f)
+    return out
