@@ -76,3 +76,37 @@ def scissor(fr,knots,fps=120):
         for b in LEG:b=b.replace(' R ',' L ');f[b]=m@g[b]
         out.append(f)
     return out
+def palms(fr,holds,rest,skin,loose,fps=120):
+    """hands that carry his weight: the palm lies open and flat on the grass and stays on its spot while elbow and wrist give way. holds: (side, from frame, to frame, how much further to his left than recorded);
+    rest: the body's world rest matrices (there the hands are open); skin: {bone: points}; loose: how open his fingers are when they rest on nothing, for every frame"""
+    v3=lambda m:np.array(m.translation[:]);unit=lambda v:v/np.linalg.norm(v);n=len(fr);fr=[dict(f) for f in fr];slerp=lambda u,v,k:u.slerp(v if u.dot(v)>=0 else -v,k)
+    for s in 'LR':
+        U,A,H=(f'Bip01 {s} {x}' for x in('UpperArm','Forearm','Hand'));F=[b for b in rest if b.startswith(f'Bip01 {s} Finger')];open_={b:rest[H].inverted()@rest[b] for b in F};at=lambda q:v3(rest[f'Bip01 {s} Finger{q}'])
+        ahead=unit((at(1)+at(2)+at(3)+at(4))/4-v3(rest[H]));down=np.cross(ahead,at(1)-at(4));down=unit(down*np.sign(down@np.array([-1. if s=='L' else 1.,0,-1.])));level=np.stack([ahead,np.cross(down,ahead),down],1) # his palm as it is in the rest pose, where the arms hang at a slant
+        local={b:skin[b] for b in [H]+F if b in skin}
+        W=np.zeros(n);G=np.zeros((n,3));Q=[None]*n
+        flat=np.array([(rest[b]@Vector(p))[:] for b in [H]+F if b in skin for p in skin[b]])-v3(rest[H]);thick=float(np.percentile(flat@down,97))
+        for a,b,by in [h[1:] for h in holds if h[0]==s]:
+            w=np.array([v3(fr[i][H]) for i in range(a,b+1)]);spot=np.median(w,0);spot[0]+=by;spot[2]=thick+.002;arm=np.mean([v3(fr[i][H])-v3(fr[i][A]) for i in range(a,b+1)],0);out=np.mean([v3(fr[i][H])-v3(fr[i]['Bip01 Pelvis']) for i in range(a,b+1)],0);way=arm[:2]/np.linalg.norm(arm)+.6*out[:2]/np.linalg.norm(out[:2]);way/=np.linalg.norm(way)
+            w3=np.array([way[0],way[1],0]);d3=np.array([0,0,-1.]);r=Matrix((np.stack([w3,np.cross(d3,w3),d3],1)@level.T).tolist())@rest[H].to_quaternion().to_matrix()
+            for i in range(max(a-22,0),min(b+23,n)):
+                k=ramp(i,a-22,a) if i<a else 1-ramp(i,b,b+22)
+                if k>W[i]:W[i]=k;G[i]=spot;Q[i]=r.to_quaternion()
+            print('PALM',s,a,b,'spot',spot.round(2),'he let it slide %.2f m'%np.linalg.norm((w-w.mean(0))[:,:2],axis=1).max(),'wrist height %.3f'%thick)
+        short=0
+        for i,f in enumerate(fr):
+            k=W[i];h,e,c=v3(f[U]),v3(f[A]),v3(f[H]);q=f[H].to_quaternion();loc={b:f[H].inverted()@f[b] for b in F};sc=f[H].to_scale()
+            if k>0:
+                q=slerp(q,Q[i],k);g=c*(1-k)+G[i]*k
+                if k<1: # coming down or leaving, no finger goes into the grass
+                    m=Matrix.LocRotScale(Vector(g),q,sc);w=max(k,float(loose[i]));P={b:m@Matrix.LocRotScale(loc[b].translation.lerp(open_[b].translation,w),slerp(loc[b].to_quaternion(),open_[b].to_quaternion(),w),loc[b].to_scale()) for b in F};P[H]=m
+                    g[2]+=max(0,.002-min((x@Vector(p))[2] for b,x in P.items() if b in local for p in local[b]))
+                l1=np.linalg.norm(e-h);l2=np.linalg.norm(c-e);d=g-h;r=np.linalg.norm(d)
+                if k==1:short=max(short,r-(l1+l2)*.998)
+                r=min(r,(l1+l2)*.998);d=unit(d);g=h+d*r;u=unit(c-h);bend=(e-h)-((e-h)@u)*u;bend=bend-(bend@d)*d;bend=unit(bend+np.array([0,0,.02*k]));bend=unit(bend-(bend@d)*d);x=(l1*l1-l2*l2+r*r)/(2*r);j=h+d*x+bend*np.sqrt(max(l1*l1-x*x,0))
+                for b,p,z,o in((U,e-h,j-h,h),(A,c-e,g-j,j)):R=Vector(p).rotation_difference(Vector(z)).to_matrix().to_4x4();M=f[b].copy();M.translation=(0,0,0);f[b]=Matrix.Translation(Vector(o))@R@M
+                c=g
+            f[H]=Matrix.LocRotScale(Vector(c),q,sc);w=max(k,float(loose[i]))
+            for b in F:f[b]=f[H]@Matrix.LocRotScale(loc[b].translation.lerp(open_[b].translation,w),slerp(loc[b].to_quaternion(),open_[b].to_quaternion(),w),loc[b].to_scale())
+        print('PALM',s,'out of reach by at most %.3f'%short)
+    return fr

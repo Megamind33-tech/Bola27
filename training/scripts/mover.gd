@@ -239,13 +239,13 @@ func tick() -> void:
 			elif state == "bike": fast = move_toward(fast, 1.2, dt)
 			_follow(dt); var over: float = t - clips[act].hit; pace = 0.0
 			if state == "bike":
-				if t > 1.95: _enter("rise_m" if act == "bike_m" else "rise", 0.0, 0.5, 1.35) # he sits up while his legs come down
+				if t > 2.3: _enter("rise_m" if act == "bike_m" else "rise", 0.0, 0.32, 1.15) # his legs have come down; he lies as the other man lay before he got up
 			elif over > 0.5 and goal > 0.0: pace = 0.7; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.35)
 			elif t > clips[act].length - 0.1: _go("idle", 0.45)
 		"rise":
 			_follow(dt); pace = 0.0
-			if goal > 0.0 and t > 3.3: pace = 0.6; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.4)
-			elif t > clips[act].length - 0.4: _go("idle", 0.5)
+			if goal > 0.0 and t > 2.95: pace = 0.6; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.4)
+			elif t > 2.95: _go("idle", 0.6) # he straightens up with his feet where they are
 		"warm":
 			_follow(dt); pace = 0.0; var c: Dictionary = clips[act]
 			if goal > 0.0: pace = 0.5; running = false; move_from(0.22 if off >= 0.0 else 0.72, 0.45)
