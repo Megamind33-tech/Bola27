@@ -8,11 +8,11 @@ unit=lambda v:v/np.linalg.norm(v)
 def frame(d,s): # axes along a bone and across it
     d=unit(d);s=unit(s-(s@d)*d);return np.stack([d,s,np.cross(d,s)],1)
 def yaw(a):c,s=np.cos(a),np.sin(a);return np.array([[c,0,s],[0,1,0],[-s,0,c]])
-def mend(M):
+def mend(M,most1=48):
     """where the cameras lost a foot (an ankle bent past what an ankle can do, or snapping), join the good frames either side"""
     W=M['W'];ix=M['ix'];n=M['n'];lost=0
     for s in ('Left','Right'):
-        for up,lo,most in ((s+'Leg',s+'Foot',48),(s+'Foot',s+'ToeBase',45)):
+        for up,lo,most in ((s+'Leg',s+'Foot',most1),(s+'Foot',s+'ToeBase',45)):
             r=np.einsum('nji,njk->nik',W0[:,ix[up]] if lo.endswith('Base') else W[:,ix[up]],W0[:,ix[lo]] if lo.endswith('Base') else W[:,ix[lo]])
             q=[Matrix(x.tolist()).to_quaternion() for x in r]
             deg=lambda a:np.degrees(2*np.arccos(min(abs(a.w),1.)))
@@ -26,18 +26,21 @@ def mend(M):
                 q[i]=x.slerp(y if x.dot(y)>=0 else -y,k)
             W[:,ix[lo]]=np.einsum('nij,njk->nik',W[:,ix[up]],np.array([x.to_matrix() for x in q]))
     return lost
-def carry(path,a,b,rest,B,par,hand,early=0,effort=0.):
+def carry(path,a,b,rest,B,par,hand,early=0,effort=0.,still=False):
     """frames a..b of a recording as {bone: world matrix}; rest = the body's world rest matrices, hand = {bone: local rotation} for wrists and fingers
     early: he faces the way he travels in the first so many frames (for a run that turns); effort: 0 = as recorded; 1 = the same run at a full sprint, which no free recording reaches: he drives
-    further back, lifts knee and heel higher, swings his arms wider and leans in, but lands no further ahead; below 0 = an easier trot"""
-    M=bvh.load(path);lost=mend(M);ix=M['ix'];lo=max(a-6,0);hi=min(b+7,M['n']);P=bvh.smooth(M['P'][lo:hi],7);W=bvh.smooth(M['W'][lo:hi],9);a-=lo;b-=lo
+    further back, lifts knee and heel higher, swings his arms wider and leans in, but lands no further ahead; below 0 = an easier trot
+    still: an exercise, done where he stands"""
+    M=bvh.load(path);lost=mend(M,70 if still else 48);ix=M['ix'];lo=max(a-6,0);hi=min(b+7,M['n']);P=bvh.smooth(M['P'][lo:hi],7);W=bvh.smooth(M['W'][lo:hi],9);a-=lo;b-=lo
     u,_,vt=np.linalg.svd(W);W=u@vt
-    h=P[:,ix['Hips']];way=h[a+early if early else b]-h[a];T=C@yaw(-np.arctan2(way[0],way[2]));off=M['off'];rp=lambda n:np.array(rest['Bip01 '+n].translation[:]);rr=lambda n:np.array(rest['Bip01 '+n].to_quaternion().to_matrix())
+    h=P[:,ix['Hips']];way=h[a+early if early else b]-h[a];T=C@yaw(-np.arctan2(way[0],way[2]))
+    if still:l=(M['P'][lo+a:lo+a+40,ix['LeftUpLeg']]-M['P'][lo+a:lo+a+40,ix['RightUpLeg']]).mean(0);T=C@yaw(np.arctan2(l[2],l[0])) # an exercise: he begins it facing ahead
+    off=M['off'];rp=lambda n:np.array(rest['Bip01 '+n].translation[:]);rr=lambda n:np.array(rest['Bip01 '+n].to_quaternion().to_matrix())
     src=np.linalg.norm(off[ix['LeftLeg']])+np.linalg.norm(off[ix['LeftFoot']]);tgt=np.linalg.norm(rp('L Thigh')-rp('L Calf'))+np.linalg.norm(rp('L Calf')-rp('L Foot'));k=tgt/src
     sc=rest['Bip01 Pelvis'].to_scale();G={} # bone -> rotations through time
     turn=lambda j:np.einsum('ij,njk,kl->nil',T,W[:,ix[j]],C.T)
     for t,s in dict(Pelvis='Hips',Spine='LowerBack',Spine1='Spine',Spine2='Spine1',Neck='Neck1',Head='Head').items():G[t]=turn(s)
-    for n,w in (('Neck',.6),('Head',1.)): # people look level while they run: only the recording's constant head tilt is taken out
+    for n,w in () if still else (('Neck',.6),('Head',1.)): # people look level while they run: only the recording's constant head tilt is taken out
         f=G[n][a:b+1]@np.array([0,-1.,0]);p=np.arctan2(f[:,2].mean(),-f[:,1].mean())*w;c,s=np.cos(p),np.sin(p);G[n]=np.array([[1,0,0],[0,c,-s],[0,s,c]])@G[n]
     for n in list(G):G[n]=G[n]@rr(n)
     F=np.array([0,-1.,0]);X=np.array([1.,0,0])

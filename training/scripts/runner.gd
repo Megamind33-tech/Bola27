@@ -4,7 +4,7 @@ class_name Runner extends Node3D
 
 const GAITS := Mover.GAITS
 const REST := Mover.REST
-const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
+const ACTS := ["run_start", "run_start_m", "run_stop", "run_stop_m", "cut", "cut_m", "cut_b", "cut_b_m", "turn_90", "turn_90_m", "turn_180", "turn_180_m", "kick_side", "kick_side_m", "kick_hard", "kick_hard_m", "warm_jog", "warm_arms", "warm_twist", "warm_reach", "warm_cross", "warm_knees", "warm_squat", "warm_legs", "warm_jacks", "warm_shuffle", "idle_look", "idle_breathe", "idle_leg", "idle_arms", "idle_stretch", "idle_neck"]
 var mind := Mover.new()
 var ball: Ball ## the ball he is running with, or null
 var touch: Touch
@@ -59,7 +59,7 @@ func _ready() -> void:
 	for i in acts.size():
 		var n := AnimationNodeAnimation.new(); n.animation = acts[i]; pick.set_input_name(2 + i, acts[i]); top.add_node(acts[i], n); top.add_node(acts[i] + "_x", AnimationNodeTimeScale.new()); top.add_node(acts[i] + "_at", AnimationNodeTimeSeek.new()); top.connect_node(acts[i] + "_x", 0, acts[i]); top.connect_node(acts[i] + "_at", 0, acts[i] + "_x"); top.connect_node("pick", 2 + i, acts[i] + "_at"); pick.set_input_reset(2 + i, false)
 	top.connect_node("output", 0, "pick"); body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; plant.ahead = own * Vector3.BACK; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
 func _stride(v: float) -> float: return Mover.stride(v)
@@ -78,7 +78,7 @@ func step(dt: float) -> void:
 	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); tree.set("parameters/pick/transition_request", mind.act)
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
 	elif mind.act != "idle": tree.set("parameters/%s_at/seek_request" % mind.act, maxf(mind.t - (1.0 - k) * Mover.TICK * mind.fast, 0.0))
-	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.6 * clampf(pace / 4.0, 0.25, 1.0), -0.3, 0.3), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
+	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.52 * clampf(pace / 4.0, 0.25, 1.0), -0.27, 0.27), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
 	_pitch = lerpf(_pitch, gain * 0.022, 1.0 - exp(-7.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
-	gaze.yaw = lerpf(gaze.yaw, clampf(off, -1.0, 1.0) if state != "rest" and state != "kick" else 0.0, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, touch.look() if ball else 0.0, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)
+	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, clampf(off, -1.0, 1.0) if state != "rest" and state != "kick" and state != "warm" else 0.0, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, touch.look() if ball else 0.0, 1.0 - exp(-7.0 * dt)); tree.advance(dt); skel.advance(dt)

@@ -12,6 +12,9 @@ LOOP=dict(walk=dict(f='16_47',a=137,b=270),walk_fast=dict(f='16_21',a=101,b=214)
 ONCE=dict(run_start=dict(f='104_53',a=92,b=264),run_stop=dict(f='104_56',a=57,b=240),cut=dict(f='16_51',a=18,b=165,early=14),cut_b=dict(f='16_52',a=15,b=152,early=14))
 KICK=dict(kick_side=dict(f='10_06',a=318,b=525,early=70),kick_hard=dict(f='11_01',a=314,b=530,early=70)) # early: he faces the way he runs up
 ONCE.update(KICK)
+# warming up: again = the frames between which one repetition can be done again
+WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f='14_20',a=4128,b=4632,again=(4150,4292)),warm_twist=dict(f='14_20',a=474,b=930,again=(522,840)),warm_reach=dict(f='14_20',a=1710,b=2748,again=(1722,2052)),warm_cross=dict(f='14_20',a=2982,b=3672),
+    warm_knees=dict(f='14_20',a=924,b=1596,again=(1079,1343)),warm_squat=dict(f='14_14',a=1050,b=1632,again=(1102,1391)),warm_legs=dict(f='42_01',a=546,b=1104,again=(786,842)),warm_jacks=dict(f='14_20',a=6,b=462,again=(157,300)),warm_shuffle=dict(f='102_28',a=6,b=700))
 TURN=dict(turn_90='turn_left_90',turn_180='turn_left_180',turn_90_m='turn_right_90',turn_180_m='turn_right_180')
 IDLE=dict(idle='idle_neutral_01',idle_look='idle_look_around_01',idle_breathe='idle_breathe_01',idle_leg='idle_shake_leg_01',idle_arms='idle_shake_arms_01',idle_stretch='idle_stretch_arms_01',idle_neck='idle_roll_head_01')
 PACE=dict(trot=(2.2,1.83),jog=(2.8,2.2),dash=(6.4,3.36)) # m/s and metres a stride where these two are used
@@ -71,8 +74,8 @@ def ease(fr,o): # the step ends exactly in the pose its mirror image begins in
             c=(o[0][b].to_quaternion()@fr[-1][b].to_quaternion().inverted());c=Quaternion().slerp(c if c.w>=0 else -c,w);t=g[b].translation.copy();t.z+=w*(o[0]['Bip01 Pelvis'].translation.z-fr[-1]['Bip01 Pelvis'].translation.z) if not par[b] else 0;q[b]=Matrix.LocRotScale(t,c@g[b].to_quaternion(),g[b].to_scale())
         out.append(q)
     return out
-for n,c in {**LOOP,**ONCE}.items():
-    fr=real.carry(f"{CMU}/{c['f']}.bvh",c['a'],c['b'],RW,B,par,hands['_walk' if 'walk' in n else '_run'],c.get('early',0),c.get('effort',0.))
+for n,c in {**LOOP,**ONCE,**WARM}.items():
+    fr=real.carry(f"{CMU}/{c['f']}.bvh",c['a'],c['b'],RW,B,par,hands['_walk' if 'w' in n[:1] else '_run'],c.get('early',0),c.get('effort',0.),n in WARM)
     if c.get('half'):
         o,_=mirrored(fr,120);fr=ease(fr,o);o,_=mirrored(fr,120);d=fr[-1]['Bip01 Pelvis'].translation-o[0]['Bip01 Pelvis'].translation;d.z=0;fr=fr+[{b:Matrix.Translation(d)@m for b,m in g.items()} for g in o[1:]]
     clips[n]=(fr,120)
@@ -117,8 +120,9 @@ for n in clips:
         x='L' if n.endswith('_m') else 'R';tp=np.array([f[f'Bip01 {x} Toe0'].translation[:] for f in fr]);an=np.array([f[f'Bip01 {x} Foot'].translation[:] for f in fr]);v=np.gradient(smooth(tp,9),axis=0)*fps;v[:,2]=0;sp=np.linalg.norm(v,axis=1);k=int(sp.argmax());d=v[k]/sp[k]
         c=tp[k]*.55+an[k]*.45+d*.165;r0=np.array([np.interp(k/fps*OUTFPS,np.arange(len(road)),road[:,j]) for j in (0,1)])
         meta[n].update(hit=round(k/fps,4),foot=0 if x=='L' else 1,aim=round(float(np.arctan2(d[0],-d[1])),4),speed_hit=round(float(sp[k]),2),spot=[round(float(c[0]-r0[0]),3),round(float(tp[k,2]),3),round(float(-(c[1]-r0[1])),3)]);print('KICK',n,{q:meta[n][q] for q in('hit','foot','aim','speed_hit','spot')})
+    if 'again' in WARM.get(n,{}):meta[n]['again']=[round((x-WARM[n]['a'])/120,4) for x in WARM[n]['again']]
     if n in PACE:meta[n]['speed'],meta[n]['stride']=PACE[n]
-    if n in ONCE or n in TURN:meta[n]['face']=[round(float(x),4) for x in face];meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]
+    if n in ONCE or n in TURN or n in WARM:meta[n]['face']=[round(float(x),4) for x in face];meta[n]['road']=[round(float(-(y-road[0,1])),4) for y in road[:,1]];meta[n]['side']=[round(float(x-road[0,0]),4) for x in road[:,0]]
     tr=a.animation_data.nla_tracks.new();tr.name=n;tr.strips.new(n,0,act).name=n;a.animation_data.action=None
     print('CLIP',n,len(Q),'keys',meta[n]['speed'],'m/s stride',meta[n]['stride'],flush=True)
 # where each start/stop meets the strides: nearest speed and point of the stride
