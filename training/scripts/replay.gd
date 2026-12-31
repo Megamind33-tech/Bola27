@@ -48,7 +48,7 @@ class Tape extends SkeletonModifier3D:
 var _back: Array[Tape] = []
 func _init(g) -> void:
 	game = g
-	for r: Runner in g.men:
+	for r: Runner in g.everyone():
 		var t := Tape.new(); t.man = r; t.clock = self; r.skel.add_child(t); _tapes.append(t)
 		var p := Tape.new(); p.man = r; p.clock = self; p.tape = t; p.active = false; r.skel.add_child(p); r.skel.move_child(p, r.settle.get_index()); _back.append(p)
 
@@ -66,7 +66,7 @@ func mark(end: Goal) -> void: _goal = now; _end = end
 
 func start() -> void:
 	on = true; _shot = 0; _begin()
-	for r: Runner in game.men: r.taped = true; r.near = -1; for m in [r.settle, r.gaze, r.swing, r.plant, r.grab]: m.active = false
+	for r: Runner in game.everyone(): r.taped = true; r.near = -1; for m in [r.settle, r.gaze, r.swing, r.plant, r.grab]: m.active = false
 	for p in _back: p.active = true
 	rest()
 func _begin() -> void:
@@ -77,7 +77,7 @@ func _begin() -> void:
 
 func stop() -> void:
 	on = false
-	for r: Runner in game.men: r.taped = false; r.near = -1; r.position = r._shown; for m in [r.settle, r.gaze, r.swing, r.plant, r.grab]: m.active = true
+	for r: Runner in game.everyone(): r.taped = false; r.near = -1; r.position = r._shown; for m in [r.settle, r.gaze, r.swing, r.plant, r.grab]: m.active = true
 	for p in _back: p.active = false
 	_end.net.set_shader_parameter("push", 0.0); wipe()
 
@@ -93,5 +93,5 @@ func show(dt: float, cam: Camera3D) -> bool:
 	var to := Vector3(p.x, clampf(p.y * 0.6 + 0.4, 0.8, 2.0), clampf(p.z, -15.0, 15.0)); if _shot == 1: to = to.lerp(Vector3(_end.global_position.x, 1.0, 0), 0.35)
 	_aim = to if _aim == Vector3.ZERO else _aim.lerp(to, 1.0 - exp(-7.0 * dt)); cam.position = _spot; cam.look_at(_aim); cam.fov = clampf(rad_to_deg(2.0 * atan(2.9 / _spot.distance_to(_aim))), 11.0, 38.0) if _shot == 0 else 42.0
 	for t in _back: t.want = _at; t.place()
-	for r: Runner in game.men: r.seen_from(cam); r.skel.advance(dt)
+	for r: Runner in game.everyone(): r.seen_from(cam); r.skel.advance(dt)
 	return true

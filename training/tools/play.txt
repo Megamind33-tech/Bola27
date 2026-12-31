@@ -1,6 +1,6 @@
 air1 AIR ["1", "free"] { "thigh ": 21, "chest ": 12, "head ": 8, "none LOST": 2, "none ": 2 } played on 0 shifted mid 0.21 most 0.42
 air2 AIR ["2", "free"] { "chest ": 11, "head ": 6, "thigh ": 17, "none LOST": 8, "none ": 3 } played on 0 shifted mid 0.14 most 0.43
-air3 AIR ["1", "side"] { "none ": 3, "thigh ": 13, "head ": 10, "nod ": 10, "chest ": 2, "none LOST": 7 } played on 35 shifted mid 0.18 most 0.4
+air3 AIR ["1", "side"] { "none ": 3, "thigh ": 9, "head ": 13, "nod ": 10, "chest ": 2, "none LOST": 8 } played on 34 shifted mid 0.2 most 0.4
 air4 AIR ["1", "hard"] { "head ": 8, "volley ": 8, "none LOST": 14, "nod ": 6, "none ": 4, "thigh ": 1, "chest ": 4 } played on 27 shifted mid 0.21 most 0.46
 dm DM random touches L122 R162 every [0.08, 0.42, 4.12] s | ball furthest 1.38, beyond 1.9 m 0.0 s | inside 41 | no plan 32 | stick->ball median 0.47 90% 1.05 | jolts [[21.6, "L Thigh", 32.07, "drag"], [19.2, "R Foot", 137.62, "drag"], [18.3, "L Thigh", 144.18, "drag"]]
 drag12 SUM skill 0.12 stick 0.85: drag-backs 7 of 20, median 0.72 worst 0.73 gap 0.74 | other turns median 1.53 worst 2.33

@@ -10,6 +10,7 @@ var ball: Ball ## the ball he is running with, or null
 var touch: Touch
 var able := Able.new() ## what he is good at
 var looks := "" ## "mate" = the other man
+var meets: Runner ## the man he looks in the face just now
 var watch: Ball ## the ball in play, which he keeps an eye on when it is not at his feet
 var want := Vector2.ZERO ## where the stick points, length 0..1 (x = right, y = toward the camera)
 var sprint := false
@@ -139,7 +140,7 @@ func step(dt: float) -> void:
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh", "chest", "head", "nod", "volley"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0) and not (state in ["chest", "head", "nod"] and mind.t < Mover.clips[mind.act].hit + 0.12):
-		var d := watch.position - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); if absf(o) < 2.0: see = clampf(o, -1.1, 1.1); down = clampf(atan2(0.75 - d.y, maxf(Vector2(d.x, d.z).length(), 0.8)), -0.6, 0.6) if touch.high or d.y > 1.0 else minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
+		var d := (watch.position if meets == null else meets.position + Vector3.UP * 0.75) - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); if absf(o) < 2.0: see = clampf(o, -1.1, 1.1); down = clampf(atan2(0.75 - d.y, maxf(Vector2(d.x, d.z).length(), 0.8)), -0.6, 0.6) if touch.high or d.y > 1.0 else minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
 	gaze.eyes = 1.0 if mind.gloves and watch and state in ["gk_ready", "gk_side", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "idle", "rest", "turn", "move", "run_start", "run_stop"] else 0.0
 	if gaze.eyes > 0.0: var o := (watch.position if not grab_man else grab_man.position + Vector3(0, 1.4, 0)) - (position + Vector3(0, 1.6, 0)); gaze.pitch = clampf(atan2(o.y, maxf(Vector2(o.x, o.z).length(), 0.7)), -0.75, 0.45); down = 0.0
 	plant.alert = 0.0 if state not in ["idle", "rest"] or watch == null or pace > 0.3 else (1.0 if touch.coming else (0.4 if ball and touch.mine() else 0.6))

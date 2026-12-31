@@ -158,9 +158,10 @@ The signing key is not in this repository. A machine without it makes an app the
 - Goalkeeper wears short sleeves and no gloves
 - Every man's movement is still worked out in script; how 22 of them run on the phone is not yet known
 - Match: plain kits; the 22 heads all come from one master head, so expressions are alike; one stadium, by day only
-- Goalkeeper does not come for crosses; a striker can still bring a corner down in front of him
-- The man nearest to a free dribbler closes him down slowly (7-10 m of room in midfield)
-- A turning shot still takes up to 2-3 seconds
-- No wall at free kicks, no referee, cards, substitutes or added time
+- Goalkeeper takes about one corner in three (23 of 72); he jumps with his arms up a little early
+- A shot on the turn still takes up to 2-3 seconds (half of all shots within 0.8)
+- Free kicks at goal: 7 of 42 go in, more than in real football; the wall does not jump
+- No assistant referees, substitutes, injuries or added time; a man sent off disappears behind a wipe instead of walking off
+- Fouls are rare: 0 to 3 in a match
 - Whole match not yet measured on the phone
 - Match: a hard shot that comes near is saved by the goalkeeper less often than it should be
