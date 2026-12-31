@@ -70,8 +70,9 @@ func _ready() -> void:
 	replay = Replay.new(self); hud = Hud.new(self); add_child(hud); _ends(); kickoff(0)
 
 ## What each place asks of a man. Nobody can do everything.
+## Until there are clubs, both sides get the same gifts: a match is decided on the pitch.
 func _gifts(r: Runner, k: int) -> void:
-	var rg := RandomNumberGenerator.new(); rg.seed = hash([r.job.side, k, 7]); var c := {}
+	var rg := RandomNumberGenerator.new(); rg.seed = hash([1, k, 7]); var c := {}
 	for q in ["passing", "long_ball", "finishing", "long_shot", "control", "balance", "strength", "power", "dribbling", "sliding", "tackling"]: c[q] = clampf(0.7 + rg.randf_range(-0.1, 0.1), 0.0, 1.0)
 	var up_: Array = {0: ["reach", "reflexes", "handling", "distribution"], 1: ["passing", "sliding"], 2: ["strength", "sliding", "tackling"], 3: ["strength", "sliding", "tackling"], 4: ["passing", "sliding"], 5: ["tackling", "passing", "strength"], 6: ["passing", "long_ball", "control"], 7: ["passing", "long_shot", "control"], 8: ["dribbling", "control"], 9: ["finishing", "power", "strength"], 10: ["dribbling", "finishing"]}[k]
 	for q in up_: c[q] = clampf(c.get(q, 0.72) + 0.16, 0.0, 0.97)
@@ -249,7 +250,7 @@ func _goal(i: int) -> void:
 
 func _stop(kind: String, who: int, at: Vector3) -> void:
 	phase = "dead"; _t = 0.0; _off = null; _set = {"kind": kind, "side": who, "at": at, "man": null, "ready": false}; if kind == "throw": stats.throws[who] += 1
-	if kind != "throw": sounds.whistle(1) if kind == "penalty" else null
+	if kind == "penalty": sounds.whistle(1)
 	if holder: holder.touch.reset(); holder.ball = null; holder = null
 
 func _dead(_dt: float) -> void: # the ball is out: somebody goes to fetch it
@@ -520,8 +521,14 @@ func _defend(s: Team, dt: float) -> void:
 		var d: float = (r.job.when * 5.0 if not has(h) else flat(r.position - h.position).length() + maxf((r.position.x - h.position.x) * s.dir, 0.0) * 0.7) - (1.2 if r == was else 0.0); if d < best: best = d; s.press = r
 	if s.press == null: return
 	if _wait > 0.0: s.press.want = Vector2.ZERO; return
-	var p := s.press; s.press = p; var b := ball.spot; p.sprint = false
-	if not has(h): # to the place where it can be won
+	var p := s.press; var b := ball.spot; p.sprint = false
+	if h and h.position.x * s.dir < -34.0 and absf(h.position.z) < 18.0: # in front of his own goal nobody watches: the next man gets between him and the goal
+		var g := Vector3(-s.dir * L, 0, 0); var on := h.position + (g - h.position).normalized() * 1.7; var near := 10.0; var two: Runner = null
+		for r in s.men:
+			var d := r.position.distance_to(on); if r != p and r.job.no > 0 and d < near and r.state in READY and not (r == me and user >= 0 and idle < 6.0): near = d; two = r
+		if two: var d := flat(on - two.position); two.want = d.normalized() * clampf(d.length() * 0.6, 0.0, 1.0); two.sprint = d.length() > 2.0
+	var kills := h != null and flat(b - h.position).length() < 1.7 and b.y < 1.8 and ball.vel.length() < 6.0 # he is still bringing it down: go to him now
+	if not has(h) and not kills: # to the place where it can be won
 		var at := p.job.there if p.job.when < 9.0 else b; var d := flat(at - p.position); p.want = d.normalized() * clampf(d.length() * 0.5, 0.4, 1.0); p.sprint = d.length() > 2.5; return
 	_tackle(s, p, h, true)
 
