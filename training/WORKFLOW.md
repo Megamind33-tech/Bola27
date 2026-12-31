@@ -97,9 +97,14 @@ Measured, a scripted hand on the keys: EASY 7:1 (2 games), FAIR 12:1 (3 games), 
 ### 0.38.0 (built): one more match
 FAIR is level 0.78 now: 13:6 for the scripted hand in 8 matches (was 12:1 in 3). STRONG 0.88, 4:0 in 4 and 6:7 in 4: too few matches to tell it from FAIR. The league starts a little harder. Friendly matches that end level go to a golden goal (2 minutes at most); the league keeps its draws. A goal: time nearly stands for a moment (`Fives.pace_`), the ball in the net is heard, the phone shakes, the keys leave the glass, the side camera goes to the scorer. After a league match the page says what is nearest to be bought; whoever beat him is remembered, and beating them brings 2 stars more. Fixed: as a kick began, the boot's jump to its new pose flicked the ball away and he swung at nothing (`tools/misses.gd` 0 of 67, was 1 of 20).
 
-### 0.39.0 (next)
-1. A celebration of the scorer: the recorded cheer (`cheer_1`, Kimodo) has to be baked into `runner.glb` by `art/runner.py`; look at it picture by picture.
-2. Three street challenges a day, no punishment for a missed day. 3. Men grow by playing. 4. Tournament. Then friends online (server: the owner decides).
+### 0.39.0 (built): the celebration and the street challenges
+After a goal the picture cuts to the scorer (`main.gd`, `_at_him`): he comes toward the camera and celebrates, his mates come one to each side and do as they feel, opponents keep 4.5 m off (`Fives._joy`); touch to go on; the replay starts at 5.4 s (`SHOW`) and does not keep the celebration. Four movements made with Kimodo from a sentence each (arms up, two fists, arms wide, leaping punch), packed by themselves: `JOY=1 python art/runner.py -- ROCKETBOX OUT RECORDINGS` gives `joy.glb` and `joy.json`; the 101 others are untouched. `tools/joy.gd` makes ten pictures a second of it and prints how near two men come (0.62 m at least: shoulder to shoulder).
+`daily.gd`: three challenges a day out of 15, 1, 2 and 3 stars, 2 more for all three; the date picks them; kept in `league.cfg`; nothing is lost by a missed day. `tools/daily.gd` checks each one, that it is paid once, and a real goal and full time.
+Checks: MENU, LEAGUE, DAILY, KEYS 5-8, fuzz 81-84. FAIR, scripted hand, 2 matches: 9 to 4.
+Open: a mate and an opponent can still stand close behind the scorer; only four movements, no embrace, no slide.
+
+### 0.40.0 (next)
+1. Men grow by playing. 2. Tournament. Then friends online (server: the owner decides).
 No real money, no lucky boxes.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)

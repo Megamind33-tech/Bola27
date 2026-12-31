@@ -8,6 +8,8 @@ var chart := Chart.new()
 var pause: Panel
 var sums := Control.new() ## at half and full time
 var strip := Control.new() ## who has scored
+var toast := Control.new() ## a challenge done
+var _toast := 0.0
 var _shows = null ## the goal that strip is about
 var rate := Label.new()
 
@@ -75,7 +77,7 @@ func build(m) -> void:
 	for d: Array in [["SHOOT", Vector2(-462, -276), 128], ["PASS", Vector2(-319, -152), 128], ["LOB", Vector2(-176, -276), 128], ["THROUGH", Vector2(-319, -400), 128], ["SPRINT", Vector2(-160, -136), 112], ["TRICK", Vector2(-462, -136), 112]]:
 		var k := Key.new(); k.kind = d[0]; k.word = d[0]; k.size = Vector2(d[2], d[2]); k.set_meta("at", d[1]); k.mouse_filter = MOUSE_FILTER_IGNORE; add_child(k); keys[d[0]] = k; k.set_meta("by", -1)
 	pause = Ui.box(self, Rect2(0, 0, 64, 52), Color(0.02, 0.03, 0.05, 0.42), 8); for i in 2: Ui.box(pause, Rect2(22 + 13 * i, 14, 7, 24), Color.WHITE, 2)
-	add_child(rate); rate.add_theme_font_override("font", Ui.font()); rate.add_theme_font_size_override("font_size", 20); rate.modulate.a = 0.8; add_child(sums); sums.visible = false; add_child(strip); strip.visible = false; for q: Control in [sums, strip]: q.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(rate); rate.add_theme_font_override("font", Ui.font()); rate.add_theme_font_size_override("font_size", 20); rate.modulate.a = 0.8; add_child(sums); sums.visible = false; add_child(strip); strip.visible = false; add_child(toast); toast.visible = false; for q: Control in [sums, strip, toast]: q.mouse_filter = MOUSE_FILTER_IGNORE
 	place_()
 
 func place_() -> void:
@@ -88,6 +90,8 @@ func show_() -> void:
 	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0
 	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(main.club.shirt()), f.dot]
 	var over: bool = f.on and f.phase in ["half", "over", "done"]
+	_toast = maxf(_toast - get_process_delta_time(), 0.0); if _toast <= 0.0 and main.daily.fresh and not again_(): var d: Array = main.daily.fresh.pop_front(); _toast = 3.6; _done(d)
+	toast.visible = _toast > 0.0; toast.position.x = 420.0 * (smoothstep(3.3, 3.6, _toast) + smoothstep(0.3, 0.0, _toast)) # in from the side, and out again
 	if over != sums.visible:
 		sums.visible = over; if over: _sums(f)
 	var goal: bool = f.on and f.phase == "goal" and f.hero != null and (f._t > 0.9 or main.replay.on); var again: bool = main.replay.on
@@ -99,6 +103,10 @@ func show_() -> void:
 	stick.visible = not bare; pause.visible = not again and not over; chart.visible = f.on and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
 	if over or goal or again: main.word.modulate.a = 0.0 # the picture says it
 
+func again_() -> bool: return main.replay.on
+func _done(d: Array) -> void:
+	_wipe(toast); var w := get_viewport().get_visible_rect().size.x; var x := w - 400.0; Ui.bar(toast, Rect2(x, 92, 400, 38), Ui.RED, Ui.RED, 14.0); Ui.text(toast, "CHALLENGE DONE", Rect2(x + 30, 92, 260, 38), 24, Color.WHITE, "Bold"); Ui.text(toast, "+%d STAR%s" % [d[1], "" if d[1] == 1 else "S"], Rect2(x + 220, 92, 160, 38), 24, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
+	Ui.bar(toast, Rect2(x - 14, 130, 414, 50), Ui.NAVY, Ui.NAVY); Ui.text(toast, d[0], Rect2(x + 10, 130, 380, 50), 24, Color.WHITE)
 func _wipe(c: Control) -> void:
 	for q in c.get_children(): c.remove_child(q); q.queue_free()
 

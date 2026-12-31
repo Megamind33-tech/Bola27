@@ -62,3 +62,5 @@ Buildings and trees are models published on Sketchfab under [CC BY 4.0](https://
 - "Oak tree" by evolveduk, <https://sketchfab.com/3d-models/6468dd4d3eb240ef902b9057d9913606>
 - "Birch trees" by Igor_K., <https://sketchfab.com/3d-models/de6263e5400b4a52a795decf84f06575>
 - "Oak tree" by greg-l, <https://sketchfab.com/3d-models/3dc59560f2d24345bdbe65c44636453b>
+
+The goal celebrations in `training/assets/joy.glb` were generated with NVIDIA Kimodo (code Apache-2.0, weights NVIDIA Open Model License) and baked onto our own skeleton.

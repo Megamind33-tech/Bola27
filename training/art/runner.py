@@ -41,6 +41,10 @@ WARM=dict(warm_jog=dict(f='14_14',a=486,b=1074,again=(664,833)),warm_arms=dict(f
 TURN=dict(turn_90='turn_left_90',turn_180='turn_left_180',turn_90_m='turn_right_90',turn_180_m='turn_right_180')
 IDLE=dict(idle='idle_neutral_01',idle_look='idle_look_around_01',idle_breathe='idle_breathe_01',idle_leg='idle_shake_leg_01',idle_arms='idle_shake_arms_01',idle_stretch='idle_stretch_arms_01',idle_neck='idle_roll_head_01')
 PACE=dict(trot=(2.2,1.83),jog=(2.8,2.2),dash=(6.4,3.36)) # m/s and metres a stride where these two are used
+# celebrations, made with Kimodo from a sentence each. JOY=1: only these are packed, into joy.glb and joy.json, beside the rest
+JOY=dict(warm_joy_up=dict(f='kim_joyfist_1.npz',a=4,b=400),warm_joy_pump=dict(f='kim_joyfist_2.npz',a=4,b=340),warm_joy_wide=dict(f='kim_joyjump_1.npz',a=150,b=404),warm_joy_leap=dict(f='kim_joyjump_2.npz',a=88,b=312))
+JUST=os.environ.get('JOY')
+if JUST:WARM=JOY;LOOP={};ONCE={};KICK={};TURN={};IDLE={}
 def arm():return [o for o in bpy.context.scene.objects if o.type=='ARMATURE'][0]
 def clear():bpy.ops.wm.read_factory_settings(use_empty=True)
 clips={}
@@ -217,5 +221,5 @@ for n in ONCE:
         best=min((float((1-np.abs((poses[m][j][C]*poses[n][k][C]).sum(-1))).mean()),m,j/CYC) for m in LOOP for j in range(CYC));meta[n][end]=[best[1],round(best[2],3),round(best[0],4)]
     D=np.array([[(1-np.abs((poses[m][j][C]*q[C]).sum(-1))).mean() for j in range(CYC)] for m in ('run',) for q in poses[n]]);meta[n]['meets']=[round(int(x)/CYC,3) for x in D.argmin(1)];meta[n]['off']=[round(float(x),4) for x in D.min(1)]
     r=np.diff(meta[n]['road'])*OUTFPS;w=np.hypot(r,np.diff(meta[n]['side'])*OUTFPS);meta[n]['pace']=[round(float(x),2) for x in w]+[round(float(w[-1]),2)];print('MEET',n,meta[n]['from'],meta[n]['to'],'speeds',w[::4].round(1),'face',np.degrees(meta[n]['face'][::4]).round(),'phase',meta[n]['meets'][::4],'off',meta[n]['off'][::4])
-bpy.ops.export_scene.gltf(filepath=OUT+'/runner.glb',export_format='GLB',export_animation_mode='NLA_TRACKS',export_image_format='NONE',export_force_sampling=True,export_optimize_animation_size=False,export_yup=True)
-json.dump(meta,open(OUT+'/clips.json','w'))
+bpy.ops.export_scene.gltf(filepath=OUT+('/joy.glb' if JUST else '/runner.glb'),export_format='GLB',export_animation_mode='NLA_TRACKS',export_image_format='NONE',export_force_sampling=True,export_optimize_animation_size=False,export_yup=True)
+json.dump(meta,open(OUT+('/joy.json' if JUST else '/clips.json'),'w'))

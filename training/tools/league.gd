@@ -10,7 +10,7 @@ func shot(n: String) -> void:
 	var a := OS.get_cmdline_user_args(); if a.is_empty(): return
 	RenderingServer.render_loop_enabled = true; await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], n], 0.92); RenderingServer.render_loop_enabled = false
 func go() -> void:
-	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); RenderingServer.render_loop_enabled = false; var l: League = m.league; var f: Fives = m.fives; l.dice.seed = 9; l.file = "user://league_check.cfg"; if FileAccess.file_exists(l.file): DirAccess.remove_absolute(l.file)
+	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); RenderingServer.render_loop_enabled = false; var l: League = m.league; var f: Fives = m.fives; m.daily.list = []; m.daily.day = Daily.date(); l.dice.seed = 9; l.file = "user://league_check.cfg"; if FileAccess.file_exists(l.file): DirAccess.remove_absolute(l.file)
 	var met := {}
 	for r in 5:
 		var seen := {}

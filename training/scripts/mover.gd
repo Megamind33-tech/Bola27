@@ -79,6 +79,7 @@ func nimble() -> float: return clampf(skill * 0.55 + timing * (0.25 + 0.2 * skil
 static func read() -> void:
 	if not clips.is_empty(): return
 	clips = JSON.parse_string(FileAccess.get_file_as_string("res://assets/clips.json"))
+	if ResourceLoader.exists("res://assets/joy.glb"): clips.merge(JSON.parse_string(FileAccess.get_file_as_string("res://assets/joy.json")))
 	for g in GAITS: paces.append(clips[g].speed); strides.append(clips[g].stride)
 	for c: String in clips:
 		if clips[c].has("hand"): for i in 2: clips[c].hand[i] = clips[c].hand[i].map(func(v): return Vector3(v[0], v[2], v[1]))

@@ -19,7 +19,7 @@ func fits() -> void:
 		for b in range(a + 1, all.size()): ok("%s lies on %s, page %s" % [all[a], all[b], m.menu.page], not r.grow(-1).intersects((m.menu.hits[all[b]][0] as Control).get_global_rect()))
 func go() -> void:
 	seed(3); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.go_home(); run(60); fits(); ok("the first page, nothing drawn behind it", m.menu.page == "home" and m.show_off and root.disable_3d)
-	for k in ["TRAINING", "MY PLAYER", "SETTINGS", "PLAY NOW", "CLUB", "LEAGUE"]: tap(k); ok(k + " opens", m.menu.page != "home"); tap("BACK"); ok(k + " and back", m.menu.page == "home")
+	for k in ["TRAINING", "MY PLAYER", "SETTINGS", "STREET CHALLENGES", "PLAY NOW", "CLUB", "LEAGUE"]: tap(k); ok(k + " opens", m.menu.page != "home"); tap("BACK"); ok(k + " and back", m.menu.page == "home")
 	tap("CLUB"); m.league.stars = 99
 	for k in ["MARKET", "SCOUT", "STORE", "SQUAD", "MARKET"]: tap(k)
 	for k in 6: tap("BUY"); ok("bought %d: %s" % [k, m.menu.told], m.club.squad.size() == mini(5 + k, Club.MOST)); if m.club.squad.size() == 8: break

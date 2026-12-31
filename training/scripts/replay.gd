@@ -11,6 +11,7 @@ var _turn := 0
 var _at := 0.0
 var _end := 0.0
 var _goal := 0.0
+var _gone := 0.0 ## since the goal, in what was kept
 var _was := {}
 var _cam := Vector3.ZERO
 var _aim := Vector3.ZERO
@@ -19,7 +20,8 @@ func _init(m) -> void: main = m
 func wipe() -> void: tape = {}; balls = []
 ## After each picture of play.
 func keep(dt: float) -> void:
-	now += dt; var f: Fives = main.fives; balls.append([now, f.ball._mesh.global_transform]); while balls[0][0] < now - LONG: balls.pop_front()
+	var f: Fives = main.fives; if f.phase == "goal" and f._t > 0.8: return # the celebration is not shown again
+	_gone = f._t if f.phase == "goal" else 0.0; now += dt; balls.append([now, f.ball._mesh.global_transform]); while balls[0][0] < now - LONG: balls.pop_front()
 	for i in 2:
 		_turn = (_turn + 1) % f.men.size(); var r: Runner = f.men[_turn]; if not r.has_meta("tape"): r.set_meta("tape", true); r.skel.skeleton_updated.connect(_read.bind(r))
 		r.set_meta("due", now)
@@ -31,7 +33,7 @@ func _read(r: Runner) -> void: # his bones as they are drawn
 
 func begin() -> bool:
 	var f: Fives = main.fives; if tape.size() < f.men.size() or balls.size() < 40 or balls[-1][0] - balls[0][0] < 3.0: return false
-	on = true; var side: float = f.sides[f.last].dir; _goal = now - f._t; _at = maxf(balls[0][0] + 0.1, _goal - 1.5); for r in tape: _at = maxf(_at, tape[r][0][0])
+	on = true; var side: float = f.sides[f.last].dir; _goal = now - _gone; _at = maxf(balls[0][0] + 0.1, _goal - 1.5); for r in tape: _at = maxf(_at, tape[r][0][0])
 	_end = minf(_goal + 0.6, now); if _end - _at < 0.7: on = false; return false
 	for r: Runner in tape:
 		r.taped = true; _was[r] = [r.transform, []]; for c in r.skel.get_children(): if c is SkeletonModifier3D: _was[r][1].append([c, c.active]); c.active = false

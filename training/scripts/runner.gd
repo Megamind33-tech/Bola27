@@ -79,6 +79,10 @@ func _ready() -> void:
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.free() # the training man only moves; who is seen comes from Men
 	_parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)] if face >= 0 else 76.0; form = skel
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
+	if _joys.is_empty() and ResourceLoader.exists("res://assets/joy.glb"):
+		var g: Node = load("res://assets/joy.glb").instantiate(); var p: AnimationPlayer = g.find_children("*", "AnimationPlayer", true, false)[0]; for c in p.get_animation_list(): _joys[c] = p.get_animation(c)
+	var _lib := player.get_animation_library("")
+	for c in _joys: if not _lib.has_animation(c): _lib.add_animation(c, _joys[c])
 	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
 	if not native: _plant_tree(player, _paces)
 	settle = _made("settle"); skel.add_child(settle); gaze = _made("gaze"); skel.add_child(gaze); swing = _made("swing"); skel.add_child(swing); plant = _made("plant"); skel.add_child(plant); arms = _made("arms"); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = _made("solid"); skel.add_child(solid); wear = _made("twist"); skel.add_child(wear); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
@@ -130,6 +134,7 @@ var light := false ## never seen from close by: he has no near body
 var _parts := []
 var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance
 static var CLOSE := 4.8
+static var _joys := {} ## the celebrations, packed by themselves
 ## Which of his bodies is shown, by how far the camera is away. (A long lens brings him nearer.)
 func seen_from(cam: Camera3D) -> void:
 	var d := cam.global_position.distance_to(position + Vector3.UP) * tan(deg_to_rad(cam.fov * 0.5)) / 0.3057

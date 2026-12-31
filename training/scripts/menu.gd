@@ -67,15 +67,31 @@ func _home(s: Vector2) -> void:
 	Ui.figure(self, "blue", Vector2(s.x * 0.15, 66), 790); _tag("BOLA 27", "STREET NIGHT"); _stars(s)
 	var man: int = c.plays[1]; Ui.bar(self, Rect2(64, s.y - 176, 330, 60), Ui.GOLD, Color(1.0, 0.68, 0.0), 0.0, 18.0); Ui.text(self, "4   " + Club.called(man), Rect2(88, s.y - 176, 290, 60), 44, Ui.NAVY, "Bold"); Ui.bar(self, Rect2(64, s.y - 116, 450, 44), Color(Ui.NAVY, 0.95), Color(Ui.NAVY, 0.95)); Ui.text(self, "%s   ·   BOLA 27   ·   SKILL %d" % [Club.SPOTS[1], Club.worth(man)], Rect2(88, s.y - 116, 420, 44), 25, Color.WHITE)
 	var x := s.x - 600.0; var y := 108.0; var next := "Season over" if l.ended else "Next: " + l.name_of(l.rival()).capitalize()
-	var p := _bar("PLAY NOW", Rect2(x - 60, y, 660, 112), "%s, 3 against 3" % str(Place.LIST[main.where].name).capitalize(), func(): league = false; open("match"), true); var tri := Polygon2D.new(); tri.polygon = [Vector2(570, 34), Vector2(570, 78), Vector2(608, 56)]; tri.color = Ui.NAVY; p.add_child(tri); y += 122
+	var p := _bar("PLAY NOW", Rect2(x - 60, y, 660, 112), "%s, 3 against 3" % str(Place.LIST[main.where].name).capitalize(), func(): league = false; open("match"), true); var got: int = main.daily.done.size(); var tri := Polygon2D.new(); tri.polygon = [Vector2(570, 34), Vector2(570, 78), Vector2(608, 56)]; tri.color = Ui.NAVY; p.add_child(tri); y += 122
+	_bar("STREET CHALLENGES", Rect2(x, y, 600, 84), "All three done. New ones tomorrow." if got == 3 else "%d of 3 done today" % got, open.bind("daily")); var hold := _dots(Vector2(s.x - 150, y + 42)); hold.name = "dots"; y += 92
 	_bar("LEAGUE", Rect2(x, y, 600, 84), "%s  ·  %s  ·  %s" % [str(League.DIVISIONS[l.division]).capitalize(), ["1st", "2nd", "3rd", "4th", "5th", "6th"][l.order().find(0)], next], func(): l.open()); y += 92
 	_bar("CLUB", Rect2(x, y, 600, 84), "Squad, transfer market, scout, store", func(): tab = "SQUAD"; chosen = -1; open("club")); y += 92
-	_bar("TRAINING", Rect2(x, y, 600, 84), "Passing, high balls, tackles, goalkeeper", open.bind("training")); y += 92
-	_bar("MY PLAYER", Rect2(x, y, 290, 84), "Foot, style, moves", open.bind("player")); _bar("SETTINGS", Rect2(x + 296, y, 304, 84), "Camera, sound", open.bind("settings"))
+	_bar("TRAINING", Rect2(x, y, 296, 84), "Pass, tackle, save", open.bind("training")); _bar("MY PLAYER", Rect2(x + 302, y, 298, 84), "Foot, style, moves", open.bind("player")); var q := Ui.bar(self, Rect2(s.x - 390, 32, 166, 46), Color.WHITE, Color.WHITE); Ui.text(q, "SETTINGS", Rect2(0, 0, 166, 46), 28, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER); _hit("SETTINGS", q, open.bind("settings"))
 	Ui.bar(self, Rect2(0, s.y - 48, s.x, 48), Ui.NAVY, Ui.NAVY); var t := "        ".join(l.results) if l.results else "WELCOME TO THE STREET LEAGUE"; if not l.ended: t += "        NEXT: %s, AT THE %s" % [l.name_of(l.rival()), Place.LIST[l.ground_()].name]
 	if c.news: t += "        SCOUT " + c.news
 	_run = Control.new(); _run.position = Vector2(180, s.y - 48); _run.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_run); var long := Ui.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x + 20.0; _run.size = Vector2(long, 48); Ui.text(_run, t, Rect2(0, 0, long, 48), 25, Color.WHITE)
 	Ui.bar(self, Rect2(0, s.y - 48, 152, 48), Ui.RED, Ui.RED, 0.0, 14.0); Ui.text(self, "RESULTS" if l.results else "NEWS", Rect2(0, s.y - 48, 140, 48), 26, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.bar(self, Rect2(s.x - 170, s.y - 48, 170, 48), Ui.NAVY, Ui.NAVY); Ui.text(self, "VERSION " + main.VERSION, Rect2(s.x - 170, s.y - 48, 150, 48), 19, Ui.DIM, "Medium", HORIZONTAL_ALIGNMENT_RIGHT)
+
+## Three stars in a row, gold for what is done.
+func _dots(p: Vector2) -> Control:
+	var h := Control.new(); h.position = p; h.mouse_filter = MOUSE_FILTER_IGNORE; add_child(h)
+	for i in 3:
+		var q := Star.new(); q.r = 15.0; q.position = Vector2(38 * i, 0); q.mouse_filter = MOUSE_FILTER_IGNORE; q.modulate = Color.WHITE if i < main.daily.done.size() else Color(0.35, 0.42, 0.62); h.add_child(q)
+	return h
+func _daily(s: Vector2) -> void:
+	main.daily.today(); var d: Daily = main.daily; _ground(s, "estate", 0.35); _tag("STREET CHALLENGES", "TODAY"); _stars(s); var w := s.x - 96.0; var g := 18.0; var each := (w - g * 2) / 3.0
+	for i in 3:
+		var k: String = d.list[i]; var c: Array = Daily.ALL[k]; var on: bool = k in d.done; var have: int = c[1] if on else int(d.have.get(k, 0)); var p := Ui.shade(self, Rect2(48 + (each + g) * i, 116, each, 420), [Color(0.10, 0.36, 0.30), Color(0.09, 0.22, 0.50), Color(0.48, 0.12, 0.12)][i], Ui.NAVY); p.clip_contents = true
+		var man: int = [main.club.plays[1], main.club.plays[2], main.club.plays[3]][i]; Ui.portrait(p, man, Vector2(each - 250, 8), 270, main.club.shirt(), 1.0 if on else 0.75); Ui.shade(p, Rect2(0, 150, each, 130), Color(Ui.NAVY, 0.0), Ui.NAVY); Ui.box(p, Rect2(0, 280, each, 140), Ui.NAVY, 0)
+		Ui.text(p, ["EASY", "MEDIUM", "HARD"][i], Rect2(24, 16, 200, 44), 34, Color.WHITE, "Bold"); for n in int(c[3]): _star(p, Vector2(38 + 36 * n, 82), 15.0)
+		var t := Ui.text(p, c[0], Rect2(24, 236, each - 48, 84), 33, Color.WHITE, "Bold"); t.autowrap_mode = TextServer.AUTOWRAP_WORD; t.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; Ui.box(p, Rect2(24, 340, each - 48, 14), Color(1, 1, 1, 0.14), 0); if have > 0: Ui.box(p, Rect2(24, 340, (each - 48) * have / float(c[1]), 14), Ui.GREEN.lightened(0.2) if on else Ui.GOLD, 0)
+		Ui.text(p, "DONE" if on else "%d of %d" % [have, c[1]], Rect2(24, 362, 200, 42), 28, Color(0.35, 0.90, 0.55) if on else Ui.DIM, "Bold"); Ui.text(p, "in one match" if c[2] == "match" and c[1] > 1 else "", Rect2(each - 224, 362, 200, 42), 22, Ui.DIM, "Medium", HORIZONTAL_ALIGNMENT_RIGHT)
+	Ui.text(self, "All three today: 2 stars more. They count in every match, league or friendly." if d.done.size() < 3 else "All three done. New ones tomorrow.", Rect2(48, 548, w, 40), 25, Color.WHITE, "Medium"); _back_key(s, "home"); _key("PLAY NOW", Rect2(s.x - 398, s.y - 104, 350, 76), func(): league = false; open("match"), true)
 
 # --- before a match: face to face
 func _them() -> Dictionary:

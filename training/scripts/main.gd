@@ -37,6 +37,7 @@ const STYLES := ["SAFE", "MIXED", "FLAIR"]
 var _turns := 0
 var _gone := {}
 var slow := 1.0
+var _at_him := Vector3.ZERO
 var _close := 1.0 ## the side camera goes nearer after a goal
 var _stick := -1
 var _thumb := Vector2.ZERO ## the stick on the screen; what it means on the pitch follows the camera
@@ -48,6 +49,7 @@ var _worst := 0.0
 var _since := 0.0
 var _cost := 0.0
 var club := Club.new(league)
+var daily: Daily = Daily.new(self)
 var replay := Replay.new(self)
 var hud := Hud.new()
 var menu := Menu.new()
@@ -176,6 +178,7 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			if menu.visible: menu.touch(e.position); return
 			if replay.on: replay.stop(); return
+			if fives.on and fives.phase == "goal" and fives._t > 1.0 and fives._t < Fives.SHOW and fives.led(): fives._t = Fives.SHOW; return # on to the replay
 			if hud.pause.get_global_rect().grow(16).has_point(e.position): pause(); return
 			for b: String in hud.keys:
 				var key: Hud.Key = hud.keys[b]
@@ -426,6 +429,8 @@ func tick(dt: float) -> void:
 		3: cam.position = _look - f * 6.0 + Vector3(0, 1.3, 0)
 		5: cam.position = _look + f.rotated(Vector3.UP, 0.5) * 6.4 + Vector3(0, 0.4, 0)
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
+	if fives.on and fives.phase == "goal" and fives._t > 1.15 and fives.led(): # the television goes to the scorer: from in front of him, near the ground
+		var h := fives.hero.position; _at_him = h if fives._t < 1.3 else _at_him.lerp(h, 1.0 - exp(-6.0 * dt)); cam.position = _at_him + Vector3(-1.3, 1.25, 5.6); aim = _at_him + Vector3(0.25, 0.72, 0)
 	cam.look_at(aim)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
 
@@ -435,7 +440,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.38.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.39.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
