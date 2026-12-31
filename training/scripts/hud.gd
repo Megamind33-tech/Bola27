@@ -40,12 +40,28 @@ func _key(n: String, at: Vector2, size: Vector2, where: int, text: int) -> void:
 	var p := Panel.new(); p.set_anchors_preset(where); p.offset_left = at.x; p.offset_top = at.y; p.offset_right = at.x + size.x; p.offset_bottom = at.y + size.y; p.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.18), int(minf(size.x, size.y) / 2.0))); full.add_child(p)
 	var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", text); p.add_child(l); keys[n] = [p, l]
 
+var wiping := false
+var _sheet: Array[ColorRect] = []
+var _wipe := 0.0
+var _then: Callable
+## A band of the home colours crosses the picture, and behind it the camera changes.
+func wipe(then: Callable) -> void: if not wiping: wiping = true; _wipe = 0.0; _then = then
+func _wiped(dt: float) -> void:
+	if _sheet.is_empty():
+		for c in [Color(0.03, 0.09, 0.28), Color(0.92, 0.93, 0.95), Color(0.05, 0.16, 0.45)]: var r := ColorRect.new(); r.color = c; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(r); _sheet.append(r)
+	var was := _wipe; _wipe += dt / 0.7; var w := full.size.x
+	for i in 3: _sheet[i].visible = wiping; _sheet[i].size = Vector2(w * [1.35, 0.03, 0.06][i], full.size.y); _sheet[i].position = Vector2(lerpf(-1.6, 1.25, _wipe) * w + w * [0.0, 1.37, 1.42][i], 0)
+	if was < 0.5 and _wipe >= 0.5: _then.call()
+	if _wipe >= 1.0: wiping = false; for r in _sheet: r.visible = false
+
 func say(t: String, secs: float) -> void: word.text = t; _word = secs
 func _ours() -> bool: return game.holder != null and game.holder == game.me or game.phase in ["dead", "set"] and game._set.get("side", -1) == game.user
 
 func tick(dt: float) -> void:
 	var c: float = game.clock / Match.HALF * 45.0; _since += dt; _worst = maxf(_worst, dt); _word -= dt; word.modulate.a = clampf(_word * 2.0, 0.0, 1.0)
-	score.text = "%s  %d - %d  %s    %02d:%02d" % [game.sides[0].name, game.sides[0].score, game.sides[1].score, game.sides[1].name, int(c), int(fmod(c, 1.0) * 60)]
+	if wiping: _wiped(dt)
+	keys["TRAINING"][0].visible = game.phase != "replay"; info.visible = game.phase != "replay"
+	score.text = "%s  %d - %d  %s    %02d:%02d" % [game.sides[0].name, game.sides[0].score, game.sides[1].score, game.sides[1].name, int(c), int(fmod(c, 1.0) * 60)] + ("    REPLAY" if game.phase == "replay" else "")
 	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   drawn at %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, int(get_viewport().scaling_3d_scale * 100)]; _since = 0.0; _worst = 0.0
 	var live: bool = game.phase in ["kickoff", "play", "dead", "set"]; ring.visible = live; knob.visible = live; map.visible = live
 	var names := WITH if _ours() else WITHOUT
@@ -54,7 +70,7 @@ func tick(dt: float) -> void:
 	var h := full.size; var at := _from if _stick >= 0 else Vector2(180, h.y - 175); ring.position = at - ring.size / 2; knob.position = at + _thumb * 85.0 - knob.size / 2
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)
 	bar.visible = _hold != ""; if _hold != "": var r: Rect2 = keys[_hold][0].get_global_rect(); bar.position = r.position + Vector2(0, -20); bar.size = Vector2(maxf(_charge * r.size.x, 12.0), 12)
-	mark.visible = game.user >= 0 and game.me != null and game.phase != "goal"; if mark.visible: mark.position = game.me.position + Vector3(0, 2.05, 0)
+	mark.visible = game.user >= 0 and game.me != null and game.phase not in ["goal", "replay"]; if mark.visible: mark.position = game.me.position + Vector3(0, 2.05, 0)
 	game.stick = _thumb # his left and right are the pitch's: the camera never turns
 	if _stick >= 0: game.idle = 0.0
 
@@ -62,6 +78,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		game.idle = 0.0
 		if e.pressed:
+			if game.phase == "replay": game._skip = true; return
 			for k in keys: if keys[k][0].visible and (keys[k][0] as Panel).get_global_rect().grow(10).has_point(e.position): _press(k, e.index); return
 			if _stick < 0 and e.position.x < full.size.x * 0.5: _stick = e.index; _from = e.position; _thumb = Vector2.ZERO
 		else:

@@ -98,12 +98,13 @@ func see(n: int) -> void:
 	if n == near or _parts[2] == null and n == 2: return
 	near = n; for m: MeshInstance3D in _parts[0]: m.visible = n == 0
 	_parts[1].visible = n == 1; if _parts[2]: _parts[2].visible = n == 2
-	wear.active = n < 2; solid.active = n < 2; arms.active = n < 2; gaze.active = n < 2 or mind.gloves
+	wear.active = n < 2; solid.active = n < 2; arms.active = n < 2; gaze.active = (n < 2 or mind.gloves) and not taped
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
 func _stride(v: float) -> float: return Mover.stride(v)
 
+var taped := false ## he is being shown again, not moving by himself
 static var thrift := false ## the phone cannot keep up
 var easy := false ## nothing depends on him just now
 var _owed := 0.0
@@ -115,7 +116,7 @@ func step(dt: float) -> void:
 	while _left >= Mover.TICK - 0.00001:
 		_left -= Mover.TICK; _was_pos = mind.pos; _was_facing = mind.facing
 		if ball: touch.tick()
-		else: mind.want = want if not mind.back else Vector2.ZERO; mind.sprint = sprint; mind.tick()
+		else: mind.want = want if not mind.back or mind.gloves else Vector2.ZERO; mind.sprint = sprint; mind.tick()
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
 	plant.ball = ball if ball and touch.mine() else null

@@ -90,7 +90,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 
 ### 5. Broadcast
 - [x] Main camera measured from PES 2021 footage: height, distance, angle, zoom, how it leads the ball
-- [ ] Cuts, replays from several angles, close-ups, goal-line and behind-goal views
+- [x] Goal replays from two angles, close-up of the scorer (still to do: near misses, saves, fouls)
 - [ ] Walk-out, line-up, half time, full time
 
 ### 6. Picture

@@ -22,7 +22,8 @@ func measure(r, m) -> void:
 	var g := func(n: String) -> Vector3: return mn.global_transform * mn.get_bone_global_pose(w._id[n]).origin
 	var o := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Bip01 " + n)).origin
 	for s in [["Left", "L"], ["Right", "R"]]:
-		note("toe gap cm", 100 * (g.call(s[0] + "Toes") - o.call(s[1] + " Toe0")).length(), act); note("palm gap cm", 100 * (g.call(s[0] + "MiddleProximal") - o.call(s[1] + " Finger2")).length(), act)
+		note("toe gap cm", 100 * (g.call(s[0] + "Toes") - o.call(s[1] + " Toe0")).length(), act); var palm: Vector3 = o.call(s[1] + " Finger2"); palm.y = maxf(palm.y, 0.024) # on the grass, not in it: Wear lifts it that far on purpose
+		note("palm gap cm", 100 * (g.call(s[0] + "MiddleProximal") - palm).length(), act)
 		var l: Array = w._len[s[0]]; note("leg stretch cm", 100 * maxf(0.0, (g.call(s[0] + "Foot") - g.call(s[0] + "UpperLeg")).length() - l[0] - l[1]), act)
 		note("hand under cm", 100 * maxf(0.0, -g.call(s[0] + "MiddleDistal").y), act); note("knee under cm", 100 * maxf(0.0, 0.045 - g.call(s[0] + "LowerLeg").y), act); note("elbow under cm", 100 * maxf(0.0, 0.035 - g.call(s[0] + "LowerArm").y), act)
 	var low := 0.0; for q in w._points: low = minf(low, (mn.global_transform * (mn.get_bone_global_pose(q[0]) * q[1])).y)

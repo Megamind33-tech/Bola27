@@ -2,11 +2,10 @@
 
 This Godot 4.8 project grows into the whole game; the plan and the next step are in [`../WORKFLOW.md`](../WORKFLOW.md). The older game in `../game` stays as it is until then. It is built one stage at a time, and each stage is approved on a phone before the next begins:
 
-1. Running alone: stand, walk, jog, run, sprint, turn, start, stop
-2. Running with the ball
-3. Kicking
-4. Warming up
-5. **Passing**, two men (now)
+1. Running alone, 2. with the ball, 3. kicking, 4. warming up, 5. passing: done, kept as the training ground (`main.tscn`)
+6. **The match** (now): eleven against eleven, `match.tscn`, the first thing the game shows
+
+**The match.** Stick: move. With the ball: SHOOT, PASS, LOB, THROUGH (hold for power), SPRINT, TRICK. Without it: SLIDE, TACKLE, SWITCH, SPRINT. Goals, throw-ins, corners, goal kicks, free kicks, penalties, offside, two halves. After a goal it is shown again from two cameras on the grass (a tap skips it). Left alone for 15 seconds the game plays both sides itself.
 
 Rules: plain training clothes and grass only; real recorded movement; 60 frames a second on the test phone (Helio G85).
 
@@ -46,6 +45,13 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `scripts/gaze.gd` | Turns the head and chest toward where he is going, and his eyes down to the ball |
 | `scripts/arms.gd` | Makes the chest solid: an arm swung across the body goes round it, never through it |
 | `scripts/swing.gd` | Adds what the recordings lack: in a shot, chest over the ball, pointed toes and the leg whipping through, as much as the power asks for; on the ball, a lower body and elbows out |
+| `scripts/match.gd` | The match: who has the ball, what everybody does about it, the laws, the main camera |
+| `scripts/replay.gd` | Writes down the last five seconds of every man's finished pose and shows a goal again |
+| `scripts/hud.gd` | Score, small map, stick and buttons of the match |
+| `scripts/ground.gd` | Kits, light, stands, crowd and boards |
+| `scripts/keeper.gd` | The goalkeeper: his place, his saves, and what he does with a ball he holds |
+| `tools/game.gd` | Plays a match without a picture and counts what happened |
+| `tools/shots.gd`, `tools/near.gd` | Pictures of a match, from its own camera or close to the ball |
 | `scripts/main.gd` | Training ground, touch controls, cameras, the self-running demo |
 
 PASS goes to the team mate when the stick is let go or points his way; he plays it back. A man runs to meet a pass by himself, unless SPRINT is held. Without a touch for 6 seconds the two of them pass by themselves.

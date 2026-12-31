@@ -45,6 +45,7 @@ var _scorer: Runner
 var _wait := 0.0 ## the others keep off until the kick-off is taken
 var stats := {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "tackles": [0, 0], "fouls": [0, 0], "corners": [0, 0], "offside": [0, 0], "throws": [0, 0]}
 var cost := 0.0
+var replay: Replay
 var cost_step := 0.0
 
 static func flat(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
@@ -66,7 +67,7 @@ func _ready() -> void:
 		s.gk = s.men[0]; s.keeper = Keeper.new(s.kc); s.duel = Duel.new(s.dc); s.kc.ball = ball; s.dc.ball = ball; s.dc.balls = [ball]
 	add_child(sounds); sounds.crowd(); add_child(cam); cam.fov = 21.5; cam.far = 700.0; cam.near = 0.5
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
-	hud = Hud.new(self); add_child(hud); _ends(); kickoff(0)
+	replay = Replay.new(self); hud = Hud.new(self); add_child(hud); _ends(); kickoff(0)
 
 ## What each place asks of a man. Nobody can do everything.
 func _gifts(r: Runner, k: int) -> void:
@@ -122,11 +123,17 @@ func tick(dt: float) -> void:
 		"dead": _dead(dt)
 		"set": _taking(dt)
 		"goal":
-			if _t > 7.5: kickoff(1 - _scorer.job.side if _scorer else 0)
+			if _t > 6.6 and replay.ready(): hud.wipe(func(): phase = "replay"; _t = 0.0; replay.start()); _t = -99.0
+			elif _t > 7.5: kickoff(1 - _scorer.job.side if _scorer else 0)
+		"replay":
+			if not hud.wiping and (not replay.show(dt, cam) or _skip): _skip = false; hud.wipe(func(): replay.stop(); _cut = 0.0; kickoff(1 - _scorer.job.side if _scorer else 0))
+			hud.tick(dt); return
 		"half":
 			if _t > 5.0: half = 2; clock = HALF; for s in sides: s.dir = -s.dir; 
 			if half == 2: _ends(); kickoff(1); return
 	if phase == "play": clock += dt; _whistle()
+	if phase in ["play", "set"] or phase == "goal" and _t > -9.0 and _t < 1.3: replay.keep(dt)
+	else: replay.rest()
 	_think(dt); var t1 := Time.get_ticks_usec()
 	for r in men:
 		r.easy = r.job.no > 0 and r != holder and r != me and r.position.distance_squared_to(ball.spot) > 144.0; r.step(dt)
@@ -236,7 +243,7 @@ func _laws() -> bool:
 func _foul(what: String, to: int, at: Vector3) -> void: _stop("free", to, Vector3(clampf(at.x, -L + 1.0, L - 1.0), 0, clampf(at.z, -B + 1.0, B - 1.0))); hud.say(what, 1.8); sounds.whistle(1)
 
 func _goal(i: int) -> void:
-	var s := sides[0] if sides[0].goal == goals[i] else sides[1]; s.score += 1; phase = "goal"; _t = 0.0; _scorer = _kicker if _kicker and _kicker.job.side == sides.find(s) else s.men[9]; hud.say("GOAL!", 3.5); for q in sides: q.keeper.stop()
+	var s := sides[0] if sides[0].goal == goals[i] else sides[1]; s.score += 1; phase = "goal"; _t = 0.0; replay.mark(goals[i]); _scorer = _kicker if _kicker and _kicker.job.side == sides.find(s) else s.men[9]; hud.say("GOAL!", 3.5); for q in sides: q.keeper.stop()
 	sounds.roar(); ground.joy = 1.4; _set = {}
 	_drop()
 
@@ -278,6 +285,7 @@ func _taking(dt: float) -> void: # and plays it in
 	r.want = Vector2.ZERO; r.sprint = false; r.mind.still = 0.0
 	if _set.kind == "throw": _throw(r, dt); return
 	if not _set.went:
+		if r.ball != ball: ball.put(at); _own(r, false) # it was knocked away before he took it
 		var by_hand: bool = r.job.side == user and idle < 15.0 and r.job.no > 0
 		if by_hand and _t < 9.0:
 			if r.touch.asked != "": _set.went = true
@@ -591,8 +599,9 @@ func _mate(near: float, far: float) -> Runner:
 
 # --- the picture: high in the stand on the halfway line side, a long lens, as on television
 var _cut := 0.0
+var _skip := false ## a tap during the replay
 func _camera(dt: float) -> void:
-	if phase == "goal" and _t > 1.6 and _t < 6.6 and _scorer:
+	if phase == "goal" and (_t > 1.6 or _t < -9.0) and _scorer:
 		var p := _scorer.position + Vector3(0, 1.1, 0); var f := Vector3(sin(_scorer.facing), 0, cos(_scorer.facing)); var c := p + Vector3(3.0 * signf(p.x + 0.01), 0.9, 8.5) + f * 1.5; cam.position = c if _cut == 0.0 else cam.position.lerp(c, 1.0 - exp(-3.0 * dt)); cam.look_at(p); cam.fov = 30.0; _cut = 1.0; return
 	_cut = 0.0; var a := ball.position; a.y = 0.0; var ahead := 0.0; if holder: ahead = of(holder).dir * 3.0
 	var f := Vector3(clampf(a.x + ahead + ball.vel.x * 0.25, -37.0, 37.0), 0, clampf(a.z + ball.vel.z * 0.15, -13.0, 16.0)); _look = _look.lerp(f, 1.0 - exp(-2.2 * dt)); cam.fov = 21.5

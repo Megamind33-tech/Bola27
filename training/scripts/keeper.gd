@@ -89,19 +89,24 @@ func _tick(dt: float) -> void:
 		if _saw >= 0 and _faces(b) < 1.1 and me.state in ["idle", "rest", "move", "turn", "run_start", "run_stop"]: _saw += 1; m.keep("gk_ready", 0.0, 0.14); return # caught on the way back: he sets himself
 		if (me.state in ["idle", "rest"] or me.state == "move" and me.pace < 1.4) and _home(b).length() < 0.8 and _faces(b) < 0.6: m.keep("gk_ready", 0.0, 0.35)
 		else: _walk_home(b); return
-	var o := b.spot - me.position; m.way1 = atan2(o.x, o.z)
+	m.way1 = _toward(b)
 	if _saw >= 0:
 		_saw += 1
 		if _saw < _slow: return
-		var w := b.flight(110); var p := _choose(w); if p.is_empty(): _saw = -1; return
+		var w := b.flight(110); var p := _choose(w); if p.is_empty(): _late(w); return
 		if p[8] >= 0.97 or p[3] <= 4: _go(p); return # now, or it will be too late
 		_step(clampf(p[7].z - me.position.z, -1.5, 1.5), 0.45); return # there is time: a quick step to the side first
 	var h := _home(b)
-	if h.length() > (3.2 if b.spot.x > LINE - 30.0 and b.vel.length() > 0.5 else 1.8): m._go("idle", 0.3); return
+	if h.length() > (3.6 if b.spot.x > LINE - 38.0 else 1.8) or h.length() > 1.3 and _backs(b, h):
+		if not m.back: m._go("idle", 0.3)
+		return
+	if me.state == "gk_side": m.pos.x += clampf(h.x, -0.6, 0.6) * dt
 	_step(h.z, 0.6); if me.state == "gk_ready" and absf(h.x) > 0.05: m.pos.x += clampf(h.x, -0.5, 0.5) * dt # shuffles out or back
 
 func _home(b: Ball) -> Vector3: var h := stand(b.spot, bold) - me.position; h.y = 0.0; return h
-func _faces(b: Ball) -> float: var o := b.spot - me.position; return absf(wrapf(atan2(o.x, o.z) - me.facing, -PI, PI))
+## Which way he squares up: to the ball, but never so far round that his goal is beside him and his steps along the line lead him off it.
+func _toward(b: Ball) -> float: var o := b.spot - me.position; return -PI / 2.0 + clampf(wrapf(atan2(o.x, o.z) + PI / 2.0, -PI, PI), -0.85, 0.85)
+func _faces(b: Ball) -> float: return absf(wrapf(_toward(b) - me.facing, -PI, PI))
 
 func _step(z: float, least: float) -> void:
 	var m := me.mind; var left := z * cos(m.facing + PI / 2.0) # to his own left
@@ -234,6 +239,24 @@ func _fetch(b: Ball) -> void:
 	me.want = Vector2(go.x, go.z).normalized() * clampf(go.length() * 0.22 + 0.15, 0.3, 0.75)
 const GRAB := 0.78
 
+## Too late to get there: he throws himself after it all the same.
+func _late(w: PackedVector3Array) -> void:
+	_saw = -1; var i := maxi(_cross(w, LINE), 0); if w.is_empty(): return
+	var z := clampf(w[i].z, -Goal.W, Goal.W) - me.position.z; var face := Basis(Vector3.UP, me.mind.facing); var clip := "gk_kick" if absf(z) < 0.45 else ("gk_low" if w[i].y < 0.5 else "gk_dive"); var k: float = SAVES[clip][0] + 0.1
+	var h: Vector3 = face * (me.mind.foot_at(clip, 1, k) if clip == "gk_kick" else me.mind.hand_at(clip, -1, k))[0]; if h.z * z < 0.0: clip += "_m"
+	_go([9.0, clip, k, 15, clampf(z, -0.45, 0.45), 0, 9.0, w[i], 1.0])
+
+## The ball is near and his place is behind him: he goes back with his eyes on it.
+func _backs(b: Ball, h: Vector3) -> bool:
+	var m := me.mind; var f := Vector3(sin(m.facing), 0, cos(m.facing)); var on := b.spot.x > LINE - 38.0 and h.length() > (0.35 if m.back else 0.7) and h.length() < 7.0 and f.dot(h.normalized()) < (-0.4 if m.back else -0.6)
+	if not on: return false
+	if not m.back:
+		if m.pace > 1.0 or _faces(b) > 1.2 or m.state not in ["idle", "rest", "move", "gk_ready"]: return false
+		m.back = true; m.pace = 0.3; if m.state != "move": m.running = false; m.move_from(0.25, 0.28)
+	me.want = Vector2(f.x, f.z) * clampf(h.length() * 0.3, 0.3, 0.6); return true
+
 func _walk_home(b: Ball) -> void:
+	if _backs(b, _home(b)): return
+	if me.mind.back: me.want = Vector2.ZERO; return
 	var h := _way(me.position, me.position + _home(b)) - me.position; var d := Vector2(h.x, h.z); if d.length() > 0.7: me.want = d.normalized() * clampf(d.length() * 0.3, 0.35, 0.75)
-	elif _faces(b) > 0.5: var o := b.spot - me.position; me.want = Vector2(o.x, o.z).normalized() * 0.2
+	elif _faces(b) > 0.5: var o := _toward(b); me.want = Vector2(sin(o), cos(o)) * 0.2
