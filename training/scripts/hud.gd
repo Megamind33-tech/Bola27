@@ -9,7 +9,7 @@ var _stick := -1; var _from := Vector2.ZERO; var _thumb := Vector2.ZERO; var _ho
 var map := Radar.new()
 var mark := MeshInstance3D.new()
 const WITH := {"A": "SHOOT", "B": "PASS", "C": "LOB", "D": "THROUGH", "E": "SPRINT", "F": "TRICK"}
-const WITHOUT := {"A": "SLIDE", "B": "TACKLE", "C": "", "D": "SWITCH", "E": "SPRINT", "F": ""}
+const WITHOUT := {"A": "SLIDE", "B": "PRESS", "C": "TEAM\nPRESS", "D": "SWITCH", "E": "SPRINT", "F": "KEEPER"}
 
 class Radar extends Control:
 	var game
@@ -57,6 +57,12 @@ func _wiped(dt: float) -> void:
 	if _wipe >= 1.0: wiping = false; for r in _sheet: r.visible = false
 
 func say(t: String, secs: float) -> void: word.text = t; _word = secs
+var _down := {} ## finger: what it holds down
+func _let(i: int) -> void:
+	if not _down.has(i): return
+	var k: String = _down[i]; _down.erase(i); if k == "B": game.press(false)
+	elif k == "C": game.hunting = false
+	else: game.calling = false
 func _ours() -> bool: return game.holder != null and game.holder == game.me or game.phase in ["dead", "set"] and game._set.get("side", -1) == game.user
 
 func tick(dt: float) -> void:
@@ -74,7 +80,8 @@ func tick(dt: float) -> void:
 	bar.visible = _hold != ""; if _hold != "": var r: Rect2 = keys[_hold][0].get_global_rect(); bar.position = r.position + Vector2(0, -20); bar.size = Vector2(maxf(_charge * r.size.x, 12.0), 12)
 	mark.visible = game.user >= 0 and game.me != null and game.phase not in ["goal", "replay"]; if mark.visible: mark.position = game.me.position + Vector3(0, 2.05, 0)
 	game.stick = _thumb # his left and right are the pitch's: the camera never turns
-	if _stick >= 0: game.idle = 0.0
+	if _stick >= 0 or not _down.is_empty(): game.idle = 0.0
+	if _ours() and not _down.is_empty(): for i in _down.keys(): _let(i) # we have it: nobody to press
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
@@ -86,6 +93,7 @@ func _input(e: InputEvent) -> void:
 		else:
 			if e.index == _stick: _stick = -1; _thumb = Vector2.ZERO
 			if e.index == _run: _run = -1; game.sprint = false
+			_let(e.index)
 			if _hold != "" and e.index == _by: var k := _hold; _hold = ""; game.kick({"A": "hard", "B": "side", "C": "lob", "D": "through"}[k], _charge, _rush)
 	elif e is InputEventScreenDrag and e.index == _stick:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
@@ -102,5 +110,7 @@ func _press(k: String, by: int) -> void:
 			return
 		if _hold == "": _hold = k; _by = by; _charge = 0.0; _rush = game.sprint
 	elif k == "A": game.tackle(true)
-	elif k == "B": game.tackle(false)
+	elif k == "B": _down[by] = k; game.press(true)
+	elif k == "C": _down[by] = k; game.hunting = true
+	elif k == "F": _down[by] = k; game.calling = true
 	elif k == "D": game.switch_()

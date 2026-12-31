@@ -167,3 +167,23 @@ The signing key is not in this repository. A machine without it makes an app the
 - Fouls are rare: 0 to 3 in a match
 - Whole match not yet measured on the phone
 - Match: a hard shot that comes near is saved by the goalkeeper less often than it should be
+
+## Football sense, measured against PES 2021 frame by frame (0.21.0)
+
+Every frame of play in three PES 2021 clips (1,820 usable ones) was read off its radar: 22 men and the ball. The same questions are asked of our matches with `training/tools/brain.gd`.
+
+| | PES 2021 | ours before | ours now |
+|---|---|---|---|
+| Goalkeeper off his line, ball 5-12 m from goal | 6.1 m | 1.0 m | 7.5 m |
+| the same, ball 12-20 m | 7.0 m | 1.7 m | 5.3 m |
+| the same, ball 20-30 m | 3.6 m | 1.8 m | 4.6 m |
+| Second defender from the ball | 9.0 m | 8.5 m | 6.5 m |
+| Third / fourth defender | 11.1 / 13.6 m | 11.8 / 14.5 m | 9.9 / 13.1 m |
+
+- [x] The man a pass is meant for opens himself before it is struck and goes to meet it
+- [x] First man presses, second covers or joins in, the rest hold together; they hunt in the seconds after losing the ball, at the touchline and in front of their own goal
+- [x] The two nearest come to help a man under pressure; some who pass run on for the return
+- [x] Goalkeeper comes out to a man alone, spreads himself, smothers at his feet, clears balls behind his last man
+- [x] PRESS, TEAM PRESS and KEEPER to hold down; without the thumb the led man defends by himself
+- [ ] A defender who backs off sideways with his eyes on the man; pointing and calling for the ball; chips over the goalkeeper; offside trap; tactics to choose
+

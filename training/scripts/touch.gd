@@ -761,6 +761,7 @@ func _receive(m: Mover, b: Ball) -> void:
 		if trap <= -14 and (man.want.length() > 0.12 or not _then.is_empty()) or trap <= -26: _done()
 		return
 	var gap := b.spot - m.pos; gap.y = 0.0
+	if _go_and_meet(m, b, gap): return
 	if man.want.length() > 0.12: # the thumb says which way he takes it; he runs to meet it by himself, unless he is told to sprint
 		var q := b.spot; var u := b.vel; var g := b.skid; m.want = man.want; m.sprint = man.sprint
 		if not man.sprint and m.state != "kick" and gap.length() > 1.6:
@@ -790,6 +791,19 @@ func _receive(m: Mover, b: Ball) -> void:
 		if m.state == "idle": m.still = 0.0
 		if m.want == Vector2.ZERO: _face(m, b, 2.0)
 	m.tick(); b.tick()
+
+## In a match he does not wait for a pass: he goes to where he can have it soonest, which is towards the ball; hard, if somebody else wants it too.
+func _go_and_meet(m: Mover, b: Ball, gap: Vector3) -> bool:
+	if man.job == null or m.state == "kick" or gap.length() < 1.8 or gap.dot(b.vel) > 0.0 and b.vel.length() > 1.0: return false
+	var q := b.spot; var u := b.vel; var g := b.skid; var d := Vector2.ZERO; var run := m.velocity(); var from := m.pos + run * 0.45 # as he runs now
+	for i in 170:
+		u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK; d = Vector2(q.x - from.x, q.z - from.z)
+		if i * Mover.TICK >= maxf(d.length() - 0.4, 0.0) / 5.0 + (0.3 if m.pace < 1.5 else 0.12) or u.length() < 0.3: break
+	if d.length() < 0.7:
+		if m.pace < 2.0: return false # it comes to his feet
+		d = Vector2(run.x, run.z).normalized() * 1.5 # it comes into his stride: he runs on
+	else: d = Vector2(q.x - m.pos.x, q.z - m.pos.z)
+	m.want = d.normalized() * clampf(0.35 + d.length() * 0.22, 0.45, 1.0); m.sprint = d.length() > (2.5 if man.hot else 5.0); m.tick(); b.tick(); return true
 
 ## In a match nobody waits for him to stand still. A ball that comes past within a leg's reach he takes on the move: he leans to it, puts a foot on it and has it with him.
 var _stride := false

@@ -33,8 +33,8 @@ func stop() -> void:
 	me.mind.gloves = false; me.grab.hands = [0.0, 0.0]; me = null; _task = ""
 
 ## Where he stands for a ball at p: on the line from it to the middle of the goal, further out the further away it is, but never so far that it can go over him.
-static func stand(p: Vector3, bold := 0.0) -> Vector3:
-	var g := Vector3(LINE, 0, 0); var d := Vector3(p.x, 0, p.z) - g; var out := lerpf(clampf(d.length() * 0.075, 0.5, 2.0), clampf(d.length() * 0.42, 0.5, 5.5), bold); var at := g + d.normalized() * out; at.z = clampf(at.z, -2.9 - bold, 2.9 + bold); at.x = minf(at.x, LINE - 0.45); return at
+static func stand(p: Vector3, bold := 0.0, high := 0.075, most := 2.0) -> Vector3:
+	var g := Vector3(LINE, 0, 0); var d := Vector3(p.x, 0, p.z) - g; var out := lerpf(clampf(d.length() * high, 0.5, most), clampf(d.length() * 0.5, 0.5, 11.0), bold); var at := g + d.normalized() * out; at.z = clampf(at.z, -2.9 - bold * 3.0, 2.9 + bold * 3.0); at.x = minf(at.x, LINE - 0.45); return at
 
 ## The flight of the shot at him: [ticks until it reaches the plane this far in front of him, where it is then].
 static func _cross(way: PackedVector3Array, x: float) -> int: # the first moment it is past x; later it may come back off the edge of the ground
@@ -86,9 +86,11 @@ func _tick(dt: float) -> void:
 	if not _plan.is_empty(): _saving(b); return
 	if me.state == "gk_throw": return # lets his arm swing through
 	if _saw < 0 and _comes(b): return
+	if bold > 0.5 and _saw < 0 and (_spread_out(b) or _smother(b)): return
 	if not me.state.begins_with("gk"):
 		if _saw >= 0 and _faces(b) < 1.1 and me.state in ["idle", "rest", "move", "turn", "run_start", "run_stop"]: _saw += 1; m.keep("gk_ready", 0.0, 0.14); return # caught on the way back: he sets himself
 		if (me.state in ["idle", "rest"] or me.state == "move" and me.pace < 1.4) and _home(b).length() < 0.8 and _faces(b) < 0.6: m.keep("gk_ready", 0.0, 0.35)
+		elif bold > 0.4 and me.pace < 3.2 and me.state in ["move", "run_stop", "idle", "rest", "cut"] and _home(b).length() < 1.6 and _faces(b) < 0.9: m.keep("gk_ready", 0.0, 0.3)
 		else: _walk_home(b); return
 	m.way1 = _toward(b)
 	if _saw >= 0:
@@ -98,16 +100,19 @@ func _tick(dt: float) -> void:
 		if p[8] >= 0.97 or p[3] <= 4: _go(p); return # now, or it will be too late
 		_step(clampf(p[7].z - me.position.z, -1.5, 1.5), 0.45); return # there is time: a quick step to the side first
 	var h := _home(b)
-	if h.length() > (3.6 if b.spot.x > LINE - 38.0 else 1.8) or h.length() > 1.3 and _backs(b, h):
+	if h.length() > (1.0 if bold > 0.4 and me.position.distance_to(b.spot) > 7.0 else 3.6 if b.spot.x > LINE - 38.0 else 1.8) or h.length() > 1.3 and _backs(b, h):
 		if not m.back: m._go("idle", 0.3)
 		return
+	if bold > 0.4 and me.position.distance_to(b.spot) < 7.0 and me.state in ["gk_ready", "gk_side"]: _step(clampf(h.z, -1.0, 1.0), 0.5); return # near enough: he stands, big, and waits for the shot
 	if me.state == "gk_side": m.pos.x += clampf(h.x, -0.6, 0.6) * dt
 	_step(h.z, 0.6); if me.state == "gk_ready" and absf(h.x) > 0.05: m.pos.x += clampf(h.x, -0.5, 0.5) * dt # shuffles out or back
 
 func _home(b: Ball) -> Vector3:
-	var h := stand(b.spot, bold)
+	var h := stand(b.spot, bold) if me.job == null else stand(b.spot + (b.vel * 0.4 if bold > 0.4 else Vector3.ZERO), bold, 0.105, 4.0) # in a match as far out as those of PES 2021, measured
 	if on_line: h = Vector3(LINE - 0.25, 0, 0)
 	elif _wide(b): h = Vector3(LINE - 1.7, 0, signf(b.spot.z) * 0.7) # it can only come across: the middle, and off his line
+	elif bold > 0.4 and h.x > me.position.x - 1.2 and b.spot.x < me.position.x - 0.5: # out already: he does not run back from him, he stays between him and the goal, as far out as he is
+		var q := b.spot + b.vel * 0.15; var x := me.position.x - (0.0 if h.x > me.position.x else minf(me.position.x - h.x, 0.6)); h = Vector3(x, 0, q.z * (LINE - x) / maxf(LINE - q.x, 1.0))
 	h -= me.position; h.y = 0.0; return h
 func _wide(b: Ball) -> bool: return absf(b.spot.z) > 17.0 and b.spot.x > LINE - 12.0
 ## Which way he squares up: to the ball, but never so far round that his goal is beside him and his steps along the line lead him off it.
@@ -131,10 +136,39 @@ func _saving(b: Ball) -> void:
 	_up = false
 	if _saw >= 0 and not holds: _saw = -1
 	if not holds: me.grab.hands = [0.0, 0.0]
-	if me.state == "gk_ready" or not me.state.begins_with("gk"): _plan = []; _since = 0.0
+	if me.state == "gk_ready" or not me.state.begins_with("gk"): _plan = []; _since = 0.0; _low = false; _spread = false
 
 ## The ball is where he planned to be: does he have it?
+var _spread := false
+## The man in front of him swings his leg: there is no time to see where it goes. He makes himself as big as he can, to the side he thinks it will be.
+func _spread_out(b: Ball) -> bool:
+	var m := me.mind; var man: Runner = main.man; var up: int = man.mind.run_up; if man.state != "kick" or man.touch.power < 0.05 or up > 13 or up < 1 or me.state not in ["idle", "rest", "move", "run_start", "run_stop", "gk_ready", "gk_side"]: return false
+	var gap := Vector2(b.spot.x - m.pos.x, b.spot.z - m.pos.z).length(); if gap > 6.0 or b.spot.x > m.pos.x: return false
+	var way: float = man.touch.way + (PI if side < 0.0 else 0.0); var on := Vector3(sin(way), 0, cos(way)); if on.x < 0.3: return false
+	var at := b.spot + on * ((m.pos.x - 0.35 - b.spot.x) / on.x); var off := at.z - m.pos.z
+	if randf() > 0.3 + 0.4 * me.able.of("reflexes"): off = -off * randf_range(0.2, 1.0) # he reads it wrong
+	at.z = m.pos.z + off; at.y = randf_range(0.3, 0.7); var best := []; var face := Basis(Vector3.UP, m.facing)
+	for clip in ["gk_low", "gk_low_m"]:
+		var h: Vector3 = m.pos + face * (m.hand_at(clip, -1, 0.62)[0] + Vector3(Mover._at(clip, "side", 0.62), 0, Mover._at(clip, "road", 0.62))); var need := at - h; need.y = 0.0; if best.is_empty() or need.length() < best[1].length(): best = [clip, need]
+	_left = maxi(up + roundi(gap / 20.0 * 60.0), 13); _plan = [9.0, best[0], 0.62, _left, 0.0, 0, 0.0, at, 1.0]; _spread = true; log = _plan; told = ""; m.save(best[0], 0.62, _left, best[1].limit_length(0.75)); return true
+var _low := false ## he has thrown himself at the feet of a man
+func _smother(b: Ball) -> bool:
+	var m := me.mind; var man: Runner = main.man; var l := Vector2(b.spot.x - m.pos.x, b.spot.z - m.pos.z).length()
+	if l > 2.4 or b.held or b.spot.y > 0.6 or b.vel.length() > 8.0 or man.state == "kick" or me.state not in ["idle", "rest", "move", "run_start", "run_stop", "gk_ready", "gk_side"]: return false
+	if l > 1.3 and Vector2(b.spot.x - man.position.x, b.spot.z - man.position.z).length() < 0.6: return false # it is at his feet still: too early
+	var face := Basis(Vector3.UP, m.facing); var p := b.spot + b.vel * 0.33; p.y = 0.15; var best := []
+	for c in ["gk_low", "gk_low_m"]:
+		var at: Vector3 = m.pos + face * (m.hand_at(c, -1, 0.62)[0] + Vector3(Mover._at(c, "side", 0.62), 0, Mover._at(c, "road", 0.62))); var need := p - at; need.y = 0.0; if best.is_empty() or need.length() < best[1].length(): best = [c, need]
+	if best[1].length() > 1.1: return false
+	_plan = [0.0, best[0], 0.62, 20, 0.0, 0, 0.0, p, 1.0]; _left = 20; _low = true; log = _plan; told = ""; m.save(best[0], 0.62, 20, best[1].limit_length(0.8)); return true
+
 func _meet(b: Ball, w: int, foot: bool) -> void:
+	if _spread: _spread = false; return # what hits him, hits him
+	if _low:
+		_low = false; if b.held or b.spot.distance_to(_plan[7]) > 0.75 or b.vel.length() > 12.0: told = "BEATEN"; return
+		saves += 1; var who: Runner = main.man; if who.ball == b: who.touch.reset(); who.ball = null
+		main._free = 0.0; if randf() < me.able.of("handling") + 0.1: caught += 1; told = "SMOTHERED"; _take(b); return
+		told = "SAVED"; var off := 1.0 if b.spot.z > me.position.z else -1.0; b.curl = 0.0; b._hop = 0.6; b.vel = Vector3(-randf_range(1.0, 4.0), 0, off * randf_range(4.0, 7.0)); b.skid = 1.0; return
 	var miss: float = _plan[6] + Geometry3D.get_closest_point_to_segment(_plan[7], b._was, b.spot + Vector3(b.vel.x, b._hop, b.vel.z) * Mover.TICK).distance_to(_plan[7]); var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); _saw = -1; if b.held or b.vel.x < 2.0 and not _up: return
 	if _up: _claim(b, miss); return
 	if not foot and miss > 0.3 and miss < TIPS and randf() < me.able.of("handling") + 0.2: _tip(b, v); return
@@ -151,7 +185,7 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 ## Whatever he did with his hands, the ball does not go through him: legs, body, arms, it comes off them.
 func solid(b: Ball) -> void:
 	if holds or _since < 0.35 and _plan.is_empty() or me.state in ["gk_throw", "volley"] or _plan.is_empty() and b.vel.length() < 3.0: return
-	var shot := b.vel.x * side > 4.0; var hit := Flesh.stop(me, b, _left <= 0)
+	var shot := b.vel.x * side > 4.0; var hit := Flesh.stop(me, b, _left <= 0 or _spread)
 	if hit: Flesh.stop(me, b, false) # off one part on to another
 	if _left <= 0: Flesh.clear(me, b)
 	if not hit: return
@@ -247,7 +281,7 @@ func _fetch(b: Ball) -> void:
 		var o := wrapf(atan2(d.x, d.z) - m.facing, -PI, PI)
 		if absf(o) < 0.5 and m.pace < 2.0: m.save("gk_pick", GRAB, 40, (d - d.normalized() * h.z).limit_length(0.6) + b.vel * 40.0 * Mover.TICK * 0.5); return
 		me.want = Vector2(d.x, d.z).normalized() * (0.2 if absf(o) >= 0.5 else 0.0); return
-	me.want = Vector2(go.x, go.z).normalized() * clampf(go.length() * 0.22 + 0.15, 0.3, 0.75)
+	me.want = Vector2(go.x, go.z).normalized() * clampf(go.length() * 0.22 + 0.15, 0.3, 0.75 if not claims else 1.0); me.sprint = claims and go.length() > 3.5
 const GRAB := 0.78
 
 ## Too late to get there: he throws himself after it all the same.
@@ -301,5 +335,5 @@ func _backs(b: Ball, h: Vector3) -> bool:
 func _walk_home(b: Ball) -> void:
 	if _backs(b, _home(b)): return
 	if me.mind.back: me.want = Vector2.ZERO; return
-	var h := _way(me.position, me.position + _home(b)) - me.position; var d := Vector2(h.x, h.z); if d.length() > 0.7: me.want = d.normalized() * clampf(d.length() * 0.3, 0.35, 0.75)
+	var h := _way(me.position, me.position + _home(b)) - me.position; var d := Vector2(h.x, h.z); if d.length() > 0.7: me.want = d.normalized() * (clampf(d.length() * 0.3, 0.35, 0.75) if bold < 0.4 else clampf(d.length() * 0.3, 0.3, 1.0)); me.sprint = bold > 0.4 and d.length() > 3.0
 	elif _faces(b) > 0.5: var o := _toward(b); me.want = Vector2(sin(o), cos(o)) * 0.2

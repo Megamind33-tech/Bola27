@@ -86,7 +86,9 @@ func _ready() -> void:
 	see(0)
 
 var number := 0
+var hot := false ## somebody else is close to the ball that is coming to him
 var face := -1 ## which of the men he is; -1 = the main man of the training ground
+const PLAIN := ["move", "idle", "rest", "turn", "run_start", "run_stop", "cut"]
 var light := false ## never seen from close by: he has no near body
 var _parts := []
 var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance
@@ -99,7 +101,7 @@ func see(n: int) -> void:
 	if light and n == 0: n = 1
 	if n == near: return
 	near = n; for i in 3: _parts[i].visible = i == n
-	solid.active = n < 2 or not thrift; arms.active = n < 2 or not thrift; gaze.active = (n < 2 or mind.gloves) and not taped
+	gaze.active = (n < 2 or mind.gloves) and not taped
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
@@ -131,6 +133,7 @@ func step(dt: float) -> void:
 	if mine and touch.left >= 0 and touch.left < 10 and (swing.tap > 0.15 or swing.tap < 0.0): swing.tap = -touch.left * Mover.TICK; swing.tap_foot = touch.foot
 	else: swing.tap = maxf(swing.tap, 0.0) + dt
 	if ball: ball.show_at(k); plant.expect = touch.was_toe.lerp(touch.now_toe, k)
+	wear.far = near == 2 and state in PLAIN; solid.active = near < 2 or state not in PLAIN; arms.active = near < 2 or not thrift or state not in PLAIN # far away and only running, his hands need no watching
 	settle.low = 1.0 if mind.state == "slide" else 0.0
 	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); tree.set("parameters/pick/transition_request", mind.act)
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)

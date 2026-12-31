@@ -47,7 +47,7 @@ warms warms 110
 dm dm 1 60 r 0.88
 game1 game 75 1
 game2 game 75 2
-game3 game 75 3 thumb
+game3 game 110 3 thumb
 L
 python3 -I - "$O" <<'P'
 import glob,re,sys
