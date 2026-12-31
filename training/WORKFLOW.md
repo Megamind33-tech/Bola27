@@ -94,12 +94,12 @@ Open: stars buy nothing yet; no career of one man yet (names, his own abilities)
 Stadium and crowd removed; four real places (`place.gd`, photographs) and the training field; glass in `hud.gd` (keys rendered by `art/keys.py`), the stick stands still. Pages in `menu.gd` made like a television broadcast (`art/keyart.py`, `art/pages.py` make the pictures): home, face to face before every match, line-ups, CLUB (`club.gd`: squad of at most 8, market, scout, store, paid with league stars only), my player, training, league, pause. Television pictures: goal strip, replay from beside the goal (`replay.gd`), card at half and full time. Checked by `tools/menu.gd`, `tools/league.gd` (also the club), `tools/fuzz.gd`; pictures by `tools/pages.gd`.
 Measured, a scripted hand on the keys: EASY 7:1 (2 games), FAIR 12:1 (3 games), TOP 1:3 (2 games). **FAIR is far too easy.** THROUGH finds a mate 40 of 40.
 
-### 0.38.0 (next, proposed to the owner: what makes one more match)
-1. Even matches: FAIR at about 3:2 for the scripted hand; close games end in a golden goal.
-2. A goal must feel good: sound, net, hit-stop, celebration.
-3. After each match one clear thing to go for: "2 stars more and VELVET is yours", rivals with a grudge.
-4. Three street challenges a day (score with a volley, win without conceding), no punishment for a missed day.
-5. Men grow by playing. Then tournament, then friends online (server: the owner decides).
+### 0.38.0 (built): one more match
+FAIR is level 0.78 now: 13:6 for the scripted hand in 8 matches (was 12:1 in 3). STRONG 0.88, 4:0 in 4 and 6:7 in 4: too few matches to tell it from FAIR. The league starts a little harder. Friendly matches that end level go to a golden goal (2 minutes at most); the league keeps its draws. A goal: time nearly stands for a moment (`Fives.pace_`), the ball in the net is heard, the phone shakes, the keys leave the glass, the side camera goes to the scorer. After a league match the page says what is nearest to be bought; whoever beat him is remembered, and beating them brings 2 stars more. Fixed: as a kick began, the boot's jump to its new pose flicked the ball away and he swung at nothing (`tools/misses.gd` 0 of 67, was 1 of 20).
+
+### 0.39.0 (next)
+1. A celebration of the scorer: the recorded cheer (`cheer_1`, Kimodo) has to be baked into `runner.glb` by `art/runner.py`; look at it picture by picture.
+2. Three street challenges a day, no punishment for a missed day. 3. Men grow by playing. 4. Tournament. Then friends online (server: the owner decides).
 No real money, no lucky boxes.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)

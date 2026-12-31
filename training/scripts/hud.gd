@@ -86,7 +86,7 @@ func show_() -> void:
 	var f: Fives = main.fives; var play: bool = not main.menu.visible; visible = play; if not play: return
 	stick.held = main._stick >= 0; stick.push = main._thumb if main._stick >= 0 else Vector2.ZERO; score.visible = f.on; chart.visible = f.on; if f.on: var w := get_viewport().get_visible_rect().size; chart.position = Vector2(w.x / 2.0 - 40.0, w.y - 62) if main.view == 2 else Vector2(w.x - 236, 72); chart.queue_redraw() # from close behind he stands where the map would be
 	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0
-	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(main.club.shirt()), f.dot]
+	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(main.club.shirt()), f.dot]
 	var over: bool = f.on and f.phase in ["half", "over", "done"]
 	if over != sums.visible:
 		sums.visible = over; if over: _sums(f)
@@ -95,9 +95,9 @@ func show_() -> void:
 	elif not goal: _shows = null
 	if strip.visible != goal: strip.visible = goal; strip.modulate.a = 0.0
 	if goal: strip.modulate.a = minf(strip.modulate.a + get_process_delta_time() * 5.0, 1.0); strip.get_node("again").visible = again
-	var bare: bool = over or again or goal # the glass is cleared for the pictures
+	var bare: bool = over or again or f.on and f.phase == "goal" # the glass is cleared for the pictures
 	stick.visible = not bare; pause.visible = not again and not over; chart.visible = f.on and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
-	if bare: main.word.modulate.a = 0.0 # the picture says it
+	if over or goal or again: main.word.modulate.a = 0.0 # the picture says it
 
 func _wipe(c: Control) -> void:
 	for q in c.get_children(): c.remove_child(q); q.queue_free()

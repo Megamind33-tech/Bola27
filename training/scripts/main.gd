@@ -37,6 +37,7 @@ const STYLES := ["SAFE", "MIXED", "FLAIR"]
 var _turns := 0
 var _gone := {}
 var slow := 1.0
+var _close := 1.0 ## the side camera goes nearer after a goal
 var _stick := -1
 var _thumb := Vector2.ZERO ## the stick on the screen; what it means on the pitch follows the camera
 var _idle := 80.0 ## seconds since anyone touched it; he trains by himself until then
@@ -403,7 +404,9 @@ func tick(dt: float) -> void:
 	var see := Vector3.ZERO; if man.ball and not man.touch.mine() and view != 1: see = (ball.position - man.position).limit_length(12.0) * 0.18 * clampf(man.touch.away * 3.0, 0.0, 1.0)
 	# the view stays put under a held stick, or he would run in circles
 	_names()
-	if fives.on: var him: Runner = fives.who(); var o := (ball.position - him.position) * Vector3(0.5, 0, 0.5); _look = _look.lerp(him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0), 1.0 - exp(-4.0 * dt))
+	if fives.on:
+		var him: Runner = fives.who(); var o := (ball.position - him.position) * Vector3(0.5, 0, 0.5); if fives.phase == "goal" and fives._t > 0.45: o = Vector3.ZERO
+		_look = _look.lerp(him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0), 1.0 - exp(-4.0 * dt))
 	else: _look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt))
 	_swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
 	if mate and _stick < 0: var d := mate.position - man.position; _line = lerp_angle(_line, atan2(d.x, d.z), 1.0 - exp(-1.3 * dt))
@@ -415,7 +418,7 @@ func tick(dt: float) -> void:
 			var g := Vector3(goal.position.x + 12.0 - _look.x, 0, -_look.z).normalized(); cam.position = _look - g * 6.6 + g.cross(Vector3.UP) * 1.9 + Vector3(0, 1.35, 0); if keeping: aim = _look + Vector3(0, 1.0, 0) + g.cross(Vector3.UP) * 1.1 # the goal is to be seen beside the buttons
 		1: cam.position = _look + Vector3(0, 0.35, 7.0)
 		2: # from the side, low enough to see where they are
-			cam.position = _look + (Vector3(0, 6.3, 16.6) if fives.on else Vector3(0, 9.0, 20.0)); if fives.on: aim = _look + Vector3(0, 0.55, 0)
+			_close = lerpf(_close, 0.62 if fives.on and fives.phase == "goal" and fives._t > 0.45 else 1.0, 1.0 - exp(-2.2 * dt)); cam.position = _look + (Vector3(0, 6.3, 16.6) * _close if fives.on else Vector3(0, 9.0, 20.0)); if fives.on: aim = _look + Vector3(0, 0.55, 0)
 		7: # close behind his man: toward the goal with the ball, toward the ball without it
 			var him: Runner = fives.who(); var to := (goal.position if fives.mine() else ball.position) - him.position; to.y = 0.0
 			if to.length() > 1.5: _line = lerp_angle(_line, atan2(to.x, to.z), 1.0 - exp(-2.4 * dt))
@@ -432,7 +435,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.37.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.38.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
@@ -451,7 +454,7 @@ func _process(dt: float) -> void:
 	elif _paused(): pass
 	elif replay.on: replay.tick(minf(dt, 0.125))
 	else:
-		tick(minf(dt, 0.125) * slow); if fives.on and fives.led() and not replay.on: replay.keep(minf(dt, 0.125) * slow)
+		var p: float = slow * (fives.pace_() if fives.on else 1.0); tick(minf(dt, 0.125) * p); if fives.on and fives.led() and not replay.on: replay.keep(minf(dt, 0.125) * p)
 	_worst = maxf(_worst, dt); _since += dt
 	if _since > 0.5: hud.rate.text = "%d FPS   slowest %d ms   %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), int(get_viewport().scaling_3d_scale * 100)] + ("   last cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); hud.rate.visible = shows_rate; _since = 0.0; _worst = 0.0
 	hud.show_()

@@ -2,7 +2,7 @@ class_name League extends RefCounted
 ## The league he plays alone against the game: four divisions of six teams, everybody once against everybody. The first two go up, the last one goes down.
 ## His own matches are played on the court; the others are drawn by lot, by how good the teams are. All names are made up.
 const DIVISIONS := ["STREET LEAGUE", "DISTRICT LEAGUE", "CITY LEAGUE", "NATIONAL LEAGUE"]
-const EASY := [0.1, 0.38, 0.66, 0.92] ## how good they are in each
+const EASY := [0.35, 0.62, 0.8, 0.92] ## how good they are in each
 const TEAMS := [["DUST ROAD", "TIN ROOF", "BUS STOP BOYS", "CORNER SHOP", "RED CLAY"], ["MARKET LANE", "RAILSIDE", "NIGHT SHIFT", "BRIDGE END", "WATER TOWER"], ["ROOFTOP KINGS", "COPPER LANE", "FLOODLIGHT", "SIXTH STREET", "THE FOUNDRY"], ["CAGE MASTERS", "IRON CURB", "BLACK TARMAC", "GOLDEN HOUR", "LAST BUS HOME"]]
 const SHIRTS := [[Color(0.43, 0.05, 0.05), Color(0.75, 0.75, 0.74)], [Color(0.72, 0.72, 0.70), Color(0.05, 0.05, 0.055)], [Color(0.62, 0.20, 0.02), Color(0.05, 0.05, 0.055)], [Color(0.05, 0.05, 0.055), Color(0.05, 0.05, 0.055)], [Color(0.22, 0.05, 0.30), Color(0.72, 0.72, 0.70)]]
 const YOU := "BOLA 27"
@@ -17,6 +17,7 @@ var titles := 0
 var season := 1
 var one := false
 var results := [] ## of the last round, for the strip on the first page
+var sore := [] ## who has beaten him, until he has beaten them
 var said := "" ## what the last match brought
 var ended := "" ## the season is over: what it brought
 var dice := RandomNumberGenerator.new()
@@ -44,8 +45,10 @@ func _book(a: int, b: int, x: int, y: int) -> void:
 ## His match is over: the table, his stars, and at the end of the season up or down.
 func finish(mine: int, theirs: int) -> void:
 	if ended != "" or round_ > 4: return
-	var got := (3 if mine > theirs else 1 if mine == theirs else 0) + int(mine > theirs and theirs == 0) + int(mine > theirs and mine >= 3); stars += got
-	said = "%s\n%s %d - %d %s\n%s" % ["YOU WON" if mine > theirs else "A DRAW" if mine == theirs else "YOU LOST", YOU, mine, theirs, name_of(rival()), "+%d STARS" % got if got != 1 else "+1 STAR"]
+	var got := (3 if mine > theirs else 1 if mine == theirs else 0) + int(mine > theirs and theirs == 0) + int(mine > theirs and mine >= 3); var foe := name_of(rival()); var back := mine > theirs and foe in sore; got += 2 * int(back); stars += got
+	if back: sore.erase(foe)
+	elif mine < theirs and foe not in sore: sore.append(foe)
+	said = "%s\n%s %d - %d %s\n%s" % ["REVENGE!" if back else "YOU WON" if mine > theirs else "A DRAW" if mine == theirs else "YOU LOST", YOU, mine, theirs, name_of(rival()), "+%d STARS" % got if got != 1 else "+1 STAR"]
 	results = ["%s %d - %d %s" % [YOU, mine, theirs, name_of(rival())]]; _book(0, rival(), mine, theirs); var p := pairs(round_)
 	for k in [1, 2]: var a: int = p[k][0]; var b: int = p[k][1]; var x := _lot(level(a) - level(b)); var y := _lot(level(b) - level(a)); _book(a, b, x, y); results.append("%s %d - %d %s" % [name_of(a), x, y, name_of(b)])
 	round_ += 1; main.club.home(dice)
@@ -66,14 +69,14 @@ func next_season() -> void:
 
 func store() -> void:
 	if file == "": return
-	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "stars", "titles", "season", "one", "ended", "said", "results"]: c.set_value("league", k, get(k))
+	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "stars", "titles", "season", "one", "ended", "said", "results", "sore"]: c.set_value("league", k, get(k))
 	main.club.write(c)
 	if c.save(file + ".new") == OK: DirAccess.rename_absolute(file + ".new", file) # never half a file
 func fetch() -> void:
 	var c := ConfigFile.new(); if file == "" or c.load(file) != OK: return
 	var r = c.get_value("league", "rows", []); if not (r is Array and r.size() == 6 and r.all(func(x): return x is Array and x.size() == 5 and x.all(func(n): return n is int))): return
 	rows = r; division = clampi(int(c.get_value("league", "division", 0)), 0, 3); round_ = clampi(int(c.get_value("league", "round_", 0)), 0, 5); stars = maxi(int(c.get_value("league", "stars", 0)), 0); titles = maxi(int(c.get_value("league", "titles", 0)), 0); season = maxi(int(c.get_value("league", "season", 1)), 1)
-	one = bool(c.get_value("league", "one", false)); said = str(c.get_value("league", "said", "")); ended = str(c.get_value("league", "ended", "")); var x = c.get_value("league", "results", []); results = x if x is Array else []; if round_ == 5 and ended not in ["UP", "DOWN", "STAY"]: ended = "STAY"
+	one = bool(c.get_value("league", "one", false)); said = str(c.get_value("league", "said", "")); ended = str(c.get_value("league", "ended", "")); var x = c.get_value("league", "results", []); results = x if x is Array else []; x = c.get_value("league", "sore", []); sore = x.filter(func(q): return q is String) if x is Array else []; if round_ == 5 and ended not in ["UP", "DOWN", "STAY"]: ended = "STAY"
 
 # --- the page (see Menu)
 func open() -> void: main.menu.open("league")
@@ -81,7 +84,9 @@ func open() -> void: main.menu.open("league")
 func words() -> Array:
 	var o := []; if said != "": var q := said.split("\n"); o += [[q[0] + "  " + q[2], 34, true], [q[1], 24, false], ["", 6, false]]
 	if ended == "":
-		var i := rival(); o += [["NEXT MATCH, %d OF 5" % (round_ + 1), 22, false], [name_of(i), 38, true], ["%s, at the %s" % [["Easy", "Fair", "Strong", "Very strong"][mini(int(level(i) * 4.0), 3)], str(Place.LIST[ground_()].name).to_lower()], 24, false]]
+		var i := rival(); o += [["NEXT MATCH, %d OF 5" % (round_ + 1), 22, false], [name_of(i), 38, true], ["%s, at the %s" % ["Easy" if level(i) < 0.5 else "Fair" if level(i) < 0.75 else "Strong" if level(i) < 0.9 else "Very strong", str(Place.LIST[ground_()].name).to_lower()], 24, false]]
+		if name_of(i) in sore: o += [["They beat you. Win, and it is 2 stars more.", 24, true]]
+		var near: String = main.club.next_(); if near: o += [[near, 24, true]]
 		if division < 3: o += [["The first two go up%s." % ("" if division == 0 else ", the last one goes down"), 22, false]]
 	else:
 		var place := order().find(0) + 1; o += [["SEASON OVER", 22, false], ["YOU FINISHED %s" % ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH"][place - 1], 38, true], ["Up to the " + str(DIVISIONS[division + 1]).capitalize() if ended == "UP" else "Down to the " + str(DIVISIONS[division - 1]).capitalize() if ended == "DOWN" else "Champions of the land!" if place == 1 and division == 3 else "You stay in the " + str(DIVISIONS[division]).capitalize(), 24, false]]

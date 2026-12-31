@@ -268,7 +268,7 @@ func tick() -> void:
 	if left == 0:
 		var before := b.vel; _strike(); var gone := b.vel - before; gone.y = 0.0
 		if gone.length() > 0.8: man.plant.follow = b.vel.normalized() if b.vel.length() > 0.5 else gone.normalized(); man.plant.follow_for = 0.32; man.plant.follow_foot = last
-	_off_boots(m, b)
+	if m.state != "kick" or _calmly(): _off_boots(m, b) # as a kick begins his boot is suddenly elsewhere: that is no touch
 	_aim()
 
 ## The ball never goes through a boot: it comes off it, a little deadened, and he plays on from there.

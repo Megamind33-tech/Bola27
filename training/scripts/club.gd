@@ -37,6 +37,12 @@ static func worth(k: int) -> int:
 	return roundi(s / maxi(can(k).size(), 1))
 func price(k: int) -> int: var p := maxi(roundi((worth(k) - 76) * 1.3), 3); return maxi(roundi(p * 0.7), 3) if k in found else p
 func back_for(k: int) -> int: return maxi(price(k) / 2, 1)
+## The nearest thing to play for: the first man on the market who is better than the one in his place.
+func next_() -> String:
+	for k in market():
+		if worth(k) <= worth(plays[spot(k)]): continue
+		var more: int = price(k) - league.stars; return "%s (%d) can be yours: see the market." % [called(k), worth(k)] if more <= 0 else "%d star%s more and %s (%d) can be yours." % [more, "" if more == 1 else "s", called(k), worth(k)]
+	return ""
 ## On the market: everybody who is free and known.
 func market() -> Array:
 	var o := []; for k in MEN: if called(k) != "" and k not in squad and (k not in HIDDEN or k in found): o.append(k)

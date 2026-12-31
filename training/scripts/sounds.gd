@@ -12,6 +12,11 @@ func _voice(n: String, loud: float) -> AudioStreamPlayer:
 	_voices[n].volume_db = loud; return _voices[n]
 func whistle(times: int) -> void:
 	for i in times: _voice("whistle", -11.0).play(); await get_tree().create_timer(0.55).timeout
+## A goal: the ball in the net, and the phone shakes in his hand when it is his own.
+func goal(at: Vector3, his: bool) -> void:
+	if _net == null: _net = load("res://assets/sound/net.wav")
+	play(_net, 2.0, _luck.randf_range(0.96, 1.04), at); if his and OS.has_feature("mobile") and not AudioServer.is_bus_mute(0): Input.vibrate_handheld(120)
+var _net: AudioStream
 ## A page is touched.
 func tap() -> void: play(_steps[0], -14.0, 1.9, get_viewport().get_camera_3d().global_position)
 func hear(man: Runner) -> void:

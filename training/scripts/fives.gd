@@ -4,9 +4,10 @@ class_name Fives extends RefCounted
 const L := 20.0
 const B := 10.0
 const N := 3 ## men in the field on each side
-const RIVAL := {"name": "RED", "shirt": Color(0.43, 0.05, 0.05), "shorts": Color(0.75, 0.75, 0.74), "level": 0.5}
+const RIVAL := {"name": "RED", "shirt": Color(0.43, 0.05, 0.05), "shorts": Color(0.75, 0.75, 0.74), "level": 0.78}
 const HOME := [Vector2(-L + 0.9, 0), Vector2(-10.5, 0.8), Vector2(-5.5, -5.5), Vector2(-4.6, 3.0)] ## before a kick-off; the last one takes it
 const HALF := 150.0 ## seconds of play in each half
+const GOLD := 120.0 ## how long they play for the golden goal
 const AREA := 6.0 ## inside this line a goalkeeper may use his hands
 const HANDS := 8.0 ## the laws: so long may a goalkeeper hold it
 const READY := ["idle", "rest", "move", "turn", "run_stop", "run_start", "cut"]
@@ -46,6 +47,9 @@ var _from := Vector3.ZERO
 var _kicker: Runner
 var kicked := -1 ## the side that last kicked it on purpose, until somebody else has had it: its own goalkeeper may not take it in his hands
 var hero: Runner ## who has just scored
+var golden := false ## level after two halves: the next goal wins (not in the league)
+## How fast time runs: for a moment after a goal it nearly stands, so that the net is seen.
+func pace_() -> float: return 1.0 if phase != "goal" or not led() or _t > 0.45 else 0.12 if _t < 0.02 else 0.4
 var _since := 9.0
 var _held := 0.0
 var _picked := 9.0
@@ -105,7 +109,7 @@ func start() -> void:
 		for c in [s.kc, s.dc]: c.ball = ball; c.balls = [ball]; c.goal = s.own; c.man = s.men[1]; c.mate = sides[1 - i].men[1] if sides.size() > 1 else s.men[2]
 		s.keeper.side = -s.dir; s.lost = 9.0; s.men[0].fence = s.own
 	for k in range(1, N + 1): var r := sides[0].men[k]; r.mind.skill = him.mind.skill; r.touch.style = him.touch.style; r.touch.has = him.touch.has; r.touch.prefer = him.touch.prefer # what the owner chose holds for his whole side
-	_dress(); main.club.against = rival.shirt; main.club.field(sides[0].men); clock = 0.0; half = 1; pressing = false; calling = false; kickoff(0)
+	_dress(); main.club.against = rival.shirt; main.club.field(sides[0].men); clock = 0.0; half = 1; golden = false; pressing = false; calling = false; kickoff(0)
 
 ## The others' shirts, and how good they are.
 func _dress() -> void:
@@ -180,24 +184,29 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	for s in sides: s.kc._free += dt; s.duel._rest = maxf(s.duel._rest - dt, 0.0)
 	if phase == "goal" and _t > 2.8 and not again and led() and not main.menu.visible:
 		again = true; if main.replay.begin(): _t = 5.1; return
-	if phase == "goal" and _t > 5.0: kickoff(1 - last)
+	if phase == "goal" and _t > 5.0 and golden: _end()
+	elif phase == "goal" and _t > 5.0: kickoff(1 - last)
+	elif phase == "golden" and _t > 2.6: kickoff(0)
 	elif phase == "over" and _t > 4.0 and league: phase = "done"; main.league.finish(sides[0].score, sides[1].score); main.league.open()
 	elif phase == "over" and _t > 6.0:
 		for s in sides: s.score = 0
-		clock = 0.0; half = 1; stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0], "had": [0, 0], "saves": [0, 0]}; kickoff(0)
+		clock = 0.0; half = 1; golden = false; stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0], "had": [0, 0], "saves": [0, 0]}; kickoff(0)
 	elif phase == "half" and _t > 5.0: half = 2; kickoff(1)
 	if phase == "play" and not opening:
 		clock += dt; stats.had[last] += 1
 		for i in 2: var k: Keeper = sides[i].keeper; stats.saves[i] += maxi(k.saves - _stops[i], 0); _stops[i] = k.saves
-	if phase == "play" and clock > HALF * half and (holder == null or absf(ball.spot.x) < 10.0): # not in the middle of an attack
-		phase = "half" if half == 1 else "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; main.say("HALF TIME" if half == 1 else "FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(2 if half == 1 else 3)
+	if phase == "play" and clock > HALF * half + (GOLD if golden else 0.0) and (holder == null or absf(ball.spot.x) < 10.0): # not in the middle of an attack
+		if half == 1: phase = "half"; _t = 0.0; main.say("HALF TIME"); main.sounds.whistle(2)
+		elif not golden and not league and sides[0].score == sides[1].score: golden = true; phase = "golden"; _t = 0.0; main.say("GOLDEN GOAL\nTHE NEXT ONE WINS"); main.sounds.whistle(2)
+		else: _end()
 	if opening and (flat(ball.spot - _from).length() > 0.7 or _t > 9.0 and not (led() and holder == main.man)): opening = false
 	_think(dt)
 	for r in men: r.step(theirs, shown); var gk: bool = r == of(r).men[0]; r.position.x = clampf(r.position.x, -L - (1.7 if gk else -0.25), L + (1.7 if gk else -0.25)); r.position.z = clampf(r.position.z, -B + 0.25, B - 0.25)
 	_apart(); _ball(dt)
 	if _n % 6 == 0: (mark.material_override as StandardMaterial3D).albedo_color = Color(0.25, 0.95, 0.35) if one and ours() and holder and holder != main.man and _open(ball.spot, main.man.position, sides[1]) > 0.6 else Color(1.0, 0.85, 0.15) # green: he is free, now is the time to call
-	mark.visible = led(); mark.position = who().position + Vector3(0, 2.2, 0); mark.rotation = Vector3(0, main.cam.rotation.y, PI); board.text = "%s %d - %d %s   %s %d:%02d" % [name_, sides[0].score, sides[1].score, rival.name, ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
+	mark.visible = led(); mark.position = who().position + Vector3(0, 2.2, 0); mark.rotation = Vector3(0, main.cam.rotation.y, PI); board.text = "%s %d - %d %s   %s %d:%02d" % [name_, sides[0].score, sides[1].score, rival.name, "GOLD" if golden else ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
 	if phase in ["half", "over", "done"]: board.text += "\nSHOTS %d - %d    PASSES %d - %d    WON BACK %d - %d" % [stats.shots[0], stats.shots[1], stats.good[0], stats.good[1], stats.won[0], stats.won[1]]
+func _end() -> void: phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3)
 func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else main.man # whom the thumb leads
 
 func _apart() -> void:
@@ -213,7 +222,7 @@ func _ball(dt: float) -> void:
 	for i in 2: # a goal
 		if sides[i].goal.hit != sides[1 - i].hits:
 			sides[1 - i].hits = sides[i].goal.hit
-			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.whistle(1);
+			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.goal(ball.spot, i == 0 and led()); main.sounds.whistle(1);
 	for s in sides:
 		if s.keeper.me and s.keeper.holds:
 			if holder: holder.touch.reset(); holder.ball = null; holder = null

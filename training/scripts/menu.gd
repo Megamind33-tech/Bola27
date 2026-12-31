@@ -11,7 +11,7 @@ var told := "" ## what the last touch there brought
 var _from := "home"
 var _run: Control ## the words that run along the bottom
 var _wait := 0.0 ## the line-ups go by themselves
-const LEVELS := [["EASY", 0.12], ["FAIR", 0.5], ["STRONG", 0.75], ["TOP", 0.97]]
+const LEVELS := [["EASY", 0.35], ["FAIR", 0.78], ["STRONG", 0.88], ["TOP", 0.97]]
 const RIVALS := [11, 13, 15, 17] ## the others' faces
 var strong := 1
 
