@@ -75,6 +75,7 @@ func store() -> void:
 	if file == "": return
 	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "stars", "titles", "season", "one", "ended", "said", "results", "sore"]: c.set_value("league", k, get(k))
 	main.club.write(c); if main.cup: main.cup.write(c)
+	if main.career: main.career.write(c)
 	if main.daily: main.daily.write(c)
 	if c.save(file + ".new") == OK: DirAccess.rename_absolute(file + ".new", file) # never half a file
 func fetch() -> void:

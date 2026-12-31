@@ -112,12 +112,13 @@ static func _off(a: Color, b: Color) -> float: var x := bright(a); var y := brig
 func shirt() -> Color: return KITS[worn()][0]
 
 ## His four go on the court as themselves, in his colours.
-func field(men: Array) -> void:
-	for i in 4:
-		var r: Runner = men[i]; var k: int = plays[i]; var c := can(k); if r.face != k: r.recast(k)
-		if i == 0: r.able.can = {"reach": c[0] / 100.0, "reflexes": c[1] / 100.0, "handling": c[2] / 100.0, "distribution": c[3] / 100.0}; continue
-		r.able.can = {"finishing": c[1] / 100.0, "power": c[1] / 100.0 - 0.07, "volleys": c[1] / 100.0 - 0.07, "passing": c[2] / 100.0, "control": c[3] / 100.0, "dribbling": c[3] / 100.0 - 0.07, "strength": c[4] / 100.0, "balance": c[4] / 100.0}; r.mind.best = Mover.TOP * (1.08 + (c[0] - 82) * 0.005)
-		var pale := shirt().get_luminance() > 0.4; var ink := Color(0.05, 0.05, 0.06) if pale else Color(0.85, 0.85, 0.83); var shoe_: Color = Ground.KITS[r.looks].boots if boot == "OWN" else BOOTS[boot][0]; r.paint({"shirt": shirt(), "second": shirt(), "socks": shirt(), "shorts": KITS[worn()][1], "print": ink, "trim": ink, "boots": shoe_})
+func field(men: Array) -> void: for i in 4: wear(men[i], i, plays[i], can(plays[i]), shirt(), KITS[worn()][1])
+## One man: his face, what he can do, his shirt.
+func wear(r: Runner, i: int, k: int, c: Array, shirt_: Color, shorts: Color) -> void:
+	if r.face != k: r.recast(k)
+	if i == 0: r.able.can = {"reach": c[0] / 100.0, "reflexes": c[1] / 100.0, "handling": c[2] / 100.0, "distribution": c[3] / 100.0}; return
+	r.able.can = {"finishing": c[1] / 100.0, "power": c[1] / 100.0 - 0.07, "volleys": c[1] / 100.0 - 0.07, "passing": c[2] / 100.0, "control": c[3] / 100.0, "dribbling": c[3] / 100.0 - 0.07, "strength": c[4] / 100.0, "balance": c[4] / 100.0}; r.mind.best = Mover.TOP * (1.08 + (c[0] - 82) * 0.005)
+	var pale := shirt_.get_luminance() > 0.4; var ink := Color(0.05, 0.05, 0.06) if pale else Color(0.85, 0.85, 0.83); var shoe_: Color = Ground.KITS[r.looks].boots if boot == "OWN" else BOOTS[boot][0]; r.paint({"shirt": shirt_, "second": shirt_, "socks": shirt_, "shorts": shorts, "print": ink, "trim": ink, "boots": shoe_})
 
 const KEEPS := ["squad", "plays", "found", "away", "news", "kits", "kit", "boots", "boot", "grown"]
 func store() -> void: league.store()

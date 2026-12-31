@@ -113,8 +113,11 @@ Tournament (`scripts/cup.gd`, tools/cup.gd): four cups, eight teams each, quarte
 Fixed: after a goal the wrong side could kick off if the ball touched somebody behind the line.
 Difficulty with the scripted thumb on fresh seeds: 28:11 EASY, 14:20 STRONG, 10:14 LEGENDS (12 games each).
 
-### Next (the owner says what comes first)
-Career of one player, manager, futsal laws and tricks, friends online (server: the owner decides).
+### 0.42.0 (done)
+Career of one player (`scripts/career.gd`; tools/career.gd, tools/career_play.gd): made by his owner (face, place, name), one player in every match, a mark out of ten, a task from the coach, trust (below 40 he comes on at half time), learns what he does, offers from better clubs at the end of a season, four divisions up to professional. Not yet: a career as goalkeeper, a name typed by hand.
+
+### Asked for next, in this order
+1. Futsal rules (a choice beside street rules with boards). 2. National teams and a world cup (own name, no federation's badge or trophy). 3. Moving broadcast graphics. 4. More real and believable: judged frame by frame. Then manager, friends online (server: the owner decides).
 No real money, no lucky boxes.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)

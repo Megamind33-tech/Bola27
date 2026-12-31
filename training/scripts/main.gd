@@ -51,6 +51,7 @@ var _cost := 0.0
 var club := Club.new(league)
 var daily: Daily = Daily.new(self)
 var cup: Cup = Cup.new(self)
+var career: Career = Career.new(self)
 var replay := Replay.new(self)
 var hud := Hud.new()
 var menu := Menu.new()
@@ -217,9 +218,10 @@ func _input(e: InputEvent) -> void:
 func _steer(p: Vector2) -> void:
 	var d := (p - hud.stick.position) / 88.0; var l := d.length(); _thumb = Vector2.ZERO if l < 0.16 else d / l * clampf((l - 0.16) / 0.72, 0.0, 1.0); man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 
-const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE", "CUP"]
-func _which() -> int: return (4 if fives.contest == null else 6 if fives.contest is Cup else 5) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE", "CUP", "CAREER"]
+func _which() -> int: return (4 if fives.contest == null else 6 if fives.contest is Cup else 7 if fives.contest is Career else 5) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
 func _start(i: int) -> void:
+	if i == 7: career.open(); return
 	if i == 6: cup.open(); return
 	if i == 5: league.open(); return # the match itself starts from its page
 	if show_off: _on_with_it()
@@ -231,7 +233,7 @@ func _start(i: int) -> void:
 	_said = man.touch.grades; word.text = DRILLS[i]; word.modulate = Color(1, 1, 1, 2.0)
 
 ## The next match of the league or of a cup.
-func play_contest(c) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.contest = c; fives.name_ = League.YOU; fives.rival = c.foe(); fives.one = c.one; fives.start()
+func play_contest(c) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.contest = c; fives.name_ = c.name_of(0); fives.rival = c.foe(); fives.was_one = fives.one; fives.one = c.one; fives.start()
 
 func _save() -> void:
 	if not OS.has_feature("mobile"): return
@@ -440,7 +442,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.41.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.42.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
