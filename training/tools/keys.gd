@@ -20,7 +20,7 @@ func _go() -> void:
 	for i in 240: run(1); near = minf(near, m.man.position.distance_to(m.ball.spot)); if f.stats.won[0] > won or f.sides[0].duel.tries > tries: break
 	touch(1, at("PASS"), false); print("PRESS held: nearest %.1f m, tackles %d, won %d" % [near, f.sides[0].duel.tries - tries, f.stats.won[0] - won]); bad += int(near > 1.5 and f.sides[0].duel.tries == tries and f.stats.won[0] == won or f.pressing)
 	f._drop(); f.kickoff(0); m.ball.put(gk.position + Vector3(0.4, 0, 0)); f.sides[0].keeper.me.grab.at = m.ball.spot; f.sides[0].keeper._take(m.ball); f.opening = false; run(200); m._names(); print("GOALKEEPER has it for 3.3 s: still in his hands %s, keys %s" % [f.hands() != null, names.call()]); bad += int(f.hands() == null)
-	bad += int(names.call() != ["THROW", "KICK", "KICK", "THROW"])
+	bad += int(names.call() != ["THROW", "KICK", "LONG", "THROUGH"])
 	touch(0, m.hud.stick.position, true); d.position = (m.hud.stick.position + Vector2(88, 0)); m._input(d); var g0: Vector3 = gk.position; run(40); print("  the stick moves him %.1f m" % gk.position.distance_to(g0)); bad += int(gk.position.distance_to(g0) < 0.3); touch(0, d.position, false)
 	touch(1, at("PASS"), true); touch(1, at("PASS"), false); n = 0
 	while n < 200 and f.hands(): run(1); n += 1

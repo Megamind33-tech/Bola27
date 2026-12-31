@@ -44,7 +44,10 @@ PACE=dict(trot=(2.2,1.83),jog=(2.8,2.2),dash=(6.4,3.36)) # m/s and metres a stri
 # celebrations, made with Kimodo from a sentence each. JOY=1: only these are packed, into joy.glb and joy.json, beside the rest
 JOY=dict(warm_joy_up=dict(f='kim_joyfist_1.npz',a=4,b=400),warm_joy_pump=dict(f='kim_joyfist_2.npz',a=4,b=340),warm_joy_wide=dict(f='kim_joyjump_1.npz',a=150,b=404),warm_joy_leap=dict(f='kim_joyjump_2.npz',a=88,b=312))
 JUST=os.environ.get('JOY')
-if JUST:WARM=JOY;LOOP={};ONCE={};KICK={};TURN={};IDLE={}
+JOY['warm_joy_hug']=dict(f='kim_hug_2.npz',a=208,b=416)
+# the goalkeeper's arm: overarm, and rolled along the ground; packed with them
+ARM=dict(gk_hurl=dict(f='kim_throw_1.npz',a=104,b=384),gk_bowl=dict(f='kim_gkroll_2.npz',a=48,b=184))
+if JUST:WARM=JOY;LOOP={};ONCE=ARM;AIR.update(ARM);GK.update(ARM);KICK={};TURN={};IDLE={}
 def arm():return [o for o in bpy.context.scene.objects if o.type=='ARMATURE'][0]
 def clear():bpy.ops.wm.read_factory_settings(use_empty=True)
 clips={}
@@ -138,6 +141,7 @@ for n,c in {**LOOP,**ONCE,**WARM}.items():
             print('DIVE hips',round(s(fr[-1]),2),'riser',round(s(gr[14]),2));gr=gr if s(gr[14])*s(fr[-1])>0 else mirrored(gr,120)[0];fr=quick.onto(fr,gr,len(fr)-34,14,34)
         if n=='gk_throw': # he does not wait with his arm drawn back; and his arm goes where he faces
             fr=quick.tempo(quick.skip(fr,112,160,16),[(0,0),(.7,100),(1.02,132),(1.95,228)]);R0=Matrix.Rotation(np.radians(-20.),4,'Z');fr=[{b:R0@m for b,m in f.items()} for f in fr]
+        if n=='gk_hurl':fr=quick.tempo(fr,[(0,0),(.42,92),(.72,146),(1.5,len(fr)-1)])
         fr=lie(fr,n)
         if n=='rise':fr=quick.palms(fr,RISE_HANDS,RW,SK,.55*(1-quick.ramp(np.arange(len(fr)),330,390)),par)
         if n=='bike':fr=quick.palms(fr,[],RW,SK,.55*quick.ramp(np.arange(len(fr)),130,175),par)
@@ -216,7 +220,7 @@ for n in clips:
     print('CLIP',n,len(Q),'keys',meta[n]['speed'],'m/s stride',meta[n]['stride'],flush=True)
 # where each start/stop meets the strides: nearest speed and point of the stride
 C=[i for i,b in enumerate(B) if any(x in b for x in('Thigh','Calf','Foot','UpperArm','Forearm','Spine'))]
-for n in ONCE:
+for n in ([] if JUST else ONCE): # (what is packed by itself never runs into or out of a stride)
     for end,k in (('from',0),('to',-1)):
         best=min((float((1-np.abs((poses[m][j][C]*poses[n][k][C]).sum(-1))).mean()),m,j/CYC) for m in LOOP for j in range(CYC));meta[n][end]=[best[1],round(best[2],3),round(best[0],4)]
     D=np.array([[(1-np.abs((poses[m][j][C]*q[C]).sum(-1))).mean() for j in range(CYC)] for m in ('run',) for q in poses[n]]);meta[n]['meets']=[round(int(x)/CYC,3) for x in D.argmin(1)];meta[n]['off']=[round(float(x),4) for x in D.min(1)]

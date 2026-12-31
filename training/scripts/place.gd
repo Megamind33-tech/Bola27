@@ -3,7 +3,7 @@ class_name Place extends Node3D
 ## mid = the part of the photograph behind the far line; eye = where it was taken (its height sets how large everything in it looks); room = half its size and how high its walls go; low = how far they go down.
 const LIST := {
 	"roof": {"name": "ROOFTOP", "town": "City centre, sunset", "lift": 0.80, "mid": 0.43, "eye": Vector3(0, -0.6, 0), "room": Vector3(70, 45, 52), "low": -45.0, "floor": Vector2(25.0, 14.6), "photo": Vector2(-1, 0), "tex": "concrete", "tile": 4.0, "tint": Color(0.62, 0.63, 0.70), "inside": Color(0.17, 0.33, 0.40, 0.85), "marked": Color(0.62, 0.32, 0.20, 0.85), "round": Color(0, 0, 0, 0), "ink": Vector3(0.62, 0.62, 0.64), "sun": Vector2(0.60, 34), "sunlight": Color(1.0, 0.80, 0.66), "power": 0.5, "sky": Color(0.70, 0.74, 0.92), "fill": 0.52, "dark": 0.24, "wall": "concrete", "paint": Color(1.05, 1.0, 1.0), "cap": Color(1.2, 1.14, 1.12), "wire": Color(0.2, 0.2, 0.22)},
-	"beach": {"name": "BEACH", "town": "By the sea, afternoon", "lift": 0.95, "mid": 0.90, "eye": Vector3(0, 1.7, 0), "room": Vector3(90, 45, 60), "low": -0.2, "floor": Vector2(90, 60), "photo": Vector2(6.0, 26.0), "tex": "sand", "tile": 3.2, "tint": Color(1.02, 1.0, 0.98), "inside": Color(0, 0, 0, 0), "marked": Color(0, 0, 0, 0), "round": Color(0, 0, 0, 0), "ink": Vector3(0.03, 0.12, 0.34), "sun": Vector2(0.60, 40), "sunlight": Color(1.0, 0.95, 0.85), "power": 0.74, "sky": Color(0.80, 0.84, 0.95), "fill": 0.46, "dark": 0.42, "wall": "planks", "paint": Color(1.7, 1.62, 1.5), "cap": Color(1.9, 1.8, 1.6), "wire": Color(0.75, 0.75, 0.75)},
+	"beach": {"name": "BEACH", "town": "By the sea, afternoon", "lift": 0.95, "mid": 0.17, "eye": Vector3(0, 1.7, 0), "room": Vector3(90, 45, 60), "low": -0.2, "floor": Vector2(90, 60), "photo": Vector2(6.0, 26.0), "tex": "sand", "tile": 3.2, "tint": Color(1.22, 1.11, 0.93), "warm": Color(1.15, 1.06, 0.91), "sand": true, "inside": Color(0, 0, 0, 0), "marked": Color(0, 0, 0, 0), "round": Color(0, 0, 0, 0), "ink": Vector3(0.03, 0.12, 0.34), "sun": Vector2(0.60, 40), "sunlight": Color(1.0, 0.95, 0.85), "power": 0.74, "sky": Color(0.80, 0.84, 0.95), "fill": 0.46, "dark": 0.42, "wall": "planks", "paint": Color(1.7, 1.62, 1.5), "cap": Color(1.9, 1.8, 1.6), "wire": Color(0.93, 0.93, 0.90)},
 	"estate": {"name": "ESTATE", "town": "Between the blocks", "lift": 0.74, "mid": 0.36, "eye": Vector3(0, 2.8, 0), "room": Vector3(23, 45, 13.8), "low": -0.2, "floor": Vector2(23, 13.8), "photo": Vector2(1.4, 3.6), "tex": "tar", "tile": 3.6, "tint": Color(1.35, 1.36, 1.38), "inside": Color(0, 0, 0, 0), "marked": Color(0.52, 0.17, 0.12, 0.6), "round": Color(0, 0, 0, 0), "ink": Vector3(0.72, 0.72, 0.68), "sun": Vector2(0.70, 62), "sunlight": Color(1.0, 0.98, 0.95), "power": 0.45, "sky": Color(0.86, 0.88, 0.92), "fill": 0.62, "dark": 0.26, "wall": "concrete", "paint": Color(0.95, 1.0, 0.96), "cap": Color(1.15, 1.15, 1.1), "wire": Color(0.24, 0.26, 0.25)},
 	"school": {"name": "SCHOOL HALL", "town": "Under the roof", "lift": 0.95, "mid": 0.27, "eye": Vector3(0, 2.0, 0), "room": Vector3(24.5, 45, 15.6), "low": -0.2, "floor": Vector2(24.5, 15.6), "photo": Vector2(1.0, 4.0), "tex": "concrete", "tile": 3.0, "tint": Color(0.86, 0.80, 0.70), "inside": Color(0.10, 0.36, 0.26, 0.9), "marked": Color(0.72, 0.50, 0.16, 0.9), "round": Color(0, 0, 0, 0), "ink": Vector3(0.75, 0.74, 0.70), "sun": Vector2(0.10, 70), "sunlight": Color(1.0, 0.94, 0.82), "power": 0.45, "sky": Color(0.95, 0.90, 0.80), "fill": 0.62, "dark": 0.22, "wall": "planks", "paint": Color(1.8, 1.55, 1.2), "cap": Color(1.9, 1.6, 1.25), "wire": Color(0.16, 0.24, 0.20)},
 	"field": {"name": "TRAINING FIELD", "town": "Grass", "lift": 0.72, "mid": 0.27, "eye": Vector3(30, 1.7, 0), "room": Vector3(110, 45, 90), "low": -0.2, "sun": Vector2(0.55, 48), "sunlight": Color(1, 0.96, 0.90), "power": 0.62, "sky": Color(0.80, 0.84, 0.92), "fill": 0.55, "dark": 0.30},
@@ -29,10 +29,10 @@ func _ready() -> void:
 func go(where: String) -> void:
 	if where == here: return
 	here = where; var p: Dictionary = LIST[where]; var photo: Texture2D = load("res://assets/places/%s.jpg" % where)
-	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift)
+	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift); m.set_shader_parameter("warm", p.get("warm", Color.WHITE))
 	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
 	Pitch.shade.set_shader_parameter("sun", -toward); Pitch.shade.set_shader_parameter("dark", p.dark)
-	walls.mesh = _shell(p); ground.visible = p.has("floor"); if rim: rim.queue_free(); rim = null
+	walls.mesh = _shell(p); ground.visible = p.has("floor"); _dust.clear(); if rim: rim.queue_free(); rim = null
 	if not p.has("floor"): return
 	var pl := PlaneMesh.new(); pl.size = p.floor * 2.0; ground.mesh = pl
 	for k in ["tile", "tint", "inside", "marked", "photo"]: _floor.set_shader_parameter(k, p[k])
@@ -48,6 +48,7 @@ func _shell(p: Dictionary) -> ArrayMesh:
 
 ## The boards round the court and the wire over them; on a roof also the wall at its edge.
 func _rim(p: Dictionary) -> void:
+	if p.has("sand"): _beach(p); return
 	rim = Node3D.new(); add_child(rim); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := Fives.L; var B := Fives.B; var e := 0.14; var end := B - Goal.W - 0.2; var cap: Color = p.cap / p.paint
 	for q in [[Vector3(0, 0, -B - e), Vector3(L * 2 + 0.5, 1.0, 0.12)], [Vector3(0, 0, B + e), Vector3(L * 2 + 0.5, 0.35, 0.12)], [Vector3(L + e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(L + e, 0, -B + end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, -B + end / 2), Vector3(0.12, 1.0, end)]]: _box(st, q[0], q[1], Color.WHITE, cap)
 	if p.photo.x < 0.0:
@@ -77,3 +78,59 @@ func _cage(p: Dictionary) -> void:
 func _pole(st: SurfaceTool, at: Vector3, long: Vector3, r: float) -> void:
 	var a := long.normalized(); var u := a.cross(Vector3.UP if absf(a.y) < 0.9 else Vector3.RIGHT).normalized() * r; var v := a.cross(u)
 	for i in 6: for q in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]: var t: float = TAU * (i + q[0]) / 6.0; st.add_vertex(at + u * cos(t) + v * sin(t) + long * q[1])
+
+
+# --- the beach: nets on wooden poles instead of boards, flags at the corners, parasols and towels behind, and sand that flies up under the boots
+const HIGH := 1.15
+func _paint(on: Node3D, st: SurfaceTool, m: Material) -> void:
+	var q := MeshInstance3D.new(); q.mesh = st.commit(); q.material_override = m; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; on.add_child(q)
+static func _new() -> SurfaceTool: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st
+## A round stick or an open cone, lit as the sun stands. n stripes in two colours.
+func _round(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, n: int, c1: Color, c2: Color) -> void:
+	var d := (b - a).normalized(); var u := d.cross(Vector3.RIGHT if absf(d.x) < 0.9 else Vector3.FORWARD).normalized(); var v := d.cross(u)
+	for i in n:
+		var c := c1 if i % 2 == 0 else c2; var m := TAU * (i + 0.5) / n; var out_ := (u * cos(m) + v * sin(m) + d * (ra - rb) / maxf(a.distance_to(b), 0.01)).normalized(); var lit := 0.55 + 0.5 * maxf(out_.dot(toward), 0.0); c = Color(c.r * lit, c.g * lit, c.b * lit)
+		for q in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]: var w: float = TAU * (i + q[0]) / n; st.set_color(c * (1.0 if q[1] else 0.88)); st.add_vertex((b if q[1] else a) + (u * cos(w) + v * sin(w)) * (rb if q[1] else ra))
+func _beach(p: Dictionary) -> void:
+	rim = Node3D.new(); add_child(rim); var plain := StandardMaterial3D.new(); plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; plain.vertex_color_use_as_albedo = true; plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var x := Fives.L + 0.12; var z := Fives.B + 0.12; var mouth := Goal.W + 0.15; var net := _new(); var wood := _new(); var log_ := Color(0.62, 0.46, 0.30); var dark := Color(0.50, 0.36, 0.23)
+	for w in [[Vector3(-x, 0, -z), Vector3(x, 0, -z), 9, HIGH], [Vector3(-x, 0, z), Vector3(x, 0, z), 9, 0.5], [Vector3(x, 0, -z), Vector3(x, 0, -mouth), 2, HIGH], [Vector3(x, 0, mouth), Vector3(x, 0, z), 2, HIGH], [Vector3(-x, 0, -z), Vector3(-x, 0, -mouth), 2, HIGH], [Vector3(-x, 0, mouth), Vector3(-x, 0, z), 2, HIGH]]:
+		var a: Vector3 = w[0]; var b: Vector3 = w[1]; var l := a.distance_to(b); var top: float = w[3]
+		for i in w[2]: # it hangs a little between the poles
+			for k in 6:
+				var s0: float = (i + k / 6.0) / w[2]; var s1: float = (i + (k + 1) / 6.0) / w[2]; var sag := func(s: float) -> float: var f := fposmod(s * w[2], 1.0); return top - 0.22 * f * (1.0 - f) * top
+				var h0: float = sag.call(s0); var h1: float = sag.call(s1) if k < 5 else top
+				for q in [[s0, 0.0], [s1, 0.0], [s0, h0], [s1, 0.0], [s1, h1], [s0, h0]]: net.set_uv(Vector2(q[0] * l, q[1])); net.add_vertex(a.lerp(b, q[0]) + Vector3(0, q[1], 0))
+				_round(wood, a.lerp(b, s0) + Vector3(0, h0, 0), a.lerp(b, s1) + Vector3(0, h1, 0), 0.017, 0.017, 4, Color(0.95, 0.94, 0.90), Color(0.95, 0.94, 0.90))
+		for i in w[2] + 1: var at := a.lerp(b, float(i) / w[2]); _round(wood, at + Vector3(0, -0.1, 0), at + Vector3(0, top + 0.12, 0), 0.045, 0.04, 7, log_, log_); _round(wood, at + Vector3(0, top + 0.12, 0), at + Vector3(0, top + 0.13, 0), 0.04, 0.0, 7, dark, dark)
+	var cord := ShaderMaterial.new(); cord.shader = load("res://wire.gdshader"); cord.set_shader_parameter("ink", p.wire); cord.set_shader_parameter("mesh_", 0.13); cord.set_shader_parameter("veil", 0.30); _paint(rim, net, cord)
+	for sx in [-1, 1]: for sz in [-1, 1]:
+		var at := Vector3(sx * x, 0, sz * z); _round(wood, at, at + Vector3(0, 1.75, 0), 0.02, 0.018, 6, Color.WHITE, Color.WHITE)
+		for q in [Vector3(0, 1.75, 0), Vector3(0, 1.42, 0), Vector3(0.46, 1.60, 0.06)]: wood.set_color(Color(0.90, 0.16, 0.10)); wood.add_vertex(at + q)
+	var shade := _new(); var dice := RandomNumberGenerator.new(); dice.seed = 11; var pairs := [[Color(0.95, 0.94, 0.90), Color(0.80, 0.14, 0.12)], [Color(0.95, 0.94, 0.90), Color(0.10, 0.34, 0.66)], [Color(0.97, 0.80, 0.22), Color(0.95, 0.94, 0.90)], [Color(0.95, 0.94, 0.90), Color(0.10, 0.52, 0.46)]]
+	var spots := [Vector3(-17, 0, -15.5), Vector3(-10.5, 0, -18.5), Vector3(-3.5, 0, -15), Vector3(5, 0, -19), Vector3(11, 0, -15.5), Vector3(18, 0, -18), Vector3(27, 0, -9), Vector3(26, 0, 3), Vector3(-27, 0, -8), Vector3(-26, 0, 4), Vector3(31, 0, -16), Vector3(-31, 0, -17), Vector3(24.5, 0, 9.5), Vector3(-25, 0, 10)]
+	for i in spots.size():
+		var at: Vector3 = spots[i]; var c: Array = pairs[(i * 3 + 1) % 4]; var lean := Vector3(dice.randf_range(-0.12, 0.12), 1.0, dice.randf_range(-0.05, 0.14)).normalized(); var top := at + lean * 2.35
+		_round(wood, at, top, 0.025, 0.025, 6, Color(0.92, 0.92, 0.90), Color(0.92, 0.92, 0.90)); _round(wood, top - lean * 0.24, top, 1.3, 0.62, 12, c[0], c[1]); _round(wood, top, top + lean * 0.16, 0.62, 0.0, 12, c[0], c[1]); _round(wood, top - lean * 0.40, top - lean * 0.24, 1.3, 1.3, 12, c[0], c[1])
+		_blot(shade, at - Vector3(toward.x, 0, toward.z) / maxf(toward.y, 0.2) * 2.1, 1.45, 0.42)
+		for k in 1 + i % 2: # a towel in its shadow
+			var t := at + Vector3(0.95 - 1.9 * k, 0.03, 0.5); var r := Vector3(1, 0, dice.randf_range(-0.3, 0.3)).normalized() * 0.42; var f := Vector3(-r.z, 0, r.x).normalized() * 0.95; var tint: Color = pairs[(i + k) % 4][1]; tint = tint.lerp(Color.WHITE, 0.15)
+			for n in 5: for q in [[-1, n], [1, n], [-1, n + 1], [1, n], [1, n + 1], [-1, n + 1]]: wood.set_color(tint if n % 2 == 0 else Color(0.93, 0.92, 0.88)); wood.add_vertex(t + r * q[0] + f * (q[1] / 2.5 - 1.0))
+	var soft := StandardMaterial3D.new(); soft.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; soft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; soft.vertex_color_use_as_albedo = true; soft.albedo_texture = _puff(); soft.cull_mode = BaseMaterial3D.CULL_DISABLED; soft.render_priority = -1
+	_paint(rim, shade, soft); _paint(rim, wood, plain)
+	for i in 8: var d := CPUParticles3D.new(); rim.add_child(d); _dust.append(d); _grains(d, p)
+func _blot(st: SurfaceTool, at: Vector3, r: float, dark: float) -> void:
+	for q in [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]: st.set_color(Color(0.16, 0.11, 0.07, dark)); st.set_uv(Vector2(q[0] + 1, q[1] + 1) / 2.0); st.add_vertex(Vector3(at.x + q[0] * r * 1.25, 0.02, at.z + q[1] * r * 1.1))
+static func _puff() -> GradientTexture2D:
+	var g := Gradient.new(); g.offsets = [0.0, 0.62, 1.0]; g.colors = [Color.WHITE, Color(1, 1, 1, 0.85), Color(1, 1, 1, 0)]; var t := GradientTexture2D.new(); t.gradient = g; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.5); t.fill_to = Vector2(0.98, 0.5); t.width = 64; t.height = 64; return t
+var _dust: Array[CPUParticles3D] = []
+var _turn := 0
+func _grains(d: CPUParticles3D, p: Dictionary) -> void:
+	d.emitting = false; d.one_shot = true; d.amount = 12; d.lifetime = 0.45; d.explosiveness = 1.0; d.direction = Vector3.UP; d.spread = 38.0; d.initial_velocity_min = 0.7; d.initial_velocity_max = 2.0; d.gravity = Vector3(0, -7.5, 0); d.scale_amount_min = 0.4; d.scale_amount_max = 1.1; d.local_coords = false
+	var fade := Gradient.new(); fade.colors = [Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.0)]; d.color_ramp = fade
+	var q := QuadMesh.new(); q.size = Vector2(0.075, 0.075); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true; m.albedo_texture = _puff(); m.albedo_color = Color(0.80, 0.66, 0.47); q.material = m; d.mesh = q; d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func soft() -> bool: return LIST.has(here) and LIST[here].has("sand")
+## A boot has come down in it, or a man has slid.
+func kick_up(at: Vector3, on: Vector3, hard: float) -> void:
+	if _dust.is_empty() or hard < 0.25: return
+	var d := _dust[_turn]; _turn = (_turn + 1) % _dust.size(); d.position = Vector3(at.x, 0.03, at.z); d.direction = (Vector3.UP + on * 0.12).normalized(); d.initial_velocity_max = lerpf(0.9, 2.4, hard); d.restart(); d.emitting = true

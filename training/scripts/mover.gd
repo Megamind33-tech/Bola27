@@ -295,7 +295,7 @@ func tick() -> void:
 				elif not gloves: _go("idle", 0.25); return
 				else: keep("gk_ready", 0.0, 0.2)
 			_follow(dt)
-		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "gk_pick":
+		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "gk_hurl", "gk_bowl", "gk_pick":
 			if run_up > 0: var u := 1.0 - float(run_up) / n; pos += slide * (_push(u + 1.0 / n) - _push(u)); run_up -= 1; struck = run_up == 0; pos.y = lift * smoothstep(0.3, 1.0, 1.0 - float(run_up) / n); wait = 0.0
 			elif fast > 0.0:
 				fast = move_toward(fast, 1.0 + haste * UPS.get(state, 0.0) * smoothstep(0.95, 1.3, t), dt * 3.0)

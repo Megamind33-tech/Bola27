@@ -82,7 +82,7 @@ func _ready() -> void:
 	pass # the men throw their own shadows
 	Pitch.cast(goal); for b in balls: Pitch.cast(b)
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
-	add_child(sounds); sounds.hear(man); if mate: sounds.hear(mate)
+	add_child(sounds); 
 	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP; get_tree().quit_on_go_back = false; if mate and not OS.get_cmdline_args().has("-s"): go_home() # the checks begin with the drills
 
 ## A word in the middle of the picture.
@@ -149,7 +149,7 @@ func _names() -> void:
 	var own: bool = fives.mine() if fives.on else man.ball != null or not duelling; var n := {"PASS": "PASS", "SHOOT": "SHOOT", "LOB": "CROSS", "THROUGH": "THROUGH"}
 	if fives.on and not own and fives.one: n = {"PASS": "CALL", "SHOOT": "", "LOB": "", "THROUGH": ""} if fives.ours() else {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": ""}
 	elif fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": "SWITCH"}
-	elif fives.on and fives.hands(): n = {"PASS": "THROW", "SHOOT": "KICK", "LOB": "KICK", "THROUGH": "THROW"}
+	elif fives.on and fives.hands(): n = {"PASS": "THROW", "SHOOT": "LONG", "LOB": "KICK", "THROUGH": "THROUGH"}
 	elif not own: n = {"PASS": "TACKLE", "SHOOT": "", "LOB": "SLIDE", "THROUGH": ""}
 	if not fives.on: n["THROUGH"] = ""
 	for k: String in n: hud.keys[k].word = n[k]
@@ -440,7 +440,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.39.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.40.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

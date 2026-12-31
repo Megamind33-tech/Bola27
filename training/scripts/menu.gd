@@ -11,7 +11,7 @@ var told := "" ## what the last touch there brought
 var _from := "home"
 var _run: Control ## the words that run along the bottom
 var _wait := 0.0 ## the line-ups go by themselves
-const LEVELS := [["EASY", 0.35], ["FAIR", 0.78], ["STRONG", 0.88], ["TOP", 0.97]]
+const LEVELS := [["EASY", 0.97], ["FAIR", 1.25], ["STRONG", 1.5], ["TOP", 1.75], ["LEGENDS", 2.0]] ## the easiest is what used to be the top
 const RIVALS := [11, 13, 15, 17] ## the others' faces
 var strong := 1
 
@@ -98,7 +98,7 @@ func _them() -> Dictionary:
 	if not league: return Fives.RIVAL
 	var i: int = main.league.rival(); var c: Array = League.SHIRTS[i - 1]; return {"name": main.league.name_of(i), "shirt": c[0], "shorts": c[1], "level": main.league.level(i)}
 func _where() -> String: return main.league.ground_() if league else main.where
-func _four(r: Dictionary) -> int: var v: float = r.level; return roundi(lerpf(75, 95, v))
+func _four(r: Dictionary) -> int: var v: float = r.level; return League.skill(v)
 func _match(s: Vector2) -> void:
 	var c: Club = main.club; var r := _them(); var a := c.shirt(); var b: Color = r.shirt; var pa := Club.bright(a); var pb := Club.bright(b); var m := s.x / 2.0; var low := s.y - 238.0
 	_ground(s, _where()); Ui.shade(self, Rect2(0, 0, m, s.y), Color(pa.darkened(0.3), 0.86), Color(pa.darkened(0.3), 0.05), true); Ui.shade(self, Rect2(m, 0, m, s.y), Color(pb.darkened(0.3), 0.05), Color(pb.darkened(0.3), 0.86), true)
@@ -108,7 +108,7 @@ func _match(s: Vector2) -> void:
 	Ui.shade(self, Rect2(0, s.y - 330, s.x, 130), Color(Ui.NIGHT, 0.0), Color(Ui.NIGHT, 0.97)); Ui.box(self, Rect2(0, s.y - 200, s.x, 200), Color(Ui.NIGHT, 0.97), 0)
 	Ui.text(self, "%s   ·   MATCH %d OF 5" % [League.DIVISIONS[main.league.division], main.league.round_ + 1] if league else "FRIENDLY MATCH", Rect2(0, 30, s.x, 40), 27, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(self, "VS", Rect2(m - 150, 120, 300, 150), 140, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(self, "%s   ·   %s" % [Place.LIST[_where()].name, str(Place.LIST[_where()].town).to_upper()], Rect2(m - 300, 272, 600, 36), 27, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
 	_key("KICK OFF", Rect2(m - 160, 322, 320, 86), func(): open("lineups"), true); var mine := 0; for k in c.plays: mine += Club.worth(k)
-	Ui.shade(self, Rect2(48, low - 34, m - 110, 58), pa.darkened(0.15), Color(pa.darkened(0.15), 0.0), true); Ui.text(self, "BOLA 27   %d" % roundi(mine / 4.0), Rect2(70, low - 34, 500, 58), 44, Color.WHITE, "Bold"); Ui.shade(self, Rect2(m + 62, low - 34, m - 110, 58), Color(pb.darkened(0.15), 0.0), pb.darkened(0.15), true); var good := _four(r) if league else roundi(lerpf(75, 95, LEVELS[strong][1])); Ui.text(self, "%d   %s" % [good, "RED" if not league else r.name], Rect2(s.x - 570, low - 34, 500, 58), 44, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
+	Ui.shade(self, Rect2(48, low - 34, m - 110, 58), pa.darkened(0.15), Color(pa.darkened(0.15), 0.0), true); Ui.text(self, "BOLA 27   %d" % roundi(mine / 4.0), Rect2(70, low - 34, 500, 58), 44, Color.WHITE, "Bold"); Ui.shade(self, Rect2(m + 62, low - 34, m - 110, 58), Color(pb.darkened(0.15), 0.0), pb.darkened(0.15), true); var good := _four(r) if league else League.skill(LEVELS[strong][1]); Ui.text(self, "%d   %s" % [good, "RED" if not league else r.name], Rect2(s.x - 570, low - 34, 500, 58), 44, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var w := s.x - 96.0; var y := s.y - 198.0
 	if league: _pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER"], int(main.league.one), Rect2(48, y, w * 0.49, 88), func(i): main.league.one = i == 1; main.league.store(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48 + w * 0.51, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2); open("match"))
 	else:
@@ -172,7 +172,7 @@ func _man(k: int, r: Rect2, c: Club) -> void:
 func _scout(s: Vector2, c: Club, wide: float) -> void:
 	var p := Ui.box(self, Rect2(48, 112, wide, 166), Ui.NAVY, 3); Ui.text(p, "THE SCOUT", Rect2(24, 8, 400, 52), 40, Color.WHITE, "Bold"); var l: League = main.league
 	Ui.text(p, "He is on his way: back after your next league match." if c.away else c.news if c.news else "He looks for men nobody else has seen.", Rect2(24, 56, wide - 330, 34), 23, Ui.DIM, "Medium")
-	if l.ended == "": var i := l.rival(); Ui.text(p, "NEXT RIVAL: %s   %d" % [l.name_of(i), roundi(lerpf(75, 95, l.level(i)))], Rect2(24, 100, wide - 330, 40), 25, Color.WHITE, "SemiBold")
+	if l.ended == "": var i := l.rival(); Ui.text(p, "NEXT RIVAL: %s   %d" % [l.name_of(i), League.skill(l.level(i))], Rect2(24, 100, wide - 330, 40), 25, Color.WHITE, "SemiBold")
 	if not c.away and c.found.size() < Club.HIDDEN.size(): _key("SEND", Rect2(48 + wide - 290, 156, 262, 76), func(): told = c.send(); open("club"), true, "SEND  ·  %d" % Club.FEE); _star(self, Vector2(48 + wide - 62, 194), 14.0)
 func _store(s: Vector2, c: Club) -> void:
 	var w := s.x - 96.0; var g := 12.0; var n := Club.KITS.size(); var each := (w - g * (n - 1)) / n; var i := 0; Ui.text(self, "SHIRTS", Rect2(48, 100, 300, 34), 24, Ui.SOFT, "Bold")

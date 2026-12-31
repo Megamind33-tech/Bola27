@@ -2,7 +2,7 @@ class_name League extends RefCounted
 ## The league he plays alone against the game: four divisions of six teams, everybody once against everybody. The first two go up, the last one goes down.
 ## His own matches are played on the court; the others are drawn by lot, by how good the teams are. All names are made up.
 const DIVISIONS := ["STREET LEAGUE", "DISTRICT LEAGUE", "CITY LEAGUE", "NATIONAL LEAGUE"]
-const EASY := [0.35, 0.62, 0.8, 0.92] ## how good they are in each
+const EASY := [0.95, 1.2, 1.45, 1.7] ## how good they are in each
 const TEAMS := [["DUST ROAD", "TIN ROOF", "BUS STOP BOYS", "CORNER SHOP", "RED CLAY"], ["MARKET LANE", "RAILSIDE", "NIGHT SHIFT", "BRIDGE END", "WATER TOWER"], ["ROOFTOP KINGS", "COPPER LANE", "FLOODLIGHT", "SIXTH STREET", "THE FOUNDRY"], ["CAGE MASTERS", "IRON CURB", "BLACK TARMAC", "GOLDEN HOUR", "LAST BUS HOME"]]
 const SHIRTS := [[Color(0.43, 0.05, 0.05), Color(0.75, 0.75, 0.74)], [Color(0.72, 0.72, 0.70), Color(0.05, 0.05, 0.055)], [Color(0.62, 0.20, 0.02), Color(0.05, 0.05, 0.055)], [Color(0.05, 0.05, 0.055), Color(0.05, 0.05, 0.055)], [Color(0.22, 0.05, 0.30), Color(0.72, 0.72, 0.70)]]
 const YOU := "BOLA 27"
@@ -27,7 +27,8 @@ func _fresh() -> void:
 	rows = []; round_ = 0; ended = ""
 	for i in 6: rows.append([0, 0, 0, 0, 0])
 func name_of(i: int) -> String: return YOU if i == 0 else TEAMS[division][i - 1]
-func level(i: int) -> float: return clampf(EASY[division] + 0.05 * (i - 3), 0.0, 1.0)
+func level(i: int) -> float: return clampf(EASY[division] + 0.05 * (i - 3), 0.0, 2.0)
+static func skill(v: float) -> int: return roundi(lerpf(78, 97, clampf((v - 0.85) / 1.15, 0.0, 1.0)))
 func points(i: int) -> int: return rows[i][0] * 3 + rows[i][1]
 ## Everybody once against everybody: the first stands still, the others go round.
 func pairs(r: int) -> Array:
@@ -84,7 +85,7 @@ func open() -> void: main.menu.open("league")
 func words() -> Array:
 	var o := []; if said != "": var q := said.split("\n"); o += [[q[0] + "  " + q[2], 34, true], [q[1], 24, false], ["", 6, false]]
 	if ended == "":
-		var i := rival(); o += [["NEXT MATCH, %d OF 5" % (round_ + 1), 22, false], [name_of(i), 38, true], ["%s, at the %s" % ["Easy" if level(i) < 0.5 else "Fair" if level(i) < 0.75 else "Strong" if level(i) < 0.9 else "Very strong", str(Place.LIST[ground_()].name).to_lower()], 24, false]]
+		var i := rival(); o += [["NEXT MATCH, %d OF 5" % (round_ + 1), 22, false], [name_of(i), 38, true], ["%s, at the %s" % ["Easy" if level(i) < 1.1 else "Fair" if level(i) < 1.35 else "Strong" if level(i) < 1.6 else "Very strong", str(Place.LIST[ground_()].name).to_lower()], 24, false]]
 		if name_of(i) in sore: o += [["They beat you. Win, and it is 2 stars more.", 24, true]]
 		var near: String = main.club.next_(); if near: o += [[near, 24, true]]
 		if division < 3: o += [["The first two go up%s." % ("" if division == 0 else ", the last one goes down"), 22, false]]

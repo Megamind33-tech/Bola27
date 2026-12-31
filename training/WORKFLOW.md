@@ -103,7 +103,11 @@ After a goal the picture cuts to the scorer (`main.gd`, `_at_him`): he comes tow
 Checks: MENU, LEAGUE, DAILY, KEYS 5-8, fuzz 81-84. FAIR, scripted hand, 2 matches: 9 to 4.
 Open: a mate and an opponent can still stand close behind the scorer; only four movements, no embrace, no slide.
 
-### 0.40.0 (next)
+### 0.40.0 (done)
+The owner's list after 0.39: the old TOP (0.97) is now EASY, and FAIR 1.25, STRONG 1.5, TOP 1.75, LEGENDS 2.0 stand above it (`edge` in fives.gd: patient tackling, no risks near their own goal, two to the ball in front of it, a leg in the way of a shot, corners aimed at like the owner's men do). Goalkeepers: hop with the boot and one-legged leap out; new overarm throw and underarm roll; long kick, THROUGH ball; the best-placed man is chosen, never toward his own goal (tools/gives.gd); arms solved with a true elbow hinge (grab.gd `_elbow`). Boards are solid for boots, hands and heads (tools/walls.gd). Men bend their runs instead of cutting all the time (tools/gait.gd). Beach rebuilt: sea, nets on poles, parasols, sand at the boots, waves. No footsteps. Hug after a goal.
+Measured with the scripted thumb (14 games each): 33:9 on EASY, 14:29 on STRONG, 15:24 on LEGENDS.
+
+### 0.41.0 (next)
 1. Men grow by playing. 2. Tournament. Then friends online (server: the owner decides).
 No real money, no lucky boxes.
 

@@ -5,7 +5,7 @@ class_name Daily extends RefCounted
 const ALL := {
 	"goals3": ["Score 3 goals", 3, "day", 1], "win": ["Win a match", 1, "match", 1], "won6": ["Win the ball back 6 times", 6, "match", 1], "pass12": ["12 good passes", 12, "match", 1], "early": ["Score in the first minute", 1, "match", 1],
 	"far": ["Score from 12 metres or more", 1, "day", 2], "two": ["Win by two goals or more", 1, "match", 2], "same": ["Two goals by the same player", 2, "match", 2], "hard": ["Score with a shot of 80 km/h", 1, "day", 2], "one": ["Win as ONE PLAYER", 1, "match", 2], "beach": ["Win at the BEACH", 1, "match", 2],
-	"clean": ["Win without letting one in", 1, "match", 3], "air": ["Score with a header or a volley", 1, "day", 3], "top": ["Beat a STRONG or TOP team", 1, "match", 3], "back": ["Win after being behind", 1, "match", 3], "four": ["Score 4 goals", 4, "match", 3]}
+	"clean": ["Win without letting one in", 1, "match", 3], "air": ["Score with a header or a volley", 1, "day", 3], "top": ["Beat a STRONG team or better", 1, "match", 3], "back": ["Win after being behind", 1, "match", 3], "four": ["Score 4 goals", 4, "match", 3]}
 var main
 var day := ""
 var list := [] ## three names out of ALL
@@ -50,7 +50,7 @@ func over(mine: int, theirs: int, level: float, where: String, one: bool) -> voi
 	if mine <= theirs: return
 	_reach("win", 1); if mine - theirs >= 2: _reach("two", 1)
 	if theirs == 0: _reach("clean", 1)
-	if level >= 0.84: _reach("top", 1)
+	if level >= 1.4: _reach("top", 1)
 	if where == "beach": _reach("beach", 1)
 	if one: _reach("one", 1)
 	if _behind: _reach("back", 1)

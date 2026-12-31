@@ -23,7 +23,9 @@ func put(p: Vector3) -> void:
 
 static var HOP := 0.55 ## what is left of its speed when it bounces
 ## On a hard court: the small, heavy ball of futsal (size 4, 62 to 64 cm round; dropped from 2 m it comes up 50 to 65 cm), which rolls much further. Or back to the big one on grass.
-static func court(on: bool) -> void: R = 0.1 if on else 0.11; ROLL = 0.7 if on else 1.2; GRASS = 0.024 if on else 0.04; HOP = 0.53 if on else 0.55
+static func court(on: bool, sand := false) -> void:
+	R = 0.1 if on else 0.11; ROLL = 0.7 if on else 1.2; GRASS = 0.024 if on else 0.04; HOP = 0.53 if on else 0.55
+	if sand: ROLL = 1.7; GRASS = 0.034; HOP = 0.36 # it digs in
 func size() -> void: _mesh.scale = Vector3.ONE * R / 0.11
 static func _loses(v: float) -> float: return minf(ROLL + GRASS * v * v, 13.0)
 static func _slow(v: float, s: float) -> float: return maxf(v - maxf(SLIDE if s > 0.0 else 0.0, _loses(v)) * Mover.TICK, 0.0)

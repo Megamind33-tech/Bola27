@@ -15,7 +15,7 @@ func go() -> void:
 		"goals3": func(): for i in 3: d.goal(1, 10, 5, "", 200),
 		"win": func(): d.over(1, 0, 0.5, "roof", false), "won6": func(): d.count(0, 6), "pass12": func(): d.count(12, 0), "early": func(): d.goal(1, 10, 5, "", 50),
 		"far": func(): d.goal(1, 10, 12.5, "", 200), "two": func(): d.over(3, 1, 0.5, "roof", false), "same": func(): d.goal(1, 10, 5, "", 200); d.goal(2, 10, 5, "", 200); d.goal(1, 10, 5, "", 200), "hard": func(): d.goal(1, 22.5, 5, "", 200), "one": func(): d.over(1, 0, 0.5, "roof", true), "beach": func(): d.over(1, 0, 0.5, "beach", false),
-		"clean": func(): d.over(1, 0, 0.5, "roof", false), "air": func(): d.goal(1, 10, 5, "VOLLEY", 200), "top": func(): d.over(1, 0, 0.88, "roof", false), "back": func(): d.against(); d.over(2, 1, 0.5, "roof", false), "four": func(): for i in 4: d.goal(1, 10, 5, "", 200)}
+		"clean": func(): d.over(1, 0, 0.5, "roof", false), "air": func(): d.goal(1, 10, 5, "VOLLEY", 200), "top": func(): d.over(1, 0, 1.5, "roof", false), "back": func(): d.against(); d.over(2, 1, 0.5, "roof", false), "four": func(): for i in 4: d.goal(1, 10, 5, "", 200)}
 	for k in Daily.ALL:
 		d.today("x" + k); d.list = [k, "", ""]; d.have = {}; d.done = []; d._by = {}; d._behind = false; l.stars = 0
 		d.goal(null, 5, 5, "", 200) if k not in ["goals3", "four"] else null; d.over(0, 1, 0.9, "beach", true); ok(k + " not by losing", k not in d.done); (how[k] as Callable).call(); ok("%s done, %d stars" % [k, l.stars], k in d.done and l.stars == Daily.ALL[k][3]); (how[k] as Callable).call(); ok(k + " paid once", l.stars == Daily.ALL[k][3])

@@ -3,6 +3,7 @@ uniform sampler2D pano : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 eye = vec3(0.0, 1.7, 0.0);
 uniform float mid = 0.5;
 uniform float lift = 1.0; // below 1 = a photograph taken on a dull day is made lighter
+uniform vec3 warm = vec3(1.0); // the ground in it, below the horizon, in a warmer light
 const float TOP = 0.25; const float LOW = 0.70; // art/places.py cuts it there
 // the way back through the film curve, so that the photograph comes out as it was taken (this renderer keeps screen colours until the end)
 vec3 unfilm(vec3 c) {
@@ -13,5 +14,5 @@ vec3 unfilm(vec3 c) {
 vec3 around(vec3 at) {
 	vec3 d = normalize(at - eye); vec2 uv = vec2(mid + atan(d.x, -d.z) / 6.2831853, (0.5 - asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 - TOP) / (LOW - TOP));
 	vec2 gx = dFdx(uv); vec2 gy = dFdy(uv); gx.x -= round(gx.x); gy.x -= round(gy.x); uv.y = clamp(uv.y, 0.004, 0.996);
-	return unfilm(pow(textureGrad(pano, uv, gx, gy).rgb, vec3(lift)));
+	return unfilm(pow(textureGrad(pano, uv, gx, gy).rgb, vec3(lift)) * mix(vec3(1.0), warm, smoothstep(0.0, -0.035, d.y)));
 }
