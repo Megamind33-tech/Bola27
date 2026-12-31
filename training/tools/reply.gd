@@ -29,5 +29,6 @@ func _go() -> void:
 		if me.touch.count != cnt: cnt = me.touch.count; fars.append(far); far = 0.0
 		far = maxf(far, d)
 		if talk and since < 95 and since % 3 == 0: print("%3d %s pace %.1f off %4.0f left %3d %s ball %.2f m v %.1f way %4.0f touches %d" % [since, me.state, me.pace, rad_to_deg(wrapf(way - me.facing, -PI, PI)), me.touch.left, me.touch.why, d, bv.length(), rad_to_deg(bv.angle_to(m.stick)), cnt])
+	for q in out: print("TURN %.0f %.1f %.2f %.2f" % q)
 	var x := out.map(func(q): return q[2]); var y := out.map(func(q): return q[3]); x.sort(); y.sort(); fars.sort()
 	print("REPLY %s: %d turns | ball goes there after %.2f s (9 in 10 %.2f) | he does after %.2f s (%.2f) | farthest between touches %.2f m (9 in 10 %.2f) | touches %d in 40 s" % [a[0], out.size(), x[x.size() / 2], x[int(x.size() * 0.9)], y[y.size() / 2], y[int(y.size() * 0.9)], fars[fars.size() / 2], fars[int(fars.size() * 0.9)], cnt]); quit()

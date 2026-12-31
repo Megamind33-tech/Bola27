@@ -590,9 +590,10 @@ func _chase() -> void:
 	var m: Mover = man.mind; var b: Ball = man.ball; var gap := Vector3(b.spot.x - m.pos.x, 0, b.spot.z - m.pos.z); var pushing: bool = _wish().length() > 0.12
 	if not pushing and gap.length() < 0.9: return
 	lost += 1; var near := gap.length() < 1.0 and pushing
+	if man.job != null and near and gap.length() > 0.7 and b.vel.dot(gap) > 0.0 and Vector2(b.vel.x, b.vel.z).length() > 2.5 and absf(Vector2(b.vel.x, b.vel.z).angle_to(_wish())) > 0.9: near = false
 	var lead := gap + b.vel * 0.4; var side := absf(wrapf(atan2(lead.x, lead.z) - m.facing, -PI, PI)); var fetch := Vector2(lead.x, lead.z).normalized() * (0.35 if side > 0.6 and gap.length() < (1.6 if man.job == null else 2.6) else clampf(gap.length() / 1.5, 0.45, 1.0))
-	if _look_at > 0: m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or man.job != null and man.sprint and gap.length() > 1.3) and (man.job == null or side < 0.7); return
-	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn and (man.job == null or gap.length() < 0.75) else fetch; m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or man.job != null and man.sprint and gap.length() > 1.3) and (man.job == null or side < 0.7)
+	if _look_at > 0: m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or man.job != null and gap.length() > 1.3 and (man.sprint or b.vel.length() > 3.6)) and (man.job == null or side < 0.7); return
+	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn and (man.job == null or gap.length() < 0.75) else fetch; m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or man.job != null and gap.length() > 1.3 and (man.sprint or b.vel.length() > 3.6)) and (man.job == null or side < 0.7)
 	var c := m.copy(); var p := b.spot; var v := b.vel; var least := 9.0; var got := []; var quick_: bool = man.job != null and v.length() > 2.2; var arm := 0.6 if quick_ else 0.42 # in a match he stretches for a ball that runs across him
 	for i in 60:
 		c.tick(); v *= 1.0 - Ball.ROLL * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
