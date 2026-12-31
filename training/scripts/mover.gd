@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back"]
+const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "early", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back"]
 var back := false ## he walks backwards, his eyes on the ball
 var gloves := false ## he keeps goal: between two saves he stands ready
 var want := Vector2.ZERO
@@ -37,6 +37,7 @@ var gait := 0.0
 var ahead := 0.0 ## how far his phase or recording moved in the last tick
 var tap := -1 ## the foot that can play a ball in this tick, or -1
 var off := 0.0
+var early := false ## his tackle has won the ball: he is off after it as soon as his foot is down
 var calm := false ## about to kick: he shortens his run
 var n := 0 ## ticks from the start of a kick to the strike, and how many are left
 var run_up := 0
@@ -128,9 +129,10 @@ func air(clip: String, ticks: int, way: float, on: Vector3) -> void:
 ## Goes to ground after the ball: the outer foot leads, and out of the slide he is up again. foot: the one that reaches for the ball.
 ## with: "slide", or standing: "poke", "block" (his weight behind it), "hook" (across him; with the other foot than the rest).
 func tackle(foot: int, way: float, with := "slide") -> void:
-	var v := velocity(); var clip := with if (foot == 1) != (with == "hook") else with + "_m"; _enter(clip, 0.0, 0.14 if with == "slide" else 0.18, 1.0 if with == "slide" else 1.1); turn = 0.0; way0 = facing; way1 = way; n = 12; run_up = n; twist = wrapf(way - facing, -PI, PI) / n
+	early = false; var v := velocity(); var clip := with if (foot == 1) != (with == "hook") else with + "_m"; _enter(clip, 0.0, 0.14 if with == "slide" else 0.18, 1.0 if with == "slide" else 1.1); turn = 0.0; way0 = facing; way1 = way; n = 12; run_up = n; twist = wrapf(way - facing, -PI, PI) / n
 	var c := copy(); c.run_up = 0; c.pos = Vector3.ZERO; c.tick(); glide = v - c.pos / TICK
-const UP := {"slide": 2.05, "down": 3.45, "flail": 0.85, "flailb": 1.7, "hop": 1.0, "poke": 0.95, "block": 0.9, "hook": 0.72} ## from when he can run on
+const UP := {"slide": 2.05, "down": 3.45, "flail": 0.85, "flailb": 1.7, "hop": 1.0, "poke": 0.82, "block": 0.82, "hook": 0.66} ## from when he can run on
+const SOON := {"poke": 0.66, "block": 0.7, "hook": 0.52} ## and when he has won the ball
 ## Something took his legs, or nearly did: he goes down in his run and gets up again, or saves himself.
 func upset(clip: String, at := -1.0) -> void:
 	var v := velocity(); _enter(clip, at if at >= 0.0 else {"down": 0.12, "flail": 0.1, "flailb": 0.1}.get(clip, 0.0) as float, 0.16, 1.0); turn = 0.0; run_up = 0; n = 0; way0 = facing; way1 = facing
@@ -274,7 +276,7 @@ func tick() -> void:
 		"slide", "down", "flail", "flailb", "hop", "poke", "block", "hook":
 			if run_up > 0: facing += twist; run_up -= 1
 			glide = glide.move_toward(Vector3.ZERO, dt * (lerpf(4.0, 9.0, smoothstep(0.3, 0.9, t)) if state in ["slide", "down"] else (11.0 if state in ["poke", "block", "hook"] else 1.5))); pos += glide * dt; _follow(dt)
-			if t > (UP[state] if goal > 0.0 else clips[act].length - 0.12): # on his feet
+			if t > ((SOON.get(state, UP[state]) if early else UP[state]) if goal > 0.0 else clips[act].length - 0.12): # on his feet
 				if goal > 0.0: pace = maxf(_at(act, "pace", t) + glide.length(), 1.3); running = pace > 2.0; move_from(_meet(act, t), 0.34)
 				else: pace = 0.0; _go("idle", 0.4)
 		"gk_ready":

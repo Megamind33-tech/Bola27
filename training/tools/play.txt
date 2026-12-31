@@ -6,10 +6,10 @@ dm DM random touches L122 R162 every [0.08, 0.42, 4.12] s | ball furthest 1.38, 
 drag12 SUM skill 0.12 stick 0.85: drag-backs 7 of 20, median 0.72 worst 0.73 gap 0.74 | other turns median 1.53 worst 2.33
 drag88 SUM skill 0.88 stick 0.85: drag-backs 19 of 20, median 0.70 worst 0.93 gap 0.76 | other turns median 1.22 worst 1.22
 drib SUM touches 51 boot-ball median 0.26 worst 0.32 | boot inside ball 0 ticks | without plan 2 | furthest 1.21 
-duel1 DUEL tries 7 won 6 ends { "hop": 0, "down": 0, "flail": 3 } kinds { "poke": [2, 2], "block": [3, 2], "shoulder": [2, 1], "slide": [1, 1] } through 0
-duel2 DUEL tries 8 won 7 ends { "hop": 0, "down": 0, "flail": 1 } kinds { "poke": [3, 3], "shoulder": [3, 2], "block": [2, 2], "slide": [1, 0] } through 0
-duel3 DUEL tries 5 won 3 ends { "hop": 0, "down": 0, "flail": 1 } kinds { "poke": [2, 1], "shoulder": [3, 1], "block": [2, 1] } through 0
-duel4 DUEL tries 8 won 6 ends { "hop": 0, "down": 0, "flail": 4 } kinds { "poke": [1, 0], "shoulder": [1, 1], "block": [3, 2], "slide": [2, 2], "hook": [1, 1] } through 0
+duel1 DUEL tries 6 won 5 ends { "hop": 0, "down": 1, "flail": 3 } kinds { "poke": [1, 1], "block": [4, 3], "slide": [1, 1], "shoulder": [1, 0] } through 0
+duel2 DUEL tries 6 won 5 ends { "hop": 0, "down": 1, "flail": 1 } kinds { "poke": [1, 1], "shoulder": [2, 2], "block": [2, 1], "slide": [1, 1] } through 0
+duel3 DUEL tries 5 won 4 ends { "hop": 1, "down": 0, "flail": 1 } kinds { "poke": [1, 1], "shoulder": [2, 0], "slide": [1, 1], "block": [3, 2] } through 0
+duel4 DUEL tries 6 won 6 ends { "hop": 0, "down": 0, "flail": 3 } kinds { "poke": [2, 2], "shoulder": [2, 1], "block": [2, 2], "slide": [1, 1] } through 5
 kicks63 SUM kicks 8 goals 7 inside 0
 kwild KWILD seed 1 fps 60 kicks 18 left/right [7, 11] wait median 1.12 90% 1.58 worst 1.75 | contact median 0.18 worst 0.18 | never 0 off 0
 kwild2 KWILD seed 2 fps 30 kicks 16 left/right [6, 10] wait median 0.97 90% 1.83 worst 2.53 | contact median -1.00 worst -1.00 | never 0 off 0

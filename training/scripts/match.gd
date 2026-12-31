@@ -7,7 +7,7 @@ const FORM := [[-1.0, -0.82], [-1.0, -0.27], [-1.0, 0.27], [-1.0, 0.82], [-0.38,
 const READY := ["idle", "rest", "move", "turn", "run_start", "run_stop", "cut"]
 
 class Job: ## one man's part in it
-	var side := 0; var no := 0; var home := Vector2.ZERO; var at := Vector3.ZERO; var walks := false; var run := 0.0; var fast := false; var held := 0.0; var mark: Runner; var when := 99.0; var there := Vector3.ZERO; var rest := 0.0; var idle := 0.0; var drift := Vector2.ZERO; var gear := 0; var yellow := 0; var fouls := 0; var out := false; var wall := -1
+	var side := 0; var no := 0; var home := Vector2.ZERO; var at := Vector3.ZERO; var walks := false; var run := 0.0; var fast := false; var held := 0.0; var mark: Runner; var when := 99.0; var there := Vector3.ZERO; var rest := 0.0; var beat := 0.0; var idle := 0.0; var drift := Vector2.ZERO; var gear := 0; var yellow := 0; var fouls := 0; var out := false; var wall := -1
 class Team:
 	var men: Array[Runner] = []; var dir := 1.0; var score := 0; var name := ""; var gk: Runner; var keeper: Keeper; var kc := Seen.new(); var duel: Duel; var dc := Seen.new(); var press: Runner; var goal: Goal; var last := 0.0; var nerve := 0.15; var look := 0; var lost := 99.0; var saved := 0; var hunt := false; var second: Runner
 class Seen: ## what a goalkeeper or a tackler needs to know: himself and one other man
@@ -224,7 +224,7 @@ func tick(dt: float) -> void:
 		if fine and r != taker() and r.job.no > 0: var ok := lawful(r, r.position); r.position.x = ok.x; r.position.z = ok.z
 	law.tick(dt)
 	cost_step = lerpf(cost_step, (Time.get_ticks_usec() - t1) / 1000.0, 0.05)
-	_apart(); _ball(dt); _camera(dt)
+	_apart(); _over(); _ball(dt); _camera(dt)
 	for r in men: r.seen_from(cam)
 	law.man.seen_from(cam); hud.tick(dt); cost = lerpf(cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 
@@ -280,9 +280,9 @@ var _once: Runner ## took the kick: he may not touch it again before somebody el
 func _race() -> void:
 	_road = ball.flight(150); var v := flat(ball.vel).length(); var best: Runner = null; var t := 99.0
 	for r in men:
-		var j: Job = r.job; j.when = 99.0; if j.no == 0 and r != _foot or r.state not in READY and r != holder: continue
+		var j: Job = r.job; j.when = 99.0; if j.no == 0 and r != _foot or r.state not in READY and r != holder and not r.mind.early: continue
 		if r == _once and _since < 8.0 or r == _kicker and _since < 0.5: continue
-		var pos := flat(r.mind.pos) + flat(r.mind.velocity()) * 0.25; var slow := 0.0 if r == holder else 0.25 + (0.35 if r.pace < 2.0 else 0.0) + maxf(0.35 - _since, 0.0)
+		var pos := flat(r.mind.pos) + flat(r.mind.velocity()) * 0.25; var slow := 0.0 if r == holder else 0.25 + (0.35 if r.pace < 2.0 else 0.0) + maxf(0.35 - _since, 0.0) + j.beat
 		for i in range(0, 150, 6):
 			var p := _road[i]; if p.y > 1.9: continue
 			var d := maxf(pos.distance_to(flat(p)) - 0.5, 0.0); var need := (0.0 if d < 0.3 else slow) + d / 5.7
@@ -305,7 +305,7 @@ func _race() -> void:
 				_foot = s.gk; k.stop(); if s.gk.state.begins_with("gk"): s.gk.mind._go("idle", 0.15)
 				s.gk.job.when = need; s.gk.job.there = p; swept += 1; _own(s.gk, false); return
 			break
-	if best == null or best == holder: return
+	if best == null or best == holder or best.state not in READY: return # (a tackler who has just won it is nearly up: it is his)
 	if v > 15.0 and t < 0.45: return # too hard to be taken like that: it goes by, or hits him
 	if holder and (holder.state in ["kick", "thigh", "chest", "head", "nod", "volley", "bike"] or holder.touch.trap > -99 and holder.job.side == best.job.side or holder.job.when < t + 0.22): return
 	if holder and holder.job.side == best.job.side and holder.touch.coming and holder.job.when < 5.0: return
@@ -506,6 +506,20 @@ func _apart() -> void: # nobody walks through anybody
 			var b := men[k]; if a.state == "slide" or b.state == "slide" or phase == "goal" and l > 0.2: continue
 			l = sqrt(l); var d := Vector3(x, 0, z) / l * (0.62 - l) * 0.5; b.position += d; a.position -= d; p = a.position
 
+## A man on the ground is not air: one who runs at him goes over him, everybody else goes round.
+func _over() -> void:
+	for g in men:
+		if g.job.out or g.state != "down" and g.state != "slide" or g.mind.t < 0.25: continue
+		var hip: Vector3 = g.skel.global_transform * g.skel.get_bone_global_pose(0).origin; if hip.y > 0.5: continue
+		var head: Vector3 = g.skel.global_transform * g.skel.get_bone_global_pose(g._chest).origin; var a := flat(hip); var b := flat(head); b += (b - a) * 0.5
+		for r in men:
+			if r == g or r.state in ["slide", "down", "hop"] or r.job.out: continue
+			var p := flat(r.position); if p.distance_squared_to(a) > 9.0: continue
+			var v := flat(r.mind.velocity()); var o := p - Geometry2D.get_closest_point_to_segment(p, a, b); var l := o.length()
+			if r != holder and r.pace > 2.6 and r.state in ["move", "run_start"] and l > 0.4:
+				var q := p + v * 0.3; if q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) < 0.3: r.mind.upset("hop"); continue
+			if l < 0.42: var w := o / l if l > 0.02 else (b - a).orthogonal().normalized(); r.position += Vector3(w.x, 0, w.y) * minf(0.42 - l, 0.09)
+
 # --- what everybody does
 func _think(dt: float) -> void:
 	var hs: int = holder.job.side if holder else (last if phase != "play" else -1)
@@ -522,7 +536,7 @@ func _think(dt: float) -> void:
 	if _foot: _with_feet()
 	for r in men:
 		var j: Job = r.job; if j.no == 0 or j.out: continue
-		j.run = maxf(j.run - dt, 0.0); j.held = j.held + dt if has(r) else 0.0
+		j.run = maxf(j.run - dt, 0.0); j.beat = maxf(j.beat - dt, 0.0); j.held = j.held + dt if has(r) else 0.0
 		if not _set.is_empty() and _set.man == r: continue
 		if r == me and user >= 0 and idle < 6.0 and (r == holder or led(r)): _led(r); continue
 		if (_n + j.no * 2 + j.side) % 8 == 0 or r == holder and _n % 4 == 0: _decide(r)
@@ -637,6 +651,7 @@ func _lane(a: Vector3, b: Vector3, f: Team) -> float:
 
 func _go_to(r: Runner) -> void:
 	var j: Job = r.job; if r == of(r).press or r == of(r).second: return
+	if r.mind.early and r.state in Duel.REACH: var o := flat(ball.spot + ball.vel * 0.3 - r.position); r.want = o.normalized(); r.sprint = true; return
 	var d := flat(j.at - r.position); var l := d.length()
 	if j.wall >= 0 and l < 1.6: r.sprint = false; r.want = d / l * clampf(l * 0.5, 0.2, 0.6) if l > (0.16 if j.walks else 0.4) else Vector2.ZERO; j.walks = r.want != Vector2.ZERO; if not j.walks: _turn(r, ball.spot); return
 	if phase != "play" or waiting() or r == holder: r.drops = false
@@ -782,6 +797,7 @@ func _tackle(s: Team, p: Runner, h: Runner, moves: bool) -> void:
 		p.want = d.normalized() * clampf(0.35 + l * 0.22, 0.4, 1.0) if l > 0.35 else flat(v).limit_length(1.0) * 0.5; p.sprint = l > 3.5 or v.length() > 4.2 and l > 1.0
 	if s.look > 0 or not Duel.ready(p) or s.duel._rest > 0.0: return
 	if s.dc.man and Duel.REACH.has(s.dc.man.state): return
+	if h.state == "kick" and (h.mind.run_up < 16 or h.touch.away >= 0.0) or h.touch.away >= 0.0: return # the ball is as good as gone: nobody goes in now
 	s.look = 7; s.dc.man = p; s.dc.mate = h
 	if far < 2.0 and far > 0.4:
 		var k: String = ["poke", "block", "hook"].pick_random(); var q := Duel.plan(p, b, v, h.position, k); if q[0] < s.nerve + 0.05: s.duel.go(k, q); _went(s)
@@ -867,5 +883,5 @@ func _camera(dt: float) -> void:
 			cam.position = m + side * 7.5 + on * 1.5 + Vector3.UP * 0.35
 		cam.look_at(m); cam.fov = 26.0; _cut = 1.0; return
 	_cut = 0.0; var a := ball.position; a.y = 0.0; var ahead := 0.0; if holder: ahead = of(holder).dir * 3.0
-	var f := Vector3(clampf(a.x + ahead + ball.vel.x * 0.25, -37.0, 37.0), 0, clampf(a.z + ball.vel.z * 0.15, -13.0, 16.0)); _look = _look.lerp(f, 1.0 - exp(-2.2 * dt)); cam.fov = 21.5
+	var f := Vector3(clampf(a.x + ahead + ball.vel.x * 0.25, -37.0, 37.0), 0, clampf(a.z + ball.vel.z * 0.15, -13.0, 16.0 + 6.0 * smoothstep(22.0, 32.0, a.z))); _look = _look.lerp(f, 1.0 - exp(-2.2 * dt)); cam.fov = 21.5
 	cam.position = _look + Vector3(0, 19.5, 57.0); cam.look_at(_look + Vector3(0, 0.4, lerpf(-3.0, -1.5, smoothstep(0.0, 16.0, _look.z))))

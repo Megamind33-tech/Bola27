@@ -56,6 +56,12 @@ func go(with: String, sure := []) -> void:
 	me.mind.tackle(p[1], me.facing + clampf(wrapf(p[2] - me.facing, -PI, PI), -0.9, 0.9), with); tries += 1; if not kinds.has(with): kinds[with] = [0, 0]
 	kinds[with][0] += 1; _met = false; missed = 99.0; told = ""
 
+## His leg goes where the ball goes, a boot's length at most: he does not kick at the place where it was.
+func _stretch(me: Runner) -> void:
+	var m: Mover = me.mind; var r: Array = REACH[me.state]; if m.t < r[0] - 0.1 or m.t > r[1]: return
+	var b: Ball = main.ball; var d := b.spot - m.toe(1 if m.act.ends_with("_m") == (me.state == "hook") else 0); d.y = 0.0; var l := d.length();
+	if l > 0.12 and l < 0.75: m.pos += d / l * minf(l - 0.1, 1.1 * Mover.TICK)
+
 func _speed(b: Ball) -> Vector3: # a ball at a man's feet goes as fast as he does
 	var r: Runner = main.mate; return r.mind.velocity() if r.ball == b and r.touch.mine() else b.vel
 
@@ -64,6 +70,7 @@ func meet() -> void:
 	var me: Runner = main.man; if not REACH.has(me.state): _over = false; _shoulder(); return
 	if me.state == "slide": _legs(me, main.mate)
 	if _met: return
+	_stretch(me)
 	var m: Mover = me.mind; if m.t < REACH[me.state][0] or m.t > REACH[me.state][1]: return
 	var b: Ball = main.ball; var foot := 1 if m.act.ends_with("_m") == (me.state == "hook") else 0; var toe := m.toe(foot); var d := b.spot - toe; var up := d.y; d.y = 0.0; missed = minf(missed, d.length())
 	if d.length() > 0.23 or up > 0.35: return
@@ -71,12 +78,13 @@ func meet() -> void:
 	var r: Runner = main.mate; if r.ball == b: r.touch.reset(); r.ball = null
 	won += 1; kinds[me.state][1] += 1; told = "WON IT"; main._free = 0.0; _rest = 2.2
 	if me.state == "slide": b.strike(out * minf(hard + 2.0, 9.0) + _speed(b) * 0.15); return
+	m.early = true; r.stumble(0.55); if r.job: r.job.beat = 0.6 # the other one is wrong-footed
 	var aside := Vector3(cos(m.facing), 0, -sin(m.facing)) * (1.0 if _flat(r.position - me.position).dot(Vector2(cos(m.facing), -sin(m.facing))) < 0.0 else -1.0) # played past the man, on the side he is not
-	b.strike((ahead * 0.8 + aside * (0.9 if me.state != "hook" else 1.4)).normalized() * (3.4 if me.state == "poke" else 2.8)); if ready(r) and r.pace > 2.0 and me.position.distance_to(r.position) < 1.3: _end(r, "flail"); r.mind.glide -= aside * 1.3 # his legs run into nothing: he stumbles past
+	b.strike((ahead * 0.9 + aside * (0.7 if me.state != "hook" else 1.2)).normalized() * (3.0 if me.state == "poke" else 2.6)); if ready(r) and r.pace > 2.0 and me.position.distance_to(r.position) < 1.3: _end(r, "flail"); r.mind.glide -= aside * 1.3 # his legs run into nothing: he stumbles past
 
 ## The other man meets a man lying across his way: he hops over him if he sees it in time; if not, his legs are taken.
 func _legs(me: Runner, r: Runner) -> void:
-	if _over or me.mind.t < 0.22 or me.mind.t > 1.2 or not (ready(r) or r.state == "cut") or r.pace < 1.6: return
+	if _over or me.mind.t < 0.22 or me.mind.t > 1.2 or not (ready(r) or r.state == "cut") or r.pace < 0.4: return
 	var a := _flat(me.position) - Vector2(sin(me.facing), cos(me.facing)) * 0.35; var b := _flat(me.mind.toe(1 if me.mind.act == "slide" else 0)); var p := _flat(r.position); var v := _flat(r.mind.velocity()); var slip := _flat(me.mind.glide)
 	var soon := -1.0
 	for i in range(0, 14):

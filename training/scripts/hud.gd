@@ -71,7 +71,7 @@ func tick(dt: float) -> void:
 	keys["TRAINING"][0].visible = game.phase != "replay"; info.visible = game.phase != "replay"
 	score.text = "%s  %d - %d  %s    %02d:%02d" % [game.sides[0].name, game.sides[0].score, game.sides[1].score, game.sides[1].name, int(c), int(fmod(c, 1.0) * 60)] + ("    REPLAY" if game.phase == "replay" else "")
 	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   drawn at %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, int(get_viewport().scaling_3d_scale * 100)]; _since = 0.0; _worst = 0.0
-	var live: bool = game.phase in ["kickoff", "play", "dead", "set"] and not game.law.showing(); ring.visible = live; knob.visible = live; map.visible = live
+	var live: bool = game.phase in ["kickoff", "play", "dead", "set"] and not game.law.showing(); ring.visible = live; knob.visible = live; map.visible = live; _aside()
 	var names := WITH if _ours() else WITHOUT
 	for k in WITH: keys[k][1].text = names[k]; keys[k][0].visible = names[k] != "" and live
 	keys["AGAIN"][0].visible = game.phase == "over"; if Engine.get_process_frames() % 3 == 0: map.queue_redraw()
@@ -114,3 +114,11 @@ func _press(k: String, by: int) -> void:
 	elif k == "C": _down[by] = k; game.hunting = true
 	elif k == "F": _down[by] = k; game.calling = true
 	elif k == "D": game.switch_()
+
+## The map gives way to whoever has the ball, or is about to throw it in, when he stands behind it.
+func _aside() -> void:
+	if not map.visible: return
+	var box := map.get_global_rect().grow(12.0); var under := false; var who: Array = [game.ball.spot]
+	for r in [game.holder, game.taker()]: if r: who.append(r.position); who.append(r.position + Vector3(0, 1.8, 0))
+	for p in who: if box.has_point(game.cam.unproject_position(p)): under = true; break
+	map.modulate.a = move_toward(map.modulate.a, 0.22 if under else 1.0, 0.06)

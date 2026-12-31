@@ -62,7 +62,7 @@ func _front(hx: float, hz: float, r: float, rail: SurfaceTool, path: Array) -> v
 		while s < l - 6.0:
 			var w := g.randf_range(4.6, 6.6); var which := (6 + g.randi() % 2) if k == 1 else g.randi() % 6; if which == last: which = (which + 1) % 6 if k != 1 else 13 - which
 			last = which; var a := n * (far - 0.05) + t * (s + w); var b := n * (far - 0.05) + t * s; _slab(cloth, [a, n], [b, n], [0.0, 0.85], [0.0, 0.95 + w / 7.0], Vector4(1, 0, 1, 0), Color(which / 8.0 + 0.06, 0.80, 0)); s += w + g.randf_range(0.4, 3.5)
-		var x := -l; while x < l: man.call(n * (far - 1.3) + t * (x + g.randf_range(0, 3)), 94); x += 13.0
+		var x := -l; while x < l and k != 2: man.call(n * (far - 1.3) + t * (x + g.randf_range(0, 3)), 94); x += 13.0
 		if k % 2 == 1: for i in 11: var z := -19.0 + i * 3.8 + g.randf_range(-0.8, 0.8); if absf(z) > 4.5: man.call(n * (58.4 + g.randf_range(0, 0.5)) + t * z, 95 if i % 3 else 24 + g.randi() % 40)
 	var m := MeshInstance3D.new(); m.mesh = _made(v, uv, c, ix); m.material_override = crowds[0]; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	var mt := ShaderMaterial.new(); mt.shader = load("res://cloth.gdshader"); mt.set_shader_parameter("tex", load("res://assets/ground/banners.png")); _show(cloth, mt)
