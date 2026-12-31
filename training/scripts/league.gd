@@ -1,10 +1,10 @@
-class_name League extends Control
+class_name League extends RefCounted
 ## The league he plays alone against the game: four divisions of six teams, everybody once against everybody. The first two go up, the last one goes down.
 ## His own matches are played on the court; the others are drawn by lot, by how good the teams are. All names are made up.
 const DIVISIONS := ["STREET LEAGUE", "DISTRICT LEAGUE", "CITY LEAGUE", "NATIONAL LEAGUE"]
 const EASY := [0.1, 0.38, 0.66, 0.92] ## how good they are in each
 const TEAMS := [["DUST ROAD", "TIN ROOF", "BUS STOP BOYS", "CORNER SHOP", "RED CLAY"], ["MARKET LANE", "RAILSIDE", "NIGHT SHIFT", "BRIDGE END", "WATER TOWER"], ["ROOFTOP KINGS", "COPPER LANE", "FLOODLIGHT", "SIXTH STREET", "THE FOUNDRY"], ["CAGE MASTERS", "IRON CURB", "BLACK TARMAC", "GOLDEN HOUR", "LAST BUS HOME"]]
-const SHIRTS := [[Color(0.52, 0.045, 0.05), Color(0.75, 0.75, 0.74)], [Color(0.72, 0.72, 0.70), Color(0.05, 0.05, 0.055)], [Color(0.62, 0.20, 0.02), Color(0.05, 0.05, 0.055)], [Color(0.05, 0.05, 0.055), Color(0.05, 0.05, 0.055)], [Color(0.22, 0.05, 0.30), Color(0.72, 0.72, 0.70)]]
+const SHIRTS := [[Color(0.43, 0.05, 0.05), Color(0.75, 0.75, 0.74)], [Color(0.72, 0.72, 0.70), Color(0.05, 0.05, 0.055)], [Color(0.62, 0.20, 0.02), Color(0.05, 0.05, 0.055)], [Color(0.05, 0.05, 0.055), Color(0.05, 0.05, 0.055)], [Color(0.22, 0.05, 0.30), Color(0.72, 0.72, 0.70)]]
 const YOU := "BOLA 27"
 const FILE := "user://league.cfg"
 var file := FILE if OS.has_feature("mobile") else "" ## the checks give it one of their own
@@ -19,13 +19,8 @@ var one := false
 var said := "" ## what the last match brought
 var ended := "" ## the season is over: what it brought
 var dice := RandomNumberGenerator.new()
-var _table := Label.new()
-var _cols: Array[Label] = []
-var _side := Label.new()
-var _head := Label.new()
-var _keys := {}
 
-func _init(m) -> void: main = m; dice.randomize(); _fresh()
+func _init(m) -> void: main = m; dice.randomize(); _fresh(); fetch()
 func _fresh() -> void:
 	rows = []; round_ = 0; ended = ""
 	for i in 6: rows.append([0, 0, 0, 0, 0])
@@ -78,35 +73,19 @@ func fetch() -> void:
 	rows = r; division = clampi(int(c.get_value("league", "division", 0)), 0, 3); round_ = clampi(int(c.get_value("league", "round_", 0)), 0, 5); stars = maxi(int(c.get_value("league", "stars", 0)), 0); titles = maxi(int(c.get_value("league", "titles", 0)), 0); season = maxi(int(c.get_value("league", "season", 1)), 1)
 	one = bool(c.get_value("league", "one", false)); said = str(c.get_value("league", "said", "")); ended = str(c.get_value("league", "ended", "")); if round_ == 5 and ended not in ["UP", "DOWN", "STAY"]: ended = "STAY"
 
-# --- the page
-func build() -> void:
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; visible = false; var veil := ColorRect.new(); veil.color = Color(0.02, 0.035, 0.05, 0.94); veil.set_anchors_preset(PRESET_FULL_RECT); add_child(veil)
-	var page := Control.new(); page.set_anchors_preset(PRESET_CENTER); page.offset_left = -600; page.offset_right = 600; page.offset_top = -340; page.offset_bottom = 340; add_child(page)
-	_put(page, _head, Vector2(0, 0), Vector2(1200, 60), 38)
-	for i in 8: var l := Label.new(); _cols.append(l); _put(page, l, Vector2([0, 40, 330, 385, 440, 495, 550, 630][i], 84), Vector2(290 if i == 1 else 70, 470), 26); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i == 1 else HORIZONTAL_ALIGNMENT_RIGHT; l.add_theme_constant_override("line_spacing", 22)
-	_cols[0].size.x = 28; _put(page, _side, Vector2(760, 84), Vector2(440, 400), 28); _side.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for d in [["PLAY", Vector2(760, 570), Vector2(440, 100), 38], ["MODE", Vector2(330, 570), Vector2(400, 100), 24], ["CLOSE", Vector2(0, 570), Vector2(300, 100), 28]]:
-		var p := Panel.new(); p.position = d[1]; p.size = d[2]; p.add_theme_stylebox_override("panel", main._round(Color(0.16, 0.5, 0.25, 0.95) if d[0] == "PLAY" else Color(1, 1, 1, 0.1), 20)); page.add_child(p); var l := Label.new(); _put(p, l, Vector2.ZERO, d[2], d[3]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.text = d[0]; p.set_meta("label", l); _keys[d[0]] = p
-	fetch()
-func _put(on: Control, l: Label, at: Vector2, big: Vector2, high: int) -> void: l.position = at; l.size = big; l.add_theme_font_size_override("font_size", high); on.add_child(l)
-
-func open() -> void:
-	visible = true; _head.text = "%s   SEASON %d        STARS %d%s" % [DIVISIONS[division], season, stars, "   TITLES %d" % titles if titles else ""]
-	var t := ["", "TEAM", "P", "W", "D", "L", "+/-", "PTS"]; var n := 0
-	for i in order(): n += 1; var r: Array = rows[i]; var c := [str(n), ("> " if i == 0 else "") + name_of(i), str(r[0] + r[1] + r[2]), str(r[0]), str(r[1]), str(r[2]), "%+d" % (r[3] - r[4]), str(points(i))]; for k in 8: t[k] += "\n" + c[k]
-	for k in 8: _cols[k].text = t[k]
-	var next := "NEXT MATCH, %d OF 5\n%s\n%s" % [round_ + 1, name_of(rival()), ["EASY", "FAIR", "STRONG", "VERY STRONG"][mini(int(level(rival()) * 4.0), 3)]] if ended == "" else ""
-	if ended != "": var place := order().find(0) + 1; next = "SEASON OVER: YOU FINISHED %s\n%s" % [["1ST", "2ND", "3RD", "4TH", "5TH", "6TH"][place - 1], "UP TO THE " + DIVISIONS[division + 1] if ended == "UP" else "DOWN TO THE " + DIVISIONS[division - 1] if ended == "DOWN" else "CHAMPIONS OF THE LAND!" if place == 1 and division == 3 else "YOU STAY IN THE " + DIVISIONS[division]]
-	_side.text = (said + "\n\n" if said != "" else "") + next + ("\n\nThe first two go up%s." % ("" if division == 0 else ", the last one goes down") if ended == "" and division < 3 else "")
-	(_keys.PLAY.get_meta("label") as Label).text = "PLAY" if ended == "" else "NEXT SEASON"; (_keys.MODE.get_meta("label") as Label).text = "YOU PLAY AS\n" + ("ONE PLAYER" if one else "THE WHOLE TEAM")
-
-func touch(p: Vector2) -> void:
-	for k in _keys:
-		if not (_keys[k] as Panel).get_global_rect().has_point(p): continue
-		if k == "CLOSE":
-			visible = false
-			if main.fives.on and main.fives.phase == "done": main._start(4)
-		elif k == "MODE": one = not one; store(); open()
-		elif ended != "": next_season(); open()
-		else: visible = false; main.play_league()
-		return
+# --- the page (see Menu)
+func open() -> void: main.menu.open("league")
+## What stands beside the table: [words, how large, important].
+func words() -> Array:
+	var o := []; if said != "": var q := said.split("\n"); o += [[q[0] + "  " + q[2], 34, true], [q[1], 24, false], ["", 6, false]]
+	if ended == "":
+		var i := rival(); o += [["NEXT MATCH, %d OF 5" % (round_ + 1), 22, false], [name_of(i), 38, true], ["%s, at the %s" % [["Easy", "Fair", "Strong", "Very strong"][mini(int(level(i) * 4.0), 3)], str(Place.LIST[ground_()].name).to_lower()], 24, false]]
+		if division < 3: o += [["The first two go up%s." % ("" if division == 0 else ", the last one goes down"), 22, false]]
+	else:
+		var place := order().find(0) + 1; o += [["SEASON OVER", 22, false], ["YOU FINISHED %s" % ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH"][place - 1], 38, true], ["Up to the " + str(DIVISIONS[division + 1]).capitalize() if ended == "UP" else "Down to the " + str(DIVISIONS[division - 1]).capitalize() if ended == "DOWN" else "Champions of the land!" if place == 1 and division == 3 else "You stay in the " + str(DIVISIONS[division]).capitalize(), 24, false]]
+	return o
+## Each match of a season is played somewhere else.
+func ground_() -> String: return Place.COURTS[(division + round_) % Place.COURTS.size()]
+func go() -> void:
+	if ended != "": next_season(); open()
+	else: main.menu.close(); main.play_league()

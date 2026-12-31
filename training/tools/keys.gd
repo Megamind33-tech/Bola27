@@ -3,16 +3,16 @@ extends SceneTree
 var m
 func _init() -> void: _go()
 func touch(i: int, p: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = down; m._input(e)
-func at(k: String) -> Vector2: return (m._buttons[k] as Panel).get_global_rect().get_center()
+func at(k: String) -> Vector2: return (m.hud.keys[k] as Control).get_global_rect().get_center()
 func run(n: int) -> void: for i in n: m.tick(1.0 / 60.0)
 func _go() -> void:
 	seed(int(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args() else 5); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m._start(4); await process_frame; var f = m.fives; var bad := 0
 	touch(1, at("PASS"), true); run(12); touch(1, at("PASS"), false); var from = m.man; run(50); print("PASS from the kick-off: passes %s, thumb moved on to another man %s" % [f.stats.passes, m.man != from]); bad += int(f.stats.passes[0] < 1 or m.man == from)
-	run(40); var p0: Vector3 = m.man.position; touch(0, Vector2(200, 400), true); var d := InputEventScreenDrag.new(); d.index = 0; d.position = Vector2(290, 400); m._input(d); run(70); print("STICK right: he went %.1f m that way" % (m.man.position.x - p0.x)); bad += int(m.man.position.x - p0.x < 1.0)
+	run(40); var p0: Vector3 = m.man.position; touch(0, m.hud.stick.position, true); var d := InputEventScreenDrag.new(); d.index = 0; d.position = (m.hud.stick.position + Vector2(88, 0)); m._input(d); run(70); print("STICK right: he went %.1f m that way" % (m.man.position.x - p0.x)); bad += int(m.man.position.x - p0.x < 1.0)
 	f._own(m.man, false); m.ball.put(m.man.position + Vector3(0.6, 0, 0)); touch(1, at("SHOOT"), true); run(25); var he = m.man; var k0: int = he.touch.kicks; touch(1, at("SHOOT"), false); var n := 0; var say := "asked %s, he %s, ball %s off" % [he.touch.asked, he.state, m.ball.spot.distance_to(he.position)]
 	while n < 90 and he.touch.kicks == k0: run(1); n += 1; if he.ball == null and he.touch.kicks == k0: say += ", LOST at %d" % n; break
 	print("SHOOT: struck after %.2f s at %.0f m/s (%s)" % [n / 60.0, m.ball.vel.length(), say]); bad += int(he.touch.kicks == k0); run(30)
-	touch(0, Vector2(290, 400), false); f._drop(); f._own(f.sides[1].men[2], false); m.ball.put(f.sides[1].men[2].position + Vector3(-0.6, 0, 0)); run(5); m._names(); var names := func(): return ["PASS", "LOB", "SHOOT", "THROUGH"].map(func(k): return m._buttons[k].get_meta("label").text)
+	touch(0, (m.hud.stick.position + Vector2(88, 0)), false); f._drop(); f._own(f.sides[1].men[2], false); m.ball.put(f.sides[1].men[2].position + Vector3(-0.6, 0, 0)); run(5); m._names(); var names := func(): return ["PASS", "LOB", "SHOOT", "THROUGH"].map(func(k): return m.hud.keys[k].word)
 	print("without the ball the keys say %s" % [names.call()]); bad += int(names.call() != ["PRESS", "SLIDE", "KEEPER", "SWITCH"])
 	var who = m.man; touch(1, at("THROUGH"), true); touch(1, at("THROUGH"), false); print("SWITCH: another man %s" % (m.man != who)); bad += int(m.man == who)
 	var gk = f.sides[0].men[0]; f.sides[1].men[2].position = Vector3(-4, 0, 0); m.ball.put(Vector3(-4.6, 0, 0)); var x0: float = gk.position.x; f.last = 1; touch(1, at("SHOOT"), true); run(70); print("KEEPER: he came out %.1f m" % (gk.position.x - x0)); bad += int(gk.position.x - x0 < 1.0); touch(1, at("SHOOT"), false)
@@ -21,7 +21,7 @@ func _go() -> void:
 	touch(1, at("PASS"), false); print("PRESS held: nearest %.1f m, tackles %d, won %d" % [near, f.sides[0].duel.tries - tries, f.stats.won[0] - won]); bad += int(near > 1.5 and f.sides[0].duel.tries == tries and f.stats.won[0] == won or f.pressing)
 	f._drop(); f.kickoff(0); m.ball.put(gk.position + Vector3(0.4, 0, 0)); f.sides[0].keeper.me.grab.at = m.ball.spot; f.sides[0].keeper._take(m.ball); f.opening = false; run(200); m._names(); print("GOALKEEPER has it for 3.3 s: still in his hands %s, keys %s" % [f.hands() != null, names.call()]); bad += int(f.hands() == null)
 	bad += int(names.call() != ["THROW", "KICK", "KICK", "THROW"])
-	touch(0, Vector2(200, 400), true); d.position = Vector2(290, 400); m._input(d); var g0: Vector3 = gk.position; run(40); print("  the stick moves him %.1f m" % gk.position.distance_to(g0)); bad += int(gk.position.distance_to(g0) < 0.3); touch(0, d.position, false)
+	touch(0, m.hud.stick.position, true); d.position = (m.hud.stick.position + Vector2(88, 0)); m._input(d); var g0: Vector3 = gk.position; run(40); print("  the stick moves him %.1f m" % gk.position.distance_to(g0)); bad += int(gk.position.distance_to(g0) < 0.3); touch(0, d.position, false)
 	touch(1, at("PASS"), true); touch(1, at("PASS"), false); n = 0
 	while n < 200 and f.hands(): run(1); n += 1
 	run(2); print("  THROW: gone after %.2f s, thumb on the man it is for %s" % [n / 60.0, f.holder == m.man]); bad += int(n >= 200); run(60)

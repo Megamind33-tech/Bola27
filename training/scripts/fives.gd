@@ -4,7 +4,7 @@ class_name Fives extends RefCounted
 const L := 20.0
 const B := 10.0
 const N := 3 ## men in the field on each side
-const RIVAL := {"name": "RED", "shirt": Color(0.52, 0.045, 0.05), "shorts": Color(0.75, 0.75, 0.74), "level": 0.5}
+const RIVAL := {"name": "RED", "shirt": Color(0.43, 0.05, 0.05), "shorts": Color(0.75, 0.75, 0.74), "level": 0.5}
 const HOME := [Vector2(-L + 0.9, 0), Vector2(-10.5, 0.8), Vector2(-5.5, -5.5), Vector2(-4.6, 3.0)] ## before a kick-off; the last one takes it
 const HALF := 150.0 ## seconds of play in each half
 const AREA := 6.0 ## inside this line a goalkeeper may use his hands
@@ -21,7 +21,6 @@ var level := 0.5
 var one := false ## he is one man for the whole match; the game plays his mates and his goalkeeper
 var wants := 0.0 ## and he has called for the ball
 var front_goal: Goal
-var court: ShaderMaterial
 var yard: Node3D
 var sides: Array[Five] = []
 var men: Array[Runner] = []
@@ -39,7 +38,8 @@ var clock := 0.0
 var by_itself := false ## both sides led by the game (for the checks)
 var stats := {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0]}
 var mark := MeshInstance3D.new() ## over the man under the thumb
-var board := Label.new()
+var board := Label.new() ## the score in words, for the checks
+var dot := Color(0.86, 0.14, 0.14) ## the others on the map
 var _t := 0.0
 var _n := 0
 var _from := Vector3.ZERO
@@ -67,17 +67,6 @@ func hands() -> Runner: return sides[0].keeper.me if led() and not one and sides
 func led() -> bool: return not by_itself
 
 # --- the yard
-## Wire over the boards at both ends and along the far side: it is what keeps a high ball in.
-func _cage() -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var x := L + 0.25; var z := B + 0.25; var top := 3.2; var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.16, 0.17, 0.18); steel.metallic = 0.4; steel.roughness = 0.5
-	for w in [[Vector3(-x, 0, -z), Vector3(x, 0, -z)], [Vector3(x, 0, -z), Vector3(x, 0, z)], [Vector3(-x, 0, z), Vector3(-x, 0, -z)]]:
-		var l: float = w[0].distance_to(w[1]); var low := 1.0
-		for q in [[0, low], [1, low], [0, top], [1, low], [1, top], [0, top]]: st.set_uv(Vector2(q[0] * l, q[1])); st.add_vertex((w[0] as Vector3).lerp(w[1], q[0]) + Vector3(0, q[1], 0))
-		var many := roundi(l / 4.0)
-		for i in many + 1: front_goal._bar((w[0] as Vector3).lerp(w[1], float(i) / many) + Vector3(0, top / 2, 0) - front_goal.position, Vector3(0, top, 0), 0.035, steel)
-		var d: Vector3 = w[1] - w[0]; front_goal._bar(((w[0] + w[1]) / 2.0 as Vector3) + Vector3(0, top, 0) - front_goal.position, d, 0.03, steel)
-	var m := MeshInstance3D.new(); m.mesh = st.commit(); var wire := ShaderMaterial.new(); wire.shader = load("res://wire.gdshader"); m.material_override = wire; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; yard.add_child(m)
-
 func _build() -> void:
 	yard = Node3D.new(); main.add_child(yard); Looks.KITS.merge(Ground.KITS, true); front_goal = Goal.new(); back_goal = Goal.new(); yard.add_child(front_goal); front_goal.position = Vector3(L, 0, 0); Pitch.cast(front_goal); back_goal.side = -1.0; yard.add_child(back_goal); back_goal.position = Vector3(-L, 0, 0); back_goal.rotation.y = PI; Pitch.cast(back_goal)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var p: Pitch = main.pitch
@@ -88,13 +77,7 @@ func _build() -> void:
 		for z in [-1.0, 1.0]: for i in 10: bow.append(Vector2(L * s, Goal.W * z) + Vector2(-s, 0).rotated((PI / 2 * (9 - i) / 9.0 if z < 0.0 else -PI / 2 * i / 9.0) * s) * AREA)
 		p._path(st, bow, false)
 		for x in [AREA, 10.0]: p._path(st, [Vector2((L - x - 0.08) * s, 0), Vector2((L - x + 0.08) * s, 0)], false)
-	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = main.pitch.lines.material_override; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; yard.add_child(m)
-	court = ShaderMaterial.new(); court.shader = load("res://court.gdshader"); court.set_shader_parameter("tex", load("res://assets/grass.jpg")); court.set_shader_parameter("half", Vector2(L, B)); court.set_shader_parameter("area", Vector2(AREA, Goal.W))
-	_cage()
-	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.05, 0.09, 0.2); mt.roughness = 0.6; var top := StandardMaterial3D.new(); top.albedo_color = Color(0.85, 0.85, 0.85)
-	var end := B - Goal.W - 0.2; var e := 0.2
-	for q in [[Vector3(0, 0, -B - e), Vector3(L * 2 + 0.6, 1.0, 0.1)], [Vector3(0, 0, B + e), Vector3(L * 2 + 0.6, 0.35, 0.1)], [Vector3(L + e, 0, B - end / 2), Vector3(0.1, 1.0, end)], [Vector3(L + e, 0, -B + end / 2), Vector3(0.1, 1.0, end)], [Vector3(-L - e, 0, B - end / 2), Vector3(0.1, 1.0, end)], [Vector3(-L - e, 0, -B + end / 2), Vector3(0.1, 1.0, end)]]:
-		for k in 2: var x := MeshInstance3D.new(); var c := BoxMesh.new(); c.size = q[1] if k == 0 else Vector3(q[1].x + 0.04, 0.06, q[1].z + 0.04); x.mesh = c; x.material_override = mt if k == 0 else top; x.position = q[0] + Vector3(0, q[1].y / 2.0 if k == 0 else q[1].y, 0); x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; yard.add_child(x)
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = main.place.lines; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; yard.add_child(m)
 	for i in 2:
 		var s := Five.new(); sides.append(s); s.dir = 1.0 if i == 0 else -1.0
 		for k in N + 1:
@@ -108,22 +91,22 @@ func start() -> void:
 	if on: return
 	on = true; _was = [main.man, main.mate, main.goal, main.view, main.ball]; Keeper.LINE = L; Goal.court(true); Ball.court(true)
 	if yard == null: _build()
-	var g := front_goal; main.goal.visible = false; main.goal = g; main.pitch.floor_.material_override = court
-	main.warm.visible = false; yard.visible = true; yard.process_mode = Node.PROCESS_MODE_INHERIT; main.pitch.lines.visible = false; _keys(false); board.visible = true
+	var g := front_goal; main.goal.visible = false; main.goal = g; main.place.go(main.league.ground_() if league else main.where); main.pitch.floor_.visible = false
+	main.warm.visible = false; yard.visible = true; yard.process_mode = Node.PROCESS_MODE_INHERIT; main.pitch.lines.visible = false;
 	for r: Runner in [_was[0], _was[1]]:
 		if r: r.touch.reset(); r.ball = null; r.want = Vector2.ZERO; r.visible = false; r.process_mode = Node.PROCESS_MODE_DISABLED; r.position = Vector3(0, 0, -36)
 	ball = main.balls[3]; ball.size(); for b: Ball in main.balls: b.visible = b == ball; if b != ball: b.put(Vector3(-50, 0, 30))
-	stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0]}; ball.box = Vector2(L, B); ball.boards = true; main.mate = null; main.ball = ball; main.bare = false; main.view = 2; var him: Runner = _was[0]
+	stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0]}; ball.box = Vector2(L, B); ball.boards = true; main.mate = null; main.ball = ball; main.bare = false; main.view = main.eye; var him: Runner = _was[0]
 	for i in 2:
 		var s := sides[i]; s.goal = g if i == 0 else back_goal; s.own = back_goal if i == 0 else g; s.score = 0
 		for c in [s.kc, s.dc]: c.ball = ball; c.balls = [ball]; c.goal = s.own; c.man = s.men[1]; c.mate = sides[1 - i].men[1] if sides.size() > 1 else s.men[2]
 		s.keeper.side = -s.dir; s.lost = 9.0; s.men[0].fence = s.own
 	for k in range(1, N + 1): var r := sides[0].men[k]; r.mind.skill = him.mind.skill; r.touch.style = him.touch.style; r.touch.has = him.touch.has; r.touch.prefer = him.touch.prefer # what the owner chose holds for his whole side
-	_dress(); clock = 0.0; half = 1; pressing = false; calling = false; _said_one(); kickoff(0)
+	_dress(); clock = 0.0; half = 1; pressing = false; calling = false; kickoff(0)
 
 ## The others' shirts, and how good they are.
 func _dress() -> void:
-	level = rival.level
+	level = rival.level; var paint: Color = rival.shirt; dot = Color.from_hsv(paint.h, paint.s * 0.9, clampf(0.35 + paint.v * 1.1, 0.35, 0.95))
 	for r in sides[1].men:
 		r.mind.best = Mover.TOP * lerpf(0.92, 1.12, level); r.mind.skill = lerpf(0.4, 0.8, level)
 		if r == sides[1].men[0]:
@@ -139,13 +122,11 @@ func _dress() -> void:
 func stop() -> void:
 	if not on: return
 	league = false; rival = RIVAL; name_ = "BLUE"
-	on = false; _said_one(); _drop(); for s in sides: if s.keeper.me: s.keeper.stop()
-	main.warm.visible = true; yard.visible = false; yard.process_mode = Node.PROCESS_MODE_DISABLED; main.pitch.lines.visible = true; _keys(true); board.visible = false; ball.held = false; ball.box = Ball.BOX; ball.boards = false; Keeper.LINE = 52.5; main.goal = _was[2]; main.goal.visible = true; Goal.court(false); Ball.court(false); ball.size(); main.pitch.floor_.material_override = main.pitch.grass; main.man = _was[0]; main.mate = _was[1]; main.view = _was[3]; ball.goal = main.goal
+	on = false; _drop(); for s in sides: if s.keeper.me: s.keeper.stop()
+	main.warm.visible = true; yard.visible = false; yard.process_mode = Node.PROCESS_MODE_DISABLED; main.pitch.lines.visible = true; ball.held = false; ball.box = Ball.BOX; ball.boards = false; Keeper.LINE = 52.5; main.goal = _was[2]; main.goal.visible = true; Goal.court(false); Ball.court(false); ball.size(); main.place.go("field"); main.pitch.floor_.visible = true; main.man = _was[0]; main.mate = _was[1]; main.view = _was[3]; ball.goal = main.goal
 	for r in men: r.position = Vector3(0, 0, -36)
 	for r: Runner in [main.man, main.mate]: if r: r.visible = true; r.process_mode = Node.PROCESS_MODE_INHERIT; r.pace = 0.0; r.mind._go("idle", 0.2)
 	for i in main.balls.size(): main.balls[i].visible = true; main.balls[i].put(main.homes[i])
-
-func _keys(all: bool) -> void: for b in ["FOOT", "SLOW", "WARM UP", "SKILL", "STYLE", "MOVES"]: main._buttons[b].visible = all # chosen in the drills; here they would only be in the way
 
 func _drop() -> void:
 	for r in men: if r.ball: r.touch.reset(); r.ball = null
@@ -211,7 +192,7 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	for r in men: r.step(theirs, shown); var gk: bool = r == of(r).men[0]; r.position.x = clampf(r.position.x, -L - (1.7 if gk else -0.25), L + (1.7 if gk else -0.25)); r.position.z = clampf(r.position.z, -B + 0.25, B - 0.25)
 	_apart(); _ball(dt)
 	if _n % 6 == 0: (mark.material_override as StandardMaterial3D).albedo_color = Color(0.25, 0.95, 0.35) if one and ours() and holder and holder != main.man and _open(ball.spot, main.man.position, sides[1]) > 0.6 else Color(1.0, 0.85, 0.15) # green: he is free, now is the time to call
-	mark.visible = led(); mark.position = who().position + Vector3(0, 2.2, 0); board.text = "%s %d - %d %s   %s %d:%02d" % [name_, sides[0].score, sides[1].score, rival.name, ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
+	mark.visible = led(); mark.position = who().position + Vector3(0, 2.2, 0); mark.rotation = Vector3(0, main.cam.rotation.y, PI); board.text = "%s %d - %d %s   %s %d:%02d" % [name_, sides[0].score, sides[1].score, rival.name, ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
 	if phase in ["half", "over", "done"]: board.text += "\nSHOTS %d - %d    PASSES %d - %d    WON BACK %d - %d" % [stats.shots[0], stats.shots[1], stats.good[0], stats.good[1], stats.won[0], stats.won[1]]
 func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else main.man # whom the thumb leads
 
@@ -228,7 +209,7 @@ func _ball(dt: float) -> void:
 	for i in 2: # a goal
 		if sides[i].goal.hit != sides[1 - i].hits:
 			sides[1 - i].hits = sides[i].goal.hit
-			if phase == "play": sides[i].score += 1; phase = "goal"; _t = 0.0; last = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.whistle(1); main.ground.joy = 1.4
+			if phase == "play": sides[i].score += 1; phase = "goal"; _t = 0.0; last = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.whistle(1);
 	for s in sides:
 		if s.keeper.me and s.keeper.holds:
 			if holder: holder.touch.reset(); holder.ball = null; holder = null
@@ -494,8 +475,7 @@ func _lead(r: Runner) -> void:
 	main.man = r; r.want = m.want if main._stick >= 0 or main.driven else Vector2.ZERO; r.sprint = m.sprint; m.sprint = false; m.want = Vector2.ZERO; _picked = 0.0; main._said = r.touch.grades
 
 ## One man for the whole match, or whoever has the ball.
-func choose() -> void: one = not one; main.say("YOU ARE ONE PLAYER" if one else "YOU LEAD THE TEAM"); _said_one()
-func _said_one() -> void: (main._buttons["BALL"].get_meta("label") as Label).text = ("ONE\nPLAYER" if one else "WHOLE\nTEAM") if on else "BALL"
+func choose() -> void: one = not one; main.say("YOU ARE ONE PLAYER" if one else "YOU LEAD THE TEAM")
 func ours() -> bool: return holder != null and team[holder] == 0 or sides[0].keeper.holds ## his mate has it
 ## The other key: somebody else.
 func change() -> void:

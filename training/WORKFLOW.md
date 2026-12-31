@@ -90,6 +90,9 @@ Open: the big stadium still stands round the small court.
 - Pass back to the goalkeeper: lost 2 in 20 at 35 pictures a second, 1 in 20 at 60, no goals. `comes.gd back` had put the others 30 m away; they now stand where a match has them. A ball coming fast no longer slips under him on the run.
 Open: stars buy nothing yet; no career of one man yet (names, his own abilities).
 
+### 0.37.0 (being made, not built yet)
+Stadium and crowd removed; four real places (`place.gd`, photographs) and the training field; new glass (`hud.gd`, keys rendered by `art/keys.py`), the stick stands still; pages in `menu.gd` (checked by `tools/menu.gd`, pictures by `tools/pages.gd`). The owner likes the HUD and the score strip, not the menu: four designs with our own players (`art/keyart.py`) were sent, **wait for the choice (A broadcast, B tiles, C face to face, D poster) before drawing the menu again**. Wanted in a match: line-ups, goal strip with replay, half-time card. Still open: `tools/keys.gd` seed 6, a THROUGH with nobody ahead rolls to no one; check.sh, comes, fives (seeds 217+) to be run again before building.
+
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
 Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.
 

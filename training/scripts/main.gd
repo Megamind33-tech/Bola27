@@ -18,7 +18,8 @@ var keeper := Keeper.new(self)
 var fives := Fives.new(self)
 var league := League.new(self)
 var pitch: Pitch
-var ground := Ground.new() ## the stadium round it
+var place: Place ## where they are
+var where := "roof" ## and where the matches are played
 var driven := false ## a check leads him instead of the thumb
 var keeping := false ## shots at a goalkeeper: his team mate is in goal
 var high := false ## high balls instead of passes along the ground
@@ -29,18 +30,14 @@ var drill := "pass" ## what he does by himself: "pass" with his team mate, "warm
 var bare := false ## the ball was taken away on purpose
 var _hold := ""
 var _charge := 0.0
-var _sheet := Panel.new() ## the list of his moves
-var _rows := {}
 const OWNER := "user://player.cfg" ## what the owner of this player chose for him
 var _rush := false ## he was sprinting when PASS was pressed
 var _ran := 9.0 ## seconds since SPRINT was let go: one thumb does both
 const STYLES := ["SAFE", "MIXED", "FLAIR"]
 var _turns := 0
 var _gone := {}
-var bar := Panel.new()
 var slow := 1.0
 var _stick := -1
-var _from := Vector2.ZERO
 var _thumb := Vector2.ZERO ## the stick on the screen; what it means on the pitch follows the camera
 var _idle := 80.0 ## seconds since anyone touched it; he trains by himself until then
 var _demo := 0.0
@@ -49,10 +46,12 @@ var _look := Vector3(0, 1, 0)
 var _worst := 0.0
 var _since := 0.0
 var _cost := 0.0
-var info := Label.new()
-var ring: Panel
-var knob: Panel
-var _buttons := {}
+var hud := Hud.new()
+var menu := Menu.new()
+var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
+var quiet := false
+var shows_rate := false
+var show_off := false ## behind the first page the game plays by itself
 var word := Label.new() ## says how the last turn was timed
 var _said := 0
 const GIFTS := [60, 75, 90]
@@ -64,10 +63,10 @@ const PLAN := [[2.0, 0, 0.0, false], [2.5, 0, 0.35, false], [2.5, 0, 0.75, false
 
 func _ready() -> void:
 	if OS.has_feature("mobile") and FileAccess.file_exists(NOTE): _cut = FileAccess.get_file_as_string(NOTE)
-	var e := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load("res://assets/sky.jpg"); sky.sky_material = pm; e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.68, 0.76, 0.9); e.ambient_light_energy = 0.42; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.5, 0.55, 0.6); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = e; add_child(we)
-	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
-	pitch = Pitch.new(-sun.basis.z); add_child(pitch); add_child(ground)
+	var sun := DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
+	pitch = Pitch.new(Vector3.DOWN); add_child(pitch); place = Place.new(e, sun); add_child(place); place.go("field")
 	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.fence = goal; man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
 	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; mate.touch.style = Touch.FLAIR; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
 	for i in 6: # balls laid out for shooting
@@ -79,7 +78,7 @@ func _ready() -> void:
 	Pitch.cast(goal); for b in balls: Pitch.cast(b)
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
 	add_child(sounds); sounds.hear(man); if mate: sounds.hear(mate)
-	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP; if mate and not OS.get_cmdline_args().has("-s"): _start(4) # the game opens with the small match; the checks begin with the drills
+	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP; get_tree().quit_on_go_back = false; if mate and not OS.get_cmdline_args().has("-s"): go_home() # the checks begin with the drills
 
 ## A word in the middle of the picture.
 func say(what: String) -> void: word.text = what; word.modulate = Color(1, 1, 1, 2.5)
@@ -140,23 +139,6 @@ func _look_up(dt: float) -> void:
 			r.ball = b; _gone[b] = 0.0; _free = 0.0; if r == man or mate and mate.ball == b: ball = b
 			r.touch.expect(); break
 
-func _round(c: Color, r: int) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_border_width_all(2); s.border_color = Color(1, 1, 1, 0.35); return s
-
-## The four signs of an old console pad, one to a key.
-class Sign extends Control:
-	const WHICH := {"PASS": Color(0.55, 0.7, 1.0), "LOB": Color(1.0, 0.5, 0.45), "SHOOT": Color(1.0, 0.62, 0.85), "THROUGH": Color(0.4, 0.9, 0.7)}
-	var kind := ""
-	func _draw() -> void:
-		var c := Vector2(size.x / 2.0, size.y * 0.4); var r := 25.0; var k: Color = WHICH[kind]
-		match kind:
-			"PASS": draw_line(c - Vector2(r, r) * 0.85, c + Vector2(r, r) * 0.85, k, 6.0, true); draw_line(c + Vector2(-r, r) * 0.85, c + Vector2(r, -r) * 0.85, k, 6.0, true)
-			"LOB": draw_arc(c, r, 0.0, TAU, 40, k, 6.0, true)
-			"SHOOT": draw_rect(Rect2(c - Vector2(r, r) * 0.88, Vector2(r, r) * 1.76), k, false, 6.0)
-			"THROUGH":
-				var o := PackedVector2Array()
-				for i in 5: o.append(c + Vector2(0, 4) + Vector2.from_angle(-PI / 2 + TAU * (i % 3) / 3.0) * r * 1.12)
-				draw_polyline(o, k, 6.0, true)
-
 ## What each key does depends on who has the ball.
 func _names() -> void:
 	var own: bool = fives.mine() if fives.on else man.ball != null or not duelling; var n := {"PASS": "PASS", "SHOOT": "SHOOT", "LOB": "CROSS", "THROUGH": "THROUGH"}
@@ -164,130 +146,104 @@ func _names() -> void:
 	elif fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": "SWITCH"}
 	elif fives.on and fives.hands(): n = {"PASS": "THROW", "SHOOT": "KICK", "LOB": "KICK", "THROUGH": "THROW"}
 	elif not own: n = {"PASS": "TACKLE", "SHOOT": "", "LOB": "SLIDE", "THROUGH": ""}
-	for k: String in n: var l: Label = _buttons[k].get_meta("label"); if l.text != n[k]: l.text = n[k]
-	_buttons["THROUGH"].visible = fives.on
+	if not fives.on: n["THROUGH"] = ""
+	for k: String in n: hud.keys[k].word = n[k]
 func _panel() -> void:
-	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(full)
-	info.position = Vector2(24, 16); info.add_theme_font_size_override("font_size", 24); info.add_theme_constant_override("outline_size", 6); info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); full.add_child(info)
-	ring = Panel.new(); ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.2), 95)); knob = Panel.new(); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.4), 40)); full.add_child(ring); full.add_child(knob)
-	for d: Array in [["SHOOT", Vector2(-470, -290), 140], ["PASS", Vector2(-325, -160), 140], ["LOB", Vector2(-180, -290), 140], ["THROUGH", Vector2(-325, -420), 140], ["SPRINT", Vector2(-165, -140), 120], ["TRICK", Vector2(-480, -140), 120], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76], ["DRILL", Vector2(-910, 24), 76]]:
-		var wide: float = d[2] if d[1].y < 0 else 150.0; var p := Panel.new(); p.size = Vector2(wide, d[2]); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if d[1].y < 0 else Control.PRESET_TOP_RIGHT); p.position = d[1]; p.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.3), int(d[2] / 2.0))); full.add_child(p)
-		p.offset_left = d[1].x; p.offset_top = d[1].y; p.offset_right = d[1].x + wide; p.offset_bottom = d[1].y + d[2]
-		var l := Label.new(); l.text = d[0]; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); p.add_child(l); _buttons[d[0]] = p; p.set_meta("label", l); if d[0] == "FOOT": l.text = FEET[0]
-		if d[0] in Sign.WHICH: var g := Sign.new(); g.kind = d[0]; g.set_anchors_preset(Control.PRESET_FULL_RECT); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(g); l.offset_top = 78; l.add_theme_font_size_override("font_size", 20)
-		if d[0] == "DRILL": l.text = "DRILL\n" + DRILLS[0]; l.add_theme_font_size_override("font_size", 20)
-	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 190; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_size_override("font_size", 44); word.add_theme_constant_override("outline_size", 10); word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); word.modulate.a = 0.0; full.add_child(word); _rate()
-	_sheet.set_anchors_preset(Control.PRESET_CENTER_TOP); _sheet.offset_left = -530; _sheet.offset_right = 530; _sheet.offset_top = 110; _sheet.offset_bottom = 194 + 74 * ceili(Touch.MOVES.size() / 2.0); _sheet.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.88), 24)); _sheet.visible = false; full.add_child(_sheet)
-	var head := Label.new(); head.text = "HIS MOVES"; head.position = Vector2(30, 18); head.add_theme_font_size_override("font_size", 28); _sheet.add_child(head)
-	for k: String in Touch.MOVES:
-		var p := Panel.new(); p.position = Vector2(20 + 520 * (_rows.size() % 2), 66 + 74 * (_rows.size() / 2)); p.size = Vector2(500, 66); _sheet.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 24; l.offset_right = -24; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 26); l.text = Touch.MOVES[k]; p.add_child(l)
-		var on := l.duplicate() as Label; on.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; p.add_child(on); p.set_meta("on", on); _rows[k] = p
-	_drills.set_anchors_preset(Control.PRESET_CENTER_TOP); _drills.offset_left = -330; _drills.offset_right = 330; _drills.offset_top = 90; _drills.offset_bottom = 84 + 86 * DRILLS.size(); _drills.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.92), 24)); _drills.visible = false; full.add_child(_drills)
-	var top := Label.new(); top.text = "CHOOSE A DRILL"; top.position = Vector2(30, 18); top.add_theme_font_size_override("font_size", 28); _drills.add_child(top)
-	for i in DRILLS.size():
-		var p := Panel.new(); p.position = Vector2(20, 66 + 82 * i); p.size = Vector2(620, 76); _drills.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 28; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); l.text = DRILLS[i] + "\n" + ABOUT[i]; p.add_child(l); _picks.append(p)
-	var back := Panel.new(); back.position = Vector2(400, 14); back.size = Vector2(240, 46); back.add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9), 20)); _drills.add_child(back); var bl := Label.new(); bl.set_anchors_preset(Control.PRESET_FULL_RECT); bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bl.add_theme_font_size_override("font_size", 22); bl.text = "CLOSE"; back.add_child(bl)
-	var bd: Label = fives.board; bd.set_anchors_preset(Control.PRESET_CENTER_TOP); bd.grow_horizontal = Control.GROW_DIRECTION_BOTH; bd.offset_top = 104; bd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bd.add_theme_font_size_override("font_size", 32); bd.add_theme_constant_override("outline_size", 8); bd.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); bd.visible = false; full.add_child(bd)
-	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar); full.add_child(league); league.build()
+	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
+	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
+	full.add_child(menu); menu.build(self); _rate(); _hush()
+
+# --- in and out of the pages
+func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = true; show_off = true; fives.start(); view = 2; slow = 1.0; _hush(); menu.open("home")
+func _hush() -> void: AudioServer.set_bus_mute(0, quiet or show_off)
+func _on_with_it() -> void: menu.close(); fives.stop(); fives.by_itself = false; show_off = false; _hush(); _let_go()
+func _let_go() -> void: # no finger counts any more
+	_stick = -1; _thumb = Vector2.ZERO; _hold = ""; _charge = 0.0; man.want = Vector2.ZERO; man.sprint = false; fives.pressing = false; fives.calling = false; for k in hud.keys: hud.keys[k].set_meta("by", -1)
+func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.rival = Fives.RIVAL.duplicate(); fives.rival.level = good; fives.start()
+func look_from(v: int) -> void: eye = v; _save(); if fives.on and not show_off: view = v
+func choose_place(k: String) -> void: where = k; _save(); if show_off: place.go(k)
+## The man his owner made: in a match he is one of the drills' two, put aside.
+func owner_() -> Runner: return fives._was[0] if fives.on else man
+func _paused() -> bool: return menu.visible and not show_off
+func pause() -> void: if not menu.visible: _let_go(); menu.open("pause")
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		_idle = 0.0
 		if e.pressed:
-			if league.visible: league.touch(e.position); return
-			if _sheet.visible: # his moves: a touch on one switches it, a touch anywhere else closes the list
-				for k in _rows:
-					if (_rows[k] as Panel).get_global_rect().has_point(e.position): man.touch.has[k] = not man.touch.has[k]; _show_moves(); _save(); return
-				_sheet.visible = false; return
-			if _drills.visible:
-				_drills.visible = false
-				for i in _picks.size(): if (_picks[i] as Panel).get_global_rect().has_point(e.position): _start(i)
-				return
-			for b in _buttons:
-				if (_buttons[b] as Panel).visible and (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
-					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
-					elif fives.on and fives.hands() and b in Sign.WHICH: fives.order(b)
-					elif fives.on and not fives.mine() and b in Sign.WHICH: # without the ball the same keys win it back
+			if menu.visible: menu.touch(e.position); return
+			if hud.pause.get_global_rect().grow(16).has_point(e.position): pause(); return
+			for b: String in hud.keys:
+				var key: Hud.Key = hud.keys[b]
+				if key.visible and e.position.distance_to(key.get_global_rect().get_center()) < key.size.x / 2.0 + 14.0:
+					if b == "SPRINT": man.sprint = true; hud.keys[b].set_meta("by", e.index)
+					elif fives.on and fives.hands() and b in Hud.Key.WHICH: fives.order(b)
+					elif fives.on and not fives.mine() and b in Hud.Key.WHICH: # without the ball the same keys win it back
 						match b:
 							"THROUGH": fives.change()
 							"LOB" when not (fives.one and fives.ours()): fives.tackle(true)
-							"SHOOT" when not (fives.one and fives.ours()): fives.calling = true; _buttons[b].set_meta("by", e.index)
+							"SHOOT" when not (fives.one and fives.ours()): fives.calling = true; hud.keys[b].set_meta("by", e.index)
 							"PASS" when fives.one and fives.ours(): fives.wants = 2.5
-							"PASS": fives.press(); _buttons[b].set_meta("by", e.index)
-					elif fives.on and b == "BALL": fives.choose()
-					elif fives.on and b == "WARM UP": pass
+							"PASS": fives.press(); hud.keys[b].set_meta("by", e.index)
 					elif b == "LOB" and duelling and man.ball == null: duel.slide()
 					elif b == "SHOOT" and duelling and man.ball == null: pass
 					elif b == "PASS" and duelling and man.ball == null: duel.stand()
-					elif b == "SHOOT" and _in_air(): _kick("hard", 0.25); _hold = b; _charge = 0.0; _late = true; _buttons[b].set_meta("by", e.index) # told now, struck when it comes down; how long he holds it still counts
+					elif b == "SHOOT" and _in_air(): _kick("hard", 0.25); _hold = b; _charge = 0.0; _late = true; hud.keys[b].set_meta("by", e.index) # told now, struck when it comes down; how long he holds it still counts
 					elif b == "PASS" and man.ball and man.touch.high: _kick("side", 0.4) # and headed on
-					elif b in Sign.WHICH:
-						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; _buttons[b].set_meta("by", e.index)
+					elif b in Hud.Key.WHICH:
+						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; hud.keys[b].set_meta("by", e.index)
 					elif b == "TRICK":
 						if man.ball: man.touch.trick()
-					elif b == "FOOT": var f: int = (man.touch.prefer + 2) % 3; man.touch.prefer = f - 1; (_buttons[b].get_meta("label") as Label).text = FEET[f]
-					elif b == "WARM UP": _warm_up()
-					elif b == "DRILL": _show_drills()
-					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate(); _save()
-					elif b == "STYLE": man.touch.style = (man.touch.style + 2) % 3 - 1; _rate(); _save()
-					elif b == "MOVES": _sheet.visible = true; _show_moves()
-					elif b == "CAMERA": view = (7 if view == 2 else 2) if fives.on else (view + 1) % 7
-					elif b == "BALL": give(man.ball == null)
-					else: slow = 0.25 if slow == 1.0 else 1.0
 					return
-			if _stick < 0 and e.position.x < get_viewport().get_visible_rect().size.x * 0.55: _stick = e.index; _from = e.position; _thumb = Vector2.ZERO; _leave(); man.want = Vector2.ZERO
+			var s := get_viewport().get_visible_rect().size; if _stick < 0 and e.position.x < s.x * 0.45 and e.position.y > s.y * 0.3: _stick = e.index; _leave(); _steer(e.position)
 		else:
 			if e.index == _stick: _stick = -1; man.want = Vector2.ZERO
-			if _buttons["SPRINT"].get_meta("by", -1) == e.index: man.sprint = false; _ran = 0.0; _buttons["SPRINT"].set_meta("by", -1)
-			if _buttons["PASS"].get_meta("by", -1) == e.index: fives.pressing = false
-			if _buttons["SHOOT"].get_meta("by", -1) == e.index: fives.calling = false
-			if _hold != "" and _buttons[_hold].get_meta("by", -1) == e.index: _buttons[_hold].set_meta("by", -1); _hold = _release()
+			if hud.keys["SPRINT"].get_meta("by", -1) == e.index: man.sprint = false; _ran = 0.0; hud.keys["SPRINT"].set_meta("by", -1)
+			if hud.keys["PASS"].get_meta("by", -1) == e.index: fives.pressing = false
+			if hud.keys["SHOOT"].get_meta("by", -1) == e.index: fives.calling = false
+			if _hold != "" and hud.keys[_hold].get_meta("by", -1) == e.index: hud.keys[_hold].set_meta("by", -1); _hold = _release()
 	elif e is InputEventScreenDrag and e.index == _stick:
-		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
-		_thumb = d; man.want = d.rotated(_view_turn()); _idle = 0.0
+		_steer(e.position)
+
+## The stick does not travel with the thumb: what counts is where the thumb is, seen from the middle of the ring.
+func _steer(p: Vector2) -> void:
+	var d := (p - hud.stick.position) / 88.0; var l := d.length(); _thumb = Vector2.ZERO if l < 0.16 else d / l * clampf((l - 0.16) / 0.72, 0.0, 1.0); man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 
 const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE"]
-const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, volley, header, bicycle", "win the ball from the other man", "shoot and try to beat him", "a friendly on a hard court, walls and all", "alone against the game: win matches, go up"]
-var _drills := Panel.new()
-var _picks := []
 func _which() -> int: return (5 if fives.league else 4) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
-func _show_drills() -> void:
-	_drills.visible = true
-	for i in _picks.size(): (_picks[i] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if i == _which() else Color(1, 1, 1, 0.08), 20))
 func _start(i: int) -> void:
 	if i == 5: league.open(); return # the match itself starts from its page
+	if show_off: _on_with_it()
 	_leave(); if i != _which(): fives.stop(); _balls(false); _duel(false); _keep(false)
 	if i == 1: _balls(true)
 	elif i == 2: _duel(true)
 	elif i == 3: _keep(true)
 	elif i == 4: fives.start()
-	(_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[i]
 	_said = man.touch.grades; word.text = DRILLS[i]; word.modulate = Color(1, 1, 1, 2.0)
 
 ## The next match of the league.
 func play_league() -> void:
-	_leave(); fives.stop(); _balls(false); _duel(false); _keep(false); var i: int = league.rival(); var c: Array = League.SHIRTS[i - 1]
-	fives.league = true; fives.name_ = League.YOU; fives.rival = {"name": league.name_of(i), "shirt": c[0], "shorts": c[1], "level": league.level(i)}; fives.one = league.one; fives.start(); (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\nLEAGUE"
-
-func _show_moves() -> void:
-	for k: String in _rows: var on: bool = man.touch.has[k]; (_rows[k] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if on else Color(1, 1, 1, 0.08), 20)); (_rows[k].get_meta("on") as Label).text = "ON" if on else "OFF"
+	_on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); var i: int = league.rival(); var c: Array = League.SHIRTS[i - 1]
+	fives.league = true; fives.name_ = League.YOU; fives.rival = {"name": league.name_of(i), "shirt": c[0], "shorts": c[1], "level": league.level(i)}; fives.one = league.one; fives.start()
 
 func _save() -> void:
 	if not OS.has_feature("mobile"): return
-	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", man.touch.style); c.set_value("player", "moves", man.touch.has); c.save(OWNER)
+	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.league else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
 
 func _load() -> void:
 	var c := ConfigFile.new(); if not OS.has_feature("mobile") or c.load(OWNER) != OK: return
 	_gift = clampi(int(c.get_value("player", "gift", _gift)), 0, GIFTS.size() - 1); man.touch.style = clampi(int(c.get_value("player", "style", 0)), -1, 1); var had: Dictionary = c.get_value("player", "moves", {})
 	for k: String in man.touch.has: man.touch.has[k] = bool(had.get(k, true))
+	man.touch.prefer = clampi(int(c.get_value("player", "foot", -1)), -1, 1); var w := str(c.get_value("game", "where", where)); if w in Place.COURTS: where = w
+	eye = 7 if int(c.get_value("game", "eye", 2)) == 7 else 2; fives.one = bool(c.get_value("game", "one", false)); menu.strong = clampi(int(c.get_value("game", "strong", 1)), 0, 3); quiet = bool(c.get_value("game", "quiet", false)); shows_rate = bool(c.get_value("game", "rate", false))
 
 ## How good he is on the ball, out of 100. It decides how quickly he gets round, how close he keeps it, and how much good timing is worth.
-func _rate() -> void: man.mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0); (_buttons["SKILL"].get_meta("label") as Label).text = "SKILL %d" % GIFTS[_gift]; var st: Label = _buttons["STYLE"].get_meta("label"); st.text = "STYLE\n" + STYLES[man.touch.style + 1]
+func _rate() -> void: owner_().mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0)
 
 ## High balls: he waits in front of goal with his back to it, and his team mate has the balls beside him.
 func _balls(on: bool) -> void:
 	if mate == null or on == high: return
-	_leave(); high = on; (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[_which()]; _hold = ""; bare = false; view = 0 if on else 6
+	_leave(); high = on; _hold = ""; bare = false; view = 0 if on else 6
 	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
 	for i in 6: homes[i] = Vector3(24.6 - 0.75 * (i % 2), 0, -4.6 - 0.65 * i) if on else Vector3(41.0 - 1.2 * (i % 2), 0, -10.0 + 4.0 * i); balls[i].put(homes[i]); balls[i].visible = true; _gone[balls[i]] = 0.0
 	man.position = Cross.HERE if on else Vector3(23, 0, 3); mate.position = Cross.THERE if on else Vector3(34, 0, -1); var d := mate.position - man.position; man.facing = atan2(d.x, d.z); mate.facing = atan2(-d.x, -d.z); _look = man.position + Vector3.UP; _line = man.facing
@@ -298,7 +254,7 @@ func _balls(on: bool) -> void:
 ## Tackling: the other man runs with the ball.
 func _duel(on: bool) -> void:
 	if mate == null or on == duelling: return
-	_leave(); duelling = on; (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[_which()]; _hold = ""; bare = false; view = 2 if on else 6
+	_leave(); duelling = on; _hold = ""; bare = false; view = 2 if on else 6
 	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
 	man.position = Vector3(4, 0, 8) if on else Vector3(23, 0, 3); mate.position = Vector3(-14, 0, 0) if on else Vector3(34, 0, -1); mate.facing = PI / 2 if on else -PI / 2; man.facing = -PI / 2 if on else PI / 2; _look = man.position + Vector3.UP; _line = man.facing; ball = balls[0] if on else balls[3]
 	if on: ball.put(mate.position + Vector3(0.6, 0, 0)); mate.ball = ball; duel._goes = 1.0; duel._lane = 0.0; duel._rest = 0.0
@@ -307,7 +263,7 @@ func _duel(on: bool) -> void:
 ## Shots at a goalkeeper.
 func _keep(on: bool) -> void:
 	if mate == null or on == keeping: return
-	_leave(); keeping = on; (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[_which()]; _hold = ""; bare = false; view = 0 if on else 6
+	_leave(); keeping = on; _hold = ""; bare = false; view = 0 if on else 6
 	for i in 4: (mate._parts[i] as MeshInstance3D).mesh = Men.body(0, [0, 1, 2, 2][i], on) # gloves and long sleeves on, or off again
 	if not on: keeper.stop()
 	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
@@ -455,7 +411,8 @@ func tick(dt: float) -> void:
 		0: # behind him, a little to one side, always toward the goal
 			var g := Vector3(goal.position.x + 12.0 - _look.x, 0, -_look.z).normalized(); cam.position = _look - g * 6.6 + g.cross(Vector3.UP) * 1.9 + Vector3(0, 1.35, 0); if keeping: aim = _look + Vector3(0, 1.0, 0) + g.cross(Vector3.UP) * 1.1 # the goal is to be seen beside the buttons
 		1: cam.position = _look + Vector3(0, 0.35, 7.0)
-		2: cam.position = _look + (Vector3(0, 8.2, 16.5) if fives.on else Vector3(0, 9.0, 20.0))
+		2: # from the side, low enough to see where they are
+			cam.position = _look + (Vector3(0, 6.3, 16.6) if fives.on else Vector3(0, 9.0, 20.0)); if fives.on: aim = _look + Vector3(0, 0.55, 0)
 		7: # close behind his man: toward the goal with the ball, toward the ball without it
 			var him: Runner = fives.who(); var to := (goal.position if fives.mine() else ball.position) - him.position; to.y = 0.0
 			if to.length() > 1.5: _line = lerp_angle(_line, atan2(to.x, to.z), 1.0 - exp(-2.4 * dt))
@@ -478,14 +435,20 @@ var _noted := 0.0
 var _cut := ""
 func _note(what: String) -> void: if OS.has_feature("mobile"): var f := FileAccess.open(NOTE, FileAccess.WRITE); if f: f.store_string(what)
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST]: _note("")
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]: _note("")
+	if what == NOTIFICATION_APPLICATION_PAUSED and is_node_ready(): pause()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST: # the phone's own key: one page back, and out of the first one
+		if not menu.visible: pause()
+		elif menu.page == "home": _note(""); get_tree().quit()
+		elif menu.hits.has("BACK"): (menu.hits["BACK"][1] as Callable).call()
+		elif menu.page == "pause": menu.close()
 func _process(dt: float) -> void:
 	_noted += dt; if _noted > 2.0: _noted = 0.0; _note("%s %s %s, %s, %d fps, slowest %d ms" % [DRILLS[_which()], fives.board.text if fives.on else "", fives.phase, man.state, Engine.get_frames_per_second(), int(_worst * 1000)])
-	tick(minf(dt, 0.125) * slow); _worst = maxf(_worst, dt); _since += dt
-	if _since > 0.5:
-		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["VERSION " + VERSION + "\n", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told if not keeping else keeper.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")] + ("\nlast time it was cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); _since = 0.0; _worst = 0.0
-	var h := get_viewport().get_visible_rect().size; var c := _from if _stick >= 0 else Vector2(170, h.y - 170); ring.position = c - ring.size / 2; knob.position = c + (man.want.rotated(-_view_turn()) * 85.0 if _idle < 6.0 else Vector2.ZERO) - knob.size / 2
+	if show_off: _idle = 60.0
+	if not _paused(): tick(minf(dt, 0.125) * slow)
+	_worst = maxf(_worst, dt); _since += dt
+	if _since > 0.5: hud.rate.text = "%d FPS   slowest %d ms   %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), int(get_viewport().scaling_3d_scale * 100)] + ("   last cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); hud.rate.visible = shows_rate; _since = 0.0; _worst = 0.0
+	hud.show_()
 	if man.touch.grades != _said: # only for the thumb, not while he trains by himself
-		_said = man.touch.grades; if _idle < 6.0: word.text = man.touch.graded; word.modulate = Color(1.0, 0.45, 0.35) if man.touch.heavy > 0.45 else (Color(0.5, 1.0, 0.5) if man.mind.timing > 0.3 else Color(1.0, 0.9, 0.5))
-	word.modulate.a = maxf(word.modulate.a - dt * 0.8, 0.0)
-	bar.visible = _hold != ""; if _hold != "": var r: Rect2 = _buttons[_hold].get_global_rect(); bar.position = r.position + Vector2(0, -22); bar.size = Vector2(maxf(_charge * r.size.x, 12.0), 12)
+		_said = man.touch.grades; if _idle < 6.0 and not fives.on: word.text = man.touch.graded; word.modulate = Color(1.0, 0.45, 0.35) if man.touch.heavy > 0.45 else (Color(0.5, 1.0, 0.5) if man.mind.timing > 0.3 else Color(1.0, 0.9, 0.5))
+	word.modulate.a = maxf(word.modulate.a - dt * 0.8, 0.0); word.visible = not menu.visible

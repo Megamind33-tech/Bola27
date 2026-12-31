@@ -1,0 +1,31 @@
+# every page by touch: each place starts a match there, PAUSE stops the ball, the stick stays put, the phone's own back key, what was chosen is kept, no key is outside the glass or under another
+extends SceneTree
+var m
+var bad := 0
+func _init() -> void: go()
+func ok(what: String, yes: bool) -> void:
+	if not yes: print("WRONG  ", what)
+	bad += int(not yes)
+func touch(i: int, p: Vector2, down: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = down; m._input(e)
+func tap(k: String) -> void:
+	if not m.menu.hits.has(k): ok("no %s on %s" % [k, m.menu.page], false); return
+	var p: Vector2 = m.menu.at(k); touch(5, p, true); touch(5, p, false); fits()
+func run(n: int) -> void: for i in n: m._process(1.0 / 60.0)
+func fits() -> void:
+	var s: Rect2 = m.get_viewport().get_visible_rect(); var all: Array = m.menu.hits.keys()
+	for a in all.size():
+		var r: Rect2 = (m.menu.hits[all[a]][0] as Control).get_global_rect(); ok("%s is outside, page %s" % [all[a], m.menu.page], s.encloses(r))
+		for b in range(a + 1, all.size()): ok("%s lies on %s, page %s" % [all[a], all[b], m.menu.page], not r.grow(-1).intersects((m.menu.hits[all[b]][0] as Control).get_global_rect()))
+func go() -> void:
+	seed(3); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.go_home(); run(60); fits(); ok("the game plays behind the first page", m.fives.on and m.fives.clock + m.fives._t > 0.5 and m.show_off)
+	for k in ["TRAINING", "MY PLAYER", "SETTINGS", "KICK OFF"]: tap(k); ok(k + " opens", m.menu.page != "home"); tap("BACK"); ok(k + " and back", m.menu.page == "home")
+	tap("SETTINGS"); tap("CLOSE"); ok("close camera", m.eye == 7); tap("SIDE"); tap("SHOW"); run(40); tap("HIDE"); tap("SOUND OFF"); tap("SOUND ON"); ok("sound", not m.quiet); tap("BACK"); tap("MY PLAYER"); tap("move bike") if m.menu.hits.has("move bike") else null; tap("90"); ok("skill", m._gift == 2); tap("75"); tap("BACK")
+	for w in Place.COURTS:
+		tap("KICK OFF"); tap(Place.LIST[w].name); tap("ONE PLAYER" if w == "beach" else "WHOLE TEAM"); tap("TOP"); tap("PLAY"); run(30); ok("a match at " + w, m.fives.on and m.place.here == w and not m.menu.visible and m.fives.led() and m.fives.one == (w == "beach") and m.fives.level > 0.9)
+		var p: Vector2 = m.hud.stick.position; var x0: Vector3 = m.man.position; touch(0, p + Vector2(80, 0), true); var d := InputEventScreenDrag.new(); d.index = 0
+		for i in 30: d.position = p + Vector2(200, sin(i * 0.4) * 20.0); m._input(d); run(1)
+		ok("the stick has moved", m.hud.stick.position == p and m.hud.stick.push.length() <= 1.001); ok("he runs right", m.man.position.x > x0.x + 0.2); d.position = p + Vector2(-80, 0); m._input(d); ok("and at once left", m.man.want.x < -0.5); touch(0, d.position, false)
+		touch(4, m.hud.pause.get_global_rect().get_center(), true); touch(4, Vector2.ZERO, false); ok("paused", m.menu.page == "pause"); fits(); var c: float = m.fives.clock; var at: Vector3 = m.ball.spot; run(30); ok("nothing moves", m.fives.clock == c and m.ball.spot == at); tap("MY PLAYER"); tap("BACK"); ok("back to the pause", m.menu.page == "pause"); tap("RESUME"); run(30); ok("on it goes", m.fives._t > 0.0 and not m.menu.visible)
+		m._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); ok("the phone's back key", m.menu.page == "pause"); tap("START AGAIN"); run(5); ok("again", m.fives.clock < 0.2 and m.fives.level > 0.9); m.pause(); tap("QUIT"); run(10); ok("home", m.menu.page == "home" and m.show_off)
+	tap("TRAINING"); tap("GOALKEEPER"); run(30); ok("a drill", m.keeping and not m.fives.on and m.place.here == "field" and m.pitch.floor_.visible); m.pause(); fits(); tap("WARM UP"); run(20); ok("warm-up", m.warm.on); m.pause(); tap("QUIT"); run(5); ok("home from the warm-up", m.show_off and not m.warm.on)
+	print("MENU ", "all right" if bad == 0 else "%d WRONG" % bad); quit()
