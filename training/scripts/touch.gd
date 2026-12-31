@@ -816,7 +816,7 @@ const UP := [0.12, 0.45, 0.95, 1.5, 2.0, 2.3]
 func _aim_high(b: Ball, speed: float, p: float, off: float) -> float:
 	var x := clampf(p, 0.0, 1.0) * 5.0; var i := mini(int(x), 4); var h: float = lerpf(UP[i], UP[i + 1], x - i) + randfn(0.0, 1.0) * off; var far := 20.0
 	if b.goal: var g: Vector3 = b.goal.position - b.spot; var ahead := sin(way); if g.x * b.end() > 1.0 and ahead * b.end() > 0.3: far = clampf(g.x / ahead, 5.0, 32.0)
-	return b.rise(speed, far, maxf(h, Ball.R))
+	return b.rise(speed, far, maxf(h * Goal.H / 2.44, Ball.R))
 
 var _land := Vector3.ZERO
 ## How far to push the stick to go that fast.

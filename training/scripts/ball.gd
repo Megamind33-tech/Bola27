@@ -1,8 +1,8 @@
 class_name Ball extends Node3D
 ## A size 5 ball on grass. Nothing carries it: it moves only when a boot has struck it, slides a moment, then rolls and slows down.
-const R := 0.11
-const ROLL := 1.2 ## m/s lost each second on short grass
-const GRASS := 0.04 ## and this times the square of its speed: PES 2019's ball loses 7 to 10 m/s a second at 10 to 18 m/s (31 balls on its radar), the FIFA ramp test lets it roll 4 to 10 m from 3.7 m/s
+static var R := 0.11
+static var ROLL := 1.2 ## m/s lost each second on short grass
+static var GRASS := 0.04 ## and this times the square of its speed: PES 2019's ball loses 7 to 10 m/s a second at 10 to 18 m/s (31 balls on its radar), the FIFA ramp test lets it roll 4 to 10 m from 3.7 m/s
 const SLIDE := 4.4 ## while it still skids
 var spot := Vector3(0, R, 0)
 var vel := Vector3.ZERO
@@ -21,6 +21,10 @@ func _ready() -> void:
 func put(p: Vector3) -> void:
 	spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
 
+static var HOP := 0.55 ## what is left of its speed when it bounces
+## On a hard court: the small, heavy ball of futsal (size 4, 62 to 64 cm round; dropped from 2 m it comes up 50 to 65 cm), which rolls much further. Or back to the big one on grass.
+static func court(on: bool) -> void: R = 0.1 if on else 0.11; ROLL = 0.7 if on else 1.2; GRASS = 0.024 if on else 0.04; HOP = 0.53 if on else 0.55
+func size() -> void: _mesh.scale = Vector3.ONE * R / 0.11
 static func _loses(v: float) -> float: return minf(ROLL + GRASS * v * v, 13.0)
 static func _slow(v: float, s: float) -> float: return maxf(v - maxf(SLIDE if s > 0.0 else 0.0, _loses(v)) * Mover.TICK, 0.0)
 ## How hard to play it along the grass so that it still has this speed when it has gone so far.
@@ -50,7 +54,7 @@ func _move() -> void:
 	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop) * Mover.TICK; spot.y += _hop * Mover.TICK
 	if spot.y <= R:
 		spot.y = R
-		if _hop < -1.2: _hop *= -0.55; vel *= 0.84; skid = vel.length() * 0.2
+		if _hop < -1.2: _hop *= -HOP; vel *= 0.84; skid = vel.length() * 0.2
 		else: _hop = 0.0
 
 ## Where it will be in each of the next n ticks if nobody touches it.
@@ -106,4 +110,4 @@ func strike_for(p: Vector3, n: int) -> Vector3:
 
 func show_at(k: float) -> void:
 	var p := _was.lerp(spot, k); var d := p - position; position = p; d.y = 0.0
-	if d.length() > 0.0005 and d.length() < 1.0: _mesh.basis = Basis(Vector3.UP.cross(d).normalized(), d.length() / R) * _mesh.basis.orthonormalized()
+	if d.length() > 0.0005 and d.length() < 1.0: _mesh.basis = Basis(Vector3.UP.cross(d).normalized(), d.length() / R) * _mesh.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * R / 0.11)

@@ -8,7 +8,7 @@ func _go() -> void:
 		var i := n % 2; f.sides[0].score = 0; f.clock = 0.0; f.half = 1; f.kickoff(1 - i); f.phase = "play"; f.opening = false; f._drop(); var s = f.sides[i]; var k: Keeper = s.keeper; var gk: Runner = s.men[0]; var g: float = s.own.position.x; var d: float = signf(-g)
 		for r in f.men: if r != gk: r.position = Vector3(-g * 0.6, 0, randf_range(-12, 12))
 		for q in int(fps * 0.5): b.put(Vector3(g + d * 22.0, 0, 0)); m._idle = 50.0; m.tick(1.0 / fps); await process_frame
-		f._drop(); var foe: Runner = f.sides[1 - i].men[4]; var z := randf_range(-4.0, 4.0); var p := Vector3(g + d * 14.0, 0, z)
+		f._drop(); var foe: Runner = f.sides[1 - i].men[Fives.N]; var z := randf_range(-4.0, 4.0); var p := Vector3(g + d * 14.0, 0, z)
 		foe.touch.reset(); foe.mind._go("idle", 0.1); foe.facing = -d * PI / 2.0
 		match kind:
 			"roll": b.put(p); var to := Vector3(g + d * 3.0, 0, z * 0.3 + randf_range(-3, 3)) - p; b.kick(atan2(to.x, to.z), randf_range(6.0, 11.0), 0.0, 0.0); foe.position = p + Vector3(d * 3.0, 0, 0)

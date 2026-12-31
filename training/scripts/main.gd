@@ -56,7 +56,7 @@ var word := Label.new() ## says how the last turn was timed
 var _said := 0
 const GIFTS := [60, 75, 90]
 var _gift := 1
-const VIEWS := ["Shot", "Side", "Match", "Behind", "Front", "Warm-up", "Pass"]
+const VIEWS := ["Shot", "Side", "Match", "Behind", "Front", "Warm-up", "Pass", "Close"]
 const FEET := ["ANY FOOT", "LEFT", "RIGHT"]
 ## a training run: seconds, direction in degrees (0 = right, 90 = up the pitch), push, sprint
 const PLAN := [[2.0, 0, 0.0, false], [2.5, 0, 0.35, false], [2.5, 0, 0.75, false], [3.0, 0, 1.0, false], [3.5, 0, 1.0, true], [2.5, 0, 0.0, false], [2.5, 180, 1.0, false], [1.5, 215, 1.0, false], [1.5, 150, 1.0, false], [2.5, 180, 1.0, true], [2.2, 0, 1.0, false], [1.8, 90, 1.0, false], [1.8, 180, 0.9, false], [1.8, 270, 0.9, false], [2.5, 0, 0.0, false]]
@@ -159,7 +159,8 @@ class Sign extends Control:
 ## What each key does depends on who has the ball.
 func _names() -> void:
 	var own: bool = fives.mine() if fives.on else man.ball != null or not duelling; var n := {"PASS": "PASS", "SHOOT": "SHOOT", "LOB": "CROSS", "THROUGH": "THROUGH"}
-	if fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": "SWITCH"}
+	if fives.on and not own and fives.one: n = {"PASS": "CALL", "SHOOT": "", "LOB": "", "THROUGH": ""} if fives.ours() else {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": ""}
+	elif fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": "SWITCH"}
 	elif fives.on and fives.hands(): n = {"PASS": "THROW", "SHOOT": "KICK", "LOB": "KICK", "THROUGH": "THROW"}
 	elif not own: n = {"PASS": "TACKLE", "SHOOT": "", "LOB": "SLIDE", "THROUGH": ""}
 	for k: String in n: var l: Label = _buttons[k].get_meta("label"); if l.text != n[k]: l.text = n[k]
@@ -207,10 +208,12 @@ func _input(e: InputEvent) -> void:
 					elif fives.on and not fives.mine() and b in Sign.WHICH: # without the ball the same keys win it back
 						match b:
 							"THROUGH": fives.change()
-							"LOB": fives.tackle(true)
-							"SHOOT": fives.calling = true; _buttons[b].set_meta("by", e.index)
+							"LOB" when not (fives.one and fives.ours()): fives.tackle(true)
+							"SHOOT" when not (fives.one and fives.ours()): fives.calling = true; _buttons[b].set_meta("by", e.index)
+							"PASS" when fives.one and fives.ours(): fives.wants = 2.5
 							"PASS": fives.press(); _buttons[b].set_meta("by", e.index)
-					elif fives.on and b in ["BALL", "WARM UP"]: pass
+					elif fives.on and b == "BALL": fives.choose()
+					elif fives.on and b == "WARM UP": pass
 					elif b == "LOB" and duelling and man.ball == null: duel.slide()
 					elif b == "SHOOT" and duelling and man.ball == null: pass
 					elif b == "PASS" and duelling and man.ball == null: duel.stand()
@@ -226,7 +229,7 @@ func _input(e: InputEvent) -> void:
 					elif b == "SKILL": _gift = (_gift + 1) % GIFTS.size(); _rate(); _save()
 					elif b == "STYLE": man.touch.style = (man.touch.style + 2) % 3 - 1; _rate(); _save()
 					elif b == "MOVES": _sheet.visible = true; _show_moves()
-					elif b == "CAMERA": view = (view + 1) % VIEWS.size()
+					elif b == "CAMERA": view = (7 if view == 2 else 2) if fives.on else (view + 1) % 7
 					elif b == "BALL": give(man.ball == null)
 					else: slow = 0.25 if slow == 1.0 else 1.0
 					return
@@ -241,8 +244,8 @@ func _input(e: InputEvent) -> void:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
 		_thumb = d; man.want = d.rotated(_view_turn()); _idle = 0.0
 
-const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "5 A SIDE"]
-const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, volley, header, bicycle", "win the ball from the other man", "shoot and try to beat him", "a small match, played just like the drills"]
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE"]
+const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, volley, header, bicycle", "win the ball from the other man", "shoot and try to beat him", "a small match on a hard court, walls and all"]
 var _drills := Panel.new()
 var _picks := []
 func _which() -> int: return 4 if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
@@ -318,6 +321,7 @@ func _leave() -> void:
 ## the stick means "that way on the screen", whichever camera is on
 func _view_turn() -> float: var f := -cam.global_basis.z; return atan2(f.x, -f.z)
 
+var _near := Vector3.ZERO
 var _told_him := false
 var _late := false ## SHOOT was pressed with the ball still in the air
 func _in_air() -> bool: return man.touch.high if man.ball else high or not ball.held and (ball.spot.y > 0.6 or ball._hop > 2.0) and ball.position.distance_to(man.position) < 30.0 and (mate == null or mate.ball != ball or mate.touch.passed == man)
@@ -443,7 +447,11 @@ func tick(dt: float) -> void:
 		0: # behind him, a little to one side, always toward the goal
 			var g := Vector3(goal.position.x + 12.0 - _look.x, 0, -_look.z).normalized(); cam.position = _look - g * 6.6 + g.cross(Vector3.UP) * 1.9 + Vector3(0, 1.35, 0); if keeping: aim = _look + Vector3(0, 1.0, 0) + g.cross(Vector3.UP) * 1.1 # the goal is to be seen beside the buttons
 		1: cam.position = _look + Vector3(0, 0.35, 7.0)
-		2: cam.position = _look + Vector3(0, 9.0, 20.0)
+		2: cam.position = _look + (Vector3(0, 8.2, 16.5) if fives.on else Vector3(0, 9.0, 20.0))
+		7: # close behind his man: toward the goal with the ball, toward the ball without it
+			var him: Runner = fives.who(); var to := (goal.position if fives.mine() else ball.position) - him.position; to.y = 0.0
+			if to.length() > 1.5: _line = lerp_angle(_line, atan2(to.x, to.z), 1.0 - exp(-2.4 * dt))
+			var g := Vector3(sin(_line), 0, cos(_line)); var from := him.position + Vector3(0, 1.0, 0); _near = _near.lerp(from, 1.0 - exp(-9.0 * dt)) if _near.distance_to(from) < 4.0 else _near.lerp(from, 1.0 - exp(-5.0 * dt)); cam.position = _near - g * 5.4 + Vector3(0, 1.75, 0); aim = _near + g * 5.0 + Vector3(0, -0.35, 0)
 		3: cam.position = _look - f * 6.0 + Vector3(0, 1.3, 0)
 		5: cam.position = _look + f.rotated(Vector3.UP, 0.5) * 6.4 + Vector3(0, 0.4, 0)
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
@@ -456,7 +464,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.34.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.35.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

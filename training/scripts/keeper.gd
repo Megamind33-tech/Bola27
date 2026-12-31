@@ -25,7 +25,7 @@ var claims := false ## in a match: he gets to this loose ball before anybody els
 var roams := false ## in a game: he comes off his line, cuts out what rolls by him, and goes to a loose ball at once
 var barred := false ## the ball was kicked to him by his own man, or he has just let it go himself: no hands (law 12), except on what flies at his goal
 var area := 0.0 ## how far from the middle of his goal he may use his hands; 0 = anywhere
-func _hands(b: Ball) -> bool: return not barred and (area <= 0.0 or Vector2(b.spot.x - LINE, b.spot.z).length() < area)
+func _hands(b: Ball) -> bool: return not barred and (area <= 0.0 or Vector2(b.spot.x - LINE, maxf(absf(b.spot.z) - Goal.W, 0.0)).length() < area)
 var hunts := false ## a man is through and close: he goes for the ball at his feet
 var _pass := false ## what comes at him is no shot, only a ball he can reach
 var _task := "" ## what he does with a ball he has: "", "hold", "roll", "play"
@@ -42,7 +42,7 @@ func stop() -> void:
 
 ## Where he stands for a ball at p: on the line from it to the middle of the goal, further out the further away it is, but never so far that it can go over him.
 static func stand(p: Vector3, bold := 0.0, high := 0.075, most := 2.0) -> Vector3:
-	var g := Vector3(LINE, 0, 0); var d := Vector3(p.x, 0, p.z) - g; var out := lerpf(clampf(d.length() * high, 0.5, most), clampf(d.length() * 0.5, 0.5, 11.0), bold); var at := g + d.normalized() * out; at.z = clampf(at.z, -2.9 - bold * 3.0, 2.9 + bold * 3.0); at.x = minf(at.x, LINE - 0.45); return at
+	var g := Vector3(LINE, 0, 0); var d := Vector3(p.x, 0, p.z) - g; var out := lerpf(clampf(d.length() * high, 0.5, most), clampf(d.length() * 0.5, 0.5, 11.0), bold); var at := g + d.normalized() * out; at.z = clampf(at.z, 0.76 - Goal.W - bold * 3.0, Goal.W - 0.76 + bold * 3.0); at.x = minf(at.x, LINE - 0.45); return at
 
 ## The flight of the shot at him: [ticks until it reaches the plane this far in front of him, where it is then].
 static func _cross(way: PackedVector3Array, x: float) -> int: # the first moment it is past x; later it may come back off the edge of the ground
@@ -129,7 +129,7 @@ func _tick(dt: float) -> void:
 ## The man in front of him draws back his leg for a shot: he stops where he is, on both feet, low, and waits for it.
 func _sets(b: Ball) -> bool:
 	var man: Runner = main.man; var m := me.mind; if man.state not in ["kick", "volley"] or man.mind.run_up < 1 or man.mind.run_up > 26 or b.spot.x > m.pos.x or b.spot.x < LINE - 32.0: return false
-	var way: float = man.touch.way + (PI if side < 0.0 else 0.0); if sin(way) < 0.2 or absf(b.spot.z + cos(way) / sin(way) * (LINE - b.spot.x)) > 5.5: return false
+	var way: float = man.touch.way + (PI if side < 0.0 else 0.0); if sin(way) < 0.2 or absf(b.spot.z + cos(way) / sin(way) * (LINE - b.spot.x)) > Goal.W + 1.84: return false
 	if me.state in ["gk_ready", "gk_side"]: m.until = 0.0; m.way1 = _toward(b); return true
 	if me.state not in ["idle", "rest", "move", "run_start", "run_stop", "turn", "cut"] or _faces(b) > 1.1: return false
 	_halt(0.2); return true
@@ -253,10 +253,10 @@ func _hold(dt: float) -> void:
 	if m.state == "gk_pick" and m.t > 2.0: m._go("idle", 0.35) # up again
 	if m.state.begins_with("gk") and m.state != "gk_ready" or _since < 0.25: return # still down with it, or landing
 	if not _plan.is_empty(): _plan = []; _since = 0.3
-	var man: Runner = main.man; var o: Vector3 = man.position - me.position; var to := atan2(o.x, o.z); var out := LINE - (2.2 if absf(m.pos.z) < 3.2 else 1.0)
+	var man: Runner = main.man; var o: Vector3 = man.position - me.position; var to := atan2(o.x, o.z); var out := LINE - (2.2 if absf(m.pos.z) < Goal.W - 0.46 else 1.0)
 	m.still = 0.0; m.way1 = to
 	if m.pos.x > out and m.state == "gk_ready": m._go("idle", 0.3)
-	if m.pos.x > out and o.x < 0.0: me.want = Vector2(minf(o.x, -3.0), -signf(m.pos.z) * maxf(absf(m.pos.z) - 3.0, 0.0) * 3.0).normalized() * (0.75 if m.pos.x > LINE + 1.5 else 0.5); return # out of his net first
+	if m.pos.x > out and o.x < 0.0: me.want = Vector2(minf(o.x, -3.0), -signf(m.pos.z) * maxf(absf(m.pos.z) - Goal.W + 0.66, 0.0) * 3.0).normalized() * (0.75 if m.pos.x > LINE + 1.5 else 0.5); return # out of his net first
 	if waits and order == "": # his owner leads him: about his area with the stick, and he keeps the ball until he is told
 		var st := steer * side
 		if m.pos.x + st.x < LINE - 7.0: st.x = maxf(st.x, 0.0)
@@ -312,10 +312,10 @@ func _way(a: Vector3, p: Vector3) -> Vector3:
 	var inside := func(q: Vector3) -> bool: return q.x > LINE - 0.1 and absf(q.z) < Goal.W + 0.1 and q.x < LINE + Goal.DEEP + 0.2
 	var behind := func(q: Vector3) -> bool: return q.x > LINE - 0.1 and not inside.call(q)
 	if inside.call(a) == inside.call(p) and behind.call(a) == behind.call(p) and (not behind.call(a) or signf(a.z) == signf(p.z)): return p
-	if inside.call(a): return Vector3(LINE - 0.9, 0, clampf(a.z, -2.9, 2.9)) # out through the mouth
-	if behind.call(a): return p if absf(a.z) > 4.4 and a.x < LINE + 0.4 and not inside.call(p) else (Vector3(LINE - 1.0, 0, signf(a.z) * 4.9) if absf(a.z) > 4.3 else Vector3(a.x, 0, signf(a.z) * 5.0))
-	if inside.call(p): return p if absf(a.z) < 3.1 and a.x < LINE else Vector3(LINE - 0.8, 0, clampf(p.z, -2.7, 2.7))
-	var side := signf(p.z) if absf(p.z) > 0.5 else signf(a.z + 0.01); return p if absf(a.z) > 4.2 and signf(a.z) == side else Vector3(LINE - 0.8, 0, side * 5.0)
+	if inside.call(a): return Vector3(LINE - 0.9, 0, clampf(a.z, 0.76 - Goal.W, Goal.W - 0.76)) # out through the mouth
+	if behind.call(a): return p if absf(a.z) > Goal.W + 0.74 and a.x < LINE + 0.4 and not inside.call(p) else (Vector3(LINE - 1.0, 0, signf(a.z) * (Goal.W + 1.24)) if absf(a.z) > Goal.W + 0.64 else Vector3(a.x, 0, signf(a.z) * (Goal.W + 1.34)))
+	if inside.call(p): return p if absf(a.z) < Goal.W - 0.56 and a.x < LINE else Vector3(LINE - 0.8, 0, clampf(p.z, 0.96 - Goal.W, Goal.W - 0.96))
+	var side := signf(p.z) if absf(p.z) > 0.5 else signf(a.z + 0.01); return p if absf(a.z) > Goal.W + 0.54 and signf(a.z) == side else Vector3(LINE - 0.8, 0, side * (Goal.W + 1.34))
 
 func _off(f: float) -> void: # on his toes already: his first step is a real one
 	var m := me.mind; if not roams or _faces(main.ball) > 0.9: m._go("idle", f); return

@@ -2,10 +2,12 @@ class_name Pitch extends Node3D
 ## The ground: grass, white lines, and the shadows on it. Made to cost a phone as little as possible.
 static var shade: ShaderMaterial
 var lines := MeshInstance3D.new()
+var grass: ShaderMaterial
+var floor_ := MeshInstance3D.new()
 
 func _init(sun: Vector3) -> void:
 	shade = ShaderMaterial.new(); shade.shader = load("res://shade.gdshader"); shade.render_priority = 1; shade.set_shader_parameter("sun", sun)
-	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(240, 200); pl.subdivide_width = 23; pl.subdivide_depth = 19; g.mesh = pl; var gm := ShaderMaterial.new(); gm.shader = load("res://grass.gdshader"); gm.set_shader_parameter("tex", load("res://assets/grass.jpg")); g.material_override = gm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)
+	var g := MeshInstance3D.new(); var pl := PlaneMesh.new(); pl.size = Vector2(240, 200); pl.subdivide_width = 23; pl.subdivide_depth = 19; g.mesh = pl; var gm := ShaderMaterial.new(); gm.shader = load("res://grass.gdshader"); grass = gm; floor_ = g; gm.set_shader_parameter("tex", load("res://assets/grass.jpg")); g.material_override = gm; g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); _path(st, [Vector2(-52.5, -34), Vector2(52.5, -34), Vector2(52.5, 34), Vector2(-52.5, 34)], true); _path(st, [Vector2(0, -34), Vector2(0, 34)], false)
 	var round := []; for i in 72: round.append(Vector2.from_angle(TAU * i / 72) * 9.15)
 	_path(st, round, true)

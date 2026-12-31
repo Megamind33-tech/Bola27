@@ -1,9 +1,11 @@
 class_name Goal extends Node3D
-## A full-size goal, 7.32 by 2.44 m, its mouth facing -x. Posts knock the ball away; the net gives, takes its speed and lets it drop.
-const W := 3.66
-const H := 2.44
-const DEEP := 2.0 ## at the ground; the roof is half as deep
+## A goal, 7.32 by 2.44 m, or 3 by 2 on the court; its mouth facing -x. Posts knock the ball away; the net gives, takes its speed and lets it drop.
+static var W := 3.66 ## half its width
+static var H := 2.44
+static var DEEP := 2.0 ## at the ground; the roof is half as deep
 const POST := 0.06
+static func court(on: bool) -> void: W = 1.5 if on else 3.66; H = 2.0 if on else 2.44; DEEP = 1.2 if on else 2.0; ROOF = 0.8 if on else 1.0
+static var ROOF := 1.0
 var net := ShaderMaterial.new()
 var hit := 0 ## goals so far
 var _push := 0.0
@@ -13,13 +15,13 @@ var side := 1.0 ## the end it stands at: 1 = x above 0. The other one is worked 
 
 func _ready() -> void:
 	var white := StandardMaterial3D.new(); white.albedo_color = Color(0.9, 0.9, 0.9); white.roughness = 0.35
-	for s in [-1.0, 1.0]: _bar(Vector3(0, H / 2, s * (W + POST)), Vector3(0, H, 0), POST, white); _bar(Vector3(DEEP * 0.5, 0.02, s * (W + POST)), Vector3(DEEP, 0, 0), 0.025, white); _bar(Vector3(0.5, H, s * (W + POST)), Vector3(1.0, 0, 0), 0.02, white)
+	for s in [-1.0, 1.0]: _bar(Vector3(0, H / 2, s * (W + POST)), Vector3(0, H, 0), POST, white); _bar(Vector3(DEEP * 0.5, 0.02, s * (W + POST)), Vector3(DEEP, 0, 0), 0.025, white); _bar(Vector3(ROOF / 2, H, s * (W + POST)), Vector3(ROOF, 0, 0), 0.02, white)
 	_bar(Vector3(0, H + POST, 0), Vector3(0, 0, 2 * W + 4 * POST), POST, white); _bar(Vector3(DEEP, 0.02, 0), Vector3(0, 0, 2 * W), 0.025, white)
 	net.shader = load("res://net.gdshader"); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var w := W + POST; var top := H + POST
-	_sheet(st, Vector3(1, top, -w), Vector3(1, top, w), Vector3(DEEP, 0, -w), Vector3(DEEP, 0, w), 24, 10) # back
-	_sheet(st, Vector3(0, top, -w), Vector3(0, top, w), Vector3(1, top, -w), Vector3(1, top, w), 24, 4) # roof
-	for s in [-1.0, 1.0]: _sheet(st, Vector3(0, top, s * w), Vector3(1, top, s * w), Vector3(0, 0, s * w), Vector3(DEEP, 0, s * w), 6, 10)
+	_sheet(st, Vector3(ROOF, top, -w), Vector3(ROOF, top, w), Vector3(DEEP, 0, -w), Vector3(DEEP, 0, w), 24, 10) # back
+	_sheet(st, Vector3(0, top, -w), Vector3(0, top, w), Vector3(ROOF, top, -w), Vector3(ROOF, top, w), 24, 4) # roof
+	for s in [-1.0, 1.0]: _sheet(st, Vector3(0, top, s * w), Vector3(ROOF, top, s * w), Vector3(0, 0, s * w), Vector3(DEEP, 0, s * w), 6, 10)
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = net; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_meta("small", true); add_child(m)
 
 func _bar(at: Vector3, long: Vector3, r: float, mt: Material) -> void:
@@ -78,7 +80,7 @@ func _meet(b: Ball) -> void:
 		if e.length() < r and absf(c.z) < W + POST: b.spot = o + c; _bounce(b, e.normalized() if e.length() > 0.001 else Vector3.LEFT, r - e.length(), 0.6); return
 	if was.x <= 0.0 and p.x > 0.0 and absf(c.z) < W and c.y < H: _in[id] = true; hit += 1
 	if _in.has(id):
-		var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); var back := lerpf(DEEP, 1.0, clampf(p.y / H, 0.0, 1.0)) - Ball.R * 0.5
+		var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); var back := lerpf(DEEP, ROOF, clampf(p.y / H, 0.0, 1.0)) - Ball.R * 0.5
 		if p.x > back:
 			if b.vel.x > 1.0: _poke(Vector3(back, p.y, p.z), v)
 			b.spot.x = o.x + back; b.vel = Vector3(-absf(b.vel.x) * 0.07, 0, b.vel.z * 0.25); b._hop *= 0.3; b.curl = 0.0

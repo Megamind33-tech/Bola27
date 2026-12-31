@@ -15,11 +15,12 @@ func _go() -> void:
 	touch(0, Vector2(290, 400), false); f._drop(); f._own(f.sides[1].men[2], false); m.ball.put(f.sides[1].men[2].position + Vector3(-0.6, 0, 0)); run(5); m._names(); var names := func(): return ["PASS", "LOB", "SHOOT", "THROUGH"].map(func(k): return m._buttons[k].get_meta("label").text)
 	print("without the ball the keys say %s" % [names.call()]); bad += int(names.call() != ["PRESS", "SLIDE", "KEEPER", "SWITCH"])
 	var who = m.man; touch(1, at("THROUGH"), true); touch(1, at("THROUGH"), false); print("SWITCH: another man %s" % (m.man != who)); bad += int(m.man == who)
-	var gk = f.sides[0].men[0]; f.sides[1].men[2].position = Vector3(-10, 0, 0); m.ball.put(Vector3(-10.6, 0, 0)); var x0: float = gk.position.x; f.last = 1; touch(1, at("SHOOT"), true); run(70); print("KEEPER: he came out %.1f m" % (gk.position.x - x0)); bad += int(gk.position.x - x0 < 1.0); touch(1, at("SHOOT"), false)
+	var gk = f.sides[0].men[0]; f.sides[1].men[2].position = Vector3(-4, 0, 0); m.ball.put(Vector3(-4.6, 0, 0)); var x0: float = gk.position.x; f.last = 1; touch(1, at("SHOOT"), true); run(70); print("KEEPER: he came out %.1f m" % (gk.position.x - x0)); bad += int(gk.position.x - x0 < 1.0); touch(1, at("SHOOT"), false)
 	f._drop(); f._own(f.sides[1].men[2], false); f.sides[1].men[2].position = Vector3(6, 0, 0); m.ball.put(Vector3(5.4, 0, 0)); m.man.position = Vector3(0, 0, 1); m.man.facing = PI / 2; run(3); var tries: int = f.sides[0].duel.tries; var won: int = f.stats.won[0]; touch(1, at("PASS"), true); var near := 99.0
 	for i in 240: run(1); near = minf(near, m.man.position.distance_to(m.ball.spot)); if f.stats.won[0] > won or f.sides[0].duel.tries > tries: break
 	touch(1, at("PASS"), false); print("PRESS held: nearest %.1f m, tackles %d, won %d" % [near, f.sides[0].duel.tries - tries, f.stats.won[0] - won]); bad += int(near > 1.5 and f.sides[0].duel.tries == tries and f.stats.won[0] == won or f.pressing)
 	f._drop(); f.kickoff(0); m.ball.put(gk.position + Vector3(0.4, 0, 0)); f.sides[0].keeper.me.grab.at = m.ball.spot; f.sides[0].keeper._take(m.ball); f.opening = false; run(200); m._names(); print("GOALKEEPER has it for 3.3 s: still in his hands %s, keys %s" % [f.hands() != null, names.call()]); bad += int(f.hands() == null)
+	bad += int(names.call() != ["THROW", "KICK", "KICK", "THROW"])
 	touch(0, Vector2(200, 400), true); d.position = Vector2(290, 400); m._input(d); var g0: Vector3 = gk.position; run(40); print("  the stick moves him %.1f m" % gk.position.distance_to(g0)); bad += int(gk.position.distance_to(g0) < 0.3); touch(0, d.position, false)
 	touch(1, at("PASS"), true); touch(1, at("PASS"), false); n = 0
 	while n < 200 and f.hands(): run(1); n += 1
@@ -27,5 +28,5 @@ func _go() -> void:
 	f._drop(); f.kickoff(0); f.opening = false; m._idle = 60.0; var kicks: int = m.man.touch.kicks; run(600); print("nobody touches the glass for 10 s: his man kicked it %d times by himself" % (m.man.touch.kicks - kicks)); bad += int(f.stats.passes[0] > 1)
 	f._drop(); f.kickoff(0); run(30); touch(1, at("THROUGH"), true); run(20); touch(1, at("THROUGH"), false); from = m.man; run(80); print("THROUGH: thumb moved on to another man %s" % (m.man != from)); bad += int(m.man == from)
 	for i in [0, 4, 1, 4, 2, 4, 3, 4, 0]:
-		m._start(i); m._idle = 50.0; run(240); var ok: bool = m._which() == i and m.man.visible and m.pitch.lines.visible == (i != 4) and absf(m.goal.position.x - (24.0 if i == 4 else 52.5)) < 0.01 and (i == 4) == (m.mate == null); print("%s: %s" % [m.DRILLS[i], "fine" if ok else "WRONG"]); bad += int(not ok)
+		m._start(i); m._idle = 50.0; run(240); var ok: bool = m._which() == i and m.man.visible and m.pitch.lines.visible == (i != 4) and absf(m.goal.position.x - (Fives.L if i == 4 else 52.5)) < 0.01 and (i == 4) == (m.mate == null); print("%s: %s" % [m.DRILLS[i], "fine" if ok else "WRONG"]); bad += int(not ok)
 	print("KEYS ", "all right" if bad == 0 else "%d WRONG" % bad); quit()

@@ -152,12 +152,12 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 The signing key is not in this repository. A machine without it makes an app the phone will not accept as an update, and the old one has to be removed first.
 
 ## Asked for (newest first; goes before the stages)
-- [ ] DIRECTION: a realistic street and futsal game, five a side, with the feel of the console football of 2013 (weight, simple keys, quick to start, playable offline). No eleven a side any more. No real names, clubs or badges. All in `training/main.tscn`; the drills stay as they are.
-  - [ ] 1. The court: 40 x 20 m, hard floor, goals 3 x 2 m, a futsal ball (smaller, heavier, low bounce), walls kept for street play. The size of pitch, goal and ball must become settings of the five a side, not constants shared with the drills. Then retune spacing, pressing, passes, shots and goalkeepers at 30-35 AND 60 pictures a second (`tools/comes.gd`, `fives.gd`, `keepers.gd`). An app for the user to try before going on.
-  - [ ] 2. "Be one player": the thumb keeps one man for the whole match, the game plays the other four; keys to call for the ball. Cheap to try, and the ground for the career and for online teams.
+- [ ] DIRECTION: a realistic street and futsal game, THREE A SIDE and a goalkeeper led by the game first (the owner, after 0.34.0: easier and cheaper), with the feel of the console football of 2013 (weight, simple keys, quick to start, playable offline). No eleven a side any more. No real names, clubs or badges. All in `training/main.tscn`; the drills stay as they are.
+  - [x] 1 (0.35.0, waits for the owner's word on how it plays). The court: 40 x 20 m, hard floor, goals 3 x 2 m, a futsal ball (smaller, heavier, low bounce), walls kept for street play. The size of pitch, goal and ball must become settings of the five a side, not constants shared with the drills. Then retune spacing, pressing, passes, shots and goalkeepers at 30-35 AND 60 pictures a second (`tools/comes.gd`, `fives.gd`, `keepers.gd`). An app for the user to try before going on.
+  - [x] 2 (0.35.0, first version). "Be one player": the thumb keeps one man for the whole match, the game plays the other four; keys to call for the ball. Cheap to try, and the ground for the career and for online teams.
   - [ ] 3. Futsal laws beside street rules: kick-ins, corners, four seconds, counted fouls, penalties.
   - [ ] 4. One finished place to play; new futsal tricks and shots.
-  - [ ] 5. Modes offline: exhibition, tournament, player career (street to club to professional), manager.
+  - [ ] 5. Modes offline, alone against the game (the owner: a full mode of its own, not only the online teams): exhibition, league, tournament, compete as one player (career: street to club to professional), manager.
   - [ ] 6. Online: first 1 against 1, then teams of five people, one man each, the goalkeeper a person or the game; empty places filled by the game; stars and leagues. Needs a server that costs money every month: the owner decides before anything is bought or opened.
 - 2026-12-31, before sleeping: carry on without waiting, judge the work yourself against PES 2021, and have something playable to find in the morning. So: speed first, then the smallest real match (keepers, goals, score, broadcast camera), then more men
 
