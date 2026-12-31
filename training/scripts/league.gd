@@ -35,6 +35,9 @@ func pairs(r: int) -> Array:
 	var ring := [0]; for k in 5: ring.append((k + r) % 5 + 1)
 	return [[ring[0], ring[5]], [ring[1], ring[4]], [ring[2], ring[3]]]
 func rival() -> int: return pairs(round_)[0][1]
+func foe() -> Dictionary: var i := rival(); var c: Array = SHIRTS[i - 1]; return {"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}
+func title() -> String: return DIVISIONS[division]
+func when_() -> String: return "MATCH %d OF 5" % (round_ + 1)
 func order() -> Array:
 	var o := range(6); o.sort_custom(func(a, b):
 		var x := [points(a), rows[a][3] - rows[a][4], rows[a][3]]; var y := [points(b), rows[b][3] - rows[b][4], rows[b][3]]; return x > y if x != y else a < b)
@@ -71,7 +74,8 @@ func next_season() -> void:
 func store() -> void:
 	if file == "": return
 	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "stars", "titles", "season", "one", "ended", "said", "results", "sore"]: c.set_value("league", k, get(k))
-	main.club.write(c); if main.daily: main.daily.write(c)
+	main.club.write(c); if main.cup: main.cup.write(c)
+	if main.daily: main.daily.write(c)
 	if c.save(file + ".new") == OK: DirAccess.rename_absolute(file + ".new", file) # never half a file
 func fetch() -> void:
 	var c := ConfigFile.new(); if file == "" or c.load(file) != OK: return
@@ -96,4 +100,4 @@ func words() -> Array:
 func ground_() -> String: return Place.COURTS[(division + round_) % Place.COURTS.size()]
 func go() -> void:
 	if ended != "": next_season(); open()
-	else: main.menu.league = true; main.menu.open("match")
+	else: main.menu.contest = self; main.menu.open("match")

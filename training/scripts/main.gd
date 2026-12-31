@@ -50,6 +50,7 @@ var _since := 0.0
 var _cost := 0.0
 var club := Club.new(league)
 var daily: Daily = Daily.new(self)
+var cup: Cup = Cup.new(self)
 var replay := Replay.new(self)
 var hud := Hud.new()
 var menu := Menu.new()
@@ -216,9 +217,10 @@ func _input(e: InputEvent) -> void:
 func _steer(p: Vector2) -> void:
 	var d := (p - hud.stick.position) / 88.0; var l := d.length(); _thumb = Vector2.ZERO if l < 0.16 else d / l * clampf((l - 0.16) / 0.72, 0.0, 1.0); man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 
-const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE"]
-func _which() -> int: return (5 if fives.league else 4) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE", "CUP"]
+func _which() -> int: return (4 if fives.contest == null else 6 if fives.contest is Cup else 5) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
 func _start(i: int) -> void:
+	if i == 6: cup.open(); return
 	if i == 5: league.open(); return # the match itself starts from its page
 	if show_off: _on_with_it()
 	_leave(); if i != _which(): fives.stop(); _balls(false); _duel(false); _keep(false)
@@ -228,14 +230,12 @@ func _start(i: int) -> void:
 	elif i == 4: fives.start()
 	_said = man.touch.grades; word.text = DRILLS[i]; word.modulate = Color(1, 1, 1, 2.0)
 
-## The next match of the league.
-func play_league() -> void:
-	_on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); var i: int = league.rival(); var c: Array = League.SHIRTS[i - 1]
-	fives.league = true; fives.name_ = League.YOU; fives.rival = {"name": league.name_of(i), "shirt": c[0], "shorts": c[1], "level": league.level(i)}; fives.one = league.one; fives.start()
+## The next match of the league or of a cup.
+func play_contest(c) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.contest = c; fives.name_ = League.YOU; fives.rival = c.foe(); fives.one = c.one; fives.start()
 
 func _save() -> void:
 	if not OS.has_feature("mobile"): return
-	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.league else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
+	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
 
 func _load() -> void:
 	var c := ConfigFile.new(); if not OS.has_feature("mobile") or c.load(OWNER) != OK: return
@@ -440,7 +440,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.40.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.41.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

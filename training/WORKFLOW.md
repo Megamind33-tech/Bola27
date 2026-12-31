@@ -107,8 +107,14 @@ Open: a mate and an opponent can still stand close behind the scorer; only four 
 The owner's list after 0.39: the old TOP (0.97) is now EASY, and FAIR 1.25, STRONG 1.5, TOP 1.75, LEGENDS 2.0 stand above it (`edge` in fives.gd: patient tackling, no risks near their own goal, two to the ball in front of it, a leg in the way of a shot, corners aimed at like the owner's men do). Goalkeepers: hop with the boot and one-legged leap out; new overarm throw and underarm roll; long kick, THROUGH ball; the best-placed man is chosen, never toward his own goal (tools/gives.gd); arms solved with a true elbow hinge (grab.gd `_elbow`). Boards are solid for boots, hands and heads (tools/walls.gd). Men bend their runs instead of cutting all the time (tools/gait.gd). Beach rebuilt: sea, nets on poles, parasols, sand at the boots, waves. No footsteps. Hug after a goal.
 Measured with the scripted thumb (14 games each): 33:9 on EASY, 14:29 on STRONG, 15:24 on LEGENDS.
 
-### 0.41.0 (next)
-1. Men grow by playing. 2. Tournament. Then friends online (server: the owner decides).
+### 0.41.0 (done)
+Men grow by playing (`Club.learn`, `Fives.did`): each man gets better at what he does in a match, at most 2 points in one thing from one match and 10 above what he came with (97 the top); every point costs more than the last; harder rivals teach more. Shown at full time and on his page in the club.
+Tournament (`scripts/cup.gd`, tools/cup.gd): four cups, eight teams each, quarter-final to final, whoever loses is out, level = golden goal without a time limit, the next cup opens when the one before is won.
+Fixed: after a goal the wrong side could kick off if the ball touched somebody behind the line.
+Difficulty with the scripted thumb on fresh seeds: 28:11 EASY, 14:20 STRONG, 10:14 LEGENDS (12 games each).
+
+### Next (the owner says what comes first)
+Career of one player, manager, futsal laws and tricks, friends online (server: the owner decides).
 No real money, no lucky boxes.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)

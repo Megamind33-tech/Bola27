@@ -131,3 +131,5 @@ func _sums(f: Fives) -> void:
 		var sum := maxf(q[1] + q[2], 1.0); Ui.text(sums, str(q[1]) + q[3], Rect2(x + 34, y, 90, 56), 34, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(sums, str(q[2]) + q[3], Rect2(x + 876, y, 90, 56), 34, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(sums, q[0], Rect2(x + 400, y, 200, 56), 26, Color(0.77, 0.82, 0.92), "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
 		for k in 2: var w: float = 260.0 * q[1 + k] / sum; Ui.box(sums, Rect2(x + (136 if k == 0 else 604), y + 22, 260, 12), Color(1, 1, 1, 0.11), 0); if w > 1.0: Ui.box(sums, Rect2(x + 396 - w if k == 0 else x + 604, y + 22, w, 12), (pa if k == 0 else pb).lightened(0.2), 0)
 		y += 62
+	if f.phase != "half" and main.club.learnt: # who has got better
+		Ui.bar(sums, Rect2(x, 610, 1000, 58), Ui.GOLD, Color(1.0, 0.68, 0.0)); Ui.text(sums, "      ".join(main.club.learnt.slice(0, 3).map(func(q): return "%s  %s +%d" % [Club.called(q[0]), Club.thing(q[0], q[1]), q[2]])), Rect2(x + 20, 610, 960, 58), 28, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER)

@@ -57,4 +57,4 @@ func _go() -> void:
 			if end >= 0: given = []
 		if says and f.stats.shots != s0: print("%.1f SHOT %s from %.0f at %.0f m/s" % [t / 60.0, f.stats.shots, flat(f.sides[0].goal.position - b.spot).length(), b.vel.length()])
 		if f.phase == "goal" and f._t == 0.0: print("GOAL %d %.1f %d" % [sd, t / 60.0, f.last])
-	print("FIVES ", JSON.stringify({"seed": sd, "play": play, "mine": mine, "box": box, "side": out.side, "lob": out.lob, "asked": asked, "stats": f.stats, "saves": [f.sides[0].keeper.saves, f.sides[1].keeper.saves], "score": [f.sides[0].goal.hit, f.sides[1].goal.hit], "longest": longest, "waits": waits, "stuck": ends.stuck, "kept": kept, "fired": fired, "lost": lost})); quit()
+	print("FIVES ", JSON.stringify({"seed": sd, "play": play, "mine": mine, "box": box, "side": out.side, "lob": out.lob, "asked": asked, "stats": f.stats, "saves": [f.sides[0].keeper.saves, f.sides[1].keeper.saves], "score": [f.sides[0].goal.hit, f.sides[1].goal.hit], "longest": longest, "waits": waits, "stuck": ends.stuck, "kept": kept, "fired": fired, "lost": lost})); print("DID ", m.fives.did); quit()

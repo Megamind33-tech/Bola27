@@ -31,10 +31,35 @@ var boot := "OWN"
 func _init(l: League) -> void: league = l; fetch()
 static func called(k: int) -> String: return MEN[k][0]
 static func spot(k: int) -> int: return MEN[k][1]
-static func can(k: int) -> Array: return MEN[k][2]
-static func worth(k: int) -> int:
+## What he can do today: what he came with, and what he has learnt since.
+func can(k: int) -> Array:
+	if not grown.has(k): return MEN[k][2]
+	var o: Array = MEN[k][2].duplicate(); for i in o.size(): o[i] += up_(k, i)
+	return o
+func worth(k: int) -> int:
 	var s := 0.0; for v in can(k): s += v
 	return roundi(s / maxi(can(k).size(), 1))
+# --- men grow by playing. What a man does in a match he gets better at; every point costs more than the one before, and nobody goes further than MORE above what he came with.
+const MORE := 10
+const BEST := 97
+const A_MATCH := 2 ## points in one thing from one match, at most
+var grown := {} ## man -> how much he has learnt of each thing, in points; the part behind the dot is the way to the next one
+var learnt := [] ## in the last match: [man, thing, points]
+func up_(k: int, i: int) -> int: return int(grown[k][i] + 0.0001) if grown.has(k) else 0
+func room(k: int, i: int) -> int: return clampi(BEST - MEN[k][2][i], 0, MORE)
+func way(k: int, i: int) -> float: return 1.0 if up_(k, i) >= room(k, i) else fmod(grown[k][i] + 0.0001, 1.0) if grown.has(k) else 0.0
+## After a match: what each of his men has done in it, the hardness of the others counts too.
+func learn(did: Dictionary, level: float) -> void:
+	learnt = []
+	for k in did:
+		if k not in squad: continue
+		if not grown.has(k): var o := []; o.resize(can(k).size()); o.fill(0.0); grown[k] = o
+		for i in mini(grown[k].size(), did[k].size()):
+			var was := up_(k, i); var a: float = grown[k][i]; a += minf(did[k][i] * (0.6 + 0.4 * level) / (1.0 + 0.35 * a), A_MATCH); grown[k][i] = minf(a, room(k, i))
+			if up_(k, i) > was: learnt.append([k, i, up_(k, i) - was])
+	learnt.sort_custom(func(a, b): return a[2] > b[2]); store()
+static func thing(k: int, i: int) -> String: return TELLS[0 if spot(k) == 0 else 1][i]
+
 func price(k: int) -> int: var p := maxi(roundi((worth(k) - 76) * 1.3), 3); return maxi(roundi(p * 0.7), 3) if k in found else p
 func back_for(k: int) -> int: return maxi(price(k) / 2, 1)
 ## The nearest thing to play for: the first man on the market who is better than the one in his place.
@@ -55,7 +80,7 @@ func buy(k: int) -> String:
 func sell(k: int) -> String:
 	if k not in squad: return ""
 	if k in plays: return "HE IS IN THE TEAM"
-	league.stars += back_for(k); squad.erase(k); store(); return "%s SOLD" % called(k)
+	league.stars += back_for(k); squad.erase(k); grown.erase(k); store(); return "%s SOLD" % called(k)
 func pick(k: int) -> void:
 	if k in squad: plays[spot(k)] = k; store()
 func send() -> String:
@@ -94,7 +119,7 @@ func field(men: Array) -> void:
 		r.able.can = {"finishing": c[1] / 100.0, "power": c[1] / 100.0 - 0.07, "volleys": c[1] / 100.0 - 0.07, "passing": c[2] / 100.0, "control": c[3] / 100.0, "dribbling": c[3] / 100.0 - 0.07, "strength": c[4] / 100.0, "balance": c[4] / 100.0}; r.mind.best = Mover.TOP * (1.08 + (c[0] - 82) * 0.005)
 		var pale := shirt().get_luminance() > 0.4; var ink := Color(0.05, 0.05, 0.06) if pale else Color(0.85, 0.85, 0.83); var shoe_: Color = Ground.KITS[r.looks].boots if boot == "OWN" else BOOTS[boot][0]; r.paint({"shirt": shirt(), "second": shirt(), "socks": shirt(), "shorts": KITS[worn()][1], "print": ink, "trim": ink, "boots": shoe_})
 
-const KEEPS := ["squad", "plays", "found", "away", "news", "kits", "kit", "boots", "boot"]
+const KEEPS := ["squad", "plays", "found", "away", "news", "kits", "kit", "boots", "boot", "grown"]
 func store() -> void: league.store()
 func write(c: ConfigFile) -> void:
 	for k in KEEPS: c.set_value("club", k, get(k))
@@ -103,6 +128,8 @@ func fetch() -> void:
 	var s = c.get_value("club", "squad", []); var p = c.get_value("club", "plays", []); var known := func(k) -> bool: return k is int and MEN.has(k) and called(k) != ""
 	if not (s is Array and p is Array and p.size() == 4 and s.size() <= MOST and s.all(known) and range(4).all(func(i): return p[i] in s and spot(p[i]) == i)): return
 	squad = s; plays = p; var f = c.get_value("club", "found", []); if f is Array: found = f.filter(known)
+	var g = c.get_value("club", "grown", {})
+	if g is Dictionary: for k in g: if known.call(k) and k in squad and g[k] is Array and g[k].size() == MEN[k][2].size() and g[k].all(func(v): return v is float and v >= 0.0): grown[k] = range(g[k].size()).map(func(i): return minf(g[k][i], room(k, i)))
 	away = bool(c.get_value("club", "away", false)); news = str(c.get_value("club", "news", ""))
 	for q in [["kits", "kit", KITS], ["boots", "boot", BOOTS]]:
 		var own = c.get_value("club", q[0], [])

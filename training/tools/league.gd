@@ -18,10 +18,10 @@ func go() -> void:
 		ok("round %d: everybody plays, he first" % (r + 1), seen.size() == 6 and l.pairs(r)[0][0] == 0)
 	ok("everybody meets everybody once", met.size() == 15); m._start(5); var on := func(): tap("PLAY"); tap("KICK OFF"); ok("the line-ups", m.menu.page == "lineups"); tap("PLAY")
 	ok("LEAGUE opens the page", (m.menu.page == "league")); await shot("page")
-	tap("PLAY"); tap("ONE PLAYER"); ok("one player", l.one); m.menu.open("league"); on.call(); await process_frame; ok("the match is on, he is one player", f.on and f.league and f.one and not (m.menu.page == "league") and m._which() == 5); ok("the other team has its name", f.board != null and f.rival.name == l.name_of(l.rival()))
+	tap("PLAY"); tap("ONE PLAYER"); ok("one player", l.one); m.menu.open("league"); on.call(); await process_frame; ok("the match is on, he is one player", f.on and f.contest and f.one and not (m.menu.page == "league") and m._which() == 5); ok("the other team has its name", f.board != null and f.rival.name == l.name_of(l.rival()))
 	for t in 240: m._idle = 0.0; m._process(1.0 / 60.0)
 	await shot("match"); ok("on the board: " + f.board.text, f.board.text.contains(f.rival.name))
-	m._start(4); f.name_ = "BLUE"; ok("left half way: nothing is counted", l.round_ == 0 and not f.league and f.on and f.rival.name == "RED"); m._start(5); on.call(); f.sides[0].score = 3; f.half = 2; f.clock = 299.9; f.opening = false; f.ball.put(Vector3(1, 0, 0))
+	m._start(4); f.name_ = "BLUE"; ok("left half way: nothing is counted", l.round_ == 0 and not f.contest and f.on and f.rival.name == "RED"); m._start(5); on.call(); f.sides[0].score = 3; f.half = 2; f.clock = 299.9; f.opening = false; f.ball.put(Vector3(1, 0, 0))
 	for t in 60 * 12: m._idle = 0.0; m._process(1.0 / 60.0); if (m.menu.page == "league"): break
 	ok("full time: back to the page", (m.menu.page == "league") and f.phase == "done"); ok("counted: %s, stars %d" % [l.rows[0], l.stars], l.round_ == 1 and l.stars == 5 and l.rows[0][0] == 1 and l.rows.all(func(r): return r[0] + r[1] + r[2] == 1)); await shot("after")
 	var again := League.new(m); again.file = l.file; again.fetch(); ok("saved and read again", again.rows == l.rows and again.stars == l.stars and again.round_ == 1 and again.one)
@@ -29,7 +29,7 @@ func go() -> void:
 	var d := Club.new(l); ok("the club is saved: %s" % [d.plays], d.plays == c.plays and d.squad == c.squad and d.kit == "GREEN" and d.away)
 	for k in 4: l.finish(2, 0)
 	ok("the scout is back with somebody", not c.away and c.found.size() == 1 and c.found[0] in c.market())
-	m._start(5); m.menu.league = false; m.play_friendly(0.5); ok("he plays: %d" % f.sides[0].men[2].face, f.sides[0].men[2].face == 18 and is_equal_approx(f.sides[0].men[2].able.of("control"), 0.95)); l.open()
+	m._start(5); m.menu.contest = null; m.play_friendly(0.5); ok("he plays: %d" % f.sides[0].men[2].face, f.sides[0].men[2].face == 18 and is_equal_approx(f.sides[0].men[2].able.of("control"), 0.95)); l.open()
 	ok("five wins: first, up", l.ended == "UP" and l.order()[0] == 0 and l.titles == 1); l.open(); await shot("end"); l.finish(9, 0); ok("no sixth match", l.round_ == 5); tap("PLAY"); ok("next season, a division up", l.division == 1 and l.round_ == 0 and l.season == 2 and (m.menu.page == "league"))
 	l.finish(0, 6); var foe: String = l.sore[0] if l.sore else ""; ok("%s beat him" % foe, l.sore.size() == 1); l.round_ -= 1; var had := l.stars; l.finish(2, 1); ok("revenge: 2 stars more", l.stars == had + 5 and l.sore.is_empty() and l.said.begins_with("REVENGE")); l._fresh(); l.stars = 0; ok("something to go for: " + m.club.next_(), m.club.next_() != "")
 	m.play_friendly(0.5); var end := func() -> void:
@@ -40,7 +40,7 @@ func go() -> void:
 	ok("they play on", f.phase == "play" and f.board.text.contains("GOLD")); f.opening = false; f._drop(); f.ball.put(Vector3(18, 0, 0.8)); f.ball.vel = Vector3(16, 0, 0); f._kicker = f.sides[0].men[3]; f.last = 0; var real := 0
 	for t in 60 * 25: m._idle = 0.0; m._process(1.0 / 60.0); await process_frame; real += int(f.phase == "goal"); if f.phase == "over": break
 	ok("the next goal ends it, %d : %d, %.1f s" % [f.sides[0].score, f.sides[1].score, real / 60.0], f.phase == "over" and f.sides[0].score == 2); l.open()
-	l._fresh(); m.play_friendly(0.5); f.league = true; f.half = 2; f.clock = 299.95; end.call(); ok("in the league a draw stands", not f.golden and f.phase in ["over", "done"]); l._fresh(); l.open()
+	l._fresh(); m.play_friendly(0.5); f.contest = l; f.half = 2; f.clock = 299.95; end.call(); ok("in the league a draw stands", not f.golden and f.phase in ["over", "done"]); l._fresh(); l.open()
 	for k in 5: l.finish(0, 6)
 	ok("five defeats: last, down", l.ended == "DOWN"); l.next_season(); ok("in the first again", l.division == 0)
 	var w := FileAccess.open(l.file, FileAccess.WRITE); w.store_string("[league]\nrows=[1,\"x\"]\ndivision=77\n"); w.close(); var b := League.new(m); b.file = l.file; b.fetch(); ok("a broken file: a new league", b.rows.size() == 6 and b.division == 0)
