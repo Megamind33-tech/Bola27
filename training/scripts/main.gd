@@ -62,6 +62,7 @@ const FEET := ["ANY FOOT", "LEFT", "RIGHT"]
 const PLAN := [[2.0, 0, 0.0, false], [2.5, 0, 0.35, false], [2.5, 0, 0.75, false], [3.0, 0, 1.0, false], [3.5, 0, 1.0, true], [2.5, 0, 0.0, false], [2.5, 180, 1.0, false], [1.5, 215, 1.0, false], [1.5, 150, 1.0, false], [2.5, 180, 1.0, true], [2.2, 0, 1.0, false], [1.8, 90, 1.0, false], [1.8, 180, 0.9, false], [1.8, 270, 0.9, false], [2.5, 0, 0.0, false]]
 
 func _ready() -> void:
+	if OS.has_feature("mobile") and FileAccess.file_exists(NOTE): _cut = FileAccess.get_file_as_string(NOTE)
 	var e := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load("res://assets/sky.jpg"); sky.sky_material = pm; e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.68, 0.76, 0.9); e.ambient_light_energy = 0.42; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = e; add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
@@ -139,17 +140,40 @@ func _look_up(dt: float) -> void:
 
 func _round(c: Color, r: int) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.set_border_width_all(2); s.border_color = Color(1, 1, 1, 0.35); return s
 
-var _match: Panel
+## The four signs of an old console pad, one to a key.
+class Sign extends Control:
+	const WHICH := {"PASS": Color(0.55, 0.7, 1.0), "LOB": Color(1.0, 0.5, 0.45), "SHOOT": Color(1.0, 0.62, 0.85), "THROUGH": Color(0.4, 0.9, 0.7)}
+	var kind := ""
+	func _draw() -> void:
+		var c := Vector2(size.x / 2.0, size.y * 0.4); var r := 25.0; var k: Color = WHICH[kind]
+		match kind:
+			"PASS": draw_line(c - Vector2(r, r) * 0.85, c + Vector2(r, r) * 0.85, k, 6.0, true); draw_line(c + Vector2(-r, r) * 0.85, c + Vector2(r, -r) * 0.85, k, 6.0, true)
+			"LOB": draw_arc(c, r, 0.0, TAU, 40, k, 6.0, true)
+			"SHOOT": draw_rect(Rect2(c - Vector2(r, r) * 0.88, Vector2(r, r) * 1.76), k, false, 6.0)
+			"THROUGH":
+				var o := PackedVector2Array()
+				for i in 5: o.append(c + Vector2(0, 4) + Vector2.from_angle(-PI / 2 + TAU * (i % 3) / 3.0) * r * 1.12)
+				draw_polyline(o, k, 6.0, true)
+
+## What each key does depends on who has the ball.
+func _names() -> void:
+	var own: bool = fives.mine() if fives.on else man.ball != null or not duelling; var n := {"PASS": "PASS", "SHOOT": "SHOOT", "LOB": "CROSS", "THROUGH": "THROUGH"}
+	if fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": "SWITCH"}
+	elif fives.on and fives.hands(): n = {"PASS": "THROW", "SHOOT": "KICK", "LOB": "KICK", "THROUGH": "THROW"}
+	elif not own: n = {"PASS": "TACKLE", "SHOOT": "", "LOB": "SLIDE", "THROUGH": ""}
+	for k: String in n: var l: Label = _buttons[k].get_meta("label"); if l.text != n[k]: l.text = n[k]
+	_buttons["THROUGH"].visible = fives.on
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; ui.add_child(full)
 	info.position = Vector2(24, 16); info.add_theme_font_size_override("font_size", 24); info.add_theme_constant_override("outline_size", 6); info.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); full.add_child(info)
 	ring = Panel.new(); ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.2), 95)); knob = Panel.new(); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", _round(Color(1, 1, 1, 0.4), 40)); full.add_child(ring); full.add_child(knob)
-	for d: Array in [["SHOOT", Vector2(-190, -190), 150], ["PASS", Vector2(-360, -170), 150], ["LOB", Vector2(-530, -170), 150], ["SPRINT", Vector2(-190, -360), 150], ["TRICK", Vector2(-360, -340), 150], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76], ["DRILL", Vector2(-910, 24), 76]]:
-		var p := Panel.new(); p.size = Vector2(150, d[2]); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if d[1].y < 0 else Control.PRESET_TOP_RIGHT); p.position = d[1]; p.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.3), int(d[2] / 2.0))); full.add_child(p)
-		p.offset_left = d[1].x; p.offset_top = d[1].y; p.offset_right = d[1].x + 150; p.offset_bottom = d[1].y + d[2]
+	for d: Array in [["SHOOT", Vector2(-470, -290), 140], ["PASS", Vector2(-325, -160), 140], ["LOB", Vector2(-180, -290), 140], ["THROUGH", Vector2(-325, -420), 140], ["SPRINT", Vector2(-165, -140), 120], ["TRICK", Vector2(-480, -140), 120], ["FOOT", Vector2(-730, 24), 76], ["CAMERA", Vector2(-190, 24), 76], ["SLOW", Vector2(-370, 24), 76], ["BALL", Vector2(-550, 24), 76], ["WARM UP", Vector2(-190, 116), 76], ["SKILL", Vector2(-370, 116), 76], ["STYLE", Vector2(-550, 116), 76], ["MOVES", Vector2(-730, 116), 76], ["DRILL", Vector2(-910, 24), 76]]:
+		var wide: float = d[2] if d[1].y < 0 else 150.0; var p := Panel.new(); p.size = Vector2(wide, d[2]); p.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT if d[1].y < 0 else Control.PRESET_TOP_RIGHT); p.position = d[1]; p.add_theme_stylebox_override("panel", _round(Color(0, 0, 0, 0.3), int(d[2] / 2.0))); full.add_child(p)
+		p.offset_left = d[1].x; p.offset_top = d[1].y; p.offset_right = d[1].x + wide; p.offset_bottom = d[1].y + d[2]
 		var l := Label.new(); l.text = d[0]; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); p.add_child(l); _buttons[d[0]] = p; p.set_meta("label", l); if d[0] == "FOOT": l.text = FEET[0]
+		if d[0] in Sign.WHICH: var g := Sign.new(); g.kind = d[0]; g.set_anchors_preset(Control.PRESET_FULL_RECT); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(g); l.offset_top = 78; l.add_theme_font_size_override("font_size", 20)
 		if d[0] == "DRILL": l.text = "DRILL\n" + DRILLS[0]; l.add_theme_font_size_override("font_size", 20)
-	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 168; word.add_theme_font_size_override("font_size", 44); word.add_theme_constant_override("outline_size", 10); word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); word.modulate.a = 0.0; full.add_child(word); _rate()
+	word.set_anchors_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 190; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_size_override("font_size", 44); word.add_theme_constant_override("outline_size", 10); word.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); word.modulate.a = 0.0; full.add_child(word); _rate()
 	_sheet.set_anchors_preset(Control.PRESET_CENTER_TOP); _sheet.offset_left = -530; _sheet.offset_right = 530; _sheet.offset_top = 110; _sheet.offset_bottom = 194 + 74 * ceili(Touch.MOVES.size() / 2.0); _sheet.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.88), 24)); _sheet.visible = false; full.add_child(_sheet)
 	var head := Label.new(); head.text = "HIS MOVES"; head.position = Vector2(30, 18); head.add_theme_font_size_override("font_size", 28); _sheet.add_child(head)
 	for k: String in Touch.MOVES:
@@ -159,8 +183,8 @@ func _panel() -> void:
 	var top := Label.new(); top.text = "CHOOSE A DRILL"; top.position = Vector2(30, 18); top.add_theme_font_size_override("font_size", 28); _drills.add_child(top)
 	for i in DRILLS.size():
 		var p := Panel.new(); p.position = Vector2(20, 70 + 104 * i); p.size = Vector2(620, 94); _drills.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 28; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 28); l.text = DRILLS[i] + "\n" + ABOUT[i]; p.add_child(l); _picks.append(p)
-	var back := Panel.new(); back.position = Vector2(400, 14); back.size = Vector2(240, 46); back.add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9), 20)); _drills.add_child(back); var bl := Label.new(); bl.set_anchors_preset(Control.PRESET_FULL_RECT); bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bl.add_theme_font_size_override("font_size", 22); bl.text = "11 A SIDE (OLD)"; back.add_child(bl); _match = back
-	var bd: Label = fives.board; bd.set_anchors_preset(Control.PRESET_CENTER_TOP); bd.grow_horizontal = Control.GROW_DIRECTION_BOTH; bd.offset_top = 84; bd.add_theme_font_size_override("font_size", 32); bd.add_theme_constant_override("outline_size", 8); bd.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); bd.visible = false; full.add_child(bd)
+	var back := Panel.new(); back.position = Vector2(400, 14); back.size = Vector2(240, 46); back.add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9), 20)); _drills.add_child(back); var bl := Label.new(); bl.set_anchors_preset(Control.PRESET_FULL_RECT); bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bl.add_theme_font_size_override("font_size", 22); bl.text = "CLOSE"; back.add_child(bl)
+	var bd: Label = fives.board; bd.set_anchors_preset(Control.PRESET_CENTER_TOP); bd.grow_horizontal = Control.GROW_DIRECTION_BOTH; bd.offset_top = 104; bd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bd.add_theme_font_size_override("font_size", 32); bd.add_theme_constant_override("outline_size", 8); bd.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); bd.visible = false; full.add_child(bd)
 	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar)
 
 func _input(e: InputEvent) -> void:
@@ -172,22 +196,26 @@ func _input(e: InputEvent) -> void:
 					if (_rows[k] as Panel).get_global_rect().has_point(e.position): man.touch.has[k] = not man.touch.has[k]; _show_moves(); _save(); return
 				_sheet.visible = false; return
 			if _drills.visible:
-				if _match.get_global_rect().has_point(e.position): get_tree().change_scene_to_file("res://match.tscn"); return
 				_drills.visible = false
 				for i in _picks.size(): if (_picks[i] as Panel).get_global_rect().has_point(e.position): _start(i)
 				return
 			for b in _buttons:
 				if (_buttons[b] as Panel).visible and (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
-					elif fives.on and not fives.mine() and b in ["SHOOT", "PASS", "LOB"]: # without the ball the same keys win it back, as in the tackling drill; LOB takes another man
-						if b == "LOB": fives.change()
-						else: fives.tackle(b == "SHOOT")
+					elif fives.on and fives.hands() and b in Sign.WHICH: fives.order(b)
+					elif fives.on and not fives.mine() and b in Sign.WHICH: # without the ball the same keys win it back
+						match b:
+							"THROUGH": fives.change()
+							"LOB": fives.tackle(true)
+							"SHOOT": fives.calling = true; _buttons[b].set_meta("by", e.index)
+							"PASS": fives.press(); _buttons[b].set_meta("by", e.index)
 					elif fives.on and b in ["BALL", "WARM UP"]: pass
-					elif b == "SHOOT" and duelling and man.ball == null: duel.slide()
+					elif b == "LOB" and duelling and man.ball == null: duel.slide()
+					elif b == "SHOOT" and duelling and man.ball == null: pass
 					elif b == "PASS" and duelling and man.ball == null: duel.stand()
 					elif b == "SHOOT" and _in_air(): _kick("hard", 0.25); _hold = b; _charge = 0.0; _late = true; _buttons[b].set_meta("by", e.index) # told now, struck when it comes down; how long he holds it still counts
 					elif b == "PASS" and man.ball and man.touch.high: _kick("side", 0.4) # and headed on
-					elif b == "SHOOT" or b == "PASS" or b == "LOB":
+					elif b in Sign.WHICH:
 						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; _buttons[b].set_meta("by", e.index)
 					elif b == "TRICK":
 						if man.ball: man.touch.trick()
@@ -205,6 +233,8 @@ func _input(e: InputEvent) -> void:
 		else:
 			if e.index == _stick: _stick = -1; man.want = Vector2.ZERO
 			if _buttons["SPRINT"].get_meta("by", -1) == e.index: man.sprint = false; _ran = 0.0; _buttons["SPRINT"].set_meta("by", -1)
+			if _buttons["PASS"].get_meta("by", -1) == e.index: fives.pressing = false
+			if _buttons["SHOOT"].get_meta("by", -1) == e.index: fives.calling = false
 			if _hold != "" and _buttons[_hold].get_meta("by", -1) == e.index: _buttons[_hold].set_meta("by", -1); _hold = _release()
 	elif e is InputEventScreenDrag and e.index == _stick:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
@@ -291,7 +321,7 @@ var _told_him := false
 var _late := false ## SHOOT was pressed with the ball still in the air
 func _in_air() -> bool: return man.touch.high if man.ball else high or not ball.held and (ball.spot.y > 0.6 or ball._hop > 2.0) and ball.position.distance_to(man.position) < 30.0 and (mate == null or mate.ball != ball or mate.touch.passed == man)
 func _release() -> String:
-	if not _late: _kick({"SHOOT": "hard", "LOB": "lob"}.get(_hold, "side"), _charge)
+	if not _late: _kick({"SHOOT": "hard", "LOB": "lob", "THROUGH": "through"}.get(_hold, "side"), _charge)
 	elif not man.touch._then.is_empty(): man.touch._then[1] = maxf(_charge, 0.25)
 	elif not man.touch.early.is_empty(): man.touch.early[1] = maxf(_charge, 0.25)
 	_late = false; return ""
@@ -395,7 +425,8 @@ func tick(dt: float) -> void:
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)
 	var see := Vector3.ZERO; if man.ball and not man.touch.mine() and view != 1: see = (ball.position - man.position).limit_length(12.0) * 0.18 * clampf(man.touch.away * 3.0, 0.0, 1.0)
 	# the view stays put under a held stick, or he would run in circles
-	if fives.on: var o := (ball.position - man.position) * Vector3(0.5, 0, 0.5); _look = _look.lerp(man.position + o.limit_length(5.0) + Vector3(0, 0.95, 0), 1.0 - exp(-4.0 * dt))
+	_names()
+	if fives.on: var him: Runner = fives.who(); var o := (ball.position - him.position) * Vector3(0.5, 0, 0.5); _look = _look.lerp(him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0), 1.0 - exp(-4.0 * dt))
 	else: _look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt))
 	_swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
 	if mate and _stick < 0: var d := mate.position - man.position; _line = lerp_angle(_line, atan2(d.x, d.z), 1.0 - exp(-1.3 * dt))
@@ -418,10 +449,18 @@ func _drill(dt: float) -> void:
 	if duelling: duel.meet()
 	_tend(dt); _bodies()
 
+## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
+const NOTE := "user://last.txt"
+var _noted := 0.0
+var _cut := ""
+func _note(what: String) -> void: if OS.has_feature("mobile"): var f := FileAccess.open(NOTE, FileAccess.WRITE); if f: f.store_string(what)
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST]: _note("")
 func _process(dt: float) -> void:
+	_noted += dt; if _noted > 2.0: _noted = 0.0; _note("%s %s %s, %s, %d fps, slowest %d ms" % [DRILLS[_which()], fives.board.text if fives.on else "", fives.phase, man.state, Engine.get_frames_per_second(), int(_worst * 1000)])
 	tick(minf(dt, 0.125) * slow); _worst = maxf(_worst, dt); _since += dt
 	if _since > 0.5:
-		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told if not keeping else keeper.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")]; _since = 0.0; _worst = 0.0
+		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told if not keeping else keeper.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")] + ("\nlast time it was cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); _since = 0.0; _worst = 0.0
 	var h := get_viewport().get_visible_rect().size; var c := _from if _stick >= 0 else Vector2(170, h.y - 170); ring.position = c - ring.size / 2; knob.position = c + (man.want.rotated(-_view_turn()) * 85.0 if _idle < 6.0 else Vector2.ZERO) - knob.size / 2
 	if man.touch.grades != _said: # only for the thumb, not while he trains by himself
 		_said = man.touch.grades; if _idle < 6.0: word.text = man.touch.graded; word.modulate = Color(1.0, 0.45, 0.35) if man.touch.heavy > 0.45 else (Color(0.5, 1.0, 0.5) if man.mind.timing > 0.3 else Color(1.0, 0.9, 0.5))

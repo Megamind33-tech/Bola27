@@ -17,6 +17,7 @@ func _go() -> void:
 			if still == 480: ends.stuck += 1; if says: print("STUCK %.1f ball %s held %s holder %s %s opening %s" % [t / 60.0, b.spot, b.held, f.men.find(f.holder), f.holder.state if f.holder else "", f.opening])
 		if not auto and f.phase == "play":
 			if f.holder == me:
+				f.pressing = false
 				stick = g.normalized().rotated(noise); me.sprint = (t / 200) % 3 == 1; box += int(g.length() < 14.0); next -= 1
 				if hold == "" and next <= 0 and me.touch.mine() and me.touch.asked == "" and me.state != "kick" and given.is_empty():
 					until = dice.randf_range(0.06, 0.8); charge = 0.0; hold = "hard" if g.length() < 15.0 else ("side" if dice.randf() < 0.8 else "lob"); if dice.randf() < 0.3 and hold != "hard": next = -1
@@ -31,7 +32,12 @@ func _go() -> void:
 						hold = ""; next = dice.randi_range(40, 120)
 			else:
 				hold = ""; var d: Vector2 = flat(b.spot + b.vel * 0.3 - me.position); stick = d.normalized().rotated(noise * 0.5) if d.length() > 0.8 else Vector2.ZERO; me.sprint = d.length() > 5.0; next = maxi(next, 20)
-				if f.holder and f.team[f.holder] == 1 and d.length() < 1.6 and dice.randf() < 0.03: f.tackle(false)
+				if f.hands(): # his goalkeeper has it: he looks about, then throws it, now and then kicks it
+					if f.sides[0].keeper._since > 1.0 and dice.randf() < 0.03: f.order("PASS" if dice.randf() < 0.8 else "LOB")
+				elif f.holder and f.team[f.holder] == 1 and d.length() < 9.0:
+					if not f.pressing and dice.randf() < 0.05: f.press()
+					elif f.pressing and dice.randf() < 0.008: f.pressing = false
+				else: f.pressing = false
 			me.want = stick; m._stick = -1
 		var s0: Array = f.stats.shots.duplicate(); m.tick(1.0 / 60.0)
 		if shot.size() == 4: # how long from the key to the boot

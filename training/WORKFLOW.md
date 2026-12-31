@@ -46,13 +46,21 @@ Earlier games (Internet Archive): PES 2016 `pes-16-gameplay`, `youtube-b9xkQ5M5y
 - PES 2020 (2021 was sold as its season update): youtube-kGsj0XS03qA (matches, 720p at 60 a second: the best for movement), pes-2020_202204 (720p matches), highlights-final-esports-world-championship-pes-2020-udi-japan-vs-hasan-pajani (tutorials on receiving, defending, dribbling, passing), ayo-main-pes-2020-sambil-ngobrol (matches, goals).
 
 ## The game grows inside training (0.31.0, the way ahead)
-Order given by the user: training is the base; first five a side in it, then more men up to eleven, and the stadium in the same place. `match.tscn` (eleven a side, built apart) stays reachable as "11 A SIDE (OLD)" but is not built on any more; its rules (offside, throw-ins, corners, free kicks, cards) move over when the pitch grows.
+Order given by the user: training is the base; first five a side in it, then more men up to eleven, and the stadium in the same place. The eleven a side that was built apart (`match.tscn`, `match.gd` and its 30 checks) was taken out in 0.32.0 at the user's word; its rules (offside, throw-ins, corners, free kicks, cards) are in the history at a2cd43a, to be taken from there when the pitch grows.
 - `scripts/fives.gd`: ten men on the training ground with training's keys, camera, ball and moves. 48 by 32 m, boards all round, so the ball cannot run out. The men have no `job`.
 - The drills are unchanged. With opponents about (`Runner.brisk`) a man kicks at once, keeps the ball closer and turns to a ball behind him instead of running round it. Measured on 12 seeds, off then on: key to boot for a shot 0.97 -> 0.43 s, for a pass 0.62 -> 0.47 s, lobs to a mate 63 -> 83 %, goals 9:3 -> 16:5.
 - In the run-up his last steps follow the ball (`Touch._home_in`): kicks into thin air 3 of 75 -> 1 of 103.
 - Grass slows the ball as measured in PES 2019 (`Ball._loses`); a pass is struck so that it arrives.
 - A clumsy thumb (`tools/fives.gd`), 14 fresh seeds of 50 s: passes to a mate 83 %, goals 16:4. The same kind of thumb in the old match (0.30.0): 49 %, goals 0:5.
 Open here: every fifth pass still takes about 1.5 s (he has to turn right round first); two standing and turning poses sink a foot up to 5.5 cm into the grass (older than this version, seen only when measured densely); no celebration after a goal; fouls give a simple free kick; the goalkeeper keeps the ball up to 7 s; Gameplay Football's goalkeeper recordings are not converted yet (28 in `data/media/animations/deflect`); then seven a side, then eleven.
+
+### 0.32.0
+The user on 0.31.0: it plays naturally; wanted: always in control of whoever has the ball, the goalkeeper too; no ball through legs; keys that change with possession, with the signs of an old console pad; pressing; more of a real game; and it had crashed.
+- **Fault found:** `Runner._weigh` worked a stiff spring out once a picture. Above about 70 ms a picture it kicked harder each time until its numbers burst; that man's feet, then the ball, then everybody stopped being numbers. Now worked out in bits of 20 ms at most. The body code cannot read outside its tables any more and never writes a number that is none. NOT proven to be the crash on the phone: the app now notes every two seconds where it is (`user://last.txt`) and shows it at the next start if it was cut off.
+- Whoever of side 0 has the ball is never played by the game. Goalkeeper: `Keeper.waits`, `steer`, `order`; from the key to the throw 1.0 s.
+- `Fives._legs`: men other than the one on the ball let it through their feet 17 -> 1 times in 6 minutes. The man on the ball still steps over his own ball about 5 times in 90 s: open.
+- A clumsy thumb on 12 fresh seeds (79-90): passes to a mate 78 %, shots 18:6, goals 12:5. Harder than 0.31.0 (90 %, 10:2 on seeds 71-78) because men now stop what hits them.
+Next here: free kicks and kick-offs that look like it, a celebration, his own feet and the ball, goalkeeper recordings, then seven a side.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
 Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.

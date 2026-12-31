@@ -121,7 +121,7 @@ func _sets(b: Ball) -> bool:
 func _halt(f: float) -> void: var v := me.mind.velocity(); me.mind.keep("gk_ready", 0.0, f); me.mind.glide = v.limit_length(4.5)
 
 func _home(b: Ball) -> Vector3:
-	var h := stand(b.spot, bold) if me.job == null else stand(b.spot + (b.vel * 0.4 if bold > 0.4 else Vector3.ZERO), bold, 0.105, 4.0) # in a match as far out as those of PES 2021, measured
+	var h := (stand(b.spot, bold) if not called else Vector3(LINE, 0, 0).lerp(Vector3(maxf(b.spot.x, LINE - 18.0), 0, clampf(b.spot.z, -9.0, 9.0)), 0.8)) if me.job == null else stand(b.spot + (b.vel * 0.4 if bold > 0.4 else Vector3.ZERO), bold, 0.105, 4.0) # in a match as far out as those of PES 2021, measured
 	if on_line: h = Vector3(LINE - 0.25, 0, 0)
 	elif _wide(b): h = Vector3(LINE - 1.7, 0, signf(b.spot.z) * 0.7) # it can only come across: the middle, and off his line
 	elif bold > 0.4 and h.x > me.position.x - 1.2 and b.spot.x < me.position.x - 0.5: # out already: he does not run back from him, he stays between him and the goal, as far out as he is
@@ -228,7 +228,7 @@ func _hold(dt: float) -> void:
 		var a: Array = Mover.clips[m.act].spot; var end := m.pos + face * Vector3(a[0], a[1], a[2]); var u := clampf((m.t - 0.14) / maxf(hit - 0.14, 0.05), 0.0, 1.0); if u == 0.0: _drop = _at; return
 		b.spot = Vector3(lerpf(_drop.x, end.x, u), lerpf(_drop.y, end.y, u * u), lerpf(_drop.z, end.z, u)); b._was = b.spot; _at = b.spot; me.grab.hands = [0.0, 0.0]; return
 	if _send:
-		var at: Vector3 = main.man.position - me.position; if m.state == _send and m.t < 0.75: m.facing += clampf(wrapf(atan2(at.x, at.z) - m.facing, -PI, PI), -1.4 * dt, 1.4 * dt) # steps towards his man
+		var at: Vector3 = main.man.position - me.position; if m.state == _send and m.t < 0.75: var q := (3.2 if waits else 1.4) * dt; m.facing += clampf(wrapf(atan2(at.x, at.z) - m.facing, -PI, PI), -q, q) # steps towards his man
 		if m.state != _send or m.t >= OUT[1]: _let_go(b)
 		return
 	if m.state == "gk_pick" and m.t > 2.0: m._go("idle", 0.35) # up again
@@ -238,15 +238,30 @@ func _hold(dt: float) -> void:
 	m.still = 0.0; m.way1 = to
 	if m.pos.x > out and m.state == "gk_ready": m._go("idle", 0.3)
 	if m.pos.x > out and o.x < 0.0: me.want = Vector2(minf(o.x, -3.0), -signf(m.pos.z) * maxf(absf(m.pos.z) - 3.0, 0.0) * 3.0).normalized() * (0.75 if m.pos.x > LINE + 1.5 else 0.5); return # out of his net first
-	if absf(wrapf(to - m.facing, -PI, PI)) > 0.45: me.want = Vector2(o.x, o.z).normalized() * (0.2 if m.state != "gk_ready" else 0.0); return
-	if m.pace > 0.4 or m.state not in ["idle", "rest", "gk_ready"]: return
-	if _since < _look or _since < 6.0 and (man.state in ["slide", "rise", "bike", "kick", "volley", "nod", "head"] or man.touch.coming or absf(wrapf(to + PI - man.facing, -PI, PI)) > (1.2 if _since < 4.0 else 2.0)): return # looks where he is, and waits until he looks too
-	_send = "volley" if o.length() > 27.0 else "gk_throw"
+	if waits and order == "": # his owner leads him: about his area with the stick, and he keeps the ball until he is told
+		var st := steer * side
+		if m.pos.x + st.x < LINE - 7.0: st.x = maxf(st.x, 0.0)
+		if m.pos.x + st.x > LINE - 1.0: st.x = minf(st.x, 0.0)
+		if absf(m.pos.z + st.y) > 7.5: st.y = 0.0
+		if st.length() > 0.2:
+			if m.state == "gk_ready": m._go("idle", 0.2)
+			me.want = st * 0.6; return
+	var told_ := waits and order != ""
+	if absf(wrapf(to - m.facing, -PI, PI)) > (0.95 if told_ else 0.45): me.want = Vector2(o.x, o.z).normalized() * (0.2 if m.state != "gk_ready" else 0.0); return
+	if (m.pace > 0.4 or m.state not in ["idle", "rest", "gk_ready"]) and not (told_ and m.state in ["move", "run_stop", "run_start", "turn", "idle", "rest", "gk_ready"]): return
+	if waits:
+		if order == "": return
+	elif _since < _look or _since < 6.0 and (man.state in ["slide", "rise", "bike", "kick", "volley", "nod", "head"] or man.touch.coming or absf(wrapf(to + PI - man.facing, -PI, PI)) > (1.2 if _since < 4.0 else 2.0)): return # looks where he is, and waits until he looks too
+	_send = "volley" if (order == "long" if waits else o.length() > 27.0) else "gk_throw"; order = ""
 	if _send == "volley": m.air("volley", 30, to - Mover.clips["volley"].aim, Vector3.ZERO)
-	else: m.keep("gk_throw", 0.0, 0.26, 1.0)
+	else: m.keep("gk_throw", 0.0, 0.2 if waits else 0.26, 1.35 if waits else 1.0)
 
 const OUT := [0.2, 1.0] ## the throw: from here one hand has it, here it leaves him
 var _drop := Vector3.ZERO
+var called := false ## his owner calls him out: as fast as he can, at the man with the ball
+var waits := false ## a person plays this side: he does nothing with the ball until told
+var steer := Vector2.ZERO ## where the stick points
+var order := "" ## "throw" or "long"
 var _has: Ball = null
 var _send := ""
 var _look := 0.9
@@ -254,7 +269,7 @@ var _dull := 0.0 ## how long the ball has been lying about
 
 var tips := 0
 var _mid := Vector3.ZERO
-func _take(b: Ball) -> void: _mid = Vector3.ZERO; _has = b; b.held = true; holds = true; _task = "hold"; _since = 0.0; _at = b.spot; _send = ""; _look = randf_range(0.6, 1.3); b.curl = 0.0
+func _take(b: Ball) -> void: _mid = Vector3.ZERO; _has = b; b.held = true; holds = true; order = ""; _task = "hold"; _since = 0.0; _at = b.spot; _send = ""; _look = randf_range(0.6, 1.3); b.curl = 0.0
 
 func _let_go(b: Ball) -> void:
 	var man: Runner = main.man; var how := _send; b.held = false; holds = false; _has = null; _send = ""; _task = ""; _since = 0.0; _plan = []; _dull = -1.0; me.grab.hands = [0.0, 0.0]; b._was = b.spot

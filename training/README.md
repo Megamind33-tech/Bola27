@@ -3,9 +3,9 @@
 This Godot 4.8 project grows into the whole game; the plan and the next step are in [`../WORKFLOW.md`](../WORKFLOW.md). The older game in `../game` stays as it is until then. It is built one stage at a time, and each stage is approved on a phone before the next begins:
 
 1. Running alone, 2. with the ball, 3. kicking, 4. warming up, 5. passing: done, kept as the training ground (`main.tscn`)
-6. **The match** (now): eleven against eleven, `match.tscn`, the first thing the game shows
+6. **Five a side** (now): on the same ground with the same keys (`scripts/fives.gd`); it grows to eleven here
 
-**The match.** Stick: move. With the ball: SHOOT, PASS, LOB, THROUGH (hold for power), SPRINT, TRICK. Without it: SLIDE, TACKLE, SWITCH, SPRINT. Goals, throw-ins, corners, goal kicks, free kicks, penalties, offside, two halves. After a goal it is shown again from two cameras on the grass (a tap skips it). Left alone for 15 seconds the game plays both sides itself.
+**Five a side.** Two halves of 2:30, boards all round. Whoever of his side has the ball is led by the thumb, the goalkeeper too; the game never plays it for him. With the ball: ✕ PASS, ○ CROSS, □ SHOOT, △ THROUGH (hold for power), SPRINT, TRICK. Without it: ✕ PRESS (hold), ○ SLIDE, □ KEEPER (hold: he comes out), △ SWITCH. In the goalkeeper's hands: stick to walk and aim, ✕ △ throw, ○ □ kick long, within 8 seconds.
 
 Rules: plain training clothes and grass only; real recorded movement; 60 frames a second on the test phone (Helio G85).
 
@@ -43,29 +43,16 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `scripts/gaze.gd` | Turns the head and chest toward where he is going, and his eyes down to the ball |
 | `scripts/arms.gd` | Makes the chest solid: an arm swung across the body goes round it, never through it |
 | `scripts/swing.gd` | Adds what the recordings lack: in a shot, chest over the ball, pointed toes and the leg whipping through, as much as the power asks for; on the ball, a lower body and elbows out |
-| `scripts/match.gd` | The match: who has the ball, what everybody does about it, the laws, the main camera |
 | `scripts/men.gd` | Puts each man together: head, build and weight, kit colours, number, badge |
-| `scripts/replay.gd` | Writes down the last five seconds of every man's finished pose and shows a goal again |
-| `scripts/hud.gd` | Score, small map, stick and buttons of the match |
 | `scripts/ground.gd` | Kits, light, stands, crowd and boards |
 | `scripts/keeper.gd` | The goalkeeper: his place, his saves, and what he does with a ball he holds |
-| `tools/game.gd` | Plays a match without a picture and counts what happened |
-| `tools/saves.gd`, `tools/scores.gd` | Shots at a match's goalkeeper, one by one; shots, saves and goals of a whole match |
 | `tools/near.py` | How near the closest defender is to the man on the ball, PES and ours |
-| `tools/thumb.gd`, `tools/thumb.py` | A whole match led by a simulated thumb: is the mark on the man nearest the ball, how long from key to kick and from stick to turn, does a ball go past a man |
-| `tools/reply.gd` | One man alone: the stick jumps, how soon does the ball go there, how soon does he |
-| `tools/aim.gd` | One man alone passes and shoots by thumb: how soon, how straight |
-| `tools/guard.gd`, `tools/shield.gd` | An opponent at the man with the ball: is his body in between, does he keep it |
-| `tools/throws.gd` | Throw-ins one after the other: how long each part takes, does the ball jump, where his feet are |
 | `native/build.sh`, `tools/native.gd`, `native/mock.cpp` | The bones' machine code: build it, compare it with the scripts in a match, try the phone's library on an emulated phone |
-| `tools/prof.gd`, `tools/draws.gd` | What a picture of a match costs the processor, and what has to be drawn |
-| `tools/turns.gd`, `tools/turns.py` | Every sharp turn with the ball: how long, how low, how far he leans, was there a touch |
-| `tools/ghost.gd` | Every time the ball changes its way: was there a boot at it? |
-| `tools/attacks.gd`, `tools/passes.gd` | Where attacks start, how far they get and how they end; what becomes of every pass |
 | `tools/fives.gd`, `tools/fives.py` | Five a side played by an ordinary, clumsy thumb: do the passes arrive, how long from key to boot, can he score? Also makes a film |
+| `scripts/fives.gd` | Five a side: who has the ball, what the men without it do, pressing, halves, the score |
+| `tools/legs.gd` | How often the ball passes between a man's feet or is inside a leg |
+| `tools/fuzz.gd` | Random touches on every key for as long as you like, with smooth and very slow pictures: does it crash? |
 | `tools/keys.gd` | Real touches on the glass in five a side, and in and out of every drill |
-| `tools/easy.gd`, `tools/easy.py` | The same clumsy thumb in the old eleven a side |
-| `tools/shots.gd`, `tools/near.gd` | Pictures of a match, from its own camera or close to the ball |
 | `scripts/main.gd` | Training ground, touch controls, cameras, the self-running demo |
 
 PASS goes to the team mate when the stick is let go or points his way; he plays it back. A man runs to meet a pass by himself, unless SPRINT is held. Without a touch for 6 seconds the two of them pass by themselves.

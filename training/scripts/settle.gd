@@ -50,7 +50,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	var most := 0.0; var fall := exp(-_rate * dt)
 	for i in list:
 		var q := sk.get_bone_pose_rotation(i); var w: Quaternion = _was[i]
-		if _stage == 1: _off[i] = _vec(_rot(_vec(w * _before[i].inverse()) * (dt / _dt)) * w * q.inverse())
+		if _stage == 1: _off[i] = _vec(_rot(_vec(w * _before[i].inverse()) * (minf(dt, 0.034) / maxf(_dt, 0.008))) * w * q.inverse())
 		else:
 			if _stage == 2: _vel[i] = (_vec(w * _before[i].inverse()) / _dt - _vec(q * _raw[i].inverse()) / dt).limit_length(12.0)
 			var o := _off[i]; var v := _vel[i]; var k := v + o * _rate; o = (o + k * dt) * fall; v = (v - k * _rate * dt) * fall; _off[i] = o; _vel[i] = v

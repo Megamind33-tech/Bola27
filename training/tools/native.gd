@@ -32,7 +32,7 @@ class Side extends SkeletonModifier3D:
 		if kind == "plant": for i in 2: w.toe = maxf(w.get("toe", 0.0), g.toes[i].distance_to(other.n.toes[i])); if g.down[i] != other.n.down[i]: w.down = w.get("down", 0) + 1
 func _init() -> void: _go()
 func _go() -> void:
-	var a := OS.get_cmdline_user_args(); seed(int(a[1]) if a.size() > 1 else 5); Runner.native = false; var m = load("res://match.tscn").instantiate(); root.add_child(m); m.user = -1; m.idle = 99.0; await process_frame
+	var a := OS.get_cmdline_user_args(); seed(int(a[1]) if a.size() > 1 else 5); Runner.native = false; var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m._start(4); m.fives.by_itself = true; m = m.fives; Runner.native = false
 	var W := {}; for k in KINDS: W[k] = {}
 	for r in m.men:
 		for k in KINDS:
@@ -41,6 +41,6 @@ func _go() -> void:
 			s.man = r; if k == "settle": Runner._learn(n, r.body.find_children("*", "AnimationPlayer", true, false)[0])
 			s.g = g; s.n = n; s.kind = k; e.g = g; e.kind = k; e.after = true; e.other = s; e.worst = W[k]; r.skel.add_child(s); r.skel.move_child(s, g.get_index()); r.skel.add_child(e); r.skel.move_child(e, g.get_index() + 1)
 			if r == m.men[0]: print(k, " ", s.props)
-	for i in int(float(a[0]) * 60.0) if a else 900: await process_frame
+	for i in int(float(a[0]) * 60.0) if a else 900: m.main._idle = 50.0; m.main.tick(1.0 / 60.0); await process_frame
 	for k in KINDS: print("%-7s %s" % [k, W[k]])
 	print("poses   ", Side.tape); quit()

@@ -79,7 +79,7 @@ struct Settle : Mod { bool far; D low; bool first, was_far, live; int stage; D r
 		if (!live && stage == 0) { for (int i = 0; i < n; i++) if (!far || !finger[i]) { before[i] = was[i]; was[i] = W.have[i] ? W.rot[i] : ask<Q>(m_grot, sk, i); } last = dt; raw_pos = root; pos_speed = (root - pos_) / dt; pos_ = root; W.end(); return; }
 		D most = 0.0, fall = exp(-rate * dt);
 		for (int i = 0; i < n; i++) { if (far && finger[i]) continue; W.need(i); Q q = W.rot[i], w = was[i];
-			if (stage == 1) off[i] = vec(rot(vec(w * inv(before[i])) * (dt / last)) * w * inv(q));
+			if (stage == 1) off[i] = vec(rot(vec(w * inv(before[i])) * (mind(dt, 0.034) / maxd(last, 0.008))) * w * inv(q)); // a long picture does not throw his joints on by all of its length
 			else { if (stage == 2) vel[i] = limit(vec(w * inv(before[i])) / last - vec(q * inv(raw[i])) / dt, 12.0); V o = off[i], v = vel[i], k = v + o * rate; o = (o + k * dt) * fall; v = (v - k * (rate * dt)) * fall; off[i] = o; vel[i] = v; }
 			if (stage) raw[i] = q;
 			V f = off[i]; q = rot(f) * q; W.put_rot(i, q); most = maxd(most, len(f) + len(vel[i]) * 0.05); before[i] = w; was[i] = q; }

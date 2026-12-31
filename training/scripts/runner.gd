@@ -54,7 +54,7 @@ var plant
 var arms
 var solid
 var grab
-var job: Match.Job ## in a match: his place in the team
+var job: Job ## in a match: his place in the team
 var fence: Goal = null ## the goal he has to walk round
 var grab_man: Node3D = null ## whom he looks for when he has the ball in his hands
 var swing
