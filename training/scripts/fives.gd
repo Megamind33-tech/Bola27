@@ -32,6 +32,7 @@ var _t := 0.0
 var _n := 0
 var _from := Vector3.ZERO
 var _kicker: Runner
+var hero: Runner ## who has just scored
 var _since := 9.0
 var _held := 0.0
 var _picked := 9.0
@@ -127,7 +128,7 @@ func tick(dt: float) -> void:
 	_n += 1; _t += dt; _since += dt; _picked += dt; _quiet = maxf(_quiet - dt, 0.0); _held = _held + dt if has(holder) else 0.0
 	ball.goal = sides[0].goal if ball.spot.x > 0.0 else sides[1].goal
 	for s in sides: s.kc._free += dt; s.duel._rest = maxf(s.duel._rest - dt, 0.0)
-	if phase == "goal" and _t > 3.4: kickoff(1 - last)
+	if phase == "goal" and _t > 5.0: kickoff(1 - last)
 	elif phase == "over" and _t > 6.0:
 		for s in sides: s.score = 0
 		clock = 0.0; half = 1; stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0]}; kickoff(0)
@@ -141,7 +142,7 @@ func tick(dt: float) -> void:
 	_apart(); _ball(dt); for r in men: r.seen_from(main.cam)
 	mark.visible = led(); mark.position = who().position + Vector3(0, 2.2, 0); board.text = "BLUE %d - %d RED   %s %d:%02d" % [sides[0].score, sides[1].score, ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
 	if phase in ["half", "over"]: board.text += "\nSHOTS %d - %d    PASSES %d - %d    WON BACK %d - %d" % [stats.shots[0], stats.shots[1], stats.good[0], stats.good[1], stats.won[0], stats.won[1]]
-func who() -> Runner: return hands() if hands() else main.man # whom the thumb leads
+func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else main.man # whom the thumb leads
 
 func _apart() -> void:
 	for i in men.size():
@@ -156,7 +157,7 @@ func _ball(dt: float) -> void:
 	for i in 2: # a goal
 		if sides[i].goal.hit != sides[1 - i].hits:
 			sides[1 - i].hits = sides[i].goal.hit
-			if phase == "play": sides[i].score += 1; phase = "goal"; _t = 0.0; last = i; main.say("GOAL!"); main.sounds.whistle(1); main.ground.joy = 1.4
+			if phase == "play": sides[i].score += 1; phase = "goal"; _t = 0.0; last = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.whistle(1); main.ground.joy = 1.4
 	for s in sides:
 		if s.keeper.me and s.keeper.holds:
 			if holder: holder.touch.reset(); holder.ball = null; holder = null
@@ -190,6 +191,9 @@ func _legs() -> void:
 		if r == of(r).men[0]:
 			if r.state in READY + ["gk_ready", "gk_side"] and ball.vel.length() <= 3.0: Flesh.clear(r, ball)
 			continue
+		if r == holder and r.touch.coming and r.touch.trap == -99 and r.state in READY and _since > 0.3: # it is meant for him, and it has reached him before he had a touch ready: he stops it
+			var o := flat(ball.spot - r.position); var u := flat(ball.vel - r.mind.velocity()); var near := clampf(-o.dot(u) / maxf(u.length_squared(), 0.01), 0.0, 0.05)
+			if (o + u * near).length() < 0.24 and u.length() < 9.0: ball.vel = r.mind.velocity() * 0.9 + up(u) * 0.12; ball.skid = 0.0; ball.curl = 0.0; ball._hop = 0.0; _own(r, false); last = team[r]; return
 		if r == holder or r == _kicker and _since < 0.4 or r.state not in READY: continue
 		var d := flat(ball.spot - r.position); if d.length() > 1.1: continue
 		var v := flat(ball.vel - r.mind.velocity()); var soon := clampf(-d.dot(v) / maxf(v.length_squared(), 0.01), 0.0, 0.08)
@@ -263,14 +267,26 @@ func _think(dt: float) -> void:
 		if s.dc.man: s.duel.meet()
 		if s.dc.man and not Duel.REACH.has(s.dc.man.state) and not (s.dc.man == main.man and led()): s.dc.man = null
 		if s.duel.told == "FOUL": s.duel.told = ""; _foul(i); return
-		if stop:
+		if phase == "goal" and _t > 0.5: _joy(s, i == last)
+		elif stop:
 			for r in s.men: if r != s.men[0]: r.want = Vector2.ZERO; r.sprint = false; r.watch = ball
 		elif i == hs: _attack(s)
 		else: _defend(s, dt)
 	if holder and (team[holder] == 1 or not led()): _play(holder) # the game never plays the ball for a man of his owner's
 	elif holder and main._stick < 0 and not main.driven: holder.want = Vector2.ZERO
 
-func _mine(r: Runner) -> bool: return r == main.man and led() and (main._stick >= 0 or main.driven) and hands() == null and (not pressing or mine()) ## the thumb leads him now
+## After a goal: he runs off to the corner, his mates after him; the others walk back to their places.
+func _joy(s: Five, ours: bool) -> void:
+	if holder: _drop()
+	var c := Vector3((L - 4.0) * s.dir, 0, (B - 3.0) * (signf(hero.position.z) if absf(hero.position.z) > 0.5 else 1.0)); var k := 0
+	for r in s.men:
+		if r == s.men[0] or r.state not in READY: continue
+		k += 1
+		if not ours: _go(r, Vector3([-13, -7, -7, -5.2][k - 1] * s.dir, 0, [0.0, -8.5, 8.5, 1.5][k - 1] * s.dir), 0.8); r.want = r.want.limit_length(0.45)
+		elif r == hero: _go(r, c, 1.0, true)
+		else: _go(r, hero.position + Vector3(-s.dir, 0, 0).rotated(Vector3.UP, (k - 2.5) * 0.7) * 1.5, 0.5, true)
+
+func _mine(r: Runner) -> bool: return phase != "goal" and r == main.man and led() and (main._stick >= 0 or main.driven) and hands() == null and (not pressing or mine()) ## the thumb leads him now
 
 func _go(r: Runner, p: Vector3, near := 0.6, fast := false) -> void:
 	if r == holder or _mine(r) or r.state not in READY: return

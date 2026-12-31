@@ -60,7 +60,8 @@ The user on 0.31.0: it plays naturally; wanted: always in control of whoever has
 - Whoever of side 0 has the ball is never played by the game. Goalkeeper: `Keeper.waits`, `steer`, `order`; from the key to the throw 1.0 s.
 - `Fives._legs`: men other than the one on the ball let it through their feet 17 -> 1 times in 6 minutes. The man on the ball still steps over his own ball about 5 times in 90 s: open.
 - A clumsy thumb on 12 fresh seeds (79-90): passes to a mate 78 %, shots 18:6, goals 12:5. Harder than 0.31.0 (90 %, 10:2 on seeds 71-78) because men now stop what hits them.
-Next here: free kicks and kick-offs that look like it, a celebration, his own feet and the ball, goalkeeper recordings, then seven a side.
+After 0.32.0 (not in an app yet): a receiver stops a ball that reaches him before he had a touch ready (`_legs`; through his feet 5 -> 3 in 5 minutes). Of the times the man on the ball has it between his feet about half are heel passes, which is how they are played; most of the rest are sharp turns: open. After a goal the scorer runs to the corner with his mates after him, the others walk back (`_joy`): plain running, no gesture recorded yet. Fresh seeds 91-102: passes to a mate 76 %, shots 14:10, goals 12:5.
+Next here: free kicks that look like it, a celebrating gesture (Kimodo), sharp turns over the ball, goalkeeper recordings, then seven a side.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
 Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.
