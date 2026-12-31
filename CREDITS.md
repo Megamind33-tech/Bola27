@@ -5,6 +5,8 @@
 | Sky: kloofendal_48d_partly_cloudy_puresky | Poly Haven | CC0 |
 | Roof steel, glass front and brick front of the stands, cut from the panorama stadium_01; red_brick_03, box_profile_metal_sheet, asphalt_02, exterior_wall_cladding (`game/assets/city/surfaces.jpg`) | Poly Haven | CC0 |
 | concrete_floor_worn_001, concrete_wall_008, brushed_concrete | Poly Haven | CC0 |
+| `training/`: photographs of the places (sunset_jhbcentral, spiaggia_di_mondello, urban_courtyard_02, school_quad, suburban_football_field), light of the rendered keys and players (studio_small_09), ground (asphalt_04, weathered_brown_planks, painted_concrete) | Poly Haven | CC0 |
+| `training/assets/ui`: Barlow Condensed | The Barlow Project Authors | SIL OFL 1.1, see `training/assets/ui/OFL.txt` |
 | Fan bodies: base mesh, rig and weights | MakeHuman | CC0 |
 | Archivo Black, Anton, Racing Sans One, Poppins (drawn into sponsor boards) | Google Fonts | SIL OFL 1.1 |
 | Players: body, twelve heads, textures; walking, jogging, sprinting, stopping, standing and cheering motion | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft. Kits, crests and names repainted | MIT, see `game/assets/athlete/LICENSE-Rocketbox.txt` |
