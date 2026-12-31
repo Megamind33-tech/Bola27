@@ -80,7 +80,7 @@ Open: no free kick is given for a goalkeeper's hand ball, because he never does 
 ### 0.35.0
 Three a side and a goalkeeper each (`Fives.N`, `Fives.HOME`) on a hard court of 40 x 20 m (`court.gdshader`, `wire.gdshader`), goals 3 x 2 m, the ball of futsal. `Goal.court`, `Ball.court` switch the sizes; `Fives.start` and `stop` do it, so the drills keep the big goal and the ball on grass. Keepers measure from `Goal.W` now.
 - One player (`Fives.one`, the key at the top): the thumb keeps the same man, the game plays his mates and goalkeeper, PASS without the ball is CALL (`Fives.wants`). Camera key: from the side, or close behind (view 7).
-- Against a seeded user (fives.gd 155-162, 8 min): shots 18 to 5, goals 5 to 1; led by the game on both sides (151-154): shots 8 to 8, goals 2 to 3. Loose ball outside his area: 14 of 16 kept, 0 goals. `tools/one.gd`, 8 minutes at 35 pictures a second: he never became another man; 24 of 44 calls brought him the ball within 4 s.
+- Against a seeded user (fives.gd 155-162, 8 min): shots 18 to 5, goals 5 to 1; led by the game on both sides (151-154): shots 8 to 8, goals 2 to 3. Loose ball outside his area: 14 of 16 kept, 0 goals. `tools/one.gd`, 8 minutes at 35 pictures a second: he never became another man; 21 of 44 calls brought him the ball within 4 s.
 Open: a pass back to the goalkeeper is lost 7 times in 20, 1 goal (little room; he hits it long into them). Mates should move the ball sooner when he calls. The big stadium still stands round the small court.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
