@@ -95,7 +95,8 @@ func _tend(dt: float) -> void:
 		var b := balls[i]
 		if b.held: b.show_at(1.0); _gone[b] = 0.0; continue
 		if b == man.ball or mate and b == mate.ball: continue
-		b.tick(); b.show_at(1.0); if b.position.distance_to(homes[i] + Vector3(0, Ball.R, 0)) < 0.5 or mate and b == ball: continue
+		for q in beats: b.tick()
+		b.show_at(part if part > 0.001 else 1.0); if b.position.distance_to(homes[i] + Vector3(0, Ball.R, 0)) < 0.5 or mate and b == ball: continue
 		_gone[b] = _gone.get(b, 0.0) + dt
 		if _gone[b] > 14.0 or _gone[b] > 4.0 and not cam.is_position_in_frustum(homes[i]) and man.position.distance_to(homes[i]) > 3.0: b.put(homes[i]); b.visible = true; _gone[b] = 0.0
 	if mate and ball.visible: # the two of them and the ball between them
@@ -396,7 +397,12 @@ func _apart() -> void: # they do not walk through each other
 		var into := r.mind.glide.dot(n) * (1.0 if r == man else -1.0); if into > 0.0 and duelling: var side := n.cross(Vector3.UP); r.mind.glide -= n * into * (0.35 if r == man else -0.35); r.mind.glide += side * (0.12 * into * (1.0 if r.mind.glide.dot(side) >= 0.0 else -1.0))
 	d = n * (room - l) * (0.5 if duelling else 0.3); var firm := 0.75 if duelling and man.state in ["poke", "block", "hook"] else 0.5; mate.position += d * 2.0 * firm; man.position -= d * 2.0 * (1.0 - firm)
 
+## The ball and the goalkeeper live in steps of a sixtieth of a second, however many pictures the phone draws: so many steps are due in this picture, and so much of the next one is already gone.
+var beats := 1
+var part := 0.0
+var part_was := 0.0
 func tick(dt: float) -> void:
+	part_was = part; var due := part * Mover.TICK + dt; beats = int((due + 0.00001) / Mover.TICK); part = clampf(due / Mover.TICK - beats, 0.0, 1.0)
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0
 	if _stick >= 0: man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 	elif fives.on: pass
@@ -410,7 +416,7 @@ func tick(dt: float) -> void:
 	if mate:
 		if duelling: duel.tick(dt, _idle <= 6.0)
 		elif high: cross.feed(dt)
-		elif keeping: keeper.tick(dt)
+		elif keeping: for q in beats: keeper.tick(Mover.TICK)
 		else: pals[1].tick(dt, _loose(mate))
 		man.watch = ball if ball.visible and not warm.on else null; mate.watch = man.watch; mate.fence = goal
 		if warm._doing and _warmed != warm.next and mate.state in ["idle", "rest"] and mate.pace < 0.1: _warmed = warm.next; mate.mind.warm(warm.LIST[warm.next][0], warm.LIST[warm.next][2]) # his team mate does the same

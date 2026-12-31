@@ -63,6 +63,14 @@ The user on 0.31.0: it plays naturally; wanted: always in control of whoever has
 After 0.32.0 (not in an app yet): a receiver stops a ball that reaches him before he had a touch ready (`_legs`; through his feet 5 -> 3 in 5 minutes). Of the times the man on the ball has it between his feet about half are heel passes, which is how they are played; most of the rest are sharp turns: open. After a goal the scorer runs to the corner with his mates after him, the others walk back (`_joy`): plain running, no gesture recorded yet. Fresh seeds 91-102: passes to a mate 76 %, shots 14:10, goals 12:5.
 Next here: free kicks that look like it, a celebrating gesture (Kimodo), sharp turns over the ball, goalkeeper recordings, then seven a side.
 
+### 0.33.0
+The user on 0.32.0: the goalkeepers stay in the goal and do nothing, even when the ball comes their way.
+- **Fault found, in training and five a side:** a free ball and the goalkeeper moved one sixtieth of a second per *picture*, the men by the clock. At 30 pictures a second a ball rolled 5.2 m in a second instead of 9.3, and his hands closed at the wrong moment. Now `main.beats` steps are worked per picture (`tools/rate.gd`: the same at 30, 45, 60, 72). ALWAYS test at 30-35 pictures a second too, not only at 60.
+- `Keeper.roams`: further off his line, goes at once to a loose ball he reaches first (`claims`), cuts out what rolls past him, throws himself on it, pulls in what lies beside him. `hunts`: runs at a man who is through with nobody on him.
+- `tools/comes.gd`, 24 each at 35 pictures a second, before -> after, he has it: rolls his way 12 -> 21, lies in front of goal 0 -> 21, drops in front of him 0 -> 16; alone against him, goals 20 -> 7. A clumsy thumb, seeds 103-114 at 60: goals 7:1.
+- `tools/legs.gd` used to step the game at 30, so its older counts (17 -> 1 and so on) were taken with the ball at half speed. At 60, 2 games of 60 s: others 0, the man on the ball 6.
+Open: he may pick up a pass back from his own man (against the laws); he does not play with his feet outside his area.
+
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
 Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.
 

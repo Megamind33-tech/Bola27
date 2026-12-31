@@ -120,11 +120,19 @@ func kickoff(who: int) -> void:
 			if i == who and k == 4: p = Vector2(-0.6, 0)
 			r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind.back = false; r.drops = false; r.want = Vector2.ZERO; r.sprint = false; r.watch = ball; r.position = Vector3(p.x * s.dir, 0, p.y * s.dir); r.facing = PI / 2 * s.dir; r.mind._go("idle", 0.2)
 		if s.keeper.me: s.keeper.stop()
-		s.keeper._goals = s.own.hit; s.hits = s.own.hit; s.kc.man = s.men[4]; s.keeper.start(s.men[0]); s.duel.told = ""; s.press = null; s.dc.man = null
+		s.keeper._goals = s.own.hit; s.hits = s.own.hit; s.kc.man = s.men[4]; s.keeper.start(s.men[0]); s.keeper.roams = true; s.keeper.hunts = false; s.duel.told = ""; s.press = null; s.dc.man = null
 	_own(sides[who].men[4], false); main.man = sides[0].men[4]; main._look = main.man.position + Vector3.UP; main._hold = ""
 
 # --- a moment of play
 func tick(dt: float) -> void:
+	var n: int = main.beats; for r in men: r._left = main.part_was * Mover.TICK
+	for q in n: _beat(Mover.TICK, dt - (n - 1) * Mover.TICK if q == 0 else Mover.TICK, q == n - 1)
+	if n == 0: for r in men: r.step(dt)
+	if holder == null and not ball.held: ball.show_at(main.part if main.part > 0.001 else 1.0)
+	for r in men: r.seen_from(main.cam)
+
+## One sixtieth of a second. The men are told how much of the picture's time is theirs, so that they glide between two steps.
+func _beat(dt: float, theirs: float, shown: bool) -> void:
 	_n += 1; _t += dt; _since += dt; _picked += dt; _quiet = maxf(_quiet - dt, 0.0); _held = _held + dt if has(holder) else 0.0
 	ball.goal = sides[0].goal if ball.spot.x > 0.0 else sides[1].goal
 	for s in sides: s.kc._free += dt; s.duel._rest = maxf(s.duel._rest - dt, 0.0)
@@ -138,8 +146,8 @@ func tick(dt: float) -> void:
 		phase = "half" if half == 1 else "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; main.say("HALF TIME" if half == 1 else "FULL TIME\n" + ("BLUE WIN" if a > b else "RED WIN" if b > a else "A DRAW")); main.sounds.whistle(2 if half == 1 else 3)
 	if opening and (flat(ball.spot - _from).length() > 0.7 or _t > 9.0 and not (led() and holder == main.man)): opening = false
 	_think(dt)
-	for r in men: r.step(dt); var gk: bool = r == of(r).men[0]; r.position.x = clampf(r.position.x, -L - (1.7 if gk else -0.25), L + (1.7 if gk else -0.25)); r.position.z = clampf(r.position.z, -B + 0.25, B - 0.25)
-	_apart(); _ball(dt); for r in men: r.seen_from(main.cam)
+	for r in men: r.step(theirs, shown); var gk: bool = r == of(r).men[0]; r.position.x = clampf(r.position.x, -L - (1.7 if gk else -0.25), L + (1.7 if gk else -0.25)); r.position.z = clampf(r.position.z, -B + 0.25, B - 0.25)
+	_apart(); _ball(dt)
 	mark.visible = led(); mark.position = who().position + Vector3(0, 2.2, 0); board.text = "BLUE %d - %d RED   %s %d:%02d" % [sides[0].score, sides[1].score, ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
 	if phase in ["half", "over"]: board.text += "\nSHOTS %d - %d    PASSES %d - %d    WON BACK %d - %d" % [stats.shots[0], stats.shots[1], stats.good[0], stats.good[1], stats.won[0], stats.won[1]]
 func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else main.man # whom the thumb leads
@@ -174,7 +182,7 @@ func _ball(dt: float) -> void:
 		if h.touch.passed and h.touch.away > 0.08:
 			var to: Runner = h.touch.passed; h.touch.reset(); h.ball = null; holder = null; if phase == "play": _own(to, true)
 		elif h.touch.away > 0.22: h.touch.reset(); h.ball = null; holder = null
-	if holder == null: ball.tick(); ball.show_at(1.0)
+	if holder == null: ball.tick()
 	for s in sides: if s.keeper.me: s.keeper.solid(ball)
 	if ball.vel.length() > 5.0: for r in men: if r != holder and (r != _kicker or _since > 0.3) and r != of(r).men[0] and Flesh.stop(r, ball, true): last = team[r]
 	if phase == "play": _legs()
@@ -231,8 +239,8 @@ func _race() -> void:
 	for s in sides:
 		var k := s.keeper; k.claims = false; if k.me == null or not k._plan.is_empty(): continue
 		for i in range(0, 120, 6):
-			var p := road[i]; if p.x * -s.dir < L - 8.0 or absf(p.z) > 8.0 or p.y > 0.6 or absf(p.x) > L - 0.2: continue
-			var need := flat(p - k.me.position).length() / 4.8 + 0.4; if need < i * Mover.TICK + 0.05 or i == 114 and v < 3.0: k.claims = maxf(i * Mover.TICK, need) < t - 0.15; break
+			var p := road[i]; if p.x * -s.dir < L - 10.0 or absf(p.z) > 9.0 or p.y > 0.6 or absf(p.x) > L - 0.2: continue
+			var need := flat(p - k.me.position).length() / 5.2 + 0.3; if need < i * Mover.TICK + 0.05 or i == 114 and v < 3.0: k.claims = maxf(i * Mover.TICK, need) < t - 0.05; break
 		if k.claims and (holder == null or team[holder] != team[s.men[0]]):
 			if holder: holder.touch.reset(); holder.ball = null; holder = null
 			return
@@ -367,7 +375,8 @@ func _keep(i: int, dt: float) -> void:
 		s.kc.man = s.sent
 	else: s.sent = null
 	var out := false; var h := holder
-	if h and team[h] != i and h.position.distance_to(s.own.position) < 15.0: out = _open(ball.spot, s.own.position, s) > 0.8
+	if h and team[h] != i and h.position.distance_to(s.own.position) < 16.0: out = _open(ball.spot, s.own.position, s) > (0.35 if k.bold > 0.5 else 0.6)
+	var gap := flat(ball.spot - s.men[0].position).length(); k.hunts = out and h.state != "kick" and h.position.distance_to(s.own.position) < 13.0 and gap < (9.0 if k.hunts else 7.5) and _nearest(ball.spot, i).position.distance_to(ball.spot) > 1.3 # nobody else is on him
 	var called := i == 0 and led() and calling; k.called = called; k.bold = move_toward(k.bold, 1.0 if out or called else 0.0, dt * (12.0 if called else 3.0 if out else 1.2)); k.tick(dt); if phase != "play" and not k.holds: s.men[0].want = Vector2.ZERO
 
 ## A man led by the game has the ball.

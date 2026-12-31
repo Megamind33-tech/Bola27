@@ -151,7 +151,8 @@ var _owed := 0.0
 var _off_beat := false
 var _fair := 0.0 ## the time of a picture he sat out
 var _posed := -1
-func step(dt: float) -> void:
+## show = false: he moves on, but this moment is not the one that will be drawn.
+func step(dt: float, show := true) -> void:
 	if position != _shown: mind.pos += position - _shown; _was_pos = mind.pos # someone moved him by hand
 	mind.ball = ball != null and touch.mine(); var before := pace; var was := state; _left += dt
 	while _left >= Mover.TICK - 0.00001:
@@ -160,6 +161,7 @@ func step(dt: float) -> void:
 		else: mind.want = want if not mind.back or mind.gloves or drops else Vector2.ZERO; mind.sprint = sprint; mind.tick()
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
+	if not show: _fair += dt; return
 	mind.match_ = (playing and not Touch.training or brisk and ball != null) and not mind.gloves
 	if thrift and easy and mind.serial == _posed and _fair < 0.05: _off_beat = not _off_beat; if _off_beat: _fair += dt; return # far from the ball, on a slow phone: a new pose every other picture
 	dt += _fair; _fair = 0.0

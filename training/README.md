@@ -50,6 +50,9 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `native/build.sh`, `tools/native.gd`, `native/mock.cpp` | The bones' machine code: build it, compare it with the scripts in a match, try the phone's library on an emulated phone |
 | `tools/fives.gd`, `tools/fives.py` | Five a side played by an ordinary, clumsy thumb: do the passes arrive, how long from key to boot, can he score? Also makes a film |
 | `scripts/fives.gd` | Five a side: who has the ball, what the men without it do, pressing, halves, the score |
+| `tools/comes.gd` | The five a side goalkeeper put to it: a ball rolls his way, lies before his goal, drops in front of him, a man comes alone. Who gets it, at any number of pictures a second? |
+| `tools/keepers.gd` | What both goalkeepers do in a whole game |
+| `tools/rate.gd` | Is it the same game on a slow phone? |
 | `tools/legs.gd` | How often the ball passes between a man's feet or is inside a leg |
 | `tools/fuzz.gd` | Random touches on every key for as long as you like, with smooth and very slow pictures: does it crash? |
 | `tools/keys.gd` | Real touches on the glass in five a side, and in and out of every drill |
