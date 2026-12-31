@@ -3,6 +3,12 @@
 This is the plan every work session follows. The next step is always the first unticked box, unless "Asked for" holds something newer.
 Tick a box only when its check has passed and the proof (numbers, pictures or film) has been looked at. If something is left out or fails, write it under "Known faults", never leave it silent.
 
+- Goalkeeper does not come for crosses; a striker can still bring a corner down in front of him
+- The man nearest to a free dribbler closes him down slowly (7-10 m of room in midfield)
+- A turning shot still takes up to 2-3 seconds
+- No wall at free kicks, no referee, cards, substitutes or added time
+- Whole match not yet measured on the phone
+
 ## Decided
 
 - **One game, in Godot 4.8.** `training/` grows into the whole game. Players, movement, ball, tackling, goalkeeper and team play are new. Clubs, squads, competitions, careers, referee rules, grounds, crowd and sound come over from `game/` once checked. The C++ match engine in `engine/` is not carried over; its tactics and rules may be read as a guide.
