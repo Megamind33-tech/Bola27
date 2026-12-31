@@ -15,7 +15,9 @@ class Radar extends Control:
 	var game
 	func _draw() -> void:
 		draw_rect(Rect2(0, 0, 210, 136), Color(0.02, 0.05, 0.03, 0.45)); draw_rect(Rect2(0, 0, 210, 136), Color(1, 1, 1, 0.35), false, 1.5); draw_line(Vector2(105, 0), Vector2(105, 136), Color(1, 1, 1, 0.3), 1.5)
-		for r in game.men: var p := Vector2(r.position.x + 52.5, r.position.z + 34.0) * 2.0; draw_circle(p, 5.0 if r == game.me and game.user >= 0 else 3.6, Color(1, 0.9, 0.2) if r == game.me and game.user >= 0 else [Color(0.35, 0.6, 1.0), Color(1.0, 0.35, 0.3)][r.job.side])
+		for r in game.men:
+			if r.job.out: continue
+			var p := Vector2(r.position.x + 52.5, r.position.z + 34.0) * 2.0; draw_circle(p, 5.0 if r == game.me and game.user >= 0 else 3.6, Color(1, 0.9, 0.2) if r == game.me and game.user >= 0 else [Color(0.35, 0.6, 1.0), Color(1.0, 0.35, 0.3)][r.job.side])
 		draw_circle(Vector2(game.ball.position.x + 52.5, game.ball.position.z + 34.0) * 2.0, 3.0, Color.WHITE)
 
 func _init(g) -> void: game = g
