@@ -852,7 +852,7 @@ func _cuts(s: Team, r: Runner, h: Runner) -> Array:
 func _tackle(s: Team, p: Runner, h: Runner, moves: bool) -> void:
 	var b := ball.spot; var v := h.mind.velocity(); var g := Vector3(-s.dir * L, 0, 0); var far := flat(b - p.position).length(); var deep := h.position.x * s.dir < -36.0
 	# he closes him down, then stands off him a moment and shuts the way to goal; he goes in when the ball gets away from the man, when he is turned away, near our goal, or when he has waited long enough
-	if s.on != h: s.on = h; s.holds = 0.0; s.bides = randf_range(0.9, 2.4)
+	if s.on != h: s.on = h; s.holds = 0.0; s.bides = randf_range(0.3, 0.9) if h.position.x * s.dir > -8.0 else randf_range(0.9, 2.4)
 	if far < 4.0: s.holds += 1.0 / 60.0
 	var goes := deep or s.hunt or s.holds > s.bides or p == me and user >= 0 and idle < 6.0 or flat(b - h.position).length() > 1.3 or sin(h.facing) * -s.dir < -0.3
 	if moves:
