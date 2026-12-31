@@ -1,6 +1,7 @@
 class_name Pitch extends Node3D
 ## The ground: grass, white lines, and the shadows on it. Made to cost a phone as little as possible.
 static var shade: ShaderMaterial
+var lines := MeshInstance3D.new()
 
 func _init(sun: Vector3) -> void:
 	shade = ShaderMaterial.new(); shade.shader = load("res://shade.gdshader"); shade.render_priority = 1; shade.set_shader_parameter("sun", sun)
@@ -16,7 +17,7 @@ func _init(sun: Vector3) -> void:
 			var c := []; for i in 10: c.append(Vector2(52.5 * s, 34 * z) + Vector2(-s, 0).rotated(PI / 2 * i / 9.0 * (s * z)))
 			_path(st, c, false)
 	_path(st, [Vector2(-0.08, 0), Vector2(0.08, 0)], false)
-	var m := MeshInstance3D.new(); m.mesh = st.commit(); var lm := ShaderMaterial.new(); lm.shader = load("res://line.gdshader"); m.material_override = lm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	var m := lines; m.mesh = st.commit(); var lm := ShaderMaterial.new(); lm.shader = load("res://line.gdshader"); m.material_override = lm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 
 func _path(st: SurfaceTool, p: Array, closed: bool) -> void:
 	var n := p.size(); var half := 0.3

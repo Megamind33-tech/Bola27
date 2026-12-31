@@ -62,6 +62,9 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `tools/turns.gd`, `tools/turns.py` | Every sharp turn with the ball: how long, how low, how far he leans, was there a touch |
 | `tools/ghost.gd` | Every time the ball changes its way: was there a boot at it? |
 | `tools/attacks.gd`, `tools/passes.gd` | Where attacks start, how far they get and how they end; what becomes of every pass |
+| `tools/fives.gd`, `tools/fives.py` | Five a side played by an ordinary, clumsy thumb: do the passes arrive, how long from key to boot, can he score? Also makes a film |
+| `tools/keys.gd` | Real touches on the glass in five a side, and in and out of every drill |
+| `tools/easy.gd`, `tools/easy.py` | The same clumsy thumb in the old eleven a side |
 | `tools/shots.gd`, `tools/near.gd` | Pictures of a match, from its own camera or close to the ball |
 | `scripts/main.gd` | Training ground, touch controls, cameras, the self-running demo |
 

@@ -31,6 +31,9 @@ static func weight(far: float, left: float) -> float:
 ## How far it rolls before it lies still.
 static func rolls(v: float) -> float: var x := minf(v, 17.0); return log(1.0 + GRASS * x * x / ROLL) / (2.0 * GRASS) + (v * v - x * x) / 26.0
 
+const BOX := Vector2(58.9, 40.9)
+var box := BOX ## how far it can go
+var boards := false ## a small pitch with boards round it, open where the goals are
 var held := false ## in somebody's hands
 func tick() -> void:
 	if held: return
@@ -38,8 +41,8 @@ func tick() -> void:
 	if goal: goal.meet(self)
 
 func _move() -> void:
-	if absf(spot.z) > 40.8 and spot.z * vel.z > 0.0: vel.z *= -0.35 # the edge of the training ground gives it back
-	if absf(spot.x) > 58.8 and spot.x * vel.x > 0.0: vel.x *= -0.35
+	if absf(spot.z) > box.y - R and spot.z * vel.z > 0.0: vel.z *= -0.35 if not boards else -0.55 # the edge of the training ground gives it back
+	if absf(spot.x) > box.x - R and spot.x * vel.x > 0.0 and not (boards and absf(spot.z) < Goal.W + 0.12): vel.x *= -0.35 if not boards else -0.55
 	_was = spot; var v := vel.length(); var up := spot.y > R + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
 	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0)
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO

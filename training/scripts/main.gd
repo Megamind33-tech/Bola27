@@ -15,6 +15,10 @@ var cross := Cross.new(self)
 var duel := Duel.new(self)
 var duelling := false ## one against one: his team mate runs with the ball and he takes it off him
 var keeper := Keeper.new(self)
+var fives := Fives.new(self)
+var pitch: Pitch
+var ground := Ground.new() ## the stadium round it
+var driven := false ## a check leads him instead of the thumb
 var keeping := false ## shots at a goalkeeper: his team mate is in goal
 var high := false ## high balls instead of passes along the ground
 var _line := 0.0 ## the way from him to his team mate, for the camera
@@ -61,7 +65,7 @@ func _ready() -> void:
 	var e := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load("res://assets/sky.jpg"); sky.sky_material = pm; e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.68, 0.76, 0.9); e.ambient_light_energy = 0.42; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = e; add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
-	add_child(Pitch.new(-sun.basis.z))
+	pitch = Pitch.new(-sun.basis.z); add_child(pitch); add_child(ground)
 	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.fence = goal; man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
 	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; mate.touch.style = Touch.FLAIR; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
 	for i in 6: # balls laid out for shooting
@@ -73,7 +77,10 @@ func _ready() -> void:
 	Pitch.cast(goal); for b in balls: Pitch.cast(b)
 	if OS.has_feature("mobile"): add_child(Quality.new(sun))
 	add_child(sounds); sounds.hear(man); if mate: sounds.hear(mate)
-	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP
+	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP; if mate and not OS.get_cmdline_args().has("-s"): _start(4) # the game opens with the small match; the checks begin with the drills
+
+## A word in the middle of the picture.
+func say(what: String) -> void: word.text = what; word.modulate = Color(1, 1, 1, 2.5)
 
 func give(on: bool) -> void:
 	bare = not on; man.touch.reset(); if mate and mate.ball: mate.touch.reset(); mate.ball = null
@@ -152,7 +159,8 @@ func _panel() -> void:
 	var top := Label.new(); top.text = "CHOOSE A DRILL"; top.position = Vector2(30, 18); top.add_theme_font_size_override("font_size", 28); _drills.add_child(top)
 	for i in DRILLS.size():
 		var p := Panel.new(); p.position = Vector2(20, 70 + 104 * i); p.size = Vector2(620, 94); _drills.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 28; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 28); l.text = DRILLS[i] + "\n" + ABOUT[i]; p.add_child(l); _picks.append(p)
-	var back := Panel.new(); back.position = Vector2(400, 14); back.size = Vector2(240, 46); back.add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9), 20)); _drills.add_child(back); var bl := Label.new(); bl.set_anchors_preset(Control.PRESET_FULL_RECT); bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bl.add_theme_font_size_override("font_size", 22); bl.text = "TO THE MATCH"; back.add_child(bl); _match = back
+	var back := Panel.new(); back.position = Vector2(400, 14); back.size = Vector2(240, 46); back.add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9), 20)); _drills.add_child(back); var bl := Label.new(); bl.set_anchors_preset(Control.PRESET_FULL_RECT); bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bl.add_theme_font_size_override("font_size", 22); bl.text = "11 A SIDE (OLD)"; back.add_child(bl); _match = back
+	var bd: Label = fives.board; bd.set_anchors_preset(Control.PRESET_CENTER_TOP); bd.grow_horizontal = Control.GROW_DIRECTION_BOTH; bd.offset_top = 84; bd.add_theme_font_size_override("font_size", 32); bd.add_theme_constant_override("outline_size", 8); bd.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); bd.visible = false; full.add_child(bd)
 	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar)
 
 func _input(e: InputEvent) -> void:
@@ -169,8 +177,12 @@ func _input(e: InputEvent) -> void:
 				for i in _picks.size(): if (_picks[i] as Panel).get_global_rect().has_point(e.position): _start(i)
 				return
 			for b in _buttons:
-				if (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
+				if (_buttons[b] as Panel).visible and (_buttons[b] as Panel).get_global_rect().grow(14).has_point(e.position):
 					if b == "SPRINT": man.sprint = true; _buttons[b].set_meta("by", e.index)
+					elif fives.on and not fives.mine() and b in ["SHOOT", "PASS", "LOB"]: # without the ball the same keys win it back, as in the tackling drill; LOB takes another man
+						if b == "LOB": fives.change()
+						else: fives.tackle(b == "SHOOT")
+					elif fives.on and b in ["BALL", "WARM UP"]: pass
 					elif b == "SHOOT" and duelling and man.ball == null: duel.slide()
 					elif b == "PASS" and duelling and man.ball == null: duel.stand()
 					elif b == "SHOOT" and _in_air(): _kick("hard", 0.25); _hold = b; _charge = 0.0; _late = true; _buttons[b].set_meta("by", e.index) # told now, struck when it comes down; how long he holds it still counts
@@ -198,19 +210,21 @@ func _input(e: InputEvent) -> void:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
 		_thumb = d; man.want = d.rotated(_view_turn()); _idle = 0.0
 
-const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER"]
-const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, volley, header, bicycle", "win the ball from the other man", "shoot and try to beat him"]
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "5 A SIDE"]
+const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, volley, header, bicycle", "win the ball from the other man", "shoot and try to beat him", "a small match, played just like the drills"]
 var _drills := Panel.new()
 var _picks := []
-func _which() -> int: return 1 if high else 2 if duelling else 3 if keeping else 0
+func _which() -> int: return 4 if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
 func _show_drills() -> void:
 	_drills.visible = true
 	for i in _picks.size(): (_picks[i] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if i == _which() else Color(1, 1, 1, 0.08), 20))
 func _start(i: int) -> void:
-	_leave(); if i != _which(): _balls(false); _duel(false); _keep(false)
+	_leave(); if i != _which(): fives.stop(); _balls(false); _duel(false); _keep(false)
 	if i == 1: _balls(true)
 	elif i == 2: _duel(true)
 	elif i == 3: _keep(true)
+	elif i == 4: fives.start()
+	(_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[i]
 	_said = man.touch.grades; word.text = DRILLS[i]; word.modulate = Color(1, 1, 1, 2.0)
 
 func _show_moves() -> void:
@@ -284,6 +298,7 @@ func _release() -> String:
 
 ## Kicks where the stick points. A shot that would only just miss is brought inside the post.
 func _kick(kind: String, p: float) -> void:
+	if fives.on: fives.kick(kind, p, _rush); return
 	if kind != "hard" and mate and not keeping:
 		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask(kind, p, mate, _rush); return # PASS is always along the ground, LOB is high
 	if kind == "hard" and _in_air():
@@ -354,6 +369,7 @@ func _apart() -> void: # they do not walk through each other
 func tick(dt: float) -> void:
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0
 	if _stick >= 0: man.want = _thumb.rotated(_view_turn()); _idle = 0.0
+	elif fives.on: pass
 	elif drill == "warm" and _idle > 20.0 and not warm.on and _idle < 90.0: _idle = 100.0; _warm_up()
 	elif duelling: pass
 	elif high and _idle > 6.0: cross.meet(dt)
@@ -370,15 +386,18 @@ func tick(dt: float) -> void:
 		if warm._doing and _warmed != warm.next and mate.state in ["idle", "rest"] and mate.pace < 0.1: _warmed = warm.next; mate.mind.warm(warm.LIST[warm.next][0], warm.LIST[warm.next][2]) # his team mate does the same
 		elif not warm.on: _warmed = -1; if mate.state == "warm": mate.mind._go("idle", 0.7)
 	warm.tick(dt)
-	var t0 := Time.get_ticks_usec(); man.step(dt); if mate: mate.step(dt); _apart()
-	if duelling: duel.meet()
-	_tend(dt); _bodies(); _cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
+	var t0 := Time.get_ticks_usec()
+	if fives.on: fives.tick(dt)
+	else: _drill(dt)
+	_cost = lerpf(_cost, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 	for r: Runner in ([man, mate] if mate else [man]): var p := r.position; if absf(p.x) > 60 or absf(p.z) > 42: r.position = Vector3(clampf(p.x, -60, 60), 0, clampf(p.z, -42, 42))
 	_ran += dt
 	if _hold != "": _charge = minf(_charge + dt / 0.9, 1.0)
 	var see := Vector3.ZERO; if man.ball and not man.touch.mine() and view != 1: see = (ball.position - man.position).limit_length(12.0) * 0.18 * clampf(man.touch.away * 3.0, 0.0, 1.0)
 	# the view stays put under a held stick, or he would run in circles
-	_look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt)); _swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
+	if fives.on: var o := (ball.position - man.position) * Vector3(0.5, 0, 0.5); _look = _look.lerp(man.position + o.limit_length(5.0) + Vector3(0, 0.95, 0), 1.0 - exp(-4.0 * dt))
+	else: _look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt))
+	_swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
 	if mate and _stick < 0: var d := mate.position - man.position; _line = lerp_angle(_line, atan2(d.x, d.z), 1.0 - exp(-1.3 * dt))
 	var aim := _look
 	match view:
@@ -393,6 +412,11 @@ func tick(dt: float) -> void:
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
 	cam.look_at(aim)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
+
+func _drill(dt: float) -> void:
+	man.step(dt); if mate: mate.step(dt); _apart()
+	if duelling: duel.meet()
+	_tend(dt); _bodies()
 
 func _process(dt: float) -> void:
 	tick(minf(dt, 0.125) * slow); _worst = maxf(_worst, dt); _since += dt

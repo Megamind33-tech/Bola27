@@ -123,6 +123,7 @@ var hot := false ## somebody else is close to the ball that is coming to him
 var face := -1 ## which of the men he is; -1 = the main man of the training ground
 const PLAIN := ["move", "idle", "rest", "turn", "run_start", "run_stop", "cut"]
 var drops := false ## he goes backwards because he wants to
+var brisk := false ## opponents about: his kicks come at once
 var playing := false ## in a match, not on the training ground
 var _peek := fmod(get_instance_id() * 0.618, 1.0) * 2.9 ## when the ball is behind him he looks over his shoulder now and then
 var light := false ## never seen from close by: he has no near body
@@ -159,7 +160,7 @@ func step(dt: float) -> void:
 		else: mind.want = want if not mind.back or mind.gloves or drops else Vector2.ZERO; mind.sprint = sprint; mind.tick()
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
-	mind.match_ = playing and not mind.gloves and not Touch.training
+	mind.match_ = (playing and not Touch.training or brisk and ball != null) and not mind.gloves
 	if thrift and easy and mind.serial == _posed and _fair < 0.05: _off_beat = not _off_beat; if _off_beat: _fair += dt; return # far from the ball, on a slow phone: a new pose every other picture
 	dt += _fair; _fair = 0.0
 	plant.ball = ball if ball and touch.mine() else null

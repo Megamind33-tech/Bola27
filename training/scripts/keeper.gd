@@ -1,7 +1,7 @@
 class_name Keeper extends RefCounted
 ## The goalkeeper: narrows the angle, watches the shot, and with what is left of its flight chooses the recorded save whose hands come nearest the ball.
 ## What he cannot reach goes in. A ball in his net, or loose near his goal, he goes to get; what he holds he throws or kicks out to the other man.
-const LINE := 52.5
+static var LINE := 52.5 ## how far his goal is from the middle
 ## when each save can meet the ball (seconds of the recording), how far it can be carried to the side for that, and with what: hands or a foot
 const SAVES := { "gk_dive": [0.3, 0.82, 0.6, "hands"], "gk_leap": [0.45, 0.85, 0.65, "hands"], "gk_jump": [0.55, 1.05, 0.35, "hands"], "gk_catch": [0.24, 0.6, 0.3, "hands"], "gk_scoop": [0.55, 0.95, 0.3, "hands"], "gk_kick": [0.6, 0.95, 0.35, "foot"], "gk_low": [0.45, 1.0, 0.45, "hands"]}
 var main
