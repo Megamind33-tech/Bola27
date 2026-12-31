@@ -333,7 +333,7 @@ func _laws() -> bool:
 	for i in 2:
 		if goals[i].hit != _hits[i]: _hits[i] = goals[i].hit; _goal(i); return true
 	var p := ball.spot
-	if absf(p.z) > B + 0.12 and absf(p.x) < L + 0.12: _stop("throw", 1 - last, Vector3(clampf(p.x, -L + 0.5, L - 0.5), 0, signf(p.z) * (B + 0.15))); return true
+	if absf(p.z) > B + 0.12 and absf(p.x) < L + 0.12: _stop("throw", 1 - last, Vector3(clampf(p.x, -L + 0.5, L - 0.5), 0, signf(p.z) * (B + 1.0))); return true
 	if absf(p.x) > L + 0.12 and not (absf(p.z) < Goal.W and p.y < Goal.H and absf(p.x) < L + 2.2):
 		var end := signf(p.x); var def := 0 if sides[0].dir * end < 0.0 else 1
 		if last == def: _stop("corner", 1 - def, Vector3(end * (L - 0.25), 0, (signf(p.z) if p.z != 0.0 else 1.0) * (B - 0.25))); stats.corners[1 - def] += 1
@@ -425,6 +425,7 @@ func _taking(dt: float) -> void: # and plays it in
 	elif _set.kind == "corner": away = Vector3(-s.dir * 0.2, 0, -signf(at.z)).normalized()
 	elif _set.kind == "penalty": away = Vector3(s.dir, 0, 0)
 	else: away = (Vector3(s.dir * L, 0, 0) - at).normalized()
+	if _set.kind == "throw" and not _set.ready: _fetch(r, away, dt); return
 	if not _set.ready:
 		var side_: float = atan2(away.x, away.z); var back := at if _set.kind == "throw" else r.touch.start_at(ball, side_); var d := flat(back - r.position)
 		if _set.kind != "throw" and flat(at - r.position).dot(flat(away)) < 0.4 and d.length() > 0.5 and flat(at - r.position).length() < 6.0: d = flat(at - away * 1.6 + away.cross(Vector3.UP) * 1.6 * signf(away.cross(Vector3.UP).dot(r.position - at)) - r.position)
@@ -478,14 +479,35 @@ func _box(r: Runner) -> Runner: # who stands best in front of goal
 		var d := m.position.distance_to(to) + randf_range(0.0, 1.5); if m != r and m.job.no > 0 and d < least: least = d; best = m
 	return best
 
+## A ball behind the touch line: he runs to it, bends, takes it up in both hands, and only then turns to the pitch with it at his chest.
+func _fetch(r: Runner, away: Vector3, dt: float) -> void:
+	var m := r.mind; m.still = 0.0; r.sprint = false; var face := Basis(Vector3.UP, m.facing); var chest := m.pos + face * Vector3(0, 1.16, 0.29); var d := flat(ball.spot - m.pos)
+	if law.busy() and not ball.held: _t = 0.0
+	if r.state == "gk_pick":
+		r.want = Vector2.ZERO; r.grab.REACH = 44.0; r.grab.hands = [1.0, 1.0]; if m.run_up == 0: ball.held = true; _set.up = true
+		var up_ := smoothstep(1.05, 1.6, m.t); r.grab.hug = 1.0 if m.t > 1.05 else 0.0
+		if ball.held: var p: Vector3 = (m.pos + face * (m.hand_at("gk_pick", -1, m.t)[0] as Vector3)).lerp(chest, up_); p.y = maxf(p.y, Ball.R); ball.spot = ball.spot.lerp(p, 1.0 - exp(-14.0 * dt)); ball._was = ball.spot
+		r.grab.at = ball.spot; ball.show_at(1.0); if m.t > 1.55: m._go("idle", 0.35); _t = 0.0
+		return
+	if _set.has("up"): # it is his: round to the pitch, with his feet behind the line
+		ball.spot = ball.spot.lerp(chest, 1.0 - exp(-22.0 * dt)); ball._was = ball.spot; r.grab.at = ball.spot; r.grab.hug = 1.0; r.grab.hands = [1.0, 1.0]; ball.show_at(1.0); r.want = Vector2.ZERO
+		var back := absf(r.position.z) - B - 0.35; _turn(r, r.position + away * 5.0)
+		if back > 0.15 and _t < 2.5: r.want = flat(away).normalized() * clampf(0.24 + back * 0.15, 0.24, 0.4) if absf(wrapf(atan2(away.x, away.z) - r.facing, -PI, PI)) < 0.8 or r.pace > 0.3 else r.want; return # and up to the line
+		if r.want == Vector2.ZERO and r.state in ["idle", "rest"] and absf(wrapf(atan2(away.x, away.z) - r.facing, -PI, PI)) < 0.8 or _t > 3.0: _set.ready = true; _t = 0.0
+		return
+	var h: Vector3 = m.hand_at("gk_pick", -1, Keeper.GRAB)[0]; h.z += Mover._at("gk_pick", "road", Keeper.GRAB); var to := d.length() - h.z; var o := absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI))
+	if to < 0.45 and o < 0.45 and m.pace < 2.4 and r.state in ["idle", "rest", "move", "run_stop"]: m.save("gk_pick", Keeper.GRAB, 34, Vector3(d.x, 0, d.y).normalized() * clampf(to, -0.4, 0.5)); return
+	r.want = d.normalized() * (clampf(to * 0.3, 0.28, 1.0) if to > 0.3 else 0.2 if o > 0.4 else 0.0); r.sprint = to > 4.0
+	if _t > 9.0: var out := Vector3(d.x, 0, d.y).normalized(); _place(r, ball.spot - out * h.z, ball.spot + out); _t = 0.0
+
 ## A throw-in: both hands bring it from behind his head, both feet on the ground.
 func _throw(r: Runner, dt: float) -> void:
 	var f := Vector3(sin(r.facing), 0, cos(r.facing)); r.mind.still = 0.0
 	if not _set.went:
-		ball.held = true; r.grab.REACH = 150.0; r.grab.hands = [1.0, 1.0]; r.grab.hug = 0.0; var k := smoothstep(0.0, 0.6, _t); ball.spot = r.position + f * lerpf(0.30, 0.16, k) + Vector3(0, lerpf(1.1, 1.95, k), 0); ball._was = ball.spot; r.grab.at = ball.spot; ball.show_at(1.0)
+		ball.held = true; r.grab.REACH = lerpf(44.0, 150.0, minf(_t * 3.0, 1.0)); r.grab.hands = [1.0, 1.0]; r.grab.hug = 0.0; var k := smoothstep(0.0, 0.6, _t); ball.spot = r.position + f * (lerpf(0.29, 0.16, k) + 0.16 * sin(PI * k)) + Vector3(0, lerpf(1.16, 1.95, k), 0); ball._was = ball.spot; r.grab.at = ball.spot; ball.show_at(1.0)
 		var to := _choice(r, true, 19.0); var by_hand: bool = r.job.side == user and idle < 15.0 and _t < 9.0
 		if by_hand and stick.length() > 0.2: _turn(r, r.position + up(stick) * 4.0)
-		if by_hand and not _set.has("go") or _t < 0.9: return
+		if by_hand and not _set.has("go") or _t < 0.65: return
 		_set.to = _set.go if _set.get("go") is Runner else to[3] if not to.is_empty() else _near(r); _set.went = true; _set.k = 0.0; return
 	if _set.k < 0.0: # it is gone; his arms follow
 		_set.k -= dt; if _set.k < -0.25: r.grab.hands = [0.0, 0.0]; r.grab.REACH = 44.0; _played()

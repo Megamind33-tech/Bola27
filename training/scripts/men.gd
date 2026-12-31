@@ -31,6 +31,25 @@ static func body(k: int, n: int, keeps := false) -> Mesh:
 	o[Mesh.ARRAY_COLOR] = c; var t: PackedInt32Array = h[Mesh.ARRAY_INDEX].duplicate(); for i in t.size(): t[i] += many
 	var x: PackedInt32Array = a[Mesh.ARRAY_INDEX].duplicate(); x.append_array(t); o[Mesh.ARRAY_INDEX] = x; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o); _made[key] = m; return m
 
+## What throws his shadow: the same man in a few hundred corners, each on the bone that carries most of it. Flat on the grass nobody can tell.
+static func outline(k: int, keeps := false) -> Mesh:
+	var key := layer(k) * 4 + 3 + (1000 if keeps else 0); if _made.has(key): return _made[key]
+	var a: Array = body(k, 2, keeps).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var b: PackedInt32Array = a[Mesh.ARRAY_BONES]; var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]; var per := b.size() / v.size(); var ids := {}; var to := PackedInt32Array(); var sum := PackedVector3Array(); var n := PackedInt32Array(); var on := PackedInt32Array(); var wide := 0.0
+	for p in v: wide = maxf(wide, absf(p.y))
+	var cell := wide / 1.8 * 0.05
+	for i in v.size():
+		var top := 0; for j in per: if w[i * per + j] > w[i * per + top]: top = j
+		var bone := b[i * per + top]; var id := [bone, Vector3i((v[i] / cell).round())]
+		if not ids.has(id): ids[id] = sum.size(); sum.append(Vector3.ZERO); n.append(0); on.append(i)
+		var q: int = ids[id]; to.append(q); sum[q] += v[i]; n[q] += 1
+	var o := []; o.resize(Mesh.ARRAY_MAX); var bo := PackedInt32Array(); var we := PackedFloat32Array(); for q in sum.size(): sum[q] /= n[q]; bo.append_array(b.slice(on[q] * per, (on[q] + 1) * per)); we.append_array(w.slice(on[q] * per, (on[q] + 1) * per))
+	var x := PackedInt32Array(); var old: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var seen := {}
+	for i in range(0, old.size(), 3):
+		var t := [to[old[i]], to[old[i + 1]], to[old[i + 2]]]; if t[0] == t[1] or t[1] == t[2] or t[0] == t[2]: continue
+		var s := t.duplicate(); s.sort(); if seen.has(s): continue
+		seen[s] = true; for q in t: x.append(q)
+	o[Mesh.ARRAY_VERTEX] = sum; o[Mesh.ARRAY_BONES] = bo; o[Mesh.ARRAY_WEIGHTS] = we; o[Mesh.ARRAY_INDEX] = x; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0); _made[key] = m; return m
+
 static func hair(k: int) -> Mesh: _read(); return _raw.get("Hair_" + HEADS[layer(k)])
 
 ## His build: every bone carries its part of the body a little wider or slimmer. It costs nothing while he moves.

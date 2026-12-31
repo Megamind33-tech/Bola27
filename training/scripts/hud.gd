@@ -25,6 +25,7 @@ static func box(c: Color, r: int, edge := 0.35) -> StyleBoxFlat: var s := StyleB
 func _text(l: Label, size: int) -> void: l.add_theme_font_size_override("font_size", size); l.add_theme_constant_override("outline_size", size / 4); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 
 func _ready() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	full.set_anchors_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(full)
 	var p := Panel.new(); p.position = Vector2(36, 24); p.size = Vector2(330, 52); p.add_theme_stylebox_override("panel", box(Color(0.03, 0.05, 0.1, 0.82), 8, 0.12)); full.add_child(p); score.set_anchors_preset(Control.PRESET_FULL_RECT); score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; score.add_theme_font_size_override("font_size", 28); p.add_child(score)
 	info.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); info.offset_left = 38; info.offset_top = -30; _text(info, 14); info.modulate.a = 0.6; full.add_child(info)
@@ -70,7 +71,7 @@ func tick(dt: float) -> void:
 	if wiping: _wiped(dt)
 	keys["TRAINING"][0].visible = game.phase != "replay"; info.visible = game.phase != "replay"
 	score.text = "%s  %d - %d  %s    %02d:%02d" % [game.sides[0].name, game.sides[0].score, game.sides[1].score, game.sides[1].name, int(c), int(fmod(c, 1.0) * 60)] + ("    REPLAY" if game.phase == "replay" else "")
-	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   drawn at %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, int(get_viewport().scaling_3d_scale * 100)]; _since = 0.0; _worst = 0.0
+	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   with bones %.1f   drawing %.1f   drawn at %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), int(get_viewport().scaling_3d_scale * 100)]; _since = 0.0; _worst = 0.0
 	var live: bool = game.phase in ["kickoff", "play", "dead", "set"] and not game.law.showing(); ring.visible = live; knob.visible = live; map.visible = live; _aside()
 	var names := WITH if _ours() else WITHOUT
 	for k in WITH: keys[k][1].text = names[k]; keys[k][0].visible = names[k] != "" and live

@@ -107,7 +107,7 @@ func see(n: int) -> void:
 	if light and n == 0: n = 1
 	if n == near: return
 	near = n; for i in 3: _parts[i].visible = i == n
-	gaze.active = not taped; gaze.far = n == 2 and not mind.gloves
+	gaze.active = not taped; gaze.far = n == 2 and not mind.gloves; settle.far = n == 2
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
@@ -118,6 +118,7 @@ static var thrift := false ## the phone cannot keep up
 var easy := false ## nothing depends on him just now
 var _owed := 0.0
 var _off_beat := false
+var _fair := 0.0 ## the time of a picture he sat out
 var _posed := -1
 func step(dt: float) -> void:
 	if position != _shown: mind.pos += position - _shown; _was_pos = mind.pos # someone moved him by hand
@@ -128,7 +129,10 @@ func step(dt: float) -> void:
 		else: mind.want = want if not mind.back or mind.gloves or drops else Vector2.ZERO; mind.sprint = sprint; mind.tick()
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
-	plant.ball = ball if ball and touch.mine() else null; mind.match_ = playing and not mind.gloves
+	mind.match_ = playing and not mind.gloves
+	if thrift and easy and mind.serial == _posed and _fair < 0.05: _off_beat = not _off_beat; if _off_beat: _fair += dt; return # far from the ball, on a slow phone: a new pose every other picture
+	dt += _fair; _fair = 0.0
+	plant.ball = ball if ball and touch.mine() else null
 	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
 	if state == "kick": # how hard he swings goes with the power; a side-foot is only leaned into
 		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = lerpf(0.5, 1.0, touch.power) if "hard" in mind.act else (0.0 if touch.to or touch.passed or "heel" in mind.act or "wide" in mind.act else 0.35 * touch.power)
@@ -140,7 +144,7 @@ func step(dt: float) -> void:
 	if mine and touch.left >= 0 and touch.left < 10 and (swing.tap > 0.15 or swing.tap < 0.0): swing.tap = -touch.left * Mover.TICK; swing.tap_foot = touch.foot
 	else: swing.tap = maxf(swing.tap, 0.0) + dt
 	if ball: ball.show_at(k); plant.expect = touch.was_toe.lerp(touch.now_toe, k)
-	wear.far = near == 2 and state in PLAIN; solid.active = near < 2 or state not in PLAIN; arms.active = near < 2 or not thrift or state not in PLAIN # far away and only running, his hands need no watching
+	wear.far = near == 2 and state in PLAIN; solid.active = near < 2 or not thrift and state not in PLAIN; arms.active = near < 2 or not thrift or state not in PLAIN # far away and only running, his hands need no watching
 	settle.low = 1.0 if mind.state == "slide" else 0.0
 	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); tree.set("parameters/pick/transition_request", mind.act)
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
@@ -163,7 +167,7 @@ func step(dt: float) -> void:
 	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to
 	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
 	gaze.lean = clampf(lean + 0.2 * swing.round * _side, -0.48, 0.48); gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt)
-	_owed += dt; _off_beat = not _off_beat; if thrift and easy and _off_beat and mind.serial == _posed: _land(dt); return # far from the ball, on a slow phone: a new pose every other picture
+	_owed += dt
 	_posed = mind.serial; tree.advance(_owed); skel.advance(_owed); _owed = 0.0; _land(dt)
 
 # --- his weight

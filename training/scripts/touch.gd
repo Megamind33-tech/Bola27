@@ -619,7 +619,7 @@ func _aim() -> void: # moves the swinging boot onto the ball, from the side it h
 var into = null ## a pass behind their line: the place where his mate is to meet it, and not his feet
 func _lead(b: Ball) -> Array:
 	if into != null: var g: Vector3 = into - b.spot; g.y = 0.0; var d := maxf(g.length(), 1.0); var v := sqrt((16.0 + 77.0) * exp(0.026 * d) - 77.0) / 0.885; return [atan2(g.x, g.z), clampf(v, 6.0, 23.0), 0.5] # it is still rolling when he gets there, but no more than that
-	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := lerpf(3.4, 6.5, power) if man.job == null else lerpf(5.5, 9.0, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
+	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := lerpf(3.4, 6.5, power) if man.job == null else lerpf(9.5, 12.0, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
 	for i in 3:
 		gap = m.pos + run * minf(late, 1.6) - b.spot; gap.y = 0.0; var d := maxf(gap.length() - CATCH, 1.0); v = sqrt((arrive * arrive + 77.0) * exp(0.026 * d) - 77.0) / 0.885; late = d / ((v * 0.9 + arrive) * 0.5) + (0.25 if asked != "" else 0.0)
 	return [atan2(gap.x, gap.z), clampf(v, 4.0, 19.0 if man.job == null else 25.0), late]
