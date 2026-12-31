@@ -152,7 +152,13 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 The signing key is not in this repository. A machine without it makes an app the phone will not accept as an update, and the old one has to be removed first.
 
 ## Asked for (newest first; goes before the stages)
-- [ ] FIVE A SIDE FIRST (after 0.32.0): only `training/main.tscn` is built on; see "Next here" under 0.32.0 in training/WORKFLOW.md or below. Wait for the user's word on 0.32.0 before more men are added.
+- [ ] DIRECTION: a realistic street and futsal game, five a side, with the feel of the console football of 2013 (weight, simple keys, quick to start, playable offline). No eleven a side any more. No real names, clubs or badges. All in `training/main.tscn`; the drills stay as they are.
+  - [ ] 1. The court: 40 x 20 m, hard floor, goals 3 x 2 m, a futsal ball (smaller, heavier, low bounce), walls kept for street play. The size of pitch, goal and ball must become settings of the five a side, not constants shared with the drills. Then retune spacing, pressing, passes, shots and goalkeepers at 30-35 AND 60 pictures a second (`tools/comes.gd`, `fives.gd`, `keepers.gd`). An app for the user to try before going on.
+  - [ ] 2. "Be one player": the thumb keeps one man for the whole match, the game plays the other four; keys to call for the ball. Cheap to try, and the ground for the career and for online teams.
+  - [ ] 3. Futsal laws beside street rules: kick-ins, corners, four seconds, counted fouls, penalties.
+  - [ ] 4. One finished place to play; new futsal tricks and shots.
+  - [ ] 5. Modes offline: exhibition, tournament, player career (street to club to professional), manager.
+  - [ ] 6. Online: first 1 against 1, then teams of five people, one man each, the goalkeeper a person or the game; empty places filled by the game; stars and leagues. Needs a server that costs money every month: the owner decides before anything is bought or opened.
 - 2026-12-31, before sleeping: carry on without waiting, judge the work yourself against PES 2021, and have something playable to find in the morning. So: speed first, then the smallest real match (keepers, goals, score, broadcast camera), then more men
 
 ## Known faults
