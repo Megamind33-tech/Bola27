@@ -59,6 +59,8 @@ var brake := false ## he stops himself out of a sprint, straight ahead, for a dr
 var hold := 0 ## ticks he still brakes after his sole has come down on the ball
 var lead := Vector3.ZERO ## how far he will still slide on while he brakes: his standing foot reaches that far ahead
 var glide := Vector3.ZERO ## his speed over and above the recording's when he begins to brake
+var lift := 0.0 ## a dive for a high ball: how much higher than the recorded one he takes off
+var haste := 0.0 ## and how much sooner he is up again: the ball is still about
 var way1 := 0.0 ## and the way he goes
 var until := 0.0 ## a step-over or a sole roll: the moment of its recording at which he runs on
 const PULL := 0.54 ## in that recording: his sole is on the ball, lets it go, and he is ready to run
@@ -132,13 +134,14 @@ func tackle(foot: int, way: float, with := "slide") -> void:
 	early = false; var v := velocity(); var clip := with if (foot == 1) != (with == "hook") else with + "_m"; _enter(clip, 0.0, 0.14 if with == "slide" else 0.18, 1.0 if with == "slide" else 1.1); turn = 0.0; way0 = facing; way1 = way; n = 12; run_up = n; twist = wrapf(way - facing, -PI, PI) / n
 	var c := copy(); c.run_up = 0; c.pos = Vector3.ZERO; c.tick(); glide = v - c.pos / TICK
 const UP := {"slide": 2.05, "down": 3.45, "flail": 0.85, "flailb": 1.7, "hop": 1.0, "poke": 0.82, "block": 0.82, "hook": 0.66} ## from when he can run on
+const UPS := {"gk_dive": 0.75, "gk_low": 0.5} ## a keeper who has not got the ball does not take his time getting up
 const SOON := {"poke": 0.66, "block": 0.7, "hook": 0.52} ## and when he has won the ball
 ## Something took his legs, or nearly did: he goes down in his run and gets up again, or saves himself.
 func upset(clip: String, at := -1.0) -> void:
 	var v := velocity(); _enter(clip, at if at >= 0.0 else {"down": 0.12, "flail": 0.1, "flailb": 0.1}.get(clip, 0.0) as float, 0.16, 1.0); turn = 0.0; run_up = 0; n = 0; way0 = facing; way1 = facing
 	var c := copy(); c.glide = Vector3.ZERO; c.pos = Vector3.ZERO; c.tick(); glide = v - c.pos / TICK
 ## A goalkeeper's recording, from a moment on. until (gk_side only): 0 = this is his last step.
-func keep(clip: String, at: float, f: float, quick := 1.0) -> void: _enter(clip, at, f, quick); n = 0; run_up = 0; slide = Vector3.ZERO; turn = 0.0; pace = 0.0; way1 = facing
+func keep(clip: String, at: float, f: float, quick := 1.0) -> void: _enter(clip, at, f, quick); n = 0; run_up = 0; slide = Vector3.ZERO; turn = 0.0; pace = 0.0; way1 = facing; lift = 0.0; pos.y = 0.0; glide = Vector3.ZERO
 ## The save: moment k of the recording comes in so many ticks, and he is carried this much further meanwhile.
 func save(clip: String, k: float, ticks: int, on: Vector3) -> void: keep(clip, 0.0, 0.12, k / (ticks * TICK)); n = ticks; run_up = n; slide = on
 ## Where his hand is then, seen from him: 0 left, 1 right, -1 the middle between both, and how far they are apart.
@@ -281,6 +284,7 @@ func tick() -> void:
 				else: pace = 0.0; _go("idle", 0.4)
 		"gk_ready":
 			facing += clampf(wrapf(way1 - facing, -PI, PI), -1.6 * dt, 1.6 * dt); t += dt; pace = 0.0
+			pos += glide * dt; glide = glide.move_toward(Vector3.ZERO, 16.0 * dt) # what he brings into it from his run
 			if not gloves: _go("idle", 0.3)
 			elif t > clips[act].length - 0.5: _enter("gk_ready", 0.1, 0.5)
 		"gk_side":
@@ -290,8 +294,10 @@ func tick() -> void:
 				else: keep("gk_ready", 0.0, 0.2)
 			_follow(dt)
 		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "gk_pick":
-			if run_up > 0: var u := 1.0 - float(run_up) / n; pos += slide * (_push(u + 1.0 / n) - _push(u)); run_up -= 1; struck = run_up == 0
-			elif fast > 0.0: fast = move_toward(fast, 1.0, dt * 2.0)
+			if run_up > 0: var u := 1.0 - float(run_up) / n; pos += slide * (_push(u + 1.0 / n) - _push(u)); run_up -= 1; struck = run_up == 0; pos.y = lift * smoothstep(0.3, 1.0, 1.0 - float(run_up) / n); wait = 0.0
+			elif fast > 0.0:
+				fast = move_toward(fast, 1.0 + haste * UPS.get(state, 0.0) * smoothstep(0.95, 1.3, t), dt * 3.0)
+				if pos.y > 0.0: wait += dt; pos.y = maxf(lift - 5.0 * wait * wait, 0.0)
 			_follow(dt); pace = 0.0
 			if t > clips[act].length - 0.2 or fast < 0.0 and t < 0.12: keep("gk_ready", 0.0, 0.35)
 		"thigh", "chest", "head", "nod", "volley", "bike":

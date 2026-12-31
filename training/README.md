@@ -49,6 +49,7 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `scripts/ground.gd` | Kits, light, stands, crowd and boards |
 | `scripts/keeper.gd` | The goalkeeper: his place, his saves, and what he does with a ball he holds |
 | `tools/game.gd` | Plays a match without a picture and counts what happened |
+| `tools/saves.gd`, `tools/scores.gd` | Shots at a match's goalkeeper, one by one; shots, saves and goals of a whole match |
 | `tools/shots.gd`, `tools/near.gd` | Pictures of a match, from its own camera or close to the ball |
 | `scripts/main.gd` | Training ground, touch controls, cameras, the self-running demo |
 

@@ -29,8 +29,9 @@ static func _s(u: float) -> float: return u * u * (3.0 - 2.0 * u)
 
 func start(r: Runner) -> void: me = r; me.mind.gloves = true; _saw = -1; _plan = []; holds = false; _task = ""; _goals = main.goal.hit; me.mind.keep("gk_ready", 0.0, 0.3)
 func stop() -> void:
+	if me == null: return
 	if holds: _has.held = false; holds = false; _has = null; _send = ""
-	me.mind.gloves = false; me.grab.hands = [0.0, 0.0]; me = null; _task = ""
+	me.mind.gloves = false; me.plant.crouch = 0.0; me.grab.hands = [0.0, 0.0]; me = null; _task = ""
 
 ## Where he stands for a ball at p: on the line from it to the middle of the goal, further out the further away it is, but never so far that it can go over him.
 static func stand(p: Vector3, bold := 0.0, high := 0.075, most := 2.0) -> Vector3:
@@ -53,10 +54,10 @@ func _choose(way: PackedVector3Array) -> Array:
 					var p: Vector3 = m.pos + face * (h[0] + Vector3(Mover._at(clip, "side", k), 0, Mover._at(clip, "road", k))); if w == 0 and h[1] > 0.5: continue
 					var i := _cross(way, p.x); if i < 1: continue
 					var t := i * Mover.TICK; var quick := k / t; if quick > 2.0: continue # no longer to be done in time
-					var need: Vector3 = way[i] - p; var far := absf(need.z); var can: float = c[2] * lerpf(0.75, 1.1, spring) * clampf(t / 0.55, 0.35, 1.0)
+					var need: Vector3 = way[i] - p; var far := absf(need.z); var can: float = c[2] * lerpf(0.75, 1.1, spring) * clampf(t / 0.55, 0.35, 1.45 if base == "gk_dive" else 1.0); var high := clampf(need.y, 0.0, 0.5 * lerpf(0.7, 1.1, spring) * smoothstep(0.3, 0.55, t)) if base == "gk_dive" and k < 0.55 else 0.0; need.y -= high; var wide := absf(way[i].z - m.pos.z)
 					var give := 0.32 if base == "gk_catch" else 0.0 # standing, his arms reach up or down for it
-					var miss := Vector2(maxf(far - can, 0.0), maxf(absf(need.y) - give, 0.0)).length(); var cost := miss + 0.2 * minf(absf(need.y), give) + (0.12 if base == "gk_jump" else 0.0) + 0.1 * far + 0.12 * maxf(quick - 1.15, 0.0) + 0.6 * maxf(quick - 1.5, 0.0) + (0.0 if w == 0 else 0.05) + (0.4 * smoothstep(0.75, 0.35, absf(way[i].z - m.pos.z)) if base in ["gk_dive", "gk_leap"] else 0.0) + (0.35 * smoothstep(0.9, 1.3, absf(way[i].z - m.pos.z)) if base == "gk_low" else 0.0)
-					if best.is_empty() or cost < best[0]: best = [cost, clip, k, i, signf(need.z) * minf(far, can), w, miss, way[i], quick]
+					var miss := Vector2(maxf(far - can, 0.0), maxf(absf(need.y) - give, 0.0)).length(); var cost := miss + 0.2 * minf(absf(need.y), give) + (0.12 if base == "gk_jump" else 0.0) + 0.1 * far + 0.12 * maxf(quick - 1.15, 0.0) + 0.6 * maxf(quick - 1.5, 0.0) + (0.0 if w == 0 else 0.05) + (0.4 * smoothstep(0.75, 0.35, absf(way[i].z - m.pos.z)) if base in ["gk_dive", "gk_leap"] else 0.0) + (0.35 * smoothstep(0.9, 1.3, wide) if base == "gk_low" else 0.0) + (0.45 * smoothstep(1.0, 1.6, wide) if base in ["gk_leap", "gk_jump", "gk_catch"] else 0.0) # what is wide of him he goes for at full stretch
+					if best.is_empty() or cost < best[0]: best = [cost, clip, k, i, signf(need.z) * minf(far, can), w, miss, way[i], quick, high]
 				k += 0.04
 	return best
 
@@ -70,7 +71,7 @@ func tick(dt: float) -> void:
 	else: _tick(dt)
 	if _for: _for.touch.expect(); _for = null
 func _tick(dt: float) -> void:
-	var b: Ball = main.ball; var m := me.mind; _since += dt; me.want = Vector2.ZERO; me.sprint = false; if _task == "" and m.pos.x < LINE + 0.5 and absf(m.pos.z) < 3.6: m.pos.x = minf(m.pos.x, LINE - 0.25)
+	var b: Ball = main.ball; var m := me.mind; _since += dt; m.haste = 0.0 if holds or told == "GOAL" else 1.0; me.plant.crouch = 0.0 if holds or me.state not in ["gk_ready", "gk_side"] or b.held or not b.visible or b.spot.x > LINE else 1.0 if _saw >= 0 else smoothstep(36.0, 22.0, LINE - b.spot.x) * 0.9; me.want = Vector2.ZERO; me.sprint = false; if _task == "" and m.pos.x < LINE + 0.5 and absf(m.pos.z) < 3.6: m.pos.x = minf(m.pos.x, LINE - 0.25)
 	if main.goal.hit != _goals: _goals = main.goal.hit; beaten += 1; told = "GOAL"; _saw = -1
 	me.grab_man = main.man if holds else null; if holds: _hold(dt); return
 	if _task == "fetch":
@@ -87,8 +88,9 @@ func _tick(dt: float) -> void:
 	if me.state == "gk_throw": return # lets his arm swing through
 	if _saw < 0 and _comes(b): return
 	if bold > 0.5 and _saw < 0 and (_spread_out(b) or _smother(b)): return
+	if _saw < 0 and _sets(b): return
 	if not me.state.begins_with("gk"):
-		if _saw >= 0 and _faces(b) < 1.1 and me.state in ["idle", "rest", "move", "turn", "run_start", "run_stop"]: _saw += 1; m.keep("gk_ready", 0.0, 0.14); return # caught on the way back: he sets himself
+		if _saw >= 0 and _faces(b) < 1.1 and me.state in ["idle", "rest", "move", "turn", "run_start", "run_stop"]: _saw += 1; _halt(0.16); return # caught on the way back: he sets himself
 		if (me.state in ["idle", "rest"] or me.state == "move" and me.pace < 1.4) and _home(b).length() < 0.8 and _faces(b) < 0.6: m.keep("gk_ready", 0.0, 0.35)
 		elif bold > 0.4 and me.pace < 3.2 and me.state in ["move", "run_stop", "idle", "rest", "cut"] and _home(b).length() < 1.6 and _faces(b) < 0.9: m.keep("gk_ready", 0.0, 0.3)
 		else: _walk_home(b); return
@@ -106,6 +108,15 @@ func _tick(dt: float) -> void:
 	if bold > 0.4 and me.position.distance_to(b.spot) < 7.0 and me.state in ["gk_ready", "gk_side"]: _step(clampf(h.z, -1.0, 1.0), 0.5); return # near enough: he stands, big, and waits for the shot
 	if me.state == "gk_side": m.pos.x += clampf(h.x, -0.6, 0.6) * dt
 	_step(h.z, 0.6); if me.state == "gk_ready" and absf(h.x) > 0.05: m.pos.x += clampf(h.x, -0.5, 0.5) * dt # shuffles out or back
+
+## The man in front of him draws back his leg for a shot: he stops where he is, on both feet, low, and waits for it.
+func _sets(b: Ball) -> bool:
+	var man: Runner = main.man; var m := me.mind; if man.state not in ["kick", "volley"] or man.mind.run_up < 1 or man.mind.run_up > 26 or b.spot.x > m.pos.x or b.spot.x < LINE - 32.0: return false
+	var way: float = man.touch.way + (PI if side < 0.0 else 0.0); if sin(way) < 0.2 or absf(b.spot.z + cos(way) / sin(way) * (LINE - b.spot.x)) > 5.5: return false
+	if me.state in ["gk_ready", "gk_side"]: m.until = 0.0; m.way1 = _toward(b); return true
+	if me.state not in ["idle", "rest", "move", "run_start", "run_stop", "turn", "cut"] or _faces(b) > 1.1: return false
+	_halt(0.2); return true
+func _halt(f: float) -> void: var v := me.mind.velocity(); me.mind.keep("gk_ready", 0.0, f); me.mind.glide = v.limit_length(4.5)
 
 func _home(b: Ball) -> Vector3:
 	var h := stand(b.spot, bold) if me.job == null else stand(b.spot + (b.vel * 0.4 if bold > 0.4 else Vector3.ZERO), bold, 0.105, 4.0) # in a match as far out as those of PES 2021, measured
@@ -125,7 +136,7 @@ func _step(z: float, least: float) -> void:
 	if absf(z) > least: m.keep("gk_side" if left > 0.0 else "gk_side_m", 0.0, 0.12, clampf(0.75 + absf(z) * 0.4, 0.8, 1.35)); m.until = 1.0
 
 func _go(p: Array) -> void:
-	_plan = p; _left = p[3]; me.mind.save(p[1], p[2], p[3], Vector3(0, 0, p[4])); log = p
+	_plan = p; _left = p[3]; me.mind.save(p[1], p[2], p[3], Vector3(0, 0, p[4])); log = p; me.mind.lift = p[9] if p.size() > 9 else 0.0
 
 func _saving(b: Ball) -> void:
 	if _left > 0:
