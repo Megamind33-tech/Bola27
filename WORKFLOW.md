@@ -157,6 +157,7 @@ The signing key is not in this repository. A machine without it makes an app the
   - [x] 2 (0.35.0, first version). "Be one player": the thumb keeps one man for the whole match, the game plays the other four; keys to call for the ball. Cheap to try, and the ground for the career and for online teams.
   - [ ] 3. Futsal laws beside street rules: kick-ins, corners, four seconds, counted fouls, penalties.
   - [ ] 4. One finished place to play; new futsal tricks and shots.
+  - [x] 5a. League alone against the game (0.36.0).
   - [ ] 5. Modes offline, alone against the game (the owner: a full mode of its own, not only the online teams): exhibition, league, tournament, compete as one player (career: street to club to professional), manager.
   - [ ] 6. Online: first 1 against 1, then teams of five people, one man each, the goalkeeper a person or the game; empty places filled by the game; stars and leagues. Needs a server that costs money every month: the owner decides before anything is bought or opened.
 - 2026-12-31, before sleeping: carry on without waiting, judge the work yourself against PES 2021, and have something playable to find in the morning. So: speed first, then the smallest real match (keepers, goals, score, broadcast camera), then more men

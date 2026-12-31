@@ -1,0 +1,32 @@
+# the league: the fixtures, a real match by touch from the page and back to it, saving, a broken file, up and down. Pictures if a folder is given (not headless).
+extends SceneTree
+var m
+var bad := 0
+func _init() -> void: go()
+func ok(what: String, yes: bool) -> void: print(("fine   " if yes else "WRONG  ") + what); bad += int(not yes)
+func tap(k: String) -> void:
+	for down in [true, false]: var e := InputEventScreenTouch.new(); e.index = 3; e.pressed = down; e.position = (m.league._keys[k] as Panel).get_global_rect().get_center(); m._input(e)
+func shot(n: String) -> void:
+	var a := OS.get_cmdline_user_args(); if a.is_empty(): return
+	RenderingServer.render_loop_enabled = true; await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], n], 0.92); RenderingServer.render_loop_enabled = false
+func go() -> void:
+	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); RenderingServer.render_loop_enabled = false; var l: League = m.league; var f: Fives = m.fives; l.dice.seed = 9; l.file = "user://league_check.cfg"; if FileAccess.file_exists(l.file): DirAccess.remove_absolute(l.file)
+	var met := {}
+	for r in 5:
+		var seen := {}
+		for p in l.pairs(r): met["%d-%d" % [mini(p[0], p[1]), maxi(p[0], p[1])]] = 1; seen[p[0]] = 1; seen[p[1]] = 1
+		ok("round %d: everybody plays, he first" % (r + 1), seen.size() == 6 and l.pairs(r)[0][0] == 0)
+	ok("everybody meets everybody once", met.size() == 15); m._start(5); ok("LEAGUE opens the page", l.visible); await shot("page")
+	tap("MODE"); ok("one player", l.one); tap("PLAY"); await process_frame; ok("the match is on, he is one player", f.on and f.league and f.one and not l.visible and m._which() == 5); ok("the other team has its name", f.board != null and f.rival.name == l.name_of(l.rival()))
+	for t in 240: m._idle = 0.0; m._process(1.0 / 60.0)
+	await shot("match"); ok("on the board: " + f.board.text, f.board.text.contains(f.rival.name))
+	m._start(4); ok("left half way: nothing is counted", l.round_ == 0 and not f.league and f.on and f.rival.name == "RED"); m._start(5); tap("PLAY"); f.sides[0].score = 3; f.half = 2; f.clock = 299.9; f.opening = false; f.ball.put(Vector3(1, 0, 0))
+	for t in 60 * 12: m._idle = 0.0; m._process(1.0 / 60.0); if l.visible: break
+	ok("full time: back to the page", l.visible and f.phase == "done"); ok("counted: %s, stars %d" % [l.rows[0], l.stars], l.round_ == 1 and l.stars == 5 and l.rows[0][0] == 1 and l.rows.all(func(r): return r[0] + r[1] + r[2] == 1)); await shot("after")
+	var again := League.new(m); again.file = l.file; again.fetch(); ok("saved and read again", again.rows == l.rows and again.stars == l.stars and again.round_ == 1 and again.one)
+	for k in 4: l.finish(2, 0)
+	ok("five wins: first, up", l.ended == "UP" and l.order()[0] == 0 and l.titles == 1); l.open(); await shot("end"); l.finish(9, 0); ok("no sixth match", l.round_ == 5); tap("PLAY"); ok("next season, a division up", l.division == 1 and l.round_ == 0 and l.season == 2 and l.visible)
+	for k in 5: l.finish(0, 6)
+	ok("five defeats: last, down", l.ended == "DOWN"); l.next_season(); ok("in the first again", l.division == 0)
+	var w := FileAccess.open(l.file, FileAccess.WRITE); w.store_string("[league]\nrows=[1,\"x\"]\ndivision=77\n"); w.close(); var b := League.new(m); b.file = l.file; b.fetch(); ok("a broken file: a new league", b.rows.size() == 6 and b.division == 0)
+	DirAccess.remove_absolute(l.file); l.visible = false; m._start(0); await process_frame; ok("back to the drills", not f.on and m.man.visible); print("LEAGUE ", "all right" if bad == 0 else "%d WRONG" % bad); quit()

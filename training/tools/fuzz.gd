@@ -13,7 +13,8 @@ func _go() -> void:
 			if down[i][0] <= 0: var u := InputEventScreenTouch.new(); u.index = i; u.pressed = false; u.position = down[i][1]; m._input(u); down.erase(i)
 		if dice.randf() < 0.08 and down.size() < 3:
 			var k: String = ["PASS", "SHOOT", "LOB", "SPRINT", "TRICK", "CAMERA", "PASS", "SHOOT", "THROUGH", "THROUGH"][dice.randi() % 10] if dice.randf() < 0.985 else ["DRILL", "SKILL", "BALL"][dice.randi() % 3]
-			if m._drills.visible: var p := InputEventScreenTouch.new(); p.index = 9; p.pressed = true; p.position = (m._picks[dice.randi() % 5 if dice.randf() < 0.5 else 4] as Panel).get_global_rect().get_center(); m._input(p); p = p.duplicate(); p.pressed = false; m._input(p); continue
+			if m.league.visible: var p := InputEventScreenTouch.new(); p.index = 9; p.pressed = true; p.position = (m.league._keys[["PLAY", "PLAY", "MODE", "CLOSE"][dice.randi() % 4]] as Panel).get_global_rect().get_center(); m._input(p); p = p.duplicate(); p.pressed = false; m._input(p); continue
+			if m._drills.visible: var p := InputEventScreenTouch.new(); p.index = 9; p.pressed = true; p.position = (m._picks[dice.randi() % 6 if dice.randf() < 0.5 else 4] as Panel).get_global_rect().get_center(); m._input(p); p = p.duplicate(); p.pressed = false; m._input(p); continue
 			var i := 1; while down.has(i): i += 1
 			var q := InputEventScreenTouch.new(); q.index = i; q.pressed = true; q.position = (m._buttons[k] as Panel).get_global_rect().get_center(); m._input(q); down[i] = [dice.randi_range(1, 25), q.position]; n += 1
 		m._process(dice.randf_range(0.015, 0.05) if (t / 600) % 2 == 0 else dice.randf_range(0.07, 0.125))

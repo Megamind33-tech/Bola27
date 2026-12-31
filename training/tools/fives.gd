@@ -4,7 +4,8 @@ func _init() -> void: _go()
 static func flat(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); var sd := int(a[1]); seed(sd); var auto := a.size() > 2 and a[2] == "auto"; var says := a.size() > 2 and a[2] == "list"; var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
-	m.set_process(false); m._start(4); await process_frame; var f = m.fives; f.by_itself = auto; m.driven = not auto; var dice := RandomNumberGenerator.new(); dice.seed = sd * 13 + 5
+	m.set_process(false); m.fives.rival = Fives.RIVAL.duplicate(); if OS.get_environment("LEVEL") != "": m.fives.rival.level = float(OS.get_environment("LEVEL")) # how good the others are
+	m.fives.start(); await process_frame; var f = m.fives; f.by_itself = auto; m.driven = not auto; var dice := RandomNumberGenerator.new(); dice.seed = sd * 13 + 5
 	var film := a[3] if a.size() > 3 else ""; var next := 60; var hold := ""; var charge := 0.0; var until := 0.0; var noise := 0.0; var out := {"side": [0, 0, 0, 0], "lob": [0, 0, 0, 0]}; var mine := 0; var play := 0; var box := 0; var given := []; var asked := 0; var longest := 0; var quiet := 0; var near := 0.0; var waits := []; var shot := []; var touch0 := 0; var ends := {"hold": 0, "stuck": 0}; var where := Vector3.ZERO; var still := 0; var kept := 0; var fired := []; var lost := 0; var keeps := 0
 	for t in int(float(a[0]) * 60):
 		m._idle = 0.0 if not auto else 90.0; var b = m.ball; var me = m.man; var g: Vector2 = flat(f.sides[0].goal.position - me.position); var stick := Vector2.ZERO

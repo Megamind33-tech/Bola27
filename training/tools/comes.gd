@@ -6,7 +6,7 @@ func _go() -> void:
 	var res := {}; var out := 0.0; var secs := 0.0; var L := Fives.L
 	for n in int(a[1]):
 		var i := n % 2; f.sides[0].score = 0; f.clock = 0.0; f.half = 1; f.kickoff(1 - i); f.phase = "play"; f.opening = false; f._drop(); var s = f.sides[i]; var k: Keeper = s.keeper; var gk: Runner = s.men[0]; var g: float = s.own.position.x; var d: float = signf(-g)
-		for r in f.men: if r != gk: r.position = Vector3(-g * 0.6, 0, randf_range(-12, 12))
+		for r in f.men: if r != gk: var k_: int = f.of(r).men.find(r); r.position = Vector3(-g * 0.6, 0, randf_range(-7.5, 7.5)) if kind != "back" else Vector3(g + d * [0.0, 14.0, 11.0, 17.0][k_] - d * (1.8 if f.team[r] != i else 0.0), 0, [0.0, 0.0, -6.5, 5.5][k_] + randf_range(-1.5, 1.5)) # the others: about where a match has them, each with his marker
 		for q in int(fps * 0.5): b.put(Vector3(g + d * 22.0, 0, 0)); m._idle = 50.0; m.tick(1.0 / fps); await process_frame
 		f._drop(); var foe: Runner = f.sides[1 - i].men[Fives.N]; var z := randf_range(-4.0, 4.0); var p := Vector3(g + d * 14.0, 0, z)
 		foe.touch.reset(); foe.mind._go("idle", 0.1); foe.facing = -d * PI / 2.0

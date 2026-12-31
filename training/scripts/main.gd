@@ -16,6 +16,7 @@ var duel := Duel.new(self)
 var duelling := false ## one against one: his team mate runs with the ball and he takes it off him
 var keeper := Keeper.new(self)
 var fives := Fives.new(self)
+var league := League.new(self)
 var pitch: Pitch
 var ground := Ground.new() ## the stadium round it
 var driven := false ## a check leads him instead of the thumb
@@ -181,18 +182,19 @@ func _panel() -> void:
 	for k: String in Touch.MOVES:
 		var p := Panel.new(); p.position = Vector2(20 + 520 * (_rows.size() % 2), 66 + 74 * (_rows.size() / 2)); p.size = Vector2(500, 66); _sheet.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 24; l.offset_right = -24; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 26); l.text = Touch.MOVES[k]; p.add_child(l)
 		var on := l.duplicate() as Label; on.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; p.add_child(on); p.set_meta("on", on); _rows[k] = p
-	_drills.set_anchors_preset(Control.PRESET_CENTER_TOP); _drills.offset_left = -330; _drills.offset_right = 330; _drills.offset_top = 110; _drills.offset_bottom = 206 + 104 * DRILLS.size(); _drills.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.92), 24)); _drills.visible = false; full.add_child(_drills)
+	_drills.set_anchors_preset(Control.PRESET_CENTER_TOP); _drills.offset_left = -330; _drills.offset_right = 330; _drills.offset_top = 90; _drills.offset_bottom = 84 + 86 * DRILLS.size(); _drills.add_theme_stylebox_override("panel", _round(Color(0.05, 0.08, 0.06, 0.92), 24)); _drills.visible = false; full.add_child(_drills)
 	var top := Label.new(); top.text = "CHOOSE A DRILL"; top.position = Vector2(30, 18); top.add_theme_font_size_override("font_size", 28); _drills.add_child(top)
 	for i in DRILLS.size():
-		var p := Panel.new(); p.position = Vector2(20, 70 + 104 * i); p.size = Vector2(620, 94); _drills.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 28; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 28); l.text = DRILLS[i] + "\n" + ABOUT[i]; p.add_child(l); _picks.append(p)
+		var p := Panel.new(); p.position = Vector2(20, 66 + 82 * i); p.size = Vector2(620, 76); _drills.add_child(p); var l := Label.new(); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.offset_left = 28; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.add_theme_font_size_override("font_size", 24); l.text = DRILLS[i] + "\n" + ABOUT[i]; p.add_child(l); _picks.append(p)
 	var back := Panel.new(); back.position = Vector2(400, 14); back.size = Vector2(240, 46); back.add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9), 20)); _drills.add_child(back); var bl := Label.new(); bl.set_anchors_preset(Control.PRESET_FULL_RECT); bl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; bl.add_theme_font_size_override("font_size", 22); bl.text = "CLOSE"; back.add_child(bl)
 	var bd: Label = fives.board; bd.set_anchors_preset(Control.PRESET_CENTER_TOP); bd.grow_horizontal = Control.GROW_DIRECTION_BOTH; bd.offset_top = 104; bd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; bd.add_theme_font_size_override("font_size", 32); bd.add_theme_constant_override("outline_size", 8); bd.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6)); bd.visible = false; full.add_child(bd)
-	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar)
+	bar.add_theme_stylebox_override("panel", _round(Color(1, 0.8, 0.2, 0.85), 6)); bar.visible = false; full.add_child(bar); full.add_child(league); league.build()
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		_idle = 0.0
 		if e.pressed:
+			if league.visible: league.touch(e.position); return
 			if _sheet.visible: # his moves: a touch on one switches it, a touch anywhere else closes the list
 				for k in _rows:
 					if (_rows[k] as Panel).get_global_rect().has_point(e.position): man.touch.has[k] = not man.touch.has[k]; _show_moves(); _save(); return
@@ -244,15 +246,16 @@ func _input(e: InputEvent) -> void:
 		var d: Vector2 = (e.position - _from) / 85.0; if d.length() > 1.0: _from = e.position - d.normalized() * 85.0; d = d.normalized()
 		_thumb = d; man.want = d.rotated(_view_turn()); _idle = 0.0
 
-const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE"]
-const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, volley, header, bicycle", "win the ball from the other man", "shoot and try to beat him", "a small match on a hard court, walls and all"]
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE"]
+const ABOUT := ["pass, dribble, tricks with a team mate", "chest, head, thigh, volley, header, bicycle", "win the ball from the other man", "shoot and try to beat him", "a friendly on a hard court, walls and all", "alone against the game: win matches, go up"]
 var _drills := Panel.new()
 var _picks := []
-func _which() -> int: return 4 if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
+func _which() -> int: return (5 if fives.league else 4) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
 func _show_drills() -> void:
 	_drills.visible = true
 	for i in _picks.size(): (_picks[i] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if i == _which() else Color(1, 1, 1, 0.08), 20))
 func _start(i: int) -> void:
+	if i == 5: league.open(); return # the match itself starts from its page
 	_leave(); if i != _which(): fives.stop(); _balls(false); _duel(false); _keep(false)
 	if i == 1: _balls(true)
 	elif i == 2: _duel(true)
@@ -260,6 +263,11 @@ func _start(i: int) -> void:
 	elif i == 4: fives.start()
 	(_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[i]
 	_said = man.touch.grades; word.text = DRILLS[i]; word.modulate = Color(1, 1, 1, 2.0)
+
+## The next match of the league.
+func play_league() -> void:
+	_leave(); fives.stop(); _balls(false); _duel(false); _keep(false); var i: int = league.rival(); var c: Array = League.SHIRTS[i - 1]
+	fives.league = true; fives.name_ = League.YOU; fives.rival = {"name": league.name_of(i), "shirt": c[0], "shorts": c[1], "level": league.level(i)}; fives.one = league.one; fives.start(); (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\nLEAGUE"
 
 func _show_moves() -> void:
 	for k: String in _rows: var on: bool = man.touch.has[k]; (_rows[k] as Panel).add_theme_stylebox_override("panel", _round(Color(0.16, 0.5, 0.25, 0.9) if on else Color(1, 1, 1, 0.08), 20)); (_rows[k].get_meta("on") as Label).text = "ON" if on else "OFF"
@@ -464,7 +472,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.35.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.36.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

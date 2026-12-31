@@ -81,7 +81,14 @@ Open: no free kick is given for a goalkeeper's hand ball, because he never does 
 Three a side and a goalkeeper each (`Fives.N`, `Fives.HOME`) on a hard court of 40 x 20 m (`court.gdshader`, `wire.gdshader`), goals 3 x 2 m, the ball of futsal. `Goal.court`, `Ball.court` switch the sizes; `Fives.start` and `stop` do it, so the drills keep the big goal and the ball on grass. Keepers measure from `Goal.W` now.
 - One player (`Fives.one`, the key at the top): the thumb keeps the same man, the game plays his mates and goalkeeper, PASS without the ball is CALL (`Fives.wants`). Camera key: from the side, or close behind (view 7).
 - Against a seeded user (fives.gd 155-162, 8 min): shots 18 to 5, goals 5 to 1; led by the game on both sides (151-154): shots 8 to 8, goals 2 to 3. Loose ball outside his area: 14 of 16 kept, 0 goals. `tools/one.gd`, 8 minutes at 35 pictures a second: he never became another man; 21 of 44 calls brought him the ball within 4 s.
-Open: a pass back to the goalkeeper is lost 7 times in 20, 1 goal (little room; he hits it long into them). Mates should move the ball sooner when he calls. The big stadium still stands round the small court.
+Open: the big stadium still stands round the small court.
+
+### 0.36.0
+- The league (`scripts/league.gd`, last in the DRILL list): four divisions of six made-up teams, five matches a season, first two up, last one down, stars (win 3, draw 1, clean sheet and three goals 1 more each when won). Kept in `user://league.cfg` after every match; a match left half way is not counted. `tools/league.gd [folder]` plays it by touch.
+- How good the others are: `Fives.level` 0 to 1 (`_dress`, `RIVAL`): pace, passing, pressing, shooting, goalkeeper. `LEVEL=0.97` before `tools/fives.gd`. Seeds 201-216, 15 min each: weakest shots 46 to 9, goals 21 to 4; best shots 29 to 18, goals 12 to 3. Whether the top is hard enough only the owner can say.
+- CALL: `tools/calls.gd`. When he was free 11 of 12 calls brought him the ball, when a man stood between 27 of 42. Tried and dropped, no better: waiting for the way to open, walking toward him, firmer passes. The arrow over him turns green when he is free.
+- Pass back to the goalkeeper: lost 2 in 20 at 35 pictures a second, 1 in 20 at 60, no goals. `comes.gd back` had put the others 30 m away; they now stand where a match has them. A ball coming fast no longer slips under him on the run.
+Open: stars buy nothing yet; no career of one man yet (names, his own abilities).
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
 Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.
