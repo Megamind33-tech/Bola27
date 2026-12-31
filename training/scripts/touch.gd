@@ -229,6 +229,7 @@ func tick() -> void:
 		if m.run_up > 0 or m.struck: man.plant.kick = foot; man.plant.kick_in = m.run_up * Mover.TICK if m.run_up < 9 else 9.0; man.plant.kick_off = Vector3.ZERO
 		else: man.plant.kick_in -= Mover.TICK
 		if still and not m.struck: b.vel = Vector3.ZERO; b._hop = 0.0
+		if m.struck and man.job != null and Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length() > 0.42: still = false; asked = ""; to = null; straight = Vector2.ZERO; missed_it += 1; graded = "MISSED IT"; return # he swings and it is not there: no ball flies without a boot
 		if m.struck: still = false; _shoot(m, b)
 		return
 	if still: _run_up(m, b); return
@@ -240,6 +241,7 @@ func tick() -> void:
 	if asked == "" and next == "" and _due < 0 and _drag(m, b, wish): _dragging(m, b); return
 	if _due >= 0:
 		if _due == 0 and not _open(): asked = ""; to = null; straight = Vector2.ZERO; _due = -1; left = -1; m.tick(); b.tick(); return # somebody has stepped into its way: he keeps it
+		if _due == 0 and man.job != null and _wide_of(m, b) > 0.32: _due = -1; left = -1; _snap_at = 6; _look_at = 0; missed_it += 1; m.tick(); b.tick(); return # it has come off his boot since: he sets himself again
 		if _due == 0: m.kick(_next[0], _next[1], _next[2], way); left = -1; man.plant.kick_in = 9.0
 		_due -= 1
 	elif asked != "" and _snap_at <= 0 and _snap(m, b): pass
@@ -478,8 +480,24 @@ func _line_up(b: Ball) -> bool:
 		if e < least: least = e; pick = [k[0], k[1], _quick(), o[2]]; push = v
 	_next = pick; _due = pick[3]; b.strike(push); return true
 
+var missed_it := 0
+## If he starts this kick now, how far from his boot will the ball be when he strikes?
+func _wide_of(m: Mover, b: Ball) -> float:
+	var c := m.copy(); c.kick(_next[0], _next[1], _next[2], way); var p := b.spot; var v := b.vel; var s := b.skid
+	for i in 45:
+		c.tick(); v = v.normalized() * Ball._slow(v.length(), s); s -= 3.5 * Ball.SLIDE * Mover.TICK; p += Vector3(v.x, 0, v.z) * Mover.TICK
+		if c.struck: return Vector2(p.x - c.spot().x, p.z - c.spot().z).length()
+	return 0.0
+## Is his boot, as it is drawn, at the ball?
+func _there() -> bool:
+	if man.job == null or foot < 0 or man.state in ["step", "roll", "drag"]: return true
+	var step := now_toe - was_toe; var at: Vector3 = man.plant.toes[foot]; var p: Vector3 = man.ball.spot; var d := 9.0
+	for k in [0.0, 1.0, 2.0]: var e: Vector3 = p - at - step * k; d = minf(d, Vector2(e.x, e.z).length())
+	return d < 0.30
+
 func _strike() -> void:
 	if Vector2(now_toe.x - man.ball.spot.x, now_toe.z - man.ball.spot.z).length() > 0.8: left = -1; return # something stopped it (the net, the edge): no touch without a boot, he has to go back for it
+	if why != "roll" and not _there(): left = -1; missed_it += 1; man.mind.hurry = false; man.plant.kick_in = 9.0; _look_at = 0; return # he has turned or changed his step since he planned it: the ball rolls on until a boot is really at it
 	var b: Ball = man.ball; last = foot; count += 1; left = -1; man.mind.hurry = false; man.plant.kick_in = 0.0; man.mind.want = _wish(); man.mind.sprint = man.sprint and asked == "" and next == ""; _was_want = man.mind.want; _was_sprint = man.mind.sprint; man.mind.calm = asked != "" or next != ""
 	if asked != "" and _line_up(b): return
 	if next != "" and _begin(man.mind, b): return

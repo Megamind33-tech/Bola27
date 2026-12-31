@@ -110,7 +110,9 @@ func _shoulder() -> void:
 	if not kinds.has("shoulder"): kinds["shoulder"] = [0, 0]
 	kinds["shoulder"][0] += 1; loser.push = 0.0
 	if loser == r and r.ball: # the ball runs on without him
-		var b: Ball = r.ball; r.touch.reset(); r.ball = null; main._free = 0.0; _rest = 2.2; won += 1; tries += 1; kinds["shoulder"][1] += 1; b.strike(Vector3(ahead.x, 0, ahead.y) * (r.pace + 0.8)); told = "SHOULDER"
+		var b: Ball = r.ball; r.touch.reset(); r.ball = null; main._free = 0.0; _rest = 2.2; won += 1; tries += 1; kinds["shoulder"][1] += 1
+		if _flat(b.spot - r.position).length() < 0.8: b.strike(Vector3(ahead.x, 0, ahead.y) * (r.pace + 0.8)) # a ball further off runs on by itself
+		told = "SHOULDER"
 	var c := "flailb" if absf(mine - his) > 0.3 else "flail"; loser.mind.upset(c + ("_m" if to > 0.0 else "")); loser.mind.glide += Vector3(left.x, 0, left.y) * to * 1.1 # knocked off his line, he saves himself
 	_next()
 
