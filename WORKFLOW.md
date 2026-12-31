@@ -60,7 +60,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [x] Three levels of detail: close, play, broadcast (all parts / 7,100 triangles in one draw / 3,100 in one draw)
 - [ ] Life in the eyes: blinking, looking, moisture. Expressions: effort, pain, joy
 - [ ] Hair: less even; eight styles, beards
-- [ ] At least 24 faces, in several skin tones, ages and builds
+- [ ] At least 24 faces, in several skin tones, ages and builds (22 heads, skins, hair and beards made for a match with `faces.gd`; builds, ages and the close-up head still to do)
 - [ ] Sweat, mud and grass stains that grow during a match
 
 ### 2. Kit and equipment

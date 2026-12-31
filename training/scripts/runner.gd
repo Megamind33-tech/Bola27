@@ -74,7 +74,7 @@ func _ready() -> void:
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	_chest = skel.find_bone("Bip01 Spine2")
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.visible = false # the training man only moves; who is seen is the master
-	form = Looks.make(looks, light, number); body.add_child(form)
+	form = Looks.make(looks, light, number, face); body.add_child(form)
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
 	tree = AnimationTree.new(); if _top == null: _top = _tree(_paces)
@@ -85,6 +85,7 @@ func _ready() -> void:
 	_parts = Looks.far(form, skel); see(0)
 
 var number := 0
+var face := -1 ## which of the men he is; -1 = the master himself
 var light := false ## never seen from close by: he has no near body
 var _parts := []
 var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance, on whom only the feet are exact

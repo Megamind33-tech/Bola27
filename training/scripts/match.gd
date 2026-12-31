@@ -61,7 +61,7 @@ func _ready() -> void:
 	for i in 2:
 		var s := Team.new(); sides.append(s); s.dir = 1.0 if i == 0 else -1.0; s.name = ["BLU", "RED"][i]
 		for k in 11:
-			var r := Runner.new(); r.light = true; r.number = [1, 2, 4, 5, 3, 6, 8, 10, 11, 9, 7][k]; r._off_beat = (k + i) % 2 == 0; r.looks = ("home" if i == 0 else "away") if k > 0 else ("keeper1" if i == 0 else "keeper2"); r.looks += "" if k % 3 == 0 else ("_b" if k % 3 == 1 else "_c"); add_child(r); sounds.hear(r); var j := Job.new(); j.side = i; j.no = k; r.job = j; men.append(r); s.men.append(r)
+			var r := Runner.new(); r.light = true; r.face = i * 11 + k; r.number = [1, 2, 4, 5, 3, 6, 8, 10, 11, 9, 7][k]; r._off_beat = (k + i) % 2 == 0; r.looks = ("home" if i == 0 else "away") if k > 0 else ("keeper1" if i == 0 else "keeper2"); r.looks += "" if k % 3 == 0 else ("_b" if k % 3 == 1 else "_c"); add_child(r); sounds.hear(r); var j := Job.new(); j.side = i; j.no = k; r.job = j; men.append(r); s.men.append(r)
 			if k > 0: j.home = Vector2(FORM[k - 1][0], FORM[k - 1][1])
 			_gifts(r, k); r.watch = ball
 		s.gk = s.men[0]; s.keeper = Keeper.new(s.kc); s.duel = Duel.new(s.dc); s.kc.ball = ball; s.dc.ball = ball; s.dc.balls = [ball]

@@ -46,6 +46,7 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `scripts/arms.gd` | Makes the chest solid: an arm swung across the body goes round it, never through it |
 | `scripts/swing.gd` | Adds what the recordings lack: in a shot, chest over the ball, pointed toes and the leg whipping through, as much as the power asks for; on the ball, a lower body and elbows out |
 | `scripts/match.gd` | The match: who has the ball, what everybody does about it, the laws, the main camera |
+| `scripts/faces.gd` | Gives each of the twenty-two his own skull, jaw, nose, hair, beard and skin; `tools/faces.gd` shows them |
 | `scripts/replay.gd` | Writes down the last five seconds of every man's finished pose and shows a goal again |
 | `scripts/hud.gd` | Score, small map, stick and buttons of the match |
 | `scripts/ground.gd` | Kits, light, stands, crowd and boards |
