@@ -86,6 +86,7 @@ func _ready() -> void:
 	see(0)
 
 var number := 0
+var at_leisure := false ## nobody is near: he can let the ball come to him
 var hot := false ## somebody else is close to the ball that is coming to him
 var face := -1 ## which of the men he is; -1 = the main man of the training ground
 const PLAIN := ["move", "idle", "rest", "turn", "run_start", "run_stop", "cut"]
@@ -151,7 +152,7 @@ func step(dt: float) -> void:
 	gaze.eyes = 1.0 if mind.gloves and watch and state in ["gk_ready", "gk_side", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "idle", "rest", "turn", "move", "run_start", "run_stop"] else 0.0
 	if gaze.eyes > 0.0: var o := (watch.position if not grab_man else grab_man.position + Vector3(0, 1.4, 0)) - (position + Vector3(0, 1.6, 0)); gaze.pitch = clampf(atan2(o.y, maxf(Vector2(o.x, o.z).length(), 0.7)), -0.75, 0.45); down = 0.0
 	plant.alert = 0.0 if state not in ["idle", "rest"] and not (playing and state == "turn") or watch == null or pace > 0.3 else (0.45 if state == "turn" else 1.0 if touch.coming or playing else (0.4 if ball and touch.mine() else 0.6)); plant.game = lerpf(plant.game, 1.0 if playing and not mind.gloves and not (ball and touch.mine()) else 0.0, 1.0 - exp(-4.0 * dt))
-	gaze.stoop = lerpf(gaze.stoop, maxf((0.35 + 0.55 * plant.game) * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
+	plant.standing = state == "idle"; gaze.stoop = lerpf(gaze.stoop, maxf((0.35 + 0.55 * plant.game) * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
 	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to
 	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
 	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt)

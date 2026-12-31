@@ -757,6 +757,9 @@ func _receive(m: Mover, b: Ball) -> void:
 		if trap > 0: var q := minf(trap * Mover.TICK, 0.15); pl.trap_at += Vector3(u.x, 0, u.z) * 1.5 * (q - q * q / 0.3) # the foot is already drawing back when the ball comes
 		if trap == -3: # a poor touch, or a hard ball: it gets away from him
 			var loose := (1.0 - able().of("control")) * smoothstep(3.0, 8.0, _came) * randf_range(0.5, 1.5); if loose > 0.3: b.vel = (_roll.rotated(Vector3.UP, randf_range(-1.5, 1.5))) * minf(loose * 3.4, 3.2); pl.trap_on = false; graded = "HEAVY TOUCH"; grades += 1; _done(); return
+		if trap == -9 and man.job != null and man.at_leisure and _then.is_empty() and man.job.open != Vector2.ZERO: # dead at his foot: he rolls it the way he is going and is off after it
+			var h: float = m.facing + clampf(wrapf(atan2(man.job.open.x, man.job.open.y) - m.facing, -PI, PI), -0.8, 0.8); man.job.open = Vector2(sin(h), cos(h)) # no further round than he can step off
+			b.vel = up_(man.job.open) * 1.7; man.want = man.job.open * 0.7; pl.trap_on = false; _done(); return
 		if trap <= -11: pl.trap_on = false
 		if trap <= -14 and (man.want.length() > 0.12 or not _then.is_empty()) or trap <= -26: _done()
 		return
@@ -794,6 +797,7 @@ func _receive(m: Mover, b: Ball) -> void:
 
 ## In a match he does not wait for a pass: he goes to where he can have it soonest, which is towards the ball; hard, if somebody else wants it too.
 func _go_and_meet(m: Mover, b: Ball, gap: Vector3) -> bool:
+	if _calm(m, b): return false
 	if man.job == null or m.state == "kick" or gap.length() < 1.8 or gap.dot(b.vel) > 0.0 and b.vel.length() > 1.0: return false
 	var q := b.spot; var u := b.vel; var g := b.skid; var d := Vector2.ZERO; var run := m.velocity(); var from := m.pos + run * 0.45 # as he runs now
 	for i in 170:
@@ -805,11 +809,21 @@ func _go_and_meet(m: Mover, b: Ball, gap: Vector3) -> bool:
 	else: d = Vector2(q.x - m.pos.x, q.z - m.pos.z)
 	m.want = d.normalized() * clampf(0.35 + d.length() * 0.22, 0.45, 1.0); m.sprint = d.length() > (2.5 if man.hot else 5.0); m.tick(); b.tick(); return true
 
+## With time and nobody near he does what a player does: slows down, sets himself half turned to the game, lets it come and kills it.
+func _calm(m: Mover, b: Ball) -> bool:
+	if man.job == null or not man.at_leisure or man.want.length() > 0.12: return false
+	var q := b.spot; var u := b.vel; var g := b.skid
+	for i in 170:
+		u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK; if u.length() < 1.5: return false
+		var d := Vector2(q.x - m.pos.x, q.z - m.pos.z).length(); if d < 3.5 and i * Mover.TICK > maxf(d - 0.4, 0.0) / 2.4 + (0.7 if d > 0.45 else 0.0) + m.pace * 0.12: return true
+	return false
+
 ## In a match nobody waits for him to stand still. A ball that comes past within a leg's reach he takes on the move: he leans to it, puts a foot on it and has it with him.
 var _stride := false
 var _lean := Vector3.ZERO
 var _going := Vector2.ZERO
 func _reach_out(m: Mover, b: Ball) -> bool:
+	if _calm(m, b): return false
 	var d := b.spot - m.pos; d.y = 0.0; if d.length() > 4.5 or b.vel.length() < 1.2 or not m.state in ["idle", "move", "turn", "run_start", "run_stop", "cut", "rest"]: return false
 	if m.pace < 1.0 and man.want.length() < 0.12 and absf(wrapf(atan2(d.x, d.z) - m.facing, -PI, PI)) < 0.7 and absf(d.cross(b.vel.normalized()).y) < 0.4: return false # he stands ready for it: the calm way
 	var v := m.velocity(); var least := 99.0; var n := 0; var gap := Vector3.ZERO
@@ -817,15 +831,20 @@ func _reach_out(m: Mover, b: Ball) -> bool:
 	if n < 5 and least > 0.75 or n > 16 or least > 1.05: return false
 	n = maxi(n, 5); gap = d + (b.vel - v) * (n * Mover.TICK); if gap.length() > 1.1: return false
 	var front := gap.dot(_front(m)); if front < -0.45: return false
-	_stride = true; trap = n; _lean = gap.normalized() * maxf(gap.length() - 0.5, 0.0) / n; _going = man.want if man.want.length() > 0.12 else (Vector2(v.x, v.z).limit_length(1.0) * 0.5 if m.pace > 1.5 else Vector2.ZERO)
+	_stride = true; trap = n; _lean = gap.normalized() * maxf(gap.length() - 0.5, 0.0) / n; _going = man.want if man.want.length() > 0.12 else _opened(v) if man.job != null and man.job.open != Vector2.ZERO else (Vector2(v.x, v.z).limit_length(1.0) * 0.5 if m.pace > 1.5 else Vector2.ZERO)
 	var side := gap.dot(Vector3(cos(m.facing), 0, -sin(m.facing))); foot = 0 if side > 0.0 else 1; man.plant.trap_foot = foot; man.plant.trap_on = true; _in_stride(m, b); return true
 
+## His first touch goes to where there is room, as far round as a man can take it on the run.
+func _opened(v: Vector3) -> Vector2:
+	var o: Vector2 = man.job.open; var g := Vector2(v.x, v.z); if g.length() < 1.0: return o * 0.7
+	g = g.normalized(); return g.rotated(clampf(g.angle_to(o), -1.25, 1.25)) * 0.75
+
 func _in_stride(m: Mover, b: Ball) -> void:
-	var pl = man.plant; m.want = _going; m.sprint = false; m.tick(); trap -= 1
+	var pl = man.plant; m.want = _going if trap <= 0 or man.want.length() > 0.12 or m.pace < 1.0 else Vector2(m.velocity().x, m.velocity().z).normalized() * 0.6; m.sprint = false; m.tick(); trap -= 1
 	if trap >= 0: m.pos += _lean
 	if trap == 0:
 		_came = b.vel.length(); last = foot; traps += 1; b.skid = 0.0; b._hop = 0.0; b.curl = 0.0; var go := m.velocity(); var out := up_(_going.normalized()) if _going.length() > 0.12 else (b.spot - m.pos).normalized() * 0.2; out.y = 0.0
-		var poor := (1.0 - able().of("control")) * smoothstep(4.0, 11.0, _came) * randf_range(0.0, 1.6); b.vel = go * 1.05 + out * 1.3 + (Vector3(b.vel.x, 0, b.vel.z).normalized() * 0.5 + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))) * poor * 5.0; if poor > 0.3: graded = "HEAVY TOUCH"; grades += 1
+		var poor := (1.0 - able().of("control")) * smoothstep(4.0, 11.0, _came) * randf_range(0.0, 1.6); var round_ := clampf(1.0 - go.normalized().dot(out), 0.0, 1.0) if go.length() > 1.0 else 0.0; b.vel = go * (1.05 - 0.6 * round_) + out * (1.3 + 1.2 * round_) + (Vector3(b.vel.x, 0, b.vel.z).normalized() * 0.5 + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1))) * poor * 5.0; if poor > 0.3: graded = "HEAVY TOUCH"; grades += 1
 	b.tick(); var p := b.spot
 	if trap > 0: p += Vector3(b.vel.x, 0, b.vel.z) * trap * Mover.TICK
 	pl.trap_at = Vector3(p.x, 0, p.z) + (m.pos - p).normalized() * 0.1; pl.trap_at.y = 0.0
@@ -835,7 +854,8 @@ static func up_(v: Vector2) -> Vector3: return Vector3(v.x, 0, v.y)
 func _face(m: Mover, b: Ball, rate: float) -> void:
 	if m.state != "idle" or m.pace > 0.2: return
 	var d := b.spot - m.pos; if Vector2(d.x, d.z).length() < 0.5: return
-	var off := wrapf(atan2(d.x, d.z) - m.facing, -PI, PI); m.facing = wrapf(m.facing + clampf(off * 0.12, -rate * Mover.TICK, rate * Mover.TICK), -PI, PI)
+	var to_ := atan2(d.x, d.z); if man.job != null and man.at_leisure and man.job.open != Vector2.ZERO: to_ += clampf(wrapf(atan2(man.job.open.x, man.job.open.y) - to_, -PI, PI), -0.95, 0.95); rate *= 1.8 # half turned
+	var off := wrapf(to_ - m.facing, -PI, PI); m.facing = wrapf(m.facing + clampf(off * 0.12, -rate * Mover.TICK, rate * Mover.TICK), -PI, PI)
 
 func _done() -> void:
 	var t := _then; reset(); if not t.is_empty(): ask(t[0], t[1], t[2], t[3], t[4])

@@ -20,6 +20,7 @@ var expect := Vector3.ZERO ## where the plan thinks this toe is now; leaning and
 const REACH := 0.17
 # taking a pass with the inside of the foot:
 var trap_on := false
+var _slow := 0.0 ## 1: he stands to take it, 0: he takes it as he runs
 var trap_foot := 1
 var trap_at := Vector3.ZERO ## where the middle of that boot has to be
 var sole := false ## his sole is on the ball, or just coming down on it
@@ -39,6 +40,7 @@ var lead := Vector3.ZERO ## while he brakes for that: how far ahead the other fo
 var _on := 0.0
 var alert := 0.0 ## on his toes, feet apart, knees soft: 0..1
 var _wide := 0.0
+var standing := false
 var game := 0.0 ## 0..1: he is in a match: lower, arms away from his body, his weight going from one foot to the other
 var _own := fmod(get_instance_id() * 0.618, 1.0) * TAU ## no two men sway together
 var _beat := 0.0
@@ -58,6 +60,7 @@ func _process_modification_with_delta(dt: float) -> void:
 	if not brace and _aside != Vector3.ZERO: # he runs off: what that foot stood aside dies away from there
 		_off[1 - sole_foot] += _aside * _round[1 - sole_foot]; _hold[1 - sole_foot] += _aside * _round[1 - sole_foot]; _round[1 - sole_foot] = 0.0; _aside = Vector3.ZERO
 	var low := sink * (1.0 - maxf(open, press)); if low != 0.0: sk.set_bone_pose_position(0, sk.get_bone_pose_position(0) + to_sk.basis * Vector3(0, -low, 0))
+	if trap_on and trap < 0.15: _slow = 1.0 if standing else 0.0
 	follow_for -= dt
 	for i in 2:
 		var id: Array = _ids[i]; var toe := to_world * sk.get_bone_global_pose(id[3]).origin; var far := lead.limit_length(0.36) if i != sole_foot else Vector3.ZERO; far.y += low; toe += far; var v: Vector3 = Vector3.ZERO if _new else (toe - _raw[i]) / dt; _raw[i] = toe
@@ -94,6 +97,8 @@ func _process_modification_with_delta(dt: float) -> void:
 		_round[i] = lerpf(_round[i], away, 1.0 - exp(-28.0 * dt)); o += out * _round[i]
 		if _wide > 0.0: # one foot steps out, then the other
 			var w := clampf(_wide * 2.0 - (1 - i if trap_foot == 0 else i), 0.0, 1.0); o += out * 0.075 * smoothstep(0.0, 1.0, w); o.y += 0.12 * w * (1.0 - w) if not is_equal_approx(_wide, alert) else 0.0
+		if open > 0.0 and game > 0.0 and i != trap_foot: # the standing foot goes out wide and a little back: he sits into it
+			o += (out * 0.19 - f * 0.05) * open * game * _slow; o.y += 0.16 * open * (1.0 - open) * _slow if trap_on else 0.0
 		if i == sole_foot and press > 0.0 and ball: _tread(sk, id, to_world, to_sk, i, press, o); continue
 		if i == trap_foot and open > 0.0: _open(sk, id, to_world, to_sk, i, open, o * (1.0 - open)); continue # comes out of the stance and goes back into it without a jerk
 		toes[i] = toe + o
@@ -104,7 +109,7 @@ func _process_modification_with_delta(dt: float) -> void:
 ## Knees soft and elbows bent while he waits; at the touch his weight goes over the standing leg.
 func _balance(sk: Skeleton3D, to_world: Transform3D, to_sk: Transform3D, w: float, wide: float) -> void:
 	var a: Vector3 = to_world * sk.get_bone_global_pose(_ids[trap_foot][3]).origin; var b: Vector3 = to_world * sk.get_bone_global_pose(_ids[1 - trap_foot][3]).origin; var d := (b - a) * 0.5; d.y = 0.0; d = d.limit_length(0.09) * w * 0.8; var soft := smoothstep(0.0, 1.0, wide)
-	d.y = -lerpf((0.055 + 0.04 * game) * soft, 0.07, w) + 0.007 * sin(_beat * 7.5) * soft * (1.0 - w); var over_ := sin(_beat * 2.1 + _own + 0.9 * sin(_beat * 0.63 + _own)) * game * soft * (1.0 - w)
+	d.y = -lerpf((0.055 + 0.04 * game) * soft, 0.07 + lerpf(0.045, 0.1, _slow) * game, w) + 0.007 * sin(_beat * 7.5) * soft * (1.0 - w); var over_ := sin(_beat * 2.1 + _own + 0.9 * sin(_beat * 0.63 + _own)) * game * soft * (1.0 - w)
 	if game > 0.0: var right := to_world.basis.orthonormalized() * ahead.cross((to_sk.basis.orthonormalized() * Vector3.UP).normalized()); right.y = 0.0; d += right * 0.045 * over_
 	sk.set_bone_pose_position(0, sk.get_bone_pose_position(0) + to_sk.basis * d)
 	var across := ahead.cross((to_sk.basis.orthonormalized() * Vector3.UP).normalized()).normalized()

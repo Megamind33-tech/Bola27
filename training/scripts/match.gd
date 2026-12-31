@@ -7,7 +7,7 @@ const FORM := [[-1.0, -0.82], [-1.0, -0.27], [-1.0, 0.27], [-1.0, 0.82], [-0.38,
 const READY := ["idle", "rest", "move", "turn", "run_start", "run_stop", "cut"]
 
 class Job: ## one man's part in it
-	var side := 0; var no := 0; var home := Vector2.ZERO; var at := Vector3.ZERO; var walks := false; var run := 0.0; var fast := false; var held := 0.0; var mark: Runner; var when := 99.0; var there := Vector3.ZERO; var rest := 0.0; var beat := 0.0; var idle := 0.0; var drift := Vector2.ZERO; var gear := 0; var yellow := 0; var fouls := 0; var out := false; var wall := -1
+	var side := 0; var no := 0; var home := Vector2.ZERO; var at := Vector3.ZERO; var walks := false; var run := 0.0; var fast := false; var held := 0.0; var mark: Runner; var when := 99.0; var there := Vector3.ZERO; var rest := 0.0; var beat := 0.0; var open := Vector2.ZERO; var idle := 0.0; var drift := Vector2.ZERO; var gear := 0; var yellow := 0; var fouls := 0; var out := false; var wall := -1
 class Team:
 	var men: Array[Runner] = []; var dir := 1.0; var score := 0; var name := ""; var gk: Runner; var keeper: Keeper; var kc := Seen.new(); var duel: Duel; var dc := Seen.new(); var press: Runner; var goal: Goal; var last := 0.0; var nerve := 0.15; var look := 0; var lost := 99.0; var saved := 0; var hunt := false; var second: Runner
 class Seen: ## what a goalkeeper or a tackler needs to know: himself and one other man
@@ -544,6 +544,7 @@ func _think(dt: float) -> void:
 		if r != holder: _go_to(r)
 		else: r.drops = false
 	if law.who and law.who.state in READY and not law.who.job.out and law.who != _set.get("man"): law.who.want = Vector2.ZERO; law.who.sprint = false; _turn(law.who, law.man.position)
+	if holder: var foe := _nearest(holder.position, 1 - holder.job.side); var free := (foe.position + foe.mind.velocity() * 0.6).distance_to(holder.position); holder.at_leisure = holder.touch.coming and not holder.touch.high and free > (3.5 if holder.at_leisure else 5.0) and phase == "play"
 	if holder: holder.hot = holder.touch.coming and _nearest(ball.spot + ball.vel * 0.4, 1 - holder.job.side).position.distance_to(holder.position) < 7.0
 	for s in sides: _defend(s, dt)
 	if user >= 0 and idle < 6.0 and me: _attend(dt)
@@ -603,7 +604,8 @@ func _decide(r: Runner) -> void:
 		if _opening: # the kick-off: at once to the man beside him
 			if r.touch.asked == "": r.touch.ask("side", 0.35, of(r).men[[10, 6, 5, 8].filter(func(k): return not of(r).men[k].job.out and of(r).men[k] != r).pick_random()])
 		elif has(r): _play(r)
-		elif r.touch.coming or r.touch.away >= 0.0: r.want = Vector2.ZERO; r.sprint = false; _early(r)
+		elif r.touch.coming or r.touch.away >= 0.0:
+			r.want = Vector2.ZERO; r.sprint = false; r.job.open = _way(r, true)[0] if r.touch.coming else Vector2.ZERO; _early(r)
 		else: var d := flat(ball.spot + ball.vel * 0.3 - r.position); r.want = d.normalized(); r.sprint = d.length() > 1.2
 		return
 	var at := _home(r, s); var ours: bool = holder != null and holder.job.side == j.side; j.fast = false; j.mark = null
@@ -720,6 +722,18 @@ func _choice(r: Runner, must: bool, most := 99.0) -> Array:
 		v += randf_range(-0.05, 0.05); if best.is_empty() or v > best[0]: best = [v, how, clampf(l / 20.0, 0.3, 1.35), m]
 	return best
 
+## Where he can run with it: [direction, metres free].
+func _way(r: Runner, first := false) -> Array:
+	var s := of(r); var f := foes(r); var here := r.position; var most := -9.0; var way := Vector2(s.dir, 0); var room := 0.0; var on := flat(s.goal.position - here).normalized(); var keep := 0.8 if r.job.open != Vector2.ZERO and r.job.held < 0.8 else 0.0
+	var off := flat(here - _nearest(here, 1 - r.job.side).position); var push := 1.1 * (1.0 - smoothstep(2.0, 7.0, off.length())) if first else 0.0; off = off.normalized(); var ahead := 0.3 if first else 0.55 # the first touch: away from the man who is coming
+	for k in (13 if first else 9):
+		var d := on.rotated((k - (6 if first else 4)) * (0.48 if first else 0.36)); var free := 14.0
+		for o in f.men:
+			var e := flat(o.position + o.mind.velocity() * 0.35 - here); var a := e.dot(d); if a > -0.4 and a < 14.0: free = minf(free, maxf(a, 0.0) + maxf(absf(e.cross(d)) - 1.1, 0.0) * 2.5)
+		var to := here + up(d) * 6.0; var v := free * 0.09 + d.dot(on) * ahead + push * d.dot(off) - (1.5 if absf(to.z) > 33.0 or absf(to.x) > 51.0 else 0.0) + 0.12 * d.dot(Vector2(sin(r.facing), cos(r.facing))) + keep * d.dot(r.job.open) # the way his first touch took it
+		if v > most: most = v; way = d; room = free
+	return [way, room]
+
 func _play(r: Runner) -> void: # he has it
 	var s := of(r); var f := foes(r); var tc := r.touch; if tc.asked != "" or r.state in ["kick", "step", "roll", "drag"]: return
 	var here := r.position; var u := here.x * s.dir; var near := _nearest(here, 1 - r.job.side); var press := near.position.distance_to(here); var goal := s.goal.position
@@ -729,14 +743,7 @@ func _play(r: Runner) -> void: # he has it
 		var in_ := flat(goal - here).normalized(); r.want = in_; r.sprint = on_ > 17.0; return
 	var q := _chance(here, s, f); if q > 0.10 and q > randf_range(0.13, 0.30) - 0.04 * r.job.held - 0.10 * r.able.of("long_shot") * float(u < 36.0): _shoot(r, randf_range(0.25, 0.8)); return
 	var b := _choice(r, press < 2.0)
-	# where can he run with it?
-	var most := -9.0; var way := Vector2(s.dir, 0); var room := 0.0; var on := flat(goal - here).normalized()
-	for k in 9:
-		var d := on.rotated((k - 4) * 0.36); var free := 14.0
-		for o in f.men:
-			var e := flat(o.position + o.mind.velocity() * 0.35 - here); var a := e.dot(d); if a > -0.4 and a < 14.0: free = minf(free, maxf(a, 0.0) + maxf(absf(e.cross(d)) - 1.1, 0.0) * 2.5)
-		var to := here + up(d) * 6.0; var v := free * 0.09 + d.dot(on) * 0.55 - (1.5 if absf(to.z) > 33.0 or absf(to.x) > 51.0 else 0.0) + 0.12 * d.dot(Vector2(sin(r.facing), cos(r.facing)))
-		if v > most: most = v; way = d; room = free
+	var w := _way(r); var way: Vector2 = w[0]; var room: float = w[1]
 	var run: float = 0.24 + 0.022 * room - 0.05 * r.job.held + 0.12 * (r.able.of("dribbling") - 0.7) + (0.08 if u > 15.0 else 0.0)
 	if u < -34.0 and press < 2.6 and (b.is_empty() or b[0] < 0.18): tc.ask("lob", 1.0, null, true, atan2(s.dir, -signf(here.z) * -0.6)); return # away with it
 	if not b.is_empty() and r.job.held > 0.35 and b[0] > run: tc.ask(b[1], b[2], b[3], press < 1.8); return
