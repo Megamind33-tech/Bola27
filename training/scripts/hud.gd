@@ -33,7 +33,7 @@ func _ready() -> void:
 	map.game = game; map.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); map.offset_left = -105; map.offset_top = -152; map.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(map)
 	ring.size = Vector2(190, 190); ring.add_theme_stylebox_override("panel", box(Color(0, 0, 0, 0.16), 95, 0.25)); knob.size = Vector2(80, 80); knob.add_theme_stylebox_override("panel", box(Color(1, 1, 1, 0.35), 40)); full.add_child(ring); full.add_child(knob)
 	for d in [["A", Vector2(-160, -160)], ["B", Vector2(-295, -145)], ["C", Vector2(-430, -145)], ["D", Vector2(-275, -275)], ["E", Vector2(-140, -300)], ["F", Vector2(-410, -275)]]: _key(d[0], d[1], Vector2(122, 122), Control.PRESET_BOTTOM_RIGHT, 18)
-	_key("TRAINING", Vector2(-200, 24), Vector2(170, 56), Control.PRESET_TOP_RIGHT, 20); _key("AGAIN", Vector2(-150, 300), Vector2(300, 90), Control.PRESET_CENTER_TOP, 30); keys["TRAINING"][1].text = "TRAINING"; keys["AGAIN"][1].text = "PLAY AGAIN"
+	_key("LEVEL", Vector2(-380, 24), Vector2(170, 56), Control.PRESET_TOP_RIGHT, 20); keys["LEVEL"][1].text = Match.LEVELS[Match.level]; _key("TRAINING", Vector2(-200, 24), Vector2(170, 56), Control.PRESET_TOP_RIGHT, 20); _key("AGAIN", Vector2(-150, 300), Vector2(300, 90), Control.PRESET_CENTER_TOP, 30); keys["TRAINING"][1].text = "TRAINING"; keys["AGAIN"][1].text = "PLAY AGAIN"
 	bar.add_theme_stylebox_override("panel", box(Color(1, 0.8, 0.2, 0.9), 6)); bar.visible = false; full.add_child(bar)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for q in [Vector3(-0.28, 0.34, 0), Vector3(0.28, 0.34, 0), Vector3(0, 0, 0)]: st.add_vertex(q)
@@ -69,7 +69,7 @@ func _ours() -> bool: return game.holder != null and game.holder == game.me or g
 func tick(dt: float) -> void:
 	var c: float = game.clock / Match.HALF * 45.0; _since += dt; _worst = maxf(_worst, dt); _word -= dt; word.modulate.a = clampf(_word * 2.0, 0.0, 1.0)
 	if wiping: _wiped(dt)
-	keys["TRAINING"][0].visible = game.phase != "replay"; info.visible = game.phase != "replay"
+	keys["TRAINING"][0].visible = game.phase != "replay"; keys["LEVEL"][0].visible = game.phase != "replay" and game.user >= 0; info.visible = game.phase != "replay"
 	score.text = "%s  %d - %d  %s    %02d:%02d" % [game.sides[0].name, game.sides[0].score, game.sides[1].score, game.sides[1].name, int(c), int(fmod(c, 1.0) * 60)] + ("    REPLAY" if game.phase == "replay" else "")
 	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   with bones %.1f   drawing %.1f   drawn at %d%%   " % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), int(get_viewport().scaling_3d_scale * 100)] + ("fast code" if Runner.native else "slow code"); _since = 0.0; _worst = 0.0
 	var live: bool = game.phase in ["kickoff", "play", "dead", "set"] and not game.law.showing(); ring.visible = live; knob.visible = live; map.visible = live; _aside()
@@ -102,6 +102,7 @@ func _input(e: InputEvent) -> void:
 
 func _press(k: String, by: int) -> void:
 	match k:
+		"LEVEL": Match.next_level(); keys["LEVEL"][1].text = Match.LEVELS[Match.level]; say(Match.LEVELS[Match.level], 1.2); return
 		"TRAINING": get_tree().change_scene_to_file("res://main.tscn"); return
 		"AGAIN": get_tree().reload_current_scene(); return
 		"E": game.sprint = true; _run = by; return

@@ -4,7 +4,7 @@ var m; var talk := false; var sd := ""; var eye := Camera3D.new(); var pics := 0
 func _init() -> void: _go()
 static func flat(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
 func _go() -> void:
-	var a := OS.get_cmdline_user_args(); sd = a[1]; seed(int(sd)); talk = a.size() > 2; m = load("res://match.tscn").instantiate(); root.add_child(m); m.user = 0; RenderingServer.render_loop_enabled = false; await process_frame
+	Touch.training = OS.has_environment("PLAIN"); var a := OS.get_cmdline_user_args(); sd = a[1]; seed(int(sd)); talk = a.size() > 2; m = load("res://match.tscn").instantiate(); root.add_child(m); m.user = 0; RenderingServer.render_loop_enabled = false; await process_frame
 	var dice := RandomNumberGenerator.new(); dice.seed = int(sd) * 7 + 1
 	var off := 0; var on := 0; var mine := 0.0; var near := 0.0; var late := 0; var longest := 0; var swaps := 0; var was_me = null
 	var open := {}; var past := {"own": 0, "to him": 0, "loose": 0, "of the others": 0}; var under := 0; var met := 0; var had := {}

@@ -20,6 +20,7 @@ var _goals := 0
 var holds := false
 var _since := 0.0
 var bold := 0.0 ## how far he dares to come out: somebody is through, alone
+var mild := 0.0 ## how gently he plays: 1 against a beginner
 var claims := false ## in a match: he gets to this loose ball before anybody else
 var _task := "" ## what he does with a ball he has: "", "hold", "roll", "play"
 var _at := Vector3.ZERO
@@ -84,7 +85,7 @@ func _tick(dt: float) -> void:
 	if not on:
 		if _plan.is_empty(): _saw = -1
 	elif _saw < 0 and _plan.is_empty():
-		var w := b.flight(150); var i := _cross(w, LINE); if i > 0 and absf(w[i].z) < Goal.W + 0.35 and w[i].y < Goal.H + 0.3: _saw = 0; shots += 1; _slow = roundi(lerpf(17.0, 7.0, me.able.of("reflexes")) + randf_range(-1.5, 2.5)); told = ""
+		var w := b.flight(150); var i := _cross(w, LINE); if i > 0 and absf(w[i].z) < Goal.W + 0.35 and w[i].y < Goal.H + 0.3: _saw = 0; shots += 1; _slow = roundi(lerpf(17.0, 7.0, me.able.of("reflexes")) + randf_range(-1.5, 2.5) + 6.0 * mild); told = ""
 	if not _plan.is_empty(): _saving(b); return
 	if me.state == "gk_throw": return # lets his arm swing through
 	if _saw < 0 and _comes(b): return

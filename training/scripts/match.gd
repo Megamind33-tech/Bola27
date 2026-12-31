@@ -283,7 +283,7 @@ func _race() -> void:
 		var j: Job = r.job; j.when = 99.0; if j.no == 0 and r != _foot or r.state not in READY and r != holder and not r.mind.early: continue
 		if r == _once and _since < 8.0 or r == _kicker and _since < 0.5: continue
 		var takes: bool = r == holder and r.touch.coming and flat(ball.spot - r.mind.pos).length() < 3.0 # it is nearly with him: he slows for it, he does not run past it
-		var pos := flat(r.mind.pos) + flat(r.mind.velocity()) * (0.08 if takes else 0.25); var slow := 0.0 if r == holder else (0.25 if _kicker == null or j.side == _kicker.job.side else 0.4) + (0.35 if r.pace < 2.0 else 0.0) + maxf(0.35 - _since, 0.0) + j.beat
+		var pos := flat(r.mind.pos) + flat(r.mind.velocity()) * (0.08 if takes else 0.25); var slow := 0.0 if r == holder else (0.25 if _kicker == null or j.side == _kicker.job.side else 0.4) + (0.35 if r.pace < 2.0 else 0.0) + maxf(0.35 - _since, 0.0) + j.beat + 0.22 * gentle(j.side)
 		var react := maxf(0.4 - _since, 0.0) if _kicker and j.side != _kicker.job.side and v > 7.0 else 0.0 # nobody takes a ball struck past him from two metres before he has seen it go; if it hits him, it hits him
 		for i in range(0, 150, 6):
 			var p := _road[i]; if p.y > 1.9: continue
@@ -553,7 +553,7 @@ func _think(dt: float) -> void:
 	if user >= 0: _pick(hs)
 	if holder: var f := _nearest(holder.position, 1 - holder.job.side); var o := flat(f.position + f.mind.velocity() * 0.15 - holder.position); holder.touch.foe = o if o.length() < 3.0 and f.state in READY else Vector2.ZERO
 	for i in 2:
-		var s := sides[i]; var kc := s.kc; kc.man = holder if holder else _nearest(ball.spot)
+		var s := sides[i]; var kc := s.kc; s.keeper.mild = gentle(i); kc.man = holder if holder else _nearest(ball.spot)
 		if s.keeper.me:
 			var out := phase == "play" and not _opening and (_alone(s) or calling and i == user and ball.spot.x * s.dir < -8.0); s.keeper.bold = move_toward(s.keeper.bold, 1.0 if out else 0.0, dt * (3.0 if out else 1.2))
 			if s.keeper.holds: kc.man = _outlet(s) if s.keeper._send == "" or _sent == null else _sent; _sent = kc.man
@@ -847,7 +847,7 @@ func _defend(s: Team, dt: float) -> void:
 	if h:
 		# time to hunt: the ball just lost, the man shut in at the side or with his back to our goal, or it is in front of our goal
 		var turned := has(h) and h.facing != 0.0 and sin(h.facing) * -s.dir < -0.35 and p.position.distance_to(b) < 4.0
-		s.hunt = i == user and hunting or s.lost < 2.5 and h.position.x * s.dir > -22.0 or h.position.x * s.dir < -34.0 and absf(h.position.z) < 18.0 or has(h) and absf(h.position.z) > 27.0 or turned
+		s.hunt = i == user and hunting or s.lost < 2.5 - 2.0 * gentle(i) and h.position.x * s.dir > -22.0 or h.position.x * s.dir < -34.0 and absf(h.position.z) < 18.0 or has(h) and absf(h.position.z) > 27.0 or turned
 		var c := h.position + h.mind.velocity() * 0.4; var in_ := (g - c).normalized(); var side := in_.cross(Vector3.UP); if side.dot(p.position - c) > 0.0: side = -side
 		var on := c + (in_ * 0.9 + side * 1.1 if s.hunt else in_ * 5.0 + side * 1.6); var near := 24.0 if s.hunt else 18.0; var two: Runner = null
 		for r in s.men:
@@ -876,8 +876,9 @@ func _tackle(s: Team, p: Runner, h: Runner, moves: bool) -> void:
 	var b := ball.spot; var v := h.mind.velocity(); var g := Vector3(-s.dir * L, 0, 0); var far := flat(b - p.position).length(); var deep := h.position.x * s.dir < -36.0
 	# he closes him down, then stands off him a moment and shuts the way to goal; he goes in when the ball gets away from the man, when he is turned away, near our goal, or when he has waited long enough
 	if s.on != h: s.on = h; s.holds = 0.0; s.bides = randf_range(0.3, 0.9) if h.position.x * s.dir > -8.0 else randf_range(0.9, 2.4)
+	var mild := gentle(p.job.side)
 	if far < 4.0: s.holds += 1.0 / 60.0
-	var goes := deep or s.hunt or s.holds > s.bides or p == me and user >= 0 and idle < 6.0 or flat(b - h.position).length() > 1.3 or sin(h.facing) * -s.dir < -0.3
+	var goes := deep or s.hunt or s.holds > s.bides + 1.3 * mild or p == me and user >= 0 and idle < 6.0 or flat(b - h.position).length() > 1.3 or sin(h.facing) * -s.dir < -0.3
 	if moves:
 		var guard := b + (g - b).normalized() * ((1.0 if goes else 2.5) if far < 5.0 else 2.6); var at: Vector3 = guard + v * clampf(far / 7.0, 0.05, 1.2) if far < 3.5 else _cuts(s, p, h)[1]; var d := flat(at - p.position); var l := d.length()
 		p.want = d.normalized() * clampf(0.35 + l * 0.22, 0.4, 1.0) if l > 0.35 else flat(v).limit_length(1.0) * 0.5; p.sprint = l > 3.5 or v.length() > 4.2 and l > 1.0
@@ -889,7 +890,7 @@ func _tackle(s: Team, p: Runner, h: Runner, moves: bool) -> void:
 		var k: String = ["poke", "block", "hook"].pick_random(); var q := Duel.plan(p, b, v, h.position, k); if q[0] < s.nerve + 0.05: s.duel.go(k, q); _went(s)
 	elif far < 4.2 and p.pace > 4.0 and (deep or randf() < 0.15) and randf() < 0.3:
 		var q := Duel.plan(p, b, v, h.position); if q[0] < 0.14 and (q[3] or randf() < 0.35): s.duel.go("slide", q); _went(s)
-func _went(s: Team) -> void: s.holds = 0.0; s.nerve = 0.14 if randf() < 0.7 else 0.3; stats.tackles[sides.find(s)] += 1; s.duel._rest = 1.6
+func _went(s: Team) -> void: s.holds = 0.0; s.nerve = 0.14 if randf() < 0.7 else 0.3; stats.tackles[sides.find(s)] += 1; s.duel._rest = 1.6 + 1.8 * gentle(sides.find(s))
 
 # --- the thumb
 func _pick(hs: int) -> void: # whom he leads
@@ -928,6 +929,13 @@ func _led(r: Runner) -> void:
 func _attend(_dt: float) -> void: # what he does for himself, whatever the thumb says
 	if holder and holder.job.side != user and has(holder) and me != sides[user].press: sides[user].dc.mate = sides[user].dc.mate if sides[user].dc.man and Duel.REACH.has(sides[user].dc.man.state) else holder
 
+## How gently the computer's side plays against somebody's thumb: 1 for a beginner, 0 at full strength. Between two computers it is always 0.
+static var level := _kept()
+static func _kept() -> int: var f := ConfigFile.new(); return clampi(int(f.get_value("match", "level", 0)), 0, 2) if f.load("user://match.cfg") == OK else 0
+static func next_level() -> void: level = (level + 1) % 3; var f := ConfigFile.new(); f.set_value("match", "level", level); f.save("user://match.cfg")
+const LEVELS := ["EASY", "NORMAL", "HARD"]
+func gentle(side: int) -> float: return 0.0 if user < 0 or side == user else [1.0, 0.45, 0.0][level]
+
 ## The thumb comes down on PRESS: near enough he goes in at once; otherwise he runs to the man and goes in when he is sure of it, for as long as it is held.
 func press(on: bool) -> void:
 	pressing = on; if on and me and me != holder and flat(ball.spot - me.position).length() < 1.9: tackle(false)
@@ -949,24 +957,45 @@ func kick(kind: String, p: float, rush := false) -> void:
 		if me.position.distance_to(g) < 38.0 and absf(off - c) < 0.55: w = mid + c
 		if phase == "set" and _set.kind == "free" and me.position.distance_to(g) < 33.0 and absf(off - c) < 0.55: # the stick picks the side, the bar how hard and how high
 			_curls(me, (signf(sin(w - mid)) if stick.length() > 0.2 else (1.0 if randf() < 0.5 else -1.0)) * -signf(g.x) * (Goal.W - 0.5), 0.7 + p * 1.9, p); _swerves[1].z = clampf(me.position.z + tan(PI / 2.0 - w) * (g.x - me.position.x), -Goal.W + 0.4, Goal.W - 0.4) if stick.length() > 0.2 else _swerves[1].z; return
+		var aims := absf(off - c) < 0.55 and cos(w - mid) > 0.3 and me.position.distance_to(g) < 38.0
+		if aims: # into the side he points at; if he points at the middle, into the bigger half beside the goalkeeper
+			var z := clampf(me.position.z + tan(PI / 2.0 - w) * (g.x - me.position.x), -Goal.W, Goal.W); var gap := signf(-foes(me).gk.position.z + me.position.z * 0.1); if gap == 0.0: gap = 1.0
+			z = (signf(z) if stick.length() > 0.2 and absf(z) > Goal.W * 0.55 else gap) * (Goal.W - 0.7); w = atan2(g.x - me.position.x, z - me.position.z)
 		me.touch.ask("hard", p, null, rush, w)
-		if cos(w - mid) > 0.3 and absf(off - c) < 0.55 and me.touch.asked == "hard": me.touch.goal_at = Vector3(g.x, 0, clampf(me.position.z + tan(PI / 2.0 - w) * (g.x - me.position.x), -Goal.W + 0.35, Goal.W - 0.35))
+		if aims and me.touch.asked == "hard": me.touch.goal_at = Vector3(g.x, 0, clampf(me.position.z + tan(PI / 2.0 - w) * (g.x - me.position.x), -Goal.W + 0.35, Goal.W - 0.35))
 		return
 	var to := _mate(4.0, 45.0, p)
 	if kind == "through":
-		if to: to.job.run = 2.6; to.want = Vector2(s.dir, -signf(to.position.z) * 0.15).normalized(); to.sprint = true; to.job.at = to.position + Vector3(s.dir * 18.0, 0, 0); to.job.fast = true
-		kind = "side"; p = maxf(p, 0.7)
+		var q := _space(me, p)
+		if not q.is_empty():
+			to = q[0]; to.job.run = 2.6; to.job.fast = true; to.job.at = q[1]; to.want = flat(q[1] - to.position).normalized(); to.sprint = true; me.touch.ask("side", 0.7, to, rush, q[1]); return
+		kind = "side"; p = maxf(p, 0.5)
 	if to: me.touch.ask(kind, p, to, rush)
 	else: me.touch.ask(kind, maxf(p, 0.3), null, rush)
 
+## A ball into the grass, the way he points: of all the places in front of his men the one where his man is there first. The longer the key is held the deeper it goes. [who, where]
+func _space(r: Runner, p: float) -> Array:
+	var s := of(r); var f := foes(r); var d := stick if stick.length() > 0.2 else Vector2(sin(r.facing), cos(r.facing)); var best := []; var most := 0.25
+	for m in s.men:
+		if m == r or m.job.out or m.job.no == 0 or m.state not in READY or _offside(m, r): continue
+		var from := m.position + m.mind.velocity() * 0.3
+		for k in 12:
+			var go := Vector2(s.dir, [0.0, -0.45, 0.45][k % 3]).normalized(); var deep: float = [5.0, 8.0, 12.0, 17.0][k / 3]; var at := from + up(go) * deep; if absf(at.x) > L - 5.0 or absf(at.z) > B - 3.0: continue
+			var e := flat(at - r.position); var l := e.length(); var a := absf(d.angle_to(e)); if l < 7.0 or l > 40.0 or a > 0.9: continue
+			var due := maxf(0.3 + flat(at - m.position).length() / 6.3, 0.4 + 2.0 * l / (Ball.weight(l, 3.0) + 3.0)); var theirs := 9.0
+			for o in f.men: var g := flat(at - o.position - o.mind.velocity() * 0.35).length(); theirs = minf(theirs, 0.45 + maxf(g - 0.8, 0.0) / 6.2 if o.job.no > 0 else 0.35 + maxf(g - 1.5, 0.0) / 5.4)
+			var v := smoothstep(-0.4, 0.5, theirs - due) * (0.3 + 0.7 * _lane(ball.spot, at, f, 0.4)) * (1.0 + 0.012 * (at.x - r.position.x) * s.dir) - a * 0.45 - absf(deep - lerpf(5.0, 17.0, clampf(p, 0.0, 1.0))) * 0.012
+			if v > most: most = v; best = [m, Vector3(at.x, 0, at.z)]
+	return best
+
 ## The team mate he means: the one nearest the way he points; of two in the same direction the one as far away as the bar is long, and the one it can get through to.
 func _mate(near: float, far: float, p := -1.0) -> Runner:
-	var d := stick if stick.length() > 0.2 else Vector2(sin(me.facing), cos(me.facing)); var best: Runner = null; var least := 1.3; var want := lerpf(6.0, 32.0, p)
+	var d := stick if stick.length() > 0.2 else Vector2(sin(me.facing), cos(me.facing)); var best: Runner = null; var least := 9.0; var want := lerpf(6.0, 32.0, p)
 	for r in sides[user].men:
 		if r == me or r.job.out: continue
 		var e := flat(r.position + r.mind.velocity() * 0.5 - me.position); var l := e.length(); if l < near or l > far: continue
-		var a := absf(d.angle_to(e)); if a > 0.8: continue
-		var c := a * 1.5 + (l / 70.0 if p < 0.0 else absf(l - want) / 45.0) + (0.5 if r.job.no == 0 else 0.0) + (0.22 * smoothstep(0.35, 0.05, _lane(ball.spot, r.position + r.mind.velocity() * 0.5, foes(me), 0.35)) if p >= 0.0 else 0.0)
+		var a := absf(d.angle_to(e))
+		var c := a * 1.5 + (l / 70.0 if p < 0.0 else absf(l - want) / 45.0) + (0.5 if r.job.no == 0 else 0.0) + (0.75 * smoothstep(0.55, 0.05, _lane(ball.spot, r.position + r.mind.velocity() * 0.5, foes(me), 0.35)) if p >= 0.0 else 0.0) + 1.2 * maxf(a - 0.9, 0.0)
 		if c < least: least = c; best = r
 	return best
 

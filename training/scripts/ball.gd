@@ -1,7 +1,8 @@
 class_name Ball extends Node3D
 ## A size 5 ball on grass. Nothing carries it: it moves only when a boot has struck it, slides a moment, then rolls and slows down.
 const R := 0.11
-const ROLL := 1.0 ## m/s lost each second on short grass
+const ROLL := 1.2 ## m/s lost each second on short grass
+const GRASS := 0.04 ## and this times the square of its speed: PES 2019's ball loses 7 to 10 m/s a second at 10 to 18 m/s (31 balls on its radar), the FIFA ramp test lets it roll 4 to 10 m from 3.7 m/s
 const SLIDE := 4.4 ## while it still skids
 var spot := Vector3(0, R, 0)
 var vel := Vector3.ZERO
@@ -20,7 +21,15 @@ func _ready() -> void:
 func put(p: Vector3) -> void:
 	spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
 
-static func _slow(v: float, s: float) -> float: return maxf(v - (SLIDE if s > 0.0 else ROLL + 0.013 * v * v) * Mover.TICK, 0.0)
+static func _loses(v: float) -> float: return minf(ROLL + GRASS * v * v, 13.0)
+static func _slow(v: float, s: float) -> float: return maxf(v - maxf(SLIDE if s > 0.0 else 0.0, _loses(v)) * Mover.TICK, 0.0)
+## How hard to play it along the grass so that it still has this speed when it has gone so far.
+static func weight(far: float, left: float) -> float:
+	var v := maxf(left, 0.3); var n := ceili(far / 0.5)
+	for i in n: v = sqrt(v * v + 2.0 * _loses(v) * far / n)
+	return v * 1.02
+## How far it rolls before it lies still.
+static func rolls(v: float) -> float: var x := minf(v, 17.0); return log(1.0 + GRASS * x * x / ROLL) / (2.0 * GRASS) + (v * v - x * x) / 26.0
 
 var held := false ## in somebody's hands
 func tick() -> void:
