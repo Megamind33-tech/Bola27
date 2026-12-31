@@ -8,6 +8,7 @@ func tap(k: String) -> void:
 	for down in [true, false]: var e := InputEventScreenTouch.new(); e.index = 3; e.pressed = down; e.position = m.menu.at(k) if down else Vector2.ZERO; m._input(e)
 func shot(n: String) -> void:
 	var a := OS.get_cmdline_user_args(); if a.is_empty(): return
+	for i in 80: await process_frame # what moves in has arrived
 	RenderingServer.render_loop_enabled = true; await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], n], 0.92); RenderingServer.render_loop_enabled = false
 func go() -> void:
 	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); RenderingServer.render_loop_enabled = false; var l: League = m.league; var f: Fives = m.fives; m.daily.list = []; m.daily.day = Daily.date(); l.dice.seed = 9; l.file = "user://league_check.cfg"; if FileAccess.file_exists(l.file): DirAccess.remove_absolute(l.file)

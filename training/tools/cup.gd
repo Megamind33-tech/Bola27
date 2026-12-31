@@ -16,6 +16,7 @@ func fits() -> void:
 		for b in range(a + 1, all.size()): if r.grow(-1).intersects((m.menu.hits[all[b]][0] as Control).get_global_rect()): ok("%s lies on %s, page %s" % [all[a], all[b], m.menu.page], false)
 func shot(n: String) -> void:
 	var a := OS.get_cmdline_user_args(); if a.is_empty(): return
+	for i in 80: await process_frame # what moves in has arrived
 	RenderingServer.render_loop_enabled = true; await process_frame; await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], n], 0.92); RenderingServer.render_loop_enabled = false
 func run(n: int) -> void: for t in n: m._idle = 0.0; m._process(1.0 / 60.0)
 func go() -> void:

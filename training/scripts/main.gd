@@ -52,9 +52,14 @@ var club := Club.new(league)
 var daily: Daily = Daily.new(self)
 var cup: Cup = Cup.new(self)
 var career: Career = Career.new(self)
+var world: WorldCup = WorldCup.new(self)
+var land := "" ## a friendly as this country; "" = with his own club
+var guest := "" ## and against this one
 var replay := Replay.new(self)
 var hud := Hud.new()
 var menu := Menu.new()
+var tv := Tv.new()
+var rules := "street" ## "street": boards, no stops; "futsal": the laws of futsal
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
 var quiet := false
 var shows_rate := false
@@ -158,7 +163,7 @@ func _names() -> void:
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
 	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
-	full.add_child(menu); menu.build(self); _rate(); _hush()
+	full.add_child(menu); menu.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
 
 # --- in and out of the pages
 func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")
@@ -166,8 +171,13 @@ func _hush() -> void: AudioServer.set_bus_mute(0, quiet or show_off)
 func _on_with_it() -> void: menu.close(); fives.stop(); fives.by_itself = false; show_off = false; get_viewport().disable_3d = false; _hush(); _let_go()
 func _let_go() -> void: # no finger counts any more
 	_stick = -1; _thumb = Vector2.ZERO; _hold = ""; _charge = 0.0; man.want = Vector2.ZERO; man.sprint = false; fives.pressing = false; fives.calling = false; for k in hud.keys: hud.keys[k].set_meta("by", -1)
-func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.rival = Fives.RIVAL.duplicate(); fives.rival.level = good; fives.name_ = League.YOU; fives.start()
+func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.rival = visitors(good); fives.name_ = Nations.name_of(land) if land else League.YOU; fives.start()
+## The others in a friendly. A strong country is stronger than a weak one at the same level.
+func visitors(good: float) -> Dictionary:
+	if guest == "": var r := Fives.RIVAL.duplicate(); r.level = good; return r
+	var r := Nations.side(guest, Nations.ALL[land][3] if land else club.shirt(), Nations.faces(land) if land else club.plays); r.level = clampf(good + (Nations.ALL[guest][2] - 1.6) * 0.4, 0.0, 2.0); r.set("asked", good); return r
 func look_from(v: int) -> void: eye = v; _save(); if fives.on and not show_off: view = v
+func play_by(k: String) -> void: rules = k; _save()
 func choose_place(k: String) -> void: where = k; _save()
 ## The man his owner made: in a match he is one of the drills' two, put aside.
 func owner_() -> Runner: return fives._was[0] if fives.on else man
@@ -179,7 +189,8 @@ func _input(e: InputEvent) -> void:
 		_idle = 0.0
 		if e.pressed:
 			if menu.visible: menu.touch(e.position); return
-			if replay.on: replay.stop(); return
+			if replay.on: replay.stop(); tv.wipe(); tv._t = Tv.LONG * Tv.HID; return
+			if fives.on and fives.phase == "intro": fives._t = maxf(fives._t, Fives.INTRO - 0.01); return
 			if fives.on and fives.phase == "goal" and fives._t > 1.0 and fives._t < Fives.SHOW and fives.led(): fives._t = Fives.SHOW; return # on to the replay
 			if hud.pause.get_global_rect().grow(16).has_point(e.position): pause(); return
 			for b: String in hud.keys:
@@ -218,9 +229,10 @@ func _input(e: InputEvent) -> void:
 func _steer(p: Vector2) -> void:
 	var d := (p - hud.stick.position) / 88.0; var l := d.length(); _thumb = Vector2.ZERO if l < 0.16 else d / l * clampf((l - 0.16) / 0.72, 0.0, 1.0); man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 
-const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE", "CUP", "CAREER"]
-func _which() -> int: return (4 if fives.contest == null else 6 if fives.contest is Cup else 7 if fives.contest is Career else 5) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE", "CUP", "CAREER", "WORLD CUP"]
+func _which() -> int: return (4 if fives.contest == null else 6 if fives.contest is Cup else 7 if fives.contest is Career else 8 if fives.contest is WorldCup else 5) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
 func _start(i: int) -> void:
+	if i == 8: world.open(); return
 	if i == 7: career.open(); return
 	if i == 6: cup.open(); return
 	if i == 5: league.open(); return # the match itself starts from its page
@@ -237,14 +249,17 @@ func play_contest(c) -> void: _on_with_it(); _balls(false); _duel(false); _keep(
 
 func _save() -> void:
 	if not OS.has_feature("mobile"): return
-	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
+	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "rules", rules); c.set_value("game", "land", land); c.set_value("game", "guest", guest); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
 
 func _load() -> void:
 	var c := ConfigFile.new(); if not OS.has_feature("mobile") or c.load(OWNER) != OK: return
 	_gift = clampi(int(c.get_value("player", "gift", _gift)), 0, GIFTS.size() - 1); man.touch.style = clampi(int(c.get_value("player", "style", 0)), -1, 1); var had: Dictionary = c.get_value("player", "moves", {})
 	for k: String in man.touch.has: man.touch.has[k] = bool(had.get(k, true))
 	man.touch.prefer = clampi(int(c.get_value("player", "foot", -1)), -1, 1); var w := str(c.get_value("game", "where", where)); if w in Place.COURTS: where = w
-	eye = 7 if int(c.get_value("game", "eye", 2)) == 7 else 2; fives.one = bool(c.get_value("game", "one", false)); menu.strong = clampi(int(c.get_value("game", "strong", 1)), 0, 3); quiet = bool(c.get_value("game", "quiet", false)); shows_rate = bool(c.get_value("game", "rate", false))
+	land = str(c.get_value("game", "land", "")); guest = str(c.get_value("game", "guest", "")); if not Nations.ALL.has(land): land = ""
+	if not Nations.ALL.has(guest) or guest == land: guest = ""
+	rules = "futsal" if str(c.get_value("game", "rules", rules)) == "futsal" else "street"
+	eye = 7 if int(c.get_value("game", "eye", 2)) == 7 else 2; fives.one = bool(c.get_value("game", "one", false)); menu.strong = clampi(int(c.get_value("game", "strong", 1)), 0, Menu.LEVELS.size() - 1); quiet = bool(c.get_value("game", "quiet", false)); shows_rate = bool(c.get_value("game", "rate", false))
 
 ## How good he is on the ball, out of 100. It decides how quickly he gets round, how close he keeps it, and how much good timing is worth.
 func _rate() -> void: owner_().mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0)
@@ -411,7 +426,8 @@ func tick(dt: float) -> void:
 	_names()
 	if fives.on:
 		var him: Runner = fives.who(); var o := (ball.position - him.position) * Vector3(0.5, 0, 0.5); if fives.phase == "goal" and fives._t > 0.45: o = Vector3.ZERO
-		_look = _look.lerp(him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0), 1.0 - exp(-4.0 * dt))
+		var see_ := him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0); if view == 2: see_.z = minf(see_.z, 6.5) # never down past the edge of the place
+		_look = _look.lerp(see_, 1.0 - exp(-4.0 * dt))
 	else: _look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt))
 	_swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
 	if mate and _stick < 0: var d := mate.position - man.position; _line = lerp_angle(_line, atan2(d.x, d.z), 1.0 - exp(-1.3 * dt))
@@ -433,6 +449,8 @@ func tick(dt: float) -> void:
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
 	if fives.on and fives.phase == "goal" and fives._t > 1.15 and fives.led(): # the television goes to the scorer: from in front of him, near the ground
 		var h := fives.hero.position; _at_him = h if fives._t < 1.3 else _at_him.lerp(h, 1.0 - exp(-6.0 * dt)); cam.position = _at_him + Vector3(-1.3, 1.25, 5.6); aim = _at_him + Vector3(0.25, 0.72, 0)
+	if fives.on and fives.phase == "intro": # the camera flies in: low along the line, then up to where it stays
+		var u := smoothstep(0.0, 1.0, clampf(fives._t / Fives.INTRO, 0.0, 1.0)); var from := Vector3(-11.0, 1.25, 7.6); cam.position = from.lerp(cam.position, u) + Vector3(0, 1.1 * sin(u * PI), 0); aim = Vector3(-1.0, 1.0, 0).lerp(aim, u)
 	cam.look_at(aim)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
 

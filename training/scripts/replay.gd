@@ -43,7 +43,8 @@ func _ball(t: float) -> Transform3D:
 	while i < balls.size() - 2 and balls[i + 1][0] < t: i += 1
 	var a: Array = balls[i]; var b: Array = balls[i + 1]; return (a[1] as Transform3D).interpolate_with(b[1], clampf((t - a[0]) / maxf(b[0] - a[0], 0.001), 0.0, 1.0))
 func tick(dt: float) -> void:
-	_at += dt * (SPEED if _at > _goal - 0.7 else 0.85); if _at >= _end: stop(); return
+	_at += dt * (SPEED if _at > _goal - 0.7 else 0.85); if _end - _at < Tv.LONG * Tv.HID * SPEED and not main.tv.busy(): main.tv.wipe()
+	if _at >= _end: stop(); return
 	var f: Fives = main.fives; f.ball._mesh.global_transform = _ball(_at); var b: Vector3 = f.ball._mesh.global_position; _aim = _aim.lerp(b + Vector3(0, 0.45, 0), 1.0 - exp(-7.0 * dt)); main.cam.position = _cam; main.cam.look_at(_aim)
 	for r: Runner in tape:
 		var q: Array = tape[r]; var i := 0

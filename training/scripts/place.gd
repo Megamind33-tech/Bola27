@@ -26,9 +26,10 @@ func _ready() -> void:
 	for m in [walls, ground]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	walls.material_override = _around; ground.material_override = _floor
 
-func go(where: String) -> void:
-	if where == here: return
-	here = where; var p: Dictionary = LIST[where]; var photo: Texture2D = load("res://assets/places/%s.jpg" % where)
+var out := 0.0 ## from the lines to the fence; 0 = the boards stand on them
+func go(where: String, wide := 0.0) -> void:
+	if where == here and wide == out: return
+	here = where; out = wide; var p: Dictionary = LIST[where]; var photo: Texture2D = load("res://assets/places/%s.jpg" % where)
 	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift); m.set_shader_parameter("warm", p.get("warm", Color.WHITE))
 	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
 	Pitch.shade.set_shader_parameter("sun", -toward); Pitch.shade.set_shader_parameter("dark", p.dark)
@@ -49,7 +50,7 @@ func _shell(p: Dictionary) -> ArrayMesh:
 ## The boards round the court and the wire over them; on a roof also the wall at its edge.
 func _rim(p: Dictionary) -> void:
 	if p.has("sand"): _beach(p); return
-	rim = Node3D.new(); add_child(rim); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := Fives.L; var B := Fives.B; var e := 0.14; var end := B - Goal.W - 0.2; var cap: Color = p.cap / p.paint
+	rim = Node3D.new(); add_child(rim); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := Fives.L + out; var B := Fives.B + out; var e := 0.14; var end := B - (Goal.W + 0.2 if out == 0.0 else 0.0); var cap: Color = p.cap / p.paint
 	for q in [[Vector3(0, 0, -B - e), Vector3(L * 2 + 0.5, 1.0, 0.12)], [Vector3(0, 0, B + e), Vector3(L * 2 + 0.5, 0.35, 0.12)], [Vector3(L + e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(L + e, 0, -B + end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, -B + end / 2), Vector3(0.12, 1.0, end)]]: _box(st, q[0], q[1], Color.WHITE, cap)
 	if p.photo.x < 0.0:
 		var f: Vector2 = p.floor
@@ -67,7 +68,7 @@ func _box(st: SurfaceTool, at: Vector3, big: Vector3, c: Color, cap: Color) -> v
 			st.set_color(k); st.set_uv(Vector2(s, -t) / 1.6); st.add_vertex(o + n * (h * n.abs()).length() + u * s + v * t)
 
 func _cage(p: Dictionary) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var x := Fives.L + 0.2; var z := Fives.B + 0.2; var top := 3.2; var steel := StandardMaterial3D.new(); steel.albedo_color = p.wire; steel.metallic = 0.3; steel.roughness = 0.5; var posts := SurfaceTool.new(); posts.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var x := Fives.L + 0.2 + out; var z := Fives.B + 0.2 + out; var top := 3.2; var steel := StandardMaterial3D.new(); steel.albedo_color = p.wire; steel.metallic = 0.3; steel.roughness = 0.5; var posts := SurfaceTool.new(); posts.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for w in [[Vector3(-x, 0, -z), Vector3(x, 0, -z)], [Vector3(x, 0, -z), Vector3(x, 0, z)], [Vector3(-x, 0, z), Vector3(-x, 0, -z)]]:
 		var l: float = w[0].distance_to(w[1]); var low := 1.0
 		for q in [[0, low], [1, low], [0, top], [1, low], [1, top], [0, top]]: st.set_uv(Vector2(q[0] * l, q[1])); st.add_vertex((w[0] as Vector3).lerp(w[1], q[0]) + Vector3(0, q[1], 0))
@@ -93,7 +94,7 @@ func _round(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, n: in
 		for q in [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]: var w: float = TAU * (i + q[0]) / n; st.set_color(c * (1.0 if q[1] else 0.88)); st.add_vertex((b if q[1] else a) + (u * cos(w) + v * sin(w)) * (rb if q[1] else ra))
 func _beach(p: Dictionary) -> void:
 	rim = Node3D.new(); add_child(rim); var plain := StandardMaterial3D.new(); plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; plain.vertex_color_use_as_albedo = true; plain.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var x := Fives.L + 0.12; var z := Fives.B + 0.12; var mouth := Goal.W + 0.15; var net := _new(); var wood := _new(); var log_ := Color(0.62, 0.46, 0.30); var dark := Color(0.50, 0.36, 0.23)
+	var x := Fives.L + 0.12 + out; var z := Fives.B + 0.12 + out; var mouth := Goal.W + 0.15 if out == 0.0 else 0.0; var net := _new(); var wood := _new(); var log_ := Color(0.62, 0.46, 0.30); var dark := Color(0.50, 0.36, 0.23)
 	for w in [[Vector3(-x, 0, -z), Vector3(x, 0, -z), 9, HIGH], [Vector3(-x, 0, z), Vector3(x, 0, z), 9, 0.5], [Vector3(x, 0, -z), Vector3(x, 0, -mouth), 2, HIGH], [Vector3(x, 0, mouth), Vector3(x, 0, z), 2, HIGH], [Vector3(-x, 0, -z), Vector3(-x, 0, -mouth), 2, HIGH], [Vector3(-x, 0, mouth), Vector3(-x, 0, z), 2, HIGH]]:
 		var a: Vector3 = w[0]; var b: Vector3 = w[1]; var l := a.distance_to(b); var top: float = w[3]
 		for i in w[2]: # it hangs a little between the poles
