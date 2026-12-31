@@ -44,3 +44,22 @@ Same screen size, same kind of moment. Average colour of the grass: PES 95/125/2
 Earlier games (Internet Archive): PES 2016 `pes-16-gameplay`, `youtube-b9xkQ5M5yM8`; PES 2018 `supercopa-final-2nd-leg-vs-real-madrid-h-pes-2018-barcelona-master-league-s-1-e-2`; PES 2019 `youtube-cB62MdhFAoQ`.
 - PES 2021: youtube-Mc_N-i5IrE4, youtube-BaqnVfiN29E, youtube--9B9Bsh_lzM, youtube-5-25oz_990g, youtube-tDLFMd_GXL4, pes-2021-gameplay, bestfreekickpes21 (free kicks, celebrations), trailerfifa21epes21 (trailer, close-ups).
 - PES 2020 (2021 was sold as its season update): youtube-kGsj0XS03qA (matches, 720p at 60 a second: the best for movement), pes-2020_202204 (720p matches), highlights-final-esports-world-championship-pes-2020-udi-japan-vs-hasan-pajani (tutorials on receiving, defending, dribbling, passing), ayo-main-pes-2020-sambil-ngobrol (matches, goals).
+
+## Trial: Gameplay Football's match engine against ours (after 0.30.0)
+Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.
+
+| | PES 2021 | ours 0.30.0 | theirs |
+|---|---|---|---|
+| still/walk/jog/run/sprint % | 3/29/35/18/15 | 6/19/39/21/15 | 9/8/37/22/24 |
+| top speed m/s | 7.7 (99th percentile) | 7.3 to 9.7 | 8.0 to 8.8 |
+| somebody running ahead of the ball | 34 % | 39 % | 41 % |
+| mates within 15 m | 2.3 | 2.3 | 3.1 |
+| nearest opponent, m | 5.9 | 5.0 | 3.0 |
+| changes of side in 150 s | too few seen | 7 | 20 |
+| goals in 20 (ours) and 40 (theirs) minutes | - | 8 | 6 |
+| thumb: key to kick, half within | - | 0.72 s | 0.54 s |
+| thumb: ball turned, half within | - | 0.33 s | 0.38 s |
+| thumb: passes that arrive | - | 63 % | 80 % |
+| processor for a picture here | - | 2.6 ms with the bones | 1.0 ms without drawing |
+
+Not alike: the two thumbs press at different moments and theirs plays against a weaker side (0.6), so read those three rows as a hint. Their movement IS their 293 recordings: a man goes where the chosen recording takes him, so our bodies would have to be driven by theirs or our recordings turned into their form.
