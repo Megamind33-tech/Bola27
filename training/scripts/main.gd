@@ -58,6 +58,7 @@ var guest := "" ## and against this one
 var replay := Replay.new(self)
 var hud := Hud.new()
 var menu := Menu.new()
+var contact: Contact
 var tv := Tv.new()
 var rules := "street" ## "street": boards, no stops; "futsal": the laws of futsal
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
@@ -78,7 +79,7 @@ func _ready() -> void:
 	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.5, 0.55, 0.6); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = e; add_child(we)
 	var sun := DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 12.0; sun.shadow_blur = 1.4; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
-	pitch = Pitch.new(Vector3.DOWN); add_child(pitch); place = Place.new(e, sun); add_child(place); place.go("field")
+	pitch = Pitch.new(Vector3.DOWN); add_child(pitch); place = Place.new(e, sun); add_child(place); place.go("field"); contact = Contact.new(self); add_child(contact)
 	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.fence = goal; man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
 	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; mate.touch.style = Touch.FLAIR; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
 	for i in 6: # balls laid out for shooting
@@ -460,7 +461,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.43.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.44.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
@@ -486,4 +487,5 @@ func _process(dt: float) -> void:
 	hud.show_()
 	if man.touch.grades != _said: # only for the thumb, not while he trains by himself
 		_said = man.touch.grades; if _idle < 6.0 and not fives.on: word.text = man.touch.graded; word.modulate = Color(1.0, 0.45, 0.35) if man.touch.heavy > 0.45 else (Color(0.5, 1.0, 0.5) if man.mind.timing > 0.3 else Color(1.0, 0.9, 0.5))
+	contact.work(fives.men if fives.on else [man], ball.position)
 	word.modulate.a = maxf(word.modulate.a - dt * 0.8, 0.0); word.visible = not menu.visible

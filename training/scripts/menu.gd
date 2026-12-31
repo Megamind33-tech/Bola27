@@ -73,9 +73,14 @@ func _pick(name_: String, words: Array, taken: int, r: Rect2, do: Callable) -> v
 		var p := Ui.box(self, Rect2(r.position.x + w * i, r.position.y + 31, w - 4, r.size.y - 31), Color.WHITE if i == taken else Color(Ui.NAVY, 0.88), 2); Ui.text(p, words[i], Rect2(Vector2.ZERO, p.size), 24, Ui.NAVY if i == taken else Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); _hit(words[i], p, do.bind(i))
 
 # --- the first page
+## One of his own men, as he is on the court, in the shirt he plays in.
+var hero: Hero
+func _hero(at: Vector2, high: float) -> void:
+	if hero == null: hero = Hero.new(); main.add_child(hero)
+	hero.pose(main.club, 1, main.club.look()); var t := TextureRect.new(); t.texture = hero.get_texture(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.position = at; t.size = Vector2(high * 0.9, high); t.mouse_filter = MOUSE_FILTER_IGNORE; add_child(t)
 func _home(s: Vector2) -> void:
 	var l: League = main.league; var c: Club = main.club; _ground(s, main.where); Ui.shade(self, Rect2(s.x * 0.4, 0, s.x * 0.6, s.y), Color(Ui.NAVY, 0.0), Color(Ui.NAVY, 0.72), true); Ui.shade(self, Rect2(0, s.y - 320, s.x, 320), Color(Ui.NAVY, 0.0), Color(Ui.NAVY, 0.95))
-	Ui.figure(self, "blue", Vector2(s.x * 0.15, 66), 790).material = Ui.dyed(self, c.look(), true); _tag("BOLA 27", "STREET NIGHT"); _stars(s); Emblem.put(self, c.emblem, Vector2(56, 100), 168.0, League.YOU)
+	_hero(Vector2(s.x * 0.10, 40), 800); _tag("BOLA 27", "STREET NIGHT"); _stars(s); Emblem.put(self, c.emblem, Vector2(56, 100), 168.0, League.YOU)
 	var man: int = c.plays[1]; Ui.bar(self, Rect2(64, s.y - 176, 330, 60), Ui.GOLD, Color(1.0, 0.68, 0.0), 0.0, 18.0); Ui.text(self, "4   " + Club.called(man), Rect2(88, s.y - 176, 290, 60), 44, Ui.NAVY, "Bold"); Ui.bar(self, Rect2(64, s.y - 116, 450, 44), Color(Ui.NAVY, 0.95), Color(Ui.NAVY, 0.95)); Ui.text(self, "%s   ·   %s   ·   SKILL %d" % [Club.SPOTS[1], League.YOU, main.club.worth(man)], Rect2(88, s.y - 116, 420, 44), 25, Color.WHITE)
 	var x := s.x - 600.0; var y := 108.0
 	var p := _bar("PLAY NOW", Rect2(x - 60, y, 660, 112), "%s, 3 against 3" % str(Place.LIST[main.where].name).capitalize(), func(): contest = null; open("match"), true); var got: int = main.daily.done.size(); var tri := Polygon2D.new(); tri.polygon = [Vector2(570, 34), Vector2(570, 78), Vector2(608, 56)]; tri.color = Ui.NAVY; p.add_child(tri); y += 122
@@ -389,7 +394,7 @@ func _training(s: Vector2) -> void:
 
 # --- his player: the poster
 func _player(s: Vector2) -> void:
-	var t: Touch = main.owner_().touch; _ground(s, "estate"); Ui.shade(self, Rect2(Vector2.ZERO, s), Color(0.03, 0.035, 0.05, 0.96), Color(0.03, 0.035, 0.05, 0.35), true); Ui.text(self, "27", Rect2(s.x - 640, -120, 700, 760), 640, Color(1.0, 0.35, 0.12), "Bold"); Ui.figure(self, "blue", Vector2(s.x - 660, 40), 800); Ui.box(self, Rect2(48, 34, 12, 60), Color(1.0, 0.35, 0.12), 0); Ui.text(self, "MY PLAYER", Rect2(80, 24, 600, 80), 70, Color.WHITE, "Bold"); var w := s.x - 740.0; var third := (w - 28.0) / 3.0
+	var t: Touch = main.owner_().touch; _ground(s, "estate"); Ui.shade(self, Rect2(Vector2.ZERO, s), Color(0.03, 0.035, 0.05, 0.96), Color(0.03, 0.035, 0.05, 0.35), true); Ui.text(self, "27", Rect2(s.x - 640, -120, 700, 760), 640, Color(1.0, 0.35, 0.12), "Bold"); _hero(Vector2(s.x - 720, 40), 800); Ui.box(self, Rect2(48, 34, 12, 60), Color(1.0, 0.35, 0.12), 0); Ui.text(self, "MY PLAYER", Rect2(80, 24, 600, 80), 70, Color.WHITE, "Bold"); var w := s.x - 740.0; var third := (w - 28.0) / 3.0
 	_pick("SKILL ON THE BALL", main.GIFTS.map(func(v): return str(v)), main._gift, Rect2(48, 116, third, 92), func(i): main._gift = i; main._rate(); main._save(); open("player"))
 	_pick("STYLE", main.STYLES, t.style + 1, Rect2(62 + third, 116, third, 92), func(i): t.style = i - 1; main._save(); open("player"))
 	_pick("FOOT", ["ANY", "LEFT", "RIGHT"], posmod(t.prefer + 1, 3), Rect2(76 + third * 2, 116, third, 92), func(i): t.prefer = [-1, 0, 1][i]; main._save(); open("player"))

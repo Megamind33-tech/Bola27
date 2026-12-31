@@ -28,18 +28,22 @@ uniform sampler2D crest : source_color, filter_linear_mipmap, repeat_disable;
 uniform float worn = 1.0; // 1 = a club's kit with its print
 uniform int number = 0;
 uniform float lift = 0.0;
-varying flat float zone; varying float back; varying vec2 place; varying float hair;
-void vertex() { zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; }
+varying float open; varying flat float zone; varying float back; varying vec2 place; varying float hair;
+void vertex() { zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; open = 0.5 + 0.5 * normalize(MODEL_NORMAL_MATRIX * NORMAL).y; }
 float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, (p.y * 0.98 + 0.01 + float(font)) / 3.0), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
 float wide_(vec2 p, int n) { float o = 0.0; for (int i = 0; i < 4; i++) { vec2 q = p + vec2(i < 2 ? 0.045 : -0.045, i % 2 == 0 ? 0.028 : -0.028); o = max(o, n < 10 ? figure(q + vec2(0.5, 0.0), n) : max(figure(q + vec2(0.96, 0.0), n / 10), figure(q + vec2(0.04, 0.0), n % 10))); } return o; } // the same, a little fatter: its outline
 float two(vec2 p, int n) { return n < 10 ? figure(p + vec2(0.5, 0.0), n) : max(figure(p + vec2(0.96, 0.0), n / 10), figure(p + vec2(0.04, 0.0), n % 10)); }
 // Skin is matt, darker skin more so: the same sheen would look like polish on it. Its own unevenness breaks the light up.
 float matt(vec3 c) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return clamp(mix(0.79, 0.64, smoothstep(0.03, 0.30, l)), 0.6, 0.8); }
+// Light from the sky comes from above: what looks down gets less of it.
+// A strong colour in strong light would burn out to one flat tone, so it is held back, and most where it is strongest.
+vec3 tame(vec3 c, float keep) { float l = dot(c, vec3(0.3, 0.59, 0.11)); float top = max(c.r, max(c.g, c.b)); return mix(vec3(l), c, keep) / (1.0 + 0.45 * top * top); }
 void fragment() {
+	AO = mix(0.42, 1.16, open); AO_LIGHT_AFFECT = 0.0;
 	if (zone < 0.1) {
 		vec3 c = texture(heads, vec3(UV, head)).rgb; vec2 r = texture(heads_relief, vec3(UV, head)).rg; float eye = step(UV.x, 0.37) * step(0.765, UV.y); float dark = hair;
 		if (face.g < 0.9) c *= mix(vec3(1.0), mix(vec3(0.75), vec3(0.20, 0.12, 0.08), smoothstep(0.42, 0.22, c.r)), eye); // brown eyes with brown skin
-		ALBEDO = c * mix(face, vec3(1.0), eye); NORMAL_MAP = vec3(r, 1.0); NORMAL_MAP_DEPTH = 1.0; float dull = matt(c * face); ROUGHNESS = mix(mix(dull, 0.85, dark), 0.2, eye); SPECULAR = mix(0.2, 0.02, dark); }
+		ALBEDO = c * mix(face, vec3(1.0), eye); ALBEDO = tame(ALBEDO, 0.86); NORMAL_MAP = vec3(r, 1.0); NORMAL_MAP_DEPTH = 1.0; float dull = matt(c * face); ROUGHNESS = mix(mix(dull, 0.85, dark), 0.2, eye); SPECULAR = mix(0.2, 0.02, dark); }
 	else if (zone > 0.9) { // back = 1 on the palm, 0 on the back of his hand; place.x 0..1 up a finger, over 1 on the cuff
 		vec3 c; float dent = 0.0;
 		if (place.x > 1.05) { float y = place.x - 2.0; c = mix(gloves, strap, step(-0.385, y) * step(y, -0.105)); dent = 2.0 - smoothstep(0.0, 0.03, abs(y + 0.385)) - smoothstep(0.0, 0.03, abs(y + 0.105)); }
@@ -50,7 +54,7 @@ void fragment() {
 		ALBEDO = c * (1.0 - 0.38 * dent); ROUGHNESS = 0.9; SPECULAR = 0.05; if (!FRONT_FACING) ALBEDO *= 0.3; }
 	else {
 		vec4 k = texture(kit, UV); vec3 r = texture(kit_relief, UV).rgb; float s = smoothstep(0.16, 0.34, (k.r - k.b) / max(k.r, 0.02));
-		if (zone > 0.7) { float g = k.g; ALBEDO = mix(boots * (0.45 + 1.1 * smoothstep(0.0, 0.05, g)), vec3(0.72), smoothstep(0.25, 0.6, g)); ROUGHNESS = 0.42; SPECULAR = 0.45; s = 0.0; }
+		if (zone > 0.7) { float g = k.g; ALBEDO = mix(boots * (0.45 + 1.1 * smoothstep(0.0, 0.05, g)), vec3(0.56), smoothstep(0.25, 0.6, g)); ALBEDO /= 1.0 + 0.4 * max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)); ROUGHNESS = 0.42; SPECULAR = 0.45; s = 0.0; }
 		else {
 			vec3 d = zone < 0.3 ? shirt : zone < 0.5 ? shorts : socks;
 			if (zone < 0.3) {
@@ -70,6 +74,7 @@ void fragment() {
 			float fold = pow(k.g / 0.40, 1.45); vec3 cloth = mix(vec3(dot(d, vec3(0.3, 0.59, 0.11))), d, 0.80) * fold * mix(0.80, 1.0, smoothstep(0.72, 1.0, place.y)); ALBEDO = mix(cloth, k.rgb * tone, s); ROUGHNESS = mix(0.9, matt(k.rgb * tone), s); SPECULAR = mix(0.02, 0.18, s);
 			if (!FRONT_FACING) ALBEDO *= 0.3; else ALBEDO *= 1.0 + lift;
 		}
+		if (zone < 0.7) ALBEDO = tame(ALBEDO, mix(0.88, 0.80, s));
 		NORMAL_MAP = vec3(r.rg, 1.0); NORMAL_MAP_DEPTH = mix(2.6, 1.2, s);
 	}
 }

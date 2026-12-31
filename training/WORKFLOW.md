@@ -123,6 +123,12 @@ Career of one player (`scripts/career.gd`; tools/career.gd, tools/career_play.gd
 - `emblem.gd` + `emblem.gdshader`: 56 signs, 12 badges, 11 grounds, 20 colours. `kit.gd` + `design.gdshaderinc`: 20 patterns, used by the men, the portraits and the design room alike. `studio.gd`: CLUB, DESIGN. Rebuild the art with `art/emblems.py`. Checks `tools/design.gd`, pictures `tools/kits.gd -- folder`.
 - A friendly ends with MAIN MENU, CHANGE TEAMS, PLAY AGAIN; it never starts again by itself.
 
+### 0.44.0: light on the men, and the real men in the menus
+- `man.gdshader`: light from the sky comes from above (AO by the way the skin or cloth looks), strong colours are held back (`tame`), so pale skin is no longer burnt yellow. `contact.gd`: soft darkness under boots, bodies and ball, one drawing. Rooftop a little lighter.
+- The portraits were old renders with a grey, waxy scalp. `tools/photo.gd -- folder`, then `art/photos.py folder`, takes them from the men of the game. `hero.gd`: the big man of the first page and of MY PLAYER is the owner's own defender in the club's kit, drawn once.
+- `tools/look.gd -- folder place seed`: the match as the player sees it. Runs looked at in 12 strips of 14 pictures: no fault found.
+Open: hard-edged shadow patches on a face seen from very near (celebration, replay).
+
 ### Asked for next, in this order
 1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).
 No real money, no lucky boxes.
