@@ -41,6 +41,8 @@ var _was_facing := 0.0
 var _shown := Vector3.ZERO
 var _serial := -1
 var _pitch := 0.0
+var _round := 0.0 ## how far he is into a hard turn with the ball, 0..1
+var _side := 0.0 ## and to which side: his left above 0
 var tree: AnimationTree
 var body: Node3D
 var skel: Skeleton3D ## the training man: every movement and every touch is worked out on him
@@ -144,18 +146,23 @@ func step(dt: float) -> void:
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
 	elif mind.act != "idle": tree.set("parameters/%s_at/seek_request" % mind.act, maxf(mind.t - (1.0 - k) * Mover.TICK * mind.fast, 0.0))
 	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.74 * clampf(pace / 4.0, 0.25, 1.0), -0.38, 0.38), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
-	_pitch = lerpf(_pitch, gain * 0.036, 1.0 - exp(-7.0 * dt)); _pushes = lerpf(_pushes, push, 1.0 - exp(-9.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean - _pushes) * Basis(Vector3(1, 0, 0), _pitch)
+	# a hard turn with the ball: hips down between wide feet, the whole body leaning the way he is going, arms out
+	var hard: float = (1.0 if state in ["cut", "drag"] else smoothstep(2.2, 4.5, absf(_turn)) if state == "move" else 0.0) * smoothstep(0.9, 1.8, pace) if mine and playing else 0.0
+	hard *= smoothstep(1.7, 1.2, Vector2(ball.spot.x - mind.pos.x, ball.spot.z - mind.pos.z).length()) if hard > 0.0 else 0.0
+	_round = move_toward(_round, hard, dt * (6.0 if hard > _round else 2.8)); swing.round = smoothstep(0.0, 1.0, _round)
+	if hard > 0.0: _side = lerpf(_side, signf(mind.off) if absf(mind.off) > 0.2 else _side, 1.0 - exp(-14.0 * dt))
+	_pitch = lerpf(_pitch, gain * 0.036, 1.0 - exp(-7.0 * dt)); _pushes = lerpf(_pushes, push, 1.0 - exp(-9.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -clampf(lean + 0.2 * swing.round * _side, -0.48, 0.48) - _pushes) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh", "chest", "head", "nod", "volley"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0) and not (state in ["chest", "head", "nod"] and mind.t < Mover.clips[mind.act].hit + 0.12):
 		var d := (watch.position if meets == null else meets.position + Vector3.UP * 0.75) - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); _peek = fmod(_peek + dt, 2.9); if absf(o) < 1.9 or _peek < 0.9: see = clampf(o, -1.1, 1.1); down = clampf(atan2(0.75 - d.y, maxf(Vector2(d.x, d.z).length(), 0.8)), -0.6, 0.6) if touch.high or d.y > 1.0 else minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
-	gaze.eyes = 1.0 if mind.gloves and watch and state in ["gk_ready", "gk_side", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "idle", "rest", "turn", "move", "run_start", "run_stop"] else 0.0
+	gaze.eyes = 1.0 if mind.gloves and watch and (grab.empty > 0.0 or state in ["gk_ready", "gk_side", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "idle", "rest", "turn", "move", "run_start", "run_stop"]) else 0.0
 	if gaze.eyes > 0.0: var o := (watch.position if not grab_man else grab_man.position + Vector3(0, 1.4, 0)) - (position + Vector3(0, 1.6, 0)); gaze.pitch = clampf(atan2(o.y, maxf(Vector2(o.x, o.z).length(), 0.7)), -0.75, 0.45); down = 0.0
 	plant.alert = 0.0 if state not in ["idle", "rest"] and not (playing and state == "turn") or watch == null or pace > 0.3 else (0.45 if state == "turn" else 1.0 if touch.coming or playing else (0.4 if ball and touch.mine() else 0.6)); plant.game = lerpf(plant.game, 1.0 if playing and not mind.gloves and not (ball and touch.mine()) else 0.0, 1.0 - exp(-4.0 * dt))
 	plant.standing = state == "idle"; gaze.stoop = lerpf(gaze.stoop, maxf((0.35 + 0.55 * plant.game) * plant._wide, plant.trap) + 1.5 * plant.crouch, 1.0 - exp(-7.0 * dt))
 	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to
 	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
-	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt)
+	gaze.lean = clampf(lean + 0.2 * swing.round * _side, -0.48, 0.48); gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt)
 	_owed += dt; _off_beat = not _off_beat; if thrift and easy and _off_beat and mind.serial == _posed: _land(dt); return # far from the ball, on a slow phone: a new pose every other picture
 	_posed = mind.serial; tree.advance(_owed); skel.advance(_owed); _owed = 0.0; _land(dt)
 
@@ -172,8 +179,8 @@ var _was_down := [false, false]
 ## Every landing pushes his hips down and his knees push them up again: a stiff spring, well damped. Braking, turning hard and pushing off keep him low.
 func _weigh(dt: float) -> void:
 	var a := (pace - _speed_was) / maxf(dt, 0.001); _speed_was = pace; _felt = lerpf(_felt, clampf(a, -8.0, 6.0), 1.0 - exp(-9.0 * dt)); var on := state in ["move", "run_stop", "run_start", "cut"]
-	var rest_at := clampf(maxf(-_felt * 0.0095, _felt * 0.004) + absf(pace * _turn) * 0.004, 0.0, 0.075) if on else 0.0
-	_fall += ((rest_at - _sink) * 420.0 - _fall * 30.0) * dt; _sink = clampf(_sink + _fall * dt, -0.012, 0.09); plant.sink = _sink
+	var rest_at: float = clampf(maxf(-_felt * 0.0095, _felt * 0.004) + absf(pace * _turn) * 0.004, 0.0, 0.075) + 0.07 * swing.round if on or swing.round > 0.0 else 0.0
+	_fall += ((rest_at - _sink) * 420.0 - _fall * 30.0) * dt; _sink = clampf(_sink + _fall * dt, -0.012, 0.09 + 0.06 * swing.round); plant.sink = _sink
 func _land(dt: float) -> void:
 	for i in 2:
 		_since[i] += dt

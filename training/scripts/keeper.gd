@@ -31,7 +31,7 @@ func start(r: Runner) -> void: me = r; me.mind.gloves = true; _saw = -1; _plan =
 func stop() -> void:
 	if me == null: return
 	if holds: _has.held = false; holds = false; _has = null; _send = ""
-	me.mind.gloves = false; me.plant.crouch = 0.0; me.grab.hands = [0.0, 0.0]; me = null; _task = ""
+	me.mind.gloves = false; me.plant.crouch = 0.0; me.grab.hands = [0.0, 0.0]; me.grab.empty = 0.0; me = null; _task = ""
 
 ## Where he stands for a ball at p: on the line from it to the middle of the goal, further out the further away it is, but never so far that it can go over him.
 static func stand(p: Vector3, bold := 0.0, high := 0.075, most := 2.0) -> Vector3:
@@ -71,6 +71,7 @@ func tick(dt: float) -> void:
 	else: _tick(dt)
 	if _for: _for.touch.expect(); _for = null
 func _tick(dt: float) -> void:
+	me.grab.empty = 1.0 if not holds and _left <= 0 and not _plan.is_empty() and me.state in ["gk_jump", "gk_catch", "gk_scoop"] else 0.0 # past the moment, and nothing in them
 	var b: Ball = main.ball; var m := me.mind; _since += dt; m.haste = 0.0 if holds or told == "GOAL" else 1.0; me.plant.crouch = 0.0 if holds or me.state not in ["gk_ready", "gk_side"] or b.held or not b.visible or b.spot.x > LINE else 1.0 if _saw >= 0 else smoothstep(36.0, 22.0, LINE - b.spot.x) * 0.9; me.want = Vector2.ZERO; me.sprint = false; if _task == "" and m.pos.x < LINE + 0.5 and absf(m.pos.z) < 3.6: m.pos.x = minf(m.pos.x, LINE - 0.25)
 	if main.goal.hit != _goals: _goals = main.goal.hit; beaten += 1; told = "GOAL"; _saw = -1
 	me.grab_man = main.man if holds else null; if holds: _hold(dt); return
@@ -141,7 +142,7 @@ func _go(p: Array) -> void:
 func _saving(b: Ball) -> void:
 	if _left > 0:
 		_left -= 1; var w: int = _plan[5]; var foot: bool = SAVES[(_plan[1] as String).trim_suffix("_m")][3] == "foot"
-		if _left < 9 and not foot and _plan[6] < TIPS: me.grab.at = _plan[7]; me.grab.hands = [1.0 if w != 2 else 0.0, 1.0 if w != 1 else 0.0]
+		if _left < 9 and not foot and (_plan[6] < TIPS or _up): me.grab.at = _plan[7]; me.grab.hands = [1.0 if w != 2 else 0.0, 1.0 if w != 1 else 0.0]
 		if _left > 0: return
 		_meet(b, w, foot); return
 	_up = false

@@ -12,6 +12,7 @@ var ahead := Vector3(0, 0, 1)
 var carry := 0.0 ## 0..1: a little lower over it, elbows out for balance
 var tap := 9.0 ## seconds since a touch; below 0 = before it
 var tap_foot := 1
+var round := 0.0 ## 0..1: in the middle of a hard turn
 # running at all:
 var free := 0.0 ## 0..1: he runs, and his upper body works with it
 var quick := 0.0 ## 0..1: from a jog to a sprint
@@ -27,6 +28,7 @@ func _process_modification_with_delta(_d: float) -> void:
 	var sk := get_skeleton(); if free > 0.01: _work(sk, _d)
 	else: _known = false
 	if carry > 0.01: _dribble(sk)
+	if round > 0.01: _balance(sk)
 	if strain > 0.05 and over > -0.4 and over < 0.95: _off_balance(sk)
 	if force < 0.01 or over > 0.6 or over < -0.5: return
 	var s := "Bip01 %s " % ["L", "R"][foot]
@@ -85,3 +87,12 @@ func _at(sk: Skeleton3D, n: String) -> Vector3: return sk.get_bone_global_pose(_
 func _turn(sk: Skeleton3D, n: String, a: float) -> void: # a > 0: the upper end of a standing man goes ahead, the foot of a hanging leg goes back
 	if absf(a) < 0.001: return
 	var i := _bone(sk, n); var g := sk.get_bone_global_pose(i); g.basis = Basis(side, a) * g.basis; sk.set_bone_global_pose(i, g)
+
+## Turning hard with the ball he holds his arms away from himself, bent at the elbow, and puts his chest over it.
+func _balance(sk: Skeleton3D) -> void:
+	for b in ["Bip01 Spine", "Bip01 Spine1"]: _turn(sk, b, 0.07 * round)
+	_turn(sk, "Bip01 Head", -0.05 * round)
+	for i in 2:
+		var s := 1.0 if i == 0 else -1.0
+		var u := _bone(sk, "Bip01 %s UpperArm" % ["L", "R"][i]); var g := sk.get_bone_global_pose(u); g.basis = Basis(ahead, 0.5 * round * s) * g.basis; sk.set_bone_global_pose(u, g)
+		var f := _bone(sk, "Bip01 %s Forearm" % ["L", "R"][i]); g = sk.get_bone_global_pose(f); g.basis = Basis(ahead, 0.25 * round * s) * g.basis; sk.set_bone_global_pose(f, g)

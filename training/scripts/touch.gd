@@ -518,7 +518,7 @@ func _strike() -> void:
 			break
 		if m.tap < 0 or s < 0.2: continue
 		var at := m.toe(m.tap); var p := at + _front(m) * FRONT; var go := Vector3(p.x - b.spot.x, 0, p.z - b.spot.z)
-		var e := absf(s - often) + _through(boots, b.spot, p, i + 1) + (0.08 if m.tap == 0 else 0.0) + (0.5 if other and m.tap == last and bend < 0.3 else 0.0) + (0.4 if m.state == "cut" else 0.0) + (0.8 if need >= 0 and m.tap != need else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25 + maxf(-0.1 - off_boot.dot(go.normalized()), 0.0) * 2.0
+		var e := absf(s - often) + _through(boots, b.spot, p, i + 1) + (0.08 if m.tap == 0 else 0.0) + (0.5 if other and m.tap == last and bend < 0.3 else 0.0) + ((0.05 if bend > 0.9 and man.job != null else 0.4) if m.state == "cut" else 0.0) + (0.8 if need >= 0 and m.tap != need else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25 + maxf(-0.1 - off_boot.dot(go.normalized()), 0.0) * 2.0
 		if e < best: best = e; pick = [i + 1, m.tap, at, p]
 		if s > often + 0.3 and best < 0.4: break
 	if pick.is_empty(): return

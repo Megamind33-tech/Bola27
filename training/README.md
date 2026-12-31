@@ -52,6 +52,7 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `tools/game.gd` | Plays a match without a picture and counts what happened |
 | `tools/saves.gd`, `tools/scores.gd` | Shots at a match's goalkeeper, one by one; shots, saves and goals of a whole match |
 | `tools/near.py` | How near the closest defender is to the man on the ball, PES and ours |
+| `tools/turns.gd`, `tools/turns.py` | Every sharp turn with the ball: how long, how low, how far he leans, was there a touch |
 | `tools/ghost.gd` | Every time the ball changes its way: was there a boot at it? |
 | `tools/attacks.gd`, `tools/passes.gd` | Where attacks start, how far they get and how they end; what becomes of every pass |
 | `tools/shots.gd`, `tools/near.gd` | Pictures of a match, from its own camera or close to the ball |

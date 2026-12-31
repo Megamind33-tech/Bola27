@@ -67,6 +67,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [x] Real shirts, shorts and socks: cut, collar, piping, folds, numbers, badge, sponsor (0.21.0). Names still to do
 - [x] Boots with studs and laces (0.21.0)
 - [x] Goalkeeper gloves and long sleeves (0.27.3)
+- [x] Sharp turns with the ball held against PES frame by frame; keeper's hands (0.27.4)
 - [ ] Home, away and goalkeeper kits for every club, with invented badges
 - [ ] Goalposts, a net that gives when the ball hits it, corner flags, benches, match ball
 
