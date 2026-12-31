@@ -291,7 +291,11 @@ func _taking(dt: float) -> void: # and plays it in
 		if by_hand and _t < 9.0:
 			if r.touch.asked != "": _set.went = true
 			return
-		if _t < (0.8 if _set.kind != "corner" else 2.0): return
+		if _t < (0.8 if _set.kind != "corner" else 1.6): return
+		if _set.kind == "corner" and _t < 8.0: # he waits for them to come up
+			var up_ := 0
+			for m in s.men: if m != r and m.job.no > 0 and m.position.x * s.dir > L - 17.0 and absf(m.position.z) < 17.0: up_ += 1
+			if up_ < 4: return
 		_set.went = true
 		if _set.kind == "goalkick" or _set.kind == "free" and at.x * s.dir < 12.0 and randf() < 0.3: var to := _far(r); r.touch.ask("lob", 0.9, to)
 		elif _set.kind == "corner": r.touch.ask("lob", 0.8, _box(r))
@@ -309,7 +313,9 @@ func _played() -> void:
 func _far(r: Runner) -> Runner: return of(r).men[[9, 8, 10, 6].pick_random()]
 func _box(r: Runner) -> Runner: # who stands best in front of goal
 	var s := of(r); var best: Runner = s.men[9]; var least := 99.0
-	for m in s.men: var d := m.position.distance_to(Vector3(s.dir * (L - 8.0), 0, 0)) + randf_range(0.0, 3.0); if m != r and m.job.no > 0 and d < least: least = d; best = m
+	var to := Vector3(s.dir * (L - randf_range(8.5, 12.0)), 0, randf_range(-6.0, 6.0))
+	for m in s.men:
+		var d := m.position.distance_to(to) + randf_range(0.0, 1.5); if m != r and m.job.no > 0 and d < least: least = d; best = m
 	return best
 
 ## A throw-in: both hands bring it from behind his head, both feet on the ground.
@@ -455,6 +461,9 @@ func _turn(r: Runner, p: Vector3) -> void: var d := flat(p - r.position); if d.l
 
 ## The ball is on its way to him: he may already know what he will do with it.
 func _early(r: Runner) -> void:
+	if r.touch.coming and r.touch.high and r.touch._then.size() > 4 and r.touch._then[0] == "hard" and r.touch._then[4] != null: # he aims from where he will meet it
+		var i: int = -1 if r.touch._when.get("nod", []).is_empty() else r.touch._when.nod[-1]
+		if i > r.touch._air_at: var p: Vector3 = r.touch._air[i]; var g := of(r).goal.position; r.touch._then[4] = atan2(g.x - p.x, g.z + signf(-p.z) * 2.2 - p.z)
 	if not r.touch.coming or not r.touch._then.is_empty(): return
 	var s := of(r); var g := flat(s.goal.position - r.position); if r.touch.high and g.length() < 17.0 and absf(r.position.z) < 13.0: r.touch.ask("hard", randf_range(0.2, 0.6), null, true, _aim(r)); return
 	if r.touch.trap > 0 and randf() < 0.25: var b := _choice(r, false); if not b.is_empty() and b[0] > 0.6 and b[1] == "side": r.touch.ask(b[1], b[2], b[3])
@@ -518,7 +527,7 @@ func _defend(s: Team, dt: float) -> void:
 	var best := 1e9 # who goes to the ball
 	for r in s.men:
 		if r.job.no == 0 or r == me and user >= 0 and idle < 6.0 or r.state not in READY: continue
-		var d: float = (r.job.when * 5.0 if not has(h) else flat(r.position - h.position).length() + maxf((r.position.x - h.position.x) * s.dir, 0.0) * 0.7) - (1.2 if r == was else 0.0); if d < best: best = d; s.press = r
+		var d: float = (r.job.when if not has(h) else _cuts(s, r, h)[0]) - (0.25 if r == was else 0.0); if d < best: best = d; s.press = r
 	if s.press == null: return
 	if _wait > 0.0: s.press.want = Vector2.ZERO; return
 	var p := s.press; var b := ball.spot; p.sprint = false
@@ -532,11 +541,19 @@ func _defend(s: Team, dt: float) -> void:
 		var at := p.job.there if p.job.when < 9.0 else b; var d := flat(at - p.position); p.want = d.normalized() * clampf(d.length() * 0.5, 0.4, 1.0); p.sprint = d.length() > 2.5; return
 	_tackle(s, p, h, true)
 
+## Where he can meet the man with the ball, on the goal side of him, and when: [seconds, place].
+func _cuts(s: Team, r: Runner, h: Runner) -> Array:
+	var g := Vector3(-s.dir * L, 0, 0); var b := Vector3(ball.spot.x, 0, ball.spot.z); var v: Vector3 = h.mind.velocity(); v.y = 0.0; var run: Vector3 = r.mind.velocity(); var from := r.position + run * 0.2; from.y = 0.0; var p := b; var need := 0.0
+	for i in 16:
+		var t := i * 0.2; p = b + v * t; p += (g - p).limit_length(1.4); var d := p - from; var l := d.length()
+		need = l / 6.2 + (0.0 if l < 0.5 else (0.35 if run.length() < 1.5 else 0.3 * absf(wrapf(atan2(d.x, d.z) - atan2(run.x, run.z), -PI, PI)))); if need <= t: return [t, p]
+	return [3.0 + need, p]
+
 ## He goes at the man with the ball: between him and the goal, slower as he comes near, and in when he is sure of it.
 func _tackle(s: Team, p: Runner, h: Runner, moves: bool) -> void:
 	var b := ball.spot; var v := h.mind.velocity(); var g := Vector3(-s.dir * L, 0, 0); var far := flat(b - p.position).length(); var deep := h.position.x * s.dir < -24.0
 	if moves:
-		var guard := b + (g - b).normalized() * (1.0 if far < 5.0 else 1.8); var at := guard + v * clampf(far / 7.0, 0.05, 1.2); var d := flat(at - p.position); var l := d.length()
+		var guard := b + (g - b).normalized() * (1.0 if far < 5.0 else 1.8); var at: Vector3 = guard + v * clampf(far / 7.0, 0.05, 1.2) if far < 3.5 else _cuts(s, p, h)[1]; var d := flat(at - p.position); var l := d.length()
 		p.want = d.normalized() * clampf(0.35 + l * 0.22, 0.4, 1.0) if l > 0.35 else flat(v).limit_length(1.0) * 0.5; p.sprint = l > 3.5 or v.length() > 4.2 and l > 1.0
 	if s.look > 0 or not Duel.ready(p) or s.duel._rest > 0.0: return
 	if s.dc.man and Duel.REACH.has(s.dc.man.state): return

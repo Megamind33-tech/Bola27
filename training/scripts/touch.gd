@@ -567,7 +567,7 @@ func _meet_it(m: Mover, kind: String, aim) -> Array:
 			var k := kind + ("" if s == 1 else "_m"); var f := meet
 			if kind == "bike": f = meet + clampf(wrapf(way - Mover.clips[k].aim - meet, -PI, PI), -0.6, 0.6)
 			elif kind == "volley" and aim != null: f = meet + clampf(wrapf(aim - Mover.clips[k].aim - meet, -PI, PI), -1.35, 1.35)
-			elif aim != null: f = meet + clampf(wrapf(aim - meet, -PI, PI), -0.8, 0.8)
+			elif aim != null: f = meet + clampf(wrapf(aim - meet, -PI, PI), -1.0, 1.0)
 			var a: Array = Mover.clips[k].spot; var g := _air[i] - Basis(Vector3.UP, f) * Vector3(a[0] + Mover._at(k, "side", Mover.clips[k].hit), 0, a[2] + Mover._at(k, "road", Mover.clips[k].hit)) - m.pos; g.y = 0.0
 			var late := maxf(g.length() - 0.35 - maxf((ticks - need) * Mover.TICK - (0.12 if m.pace < 0.8 else 0.0), 0.0) * (2.4 if m.pace < 0.8 else 3.6), 0.0); var e := g.length() + 3.0 * late + (0.12 if s == 0 else 0.0)
 			if e < least: least = e; got = [ticks, k, g, f, s, need, i, e]
@@ -657,7 +657,7 @@ func _choose(m: Mover, aim) -> String:
 	if _on_with_it():
 		var o := absf(wrapf(aim - meet, -PI, PI))
 		if _then[0] == "hard" and has.bike and o > PI - 0.8: way = aim; list = ["bike"]
-		elif o < 1.6: list = ["volley", "nod", "head"] if _then[0] == "hard" else ["nod", "head"]
+		elif o < 1.85: list = ["volley", "nod", "head"] if _then[0] == "hard" else ["nod", "head"]
 	for round_ in 2:
 		var best := ""; var least := 99.0
 		for k: String in list:
@@ -673,7 +673,7 @@ func _choose(m: Mover, aim) -> String:
 
 ## Heads it on: to his team mate, or at goal.
 func _head_on(m: Mover, b: Ball) -> void:
-	var a: Array = Mover.clips[m.act].spot; b.spot.y = lerpf(b.spot.y, a[1], 0.7); var hard: bool = _then[0] == "hard"; power = _then[1]; var mate = _then[2]; var turned := clampf(wrapf(_heading(m) - m.facing, -PI, PI), -0.7, 0.7); var art := able().of("finishing" if hard else "passing"); way = m.facing + turned + randfn(0.0, 0.08) * (1.0 - 0.7 * art); var speed := 0.0
+	var a: Array = Mover.clips[m.act].spot; b.spot.y = lerpf(b.spot.y, a[1], 0.7); var hard: bool = _then[0] == "hard"; power = _then[1]; var mate = _then[2]; var turned := clampf(wrapf(_heading(m) - m.facing, -PI, PI), -0.85, 0.85); var art := able().of("finishing" if hard else "passing"); way = m.facing + turned + randfn(0.0, 0.08) * (1.0 - 0.7 * art); var speed := 0.0
 	if hard:
 		speed = lerpf(11.0, 17.0, power) * (1.0 if m.state == "nod" else 0.75); var far := 12.0; if b.goal: far = clampf(Vector2(b.goal.position.x - b.spot.x, b.goal.position.z - b.spot.z).length(), 3.0, 22.0)
 		b.kick(way, speed, clampf(atan((randf_range(0.4, 1.5) - b.spot.y) / far) + 4.9 * far / (speed * speed), -0.5, 0.45), 0.0)
