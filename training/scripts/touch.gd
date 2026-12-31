@@ -178,7 +178,7 @@ func _hurry() -> void:
 
 func mine() -> bool: return away < 0.0 and not coming
 
-func reset() -> void: _stride = false; next = ""; _ease = -1; man.plant.over = false; _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; straight = Vector2.ZERO; away = -1.0; coming = false; trap = -99; high = false; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+func reset() -> void: still = false; _runs = 0; _stride = false; next = ""; _ease = -1; man.plant.over = false; _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; straight = Vector2.ZERO; away = -1.0; coming = false; trap = -99; high = false; _then = []; to = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
 func _wish() -> Vector2:
 	if asked == "": return man.want if next == "" else _line * (0.95 if man.mind.pace > 4.0 else 0.75 if man.mind.pace > 2.0 else 0.4)
@@ -228,8 +228,10 @@ func tick() -> void:
 		foot = Mover.clips[m.act].foot; was_toe = m.toe(foot); m.want = man.want; m.sprint = man.sprint; m.tick(); b.tick(); now_toe = m.toe(foot); left = -1
 		if m.run_up > 0 or m.struck: man.plant.kick = foot; man.plant.kick_in = m.run_up * Mover.TICK if m.run_up < 9 else 9.0; man.plant.kick_off = Vector3.ZERO
 		else: man.plant.kick_in -= Mover.TICK
-		if m.struck: _shoot(m, b)
+		if still and not m.struck: b.vel = Vector3.ZERO; b._hop = 0.0
+		if m.struck: still = false; _shoot(m, b)
 		return
+	if still: _run_up(m, b); return
 	if m.hurry and (asked == "" and next == "" or b.vel.length() < 4.0): m.hurry = false
 	if asked != "" and to and _due < 0: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
 	if asked != "": _asked_for += 1; if _asked_for > 150: straight = Vector2.ZERO # it will not come right: he turns to it after all
@@ -343,6 +345,40 @@ func _dragging(m: Mover, b: Ball) -> void:
 		left -= 1
 		if left == 0: _strike()
 	if m.state != "drag": pl.sole = false
+
+## A dead ball: free kick, corner, goal kick, penalty, kick-off. It lies still until he strikes it, and he may touch it only once.
+## He stands off it, takes his steps, and the last of them is the kick.
+var still := false
+var _runs := 0 ## 0 = waits or goes to his place, 1 = is on his way to the ball
+var _run_for := 0
+const BACK := 2.7
+func start_at(b: Ball, to_: float, back := BACK) -> Vector3: # where his run begins: behind the ball and to the side of his other foot
+	var h := heading(to_); return Vector3(b.spot.x, 0, b.spot.z) - Vector3(sin(h), 0, cos(h)) * back + Vector3(cos(h), 0, -sin(h)) * (0.3 if able().foot == 1 else -0.3)
+func heading(to_: float) -> float: return to_ - (0.4 if able().foot == 1 else -0.4)
+func _run_up(m: Mover, b: Ball) -> void:
+	b.vel = Vector3.ZERO; b._hop = 0.0; left = -1; man.plant.kick_in = 9.0; m.sprint = false; m.want = Vector2.ZERO; m.calm = false; m.hurry = false; _run_for += 1
+	if asked == "": _runs = 0; _run_for = 0; if m.state == "idle" or m.state == "turn": _look_there(m, heading(way) if _was_set else m.facing)
+	elif to: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
+	if asked != "" and _runs == 0: # first to the place from which he can hit it that way
+		var at := start_at(b, way, _back); var d := Vector2(at.x - m.pos.x, at.z - m.pos.z); var h := heading(way); var off := absf(wrapf(h - m.facing, -PI, PI))
+		if d.length() < (0.9 if _run_for < 50 else 1.3) and off < 0.7 or _run_for > 260: _runs = 1; _run_for = 0
+		elif d.length() > 0.7:
+			var by := Vector2(b.spot.x - m.pos.x, b.spot.z - m.pos.z); var go := d.normalized(); var along := by.dot(go)
+			if along > 0.0 and along < d.length() and absf(go.cross(by)) < 0.8: go = (go + Vector2(-by.y, by.x).normalized() * (1.0 if Vector2(-by.y, by.x).dot(d) > 0.0 else -1.0) * 1.3).normalized() # round the ball, never over it
+			m.want = go * clampf(d.length() * 0.4, 0.3, 0.8)
+		else: _look_there(m, h)
+	if asked != "" and _runs == 1:
+		var kind := "kick_side" if asked == "side" else "kick_hard"; var clip := kind + ("" if able().foot == 1 else "_m"); var hit: float = Mover.clips[clip].hit; var at := hit - 0.5; var least := 9.0; var q := 0.0
+		while q < hit - 0.36:
+			var e := absf(wrapf(m.phase - Mover._meet(clip, q), -0.5, 0.5)) * 2.0 + absf(hit - q - 0.52) * 0.8; if e < least: least = e; at = q
+			q += 1.0 / 32.0
+		var c := m.copy(); var got := _rehearse(c, [clip, at]); var need: Vector3 = b.spot - got[1]; need.y = 0.0; var on := need.dot(_front(m))
+		if m.state in ["move", "run_start"] and (need.length() < 0.16 or on < 0.07 and _run_for > 6 or least < 0.12 and need.length() < 0.26): m.kick(clip, at, _quick(), way); m.slide = need.limit_length(0.8) / m.n; m.tick(); return
+		m.want = Vector2(need.x, need.z).normalized() * 0.9
+	was_toe = m.toe(0); m.tick(); now_toe = m.toe(0)
+var _back := BACK
+var _was_set := false
+func _look_there(m: Mover, h: float) -> void: if absf(wrapf(h - m.facing, -PI, PI)) > (0.12 if m.state == "turn" else 0.35): m.want = Vector2(sin(h), cos(h)) * 0.2
 
 func _shoot(m: Mover, b: Ball) -> void:
 	var hard := asked == "hard"; var lofted := asked == "lob"; var inward := 1.0 if foot == 1 else -1.0; asked = ""; m.calm = false; away = 0.0; last = foot; count += 1; kicks += 1

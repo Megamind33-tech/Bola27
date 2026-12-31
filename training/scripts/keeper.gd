@@ -105,7 +105,9 @@ func _tick(dt: float) -> void:
 	_step(h.z, 0.6); if me.state == "gk_ready" and absf(h.x) > 0.05: m.pos.x += clampf(h.x, -0.5, 0.5) * dt # shuffles out or back
 
 func _home(b: Ball) -> Vector3:
-	var h := stand(b.spot, bold); if _wide(b): h = Vector3(LINE - 1.7, 0, signf(b.spot.z) * 0.7) # it can only come across: the middle, and off his line
+	var h := stand(b.spot, bold)
+	if on_line: h = Vector3(LINE - 0.25, 0, 0)
+	elif _wide(b): h = Vector3(LINE - 1.7, 0, signf(b.spot.z) * 0.7) # it can only come across: the middle, and off his line
 	h -= me.position; h.y = 0.0; return h
 func _wide(b: Ball) -> bool: return absf(b.spot.z) > 17.0 and b.spot.x > LINE - 12.0
 ## Which way he squares up: to the ball, but never so far round that his goal is beside him and his steps along the line lead him off it.
@@ -215,7 +217,10 @@ func _let_go(b: Ball) -> void:
 	if man.ball == null or not (man.touch.mine() or man.touch.coming): man.touch.reset(); main.ball = b; man.ball = b; _for = man; main._free = 0.0
 
 ## Is this ball his to fetch? In his net, lying about near his goal, or gone past it, and nobody else nearer.
+var on_line := false ## a penalty: he stays on his line until it is struck (law 14)
+var rests := false ## the ball is out of play: it is not his to fetch
 func _mine(b: Ball) -> bool:
+	if rests: return false
 	if claims and not b.held and b.vel.length() < 6.0 and b.spot.x < LINE - 0.1: return true
 	var man: Runner = main.man; if b.held or not b.visible or man.ball == b and (man.touch.mine() or man.touch.coming or man.touch.away < 0.5): return false
 	if b.spot.x > LINE - 0.1: return b.vel.length() < 7.0
