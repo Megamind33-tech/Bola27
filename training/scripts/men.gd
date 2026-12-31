@@ -23,9 +23,9 @@ static func layer(k: int) -> int: return posmod(k, HEADS.size()) if k < 22 else 
 static func build(k: int) -> int: return [1, 0, 2, 4, 3, 1, 0, 2, 1, 4, 3][posmod(k * 3 + k / 11, 11)]
 
 ## Head and kit in one mesh. n: 0 all there is, 1 half, 2 for a distance.
-static func body(k: int, n: int) -> Mesh:
-	_read(); var l := layer(k); var key := l * 4 + n; if _made.has(key): return _made[key]
-	var a: Array = _raw["Body_%d" % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[l], n]].surface_get_arrays(0); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
+static func body(k: int, n: int, keeps := false) -> Mesh:
+	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0); if _made.has(key): return _made[key]
+	var a: Array = _raw[("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[l], n]].surface_get_arrays(0); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: var q = a[i].duplicate(); q.append_array(h[i]); o[i] = q
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2].duplicate(); u.resize(many + more); o[Mesh.ARRAY_TEX_UV2] = u; var c: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); c.append_array(h[Mesh.ARRAY_COLOR])
 	o[Mesh.ARRAY_COLOR] = c; var t: PackedInt32Array = h[Mesh.ARRAY_INDEX].duplicate(); for i in t.size(): t[i] += many
@@ -57,5 +57,6 @@ static func coat(who: Dictionary, k: int, number: int) -> ShaderMaterial:
 	for q in [["heads", "heads_color.jpg"], ["heads_relief", "heads_normal.jpg"], ["kit", "kit_color.png"], ["kit_relief", "kit_normal.png"], ["badge", "print.png"]]: m.set_shader_parameter(q[0], load("res://assets/men/" + q[1]))
 	m.set_shader_parameter("digits", load("res://assets/men/digits.png")); m.set_shader_parameter("head", float(l)); m.set_shader_parameter("number", number); var t: Vector3 = TINT.get(l, Vector3.ONE); m.set_shader_parameter("face", t); m.set_shader_parameter("tone", (TONES[l] as Vector3).min(Vector3(1.3, 1.3, 1.3)) * t * 0.86)
 	for q in ["shirt", "shorts", "socks", "boots"]: m.set_shader_parameter(q, who[q])
+	for q in ["gloves", "palms", "strap"]: if who.has(q): m.set_shader_parameter(q, who[q])
 	m.set_shader_parameter("second", who.get("second", who.shirt)); m.set_shader_parameter("trim", who.get("trim", who.get("print", Color(0.8, 0.8, 0.78)))); m.set_shader_parameter("print", who.get("print", Color(0.85, 0.85, 0.83))); m.set_shader_parameter("design", who.get("design", 0)); m.set_shader_parameter("worn", who.get("worn", 1.0)); return m
 static func lock(k: int) -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://assets/men/hair.gdshader"); m.set_shader_parameter("locks", load("res://assets/men/heads_hair.png")); m.set_shader_parameter("head", float(layer(k))); return m

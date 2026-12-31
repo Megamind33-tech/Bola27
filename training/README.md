@@ -23,6 +23,7 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 
 | File | What it does |
 | --- | --- |
+| `art/keeper.py` | The goalkeeper's long sleeves and gloves, made from the kit and hands in `men.glb`; run it again after `rocket.py` |
 | `art/rocket.py` | The men of a match out of Rocketbox: one kit body, 24 heads, three measures of detail, skin weights, the cloth in grey for dyeing. Needs Blender as a Python module and a Rocketbox checkout |
 | `art/runner.py` | Packs the body and all recordings into `assets/runner.glb` with Blender's Python module. Takes out the travel, lines strides up by foot, mirrors starts, stops and cuts |
 | `art/real.py` | Carries a recorded person onto the body, joint by joint, and mends frames where the cameras lost a foot |

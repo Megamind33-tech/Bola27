@@ -1,4 +1,4 @@
-// A footballer in one pass: his own photographed head, and the kit, whose cloth is dyed by the team. COLOR.r says what a point belongs to: 0 head, 0.2 shirt, 0.4 shorts, 0.6 socks, 0.8 boots.
+// A footballer in one pass: his own photographed head, and the kit, whose cloth is dyed by the team. COLOR.r says what a point belongs to: 0 head, 0.2 shirt, 0.4 shorts, 0.6 socks, 0.8 boots, 1 a goalkeeper's gloves.
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 uniform sampler2DArray heads : source_color, filter_linear_mipmap, repeat_disable;
@@ -17,6 +17,9 @@ uniform vec3 shorts : source_color = vec3(0.05);
 uniform vec3 socks : source_color = vec3(0.62);
 uniform vec3 boots : source_color = vec3(0.035);
 uniform vec3 print : source_color = vec3(0.85);
+uniform vec3 gloves : source_color = vec3(0.8);
+uniform vec3 palms : source_color = vec3(0.72);
+uniform vec3 strap : source_color = vec3(0.03);
 uniform int design = 0; // 0 plain, 1 stripes, 2 hoops, 3 other sleeves, 4 a sash
 uniform float worn = 1.0; // 1 = a club's kit with its print
 uniform int number = 0;
@@ -32,6 +35,14 @@ void fragment() {
 		vec3 c = texture(heads, vec3(UV, head)).rgb; vec2 r = texture(heads_relief, vec3(UV, head)).rg; float eye = step(UV.x, 0.37) * step(0.765, UV.y); float dark = hair;
 		if (face.g < 0.9) c *= mix(vec3(1.0), mix(vec3(0.75), vec3(0.20, 0.12, 0.08), smoothstep(0.42, 0.22, c.r)), eye); // brown eyes with brown skin
 		ALBEDO = c * mix(face, vec3(1.0), eye); NORMAL_MAP = vec3(r, 1.0); NORMAL_MAP_DEPTH = 1.0; float dull = matt(c * face); ROUGHNESS = mix(mix(dull, 0.85, dark), 0.2, eye); SPECULAR = mix(0.2, 0.02, dark); }
+	else if (zone > 0.9) { // back = 1 on the palm, 0 on the back of his hand; place.x 0..1 up a finger, over 1 on the cuff
+		vec3 c; float dent = 0.0;
+		if (place.x > 1.05) { float y = place.x - 2.0; c = mix(gloves, strap, step(-0.385, y) * step(y, -0.105)); dent = 2.0 - smoothstep(0.0, 0.03, abs(y + 0.385)) - smoothstep(0.0, 0.03, abs(y + 0.105)); }
+		else {
+			float palm = smoothstep(0.52, 0.60, back); float side = smoothstep(0.62, 0.80, place.y) * hair; float seg = abs(fract(place.x * 3.0 + 0.5) - 0.5); vec2 h = UV - vec2(0.5, 0.45);
+			float panel = (1.0 - hair) * (1.0 - smoothstep(0.0, 0.02, abs(abs(h.x) - 0.17 + h.y * 0.12) - 0.03)) * step(-0.36, h.y); c = mix(mix(gloves, strap, max(side, panel)), palms, palm); dent = max((1.0 - palm) * hair * step(0.04, place.x) * (1.0 - smoothstep(0.02, 0.10, seg)), (1.0 - smoothstep(0.0, 0.12, abs(back - 0.55))) * 0.6); }
+		vec2 q = UV * vec2(110.0, 200.0) / 3.2; float fine = 1.0 - smoothstep(0.25, 0.7, max(fwidth(q.x), fwidth(q.y))); if (place.x < 1.05) c *= 1.0 - 0.09 * fine * smoothstep(0.2, 0.9, sin((q.x + q.y) * 3.1416) * sin((q.x - q.y) * 3.1416)); // foam pressed in small diamonds, 3 mm
+		ALBEDO = c * (1.0 - 0.38 * dent); ROUGHNESS = 0.9; SPECULAR = 0.05; if (!FRONT_FACING) ALBEDO *= 0.3; }
 	else {
 		vec4 k = texture(kit, UV); vec3 r = texture(kit_relief, UV).rgb; float s = smoothstep(0.16, 0.34, (k.r - k.b) / max(k.r, 0.02));
 		if (zone > 0.7) { float g = k.g; ALBEDO = mix(boots * (0.45 + 1.1 * smoothstep(0.0, 0.05, g)), vec3(0.72), smoothstep(0.25, 0.6, g)); ROUGHNESS = 0.42; SPECULAR = 0.45; s = 0.0; }

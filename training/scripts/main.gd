@@ -252,6 +252,7 @@ func _duel(on: bool) -> void:
 func _keep(on: bool) -> void:
 	if mate == null or on == keeping: return
 	_leave(); keeping = on; (_buttons["DRILL"].get_meta("label") as Label).text = "DRILL\n" + DRILLS[_which()]; _hold = ""; bare = false; view = 0 if on else 6
+	for i in 4: (mate._parts[i] as MeshInstance3D).mesh = Men.body(0, [0, 1, 2, 2][i], on) # gloves and long sleeves on, or off again
 	if not on: keeper.stop()
 	for r: Runner in [man, mate]: r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind._go("idle", 0.2)
 	for i in 6: homes[i] = Vector3((30.0 if on else 41.0) - 1.2 * (i % 2), 0, -10.0 + 4.0 * i); balls[i].put(homes[i]); balls[i].visible = true; _gone[balls[i]] = 0.0

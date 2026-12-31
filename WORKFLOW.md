@@ -66,7 +66,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 ### 2. Kit and equipment
 - [x] Real shirts, shorts and socks: cut, collar, piping, folds, numbers, badge, sponsor (0.21.0). Names still to do
 - [x] Boots with studs and laces (0.21.0)
-- [ ] Goalkeeper gloves and long sleeves
+- [x] Goalkeeper gloves and long sleeves (0.27.3)
 - [ ] Home, away and goalkeeper kits for every club, with invented badges
 - [ ] Goalposts, a net that gives when the ball hits it, corner flags, benches, match ball
 
@@ -157,7 +157,6 @@ The signing key is not in this repository. A machine without it makes an app the
 - Keeper, one-handed save: for about half a second after landing the ball sits against his thigh with his hands off it
 - Throw: the hand sinks into the ball as he winds up
 - Balls left lying in a pile pass through the boots of a man standing among them
-- Goalkeeper wears short sleeves and no gloves
 - Every man's movement is still worked out in script; how 22 of them run on the phone is not yet known
 - Match: plain kits; faces do not move yet; one stadium, by day only
 - Goalkeeper takes about one corner in three (23 of 72); he jumps with his arms up a little early
