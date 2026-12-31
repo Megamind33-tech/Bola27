@@ -116,8 +116,15 @@ Difficulty with the scripted thumb on fresh seeds: 28:11 EASY, 14:20 STRONG, 10:
 ### 0.42.0 (done)
 Career of one player (`scripts/career.gd`; tools/career.gd, tools/career_play.gd): made by his owner (face, place, name), one player in every match, a mark out of ten, a task from the coach, trust (below 40 he comes on at half time), learns what he does, offers from better clubs at the end of a season, four divisions up to professional. Not yet: a career as goalkeeper, a name typed by hand.
 
+### 0.43.0: futsal rules, countries, a world cup, television, and clubs of one's own
+- `futsal.gd`: kick-ins, corners, goal clearances, free kicks, 10 metre kicks, penalties, four seconds. Checks `tools/laws.gd`, `tools/futsal.gd -- seed seconds`. The keeper's four seconds with his feet, cards and time-outs are missing.
+- `nations.gd`, `worldcup.gd`: 32 countries, flags only. Check `tools/world.gd`.
+- `tv.gd`: the wipe, the title while the camera flies in; the score strip, the goal strip, the line-ups and the full-time card move. Film `tools/tv.gd -- folder a|b|c`.
+- `emblem.gd` + `emblem.gdshader`: 56 signs, 12 badges, 11 grounds, 20 colours. `kit.gd` + `design.gdshaderinc`: 20 patterns, used by the men, the portraits and the design room alike. `studio.gd`: CLUB, DESIGN. Rebuild the art with `art/emblems.py`. Checks `tools/design.gd`, pictures `tools/kits.gd -- folder`.
+- A friendly ends with MAIN MENU, CHANGE TEAMS, PLAY AGAIN; it never starts again by itself.
+
 ### Asked for next, in this order
-1. Futsal rules (a choice beside street rules with boards). 2. National teams and a world cup (own name, no federation's badge or trophy). 3. Moving broadcast graphics. 4. More real and believable: judged frame by frame. Then manager, friends online (server: the owner decides).
+1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).
 No real money, no lucky boxes.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
