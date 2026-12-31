@@ -129,6 +129,7 @@ func step(dt: float) -> void:
 		swing.strain = mind.strain() if mind.run_up > 0 else swing.strain; swing.falls = 1.0 if mind.twist > 0.0 else -1.0
 		if mind.struck and swing.strain > 0.3: _fall += 0.9 * swing.strain
 	else: swing.over += dt
+	swing.free = move_toward(swing.free, smoothstep(1.8, 3.2, pace) if state == "move" else 0.0, dt * 4.0); swing.quick = lerpf(swing.quick, smoothstep(3.0, 6.0, pace), 1.0 - exp(-5.0 * dt))
 	var mine: bool = ball != null and touch.mine(); swing.carry = move_toward(swing.carry, smoothstep(1.0, 2.5, pace) if mine and state == "move" else 0.0, dt * 3.0)
 	if mine and touch.left >= 0 and touch.left < 10 and (swing.tap > 0.15 or swing.tap < 0.0): swing.tap = -touch.left * Mover.TICK; swing.tap_foot = touch.foot
 	else: swing.tap = maxf(swing.tap, 0.0) + dt
