@@ -57,6 +57,7 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `tools/aim.gd` | One man alone passes and shoots by thumb: how soon, how straight |
 | `tools/guard.gd`, `tools/shield.gd` | An opponent at the man with the ball: is his body in between, does he keep it |
 | `tools/throws.gd` | Throw-ins one after the other: how long each part takes, does the ball jump, where his feet are |
+| `native/build.sh`, `tools/native.gd`, `native/mock.cpp` | The bones' machine code: build it, compare it with the scripts in a match, try the phone's library on an emulated phone |
 | `tools/prof.gd`, `tools/draws.gd` | What a picture of a match costs the processor, and what has to be drawn |
 | `tools/turns.gd`, `tools/turns.py` | Every sharp turn with the ball: how long, how low, how far he leans, was there a touch |
 | `tools/ghost.gd` | Every time the ball changes its way: was there a boot at it? |

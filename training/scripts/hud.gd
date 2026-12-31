@@ -71,7 +71,7 @@ func tick(dt: float) -> void:
 	if wiping: _wiped(dt)
 	keys["TRAINING"][0].visible = game.phase != "replay"; info.visible = game.phase != "replay"
 	score.text = "%s  %d - %d  %s    %02d:%02d" % [game.sides[0].name, game.sides[0].score, game.sides[1].score, game.sides[1].name, int(c), int(fmod(c, 1.0) * 60)] + ("    REPLAY" if game.phase == "replay" else "")
-	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   with bones %.1f   drawing %.1f   drawn at %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), int(get_viewport().scaling_3d_scale * 100)]; _since = 0.0; _worst = 0.0
+	if _since > 0.5: info.text = "%d frames a second   slowest %d ms   play %.1f ms   with bones %.1f   drawing %.1f   drawn at %d%%   " % [Engine.get_frames_per_second(), int(_worst * 1000), game.cost, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu(), int(get_viewport().scaling_3d_scale * 100)] + ("fast code" if Runner.native else "slow code"); _since = 0.0; _worst = 0.0
 	var live: bool = game.phase in ["kickoff", "play", "dead", "set"] and not game.law.showing(); ring.visible = live; knob.visible = live; map.visible = live; _aside()
 	var names := WITH if _ours() else WITHOUT
 	for k in WITH: keys[k][1].text = names[k]; keys[k][0].visible = names[k] != "" and live
