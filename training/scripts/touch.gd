@@ -478,16 +478,16 @@ func _open() -> bool: return asked != "side" or to == null or not still_on.is_va
 func _snap(m: Mover, b: Ball) -> bool:
 	_snap_at = 3 if _calmly() else 2; if m.state != "move" and not (not _calmly() and m.state in ["cut", "run_start", "run_stop", "idle", "turn"]): return false
 	var k := _best(m); if k.is_empty() or k[2] > ((2.8 + 1.7 * _urge() if not _calmly() else 2.0) if _hasty(m) else 1.45): return false
-	var c := m.copy(); var r := _rehearse(c, k); var p := b.spot; var v := b.vel
-	for i in int(r[0]): v = v.normalized() * Ball._slow(v.length(), 0.0); p += v * Mover.TICK
+	var c := m.copy(); var r := _rehearse(c, k); var p := b.spot; var v := b.vel; var g := 0.0 if _calmly() else b.skid # just touched, it still skids and slows down more
+	for i in int(r[0]): v = v.normalized() * Ball._slow(v.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; p += v * Mover.TICK
 	var need: Vector3 = p - r[1]; need.y = 0.0; if need.length() > ((0.52 + 0.3 * _urge() if not _calmly() else 0.42) if _hasty(m) else 0.32): return false
 	if not _open(): return false
 	m.kick(k[0], k[1], _quick(), way); m.slide = need / m.n; left = -1; return true
 
 ## In the run-up his last steps go where the ball is going, a hand's breadth longer or shorter: he does not swing at the place where it was meant to be.
 func _home_in(m: Mover, b: Ball) -> void:
-	var c := m.copy(); var p := b.spot; var v := b.vel; var n := m.run_up; var k := 0
-	while not c.struck and k < 90: c.tick(); v = v.normalized() * Ball._slow(v.length(), 0.0); p += v * Mover.TICK; k += 1
+	var c := m.copy(); var p := b.spot; var v := b.vel; var n := m.run_up; var k := 0; var g := b.skid
+	while not c.struck and k < 90: c.tick(); v = v.normalized() * Ball._slow(v.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; p += v * Mover.TICK; k += 1
 	var off := p - c.spot(); off.y = 0.0; if off.length() > 0.08: m.slide += off.normalized() * minf((off.length() - 0.05) / n, 1.5 * Mover.TICK)
 
 ## At a touch: he pushes the ball to where the kick will find it, by a way on which his standing foot does not tread on it.
@@ -507,6 +507,7 @@ func _line_up(b: Ball) -> bool:
 		if not _calmly(): # never a set-up touch that he then has to chase
 			e += maxf(v.length() - m.pace - 0.8, 0.0) * 0.6
 			if v.length() > m.pace + 2.6: continue
+			var from_boot := b.spot - now_toe; from_boot.y = 0.0; if from_boot.length() > 0.03 and from_boot.length() < 0.35 and v.length() > 0.5 and v.normalized().dot(from_boot.normalized()) < 0.15: continue # not through the boot that gives it: it would come back off it
 		for i in path[0].size():
 			u = u.normalized() * Ball._slow(u.length(), skid); skid -= 3.5 * Ball.SLIDE * Mover.TICK; p += u * Mover.TICK
 			if i < 4: continue
