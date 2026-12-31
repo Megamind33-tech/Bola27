@@ -14,6 +14,7 @@ var ahead := Vector3(0, 0, 1) ## his front, in the skeleton's own directions
 var kick := -1 ## the foot swinging at the ball, how far its path is moved to meet it, and how soon (seconds; below 0 = just struck)
 var kick_off := Vector3.ZERO
 var kick_in := 9.0
+var quick := false ## the thumb has just asked for another way: the leg shoots out
 var strike := false ## a real kick: this boot goes through the ball
 var swing := false ## its last swing, when nothing may hold it back
 var expect := Vector3.ZERO ## where the plan thinks this toe is now; leaning and blending put the real one a little off
@@ -76,7 +77,7 @@ func _process_modification_with_delta(dt: float) -> void:
 			else: _off[i] = _off[i].lerp(o, 1.0 - exp(-45.0 * dt))
 		if not on:
 			if i == kick and kick_in < 0.2 and kick_in > -0.04:
-				var to_ball: Vector3 = _off[i].lerp(kick_off + (expect - toe).limit_length(0.15 if strike else 0.34), clampf(dt / maxf(kick_in, dt), 0.0, 1.0)); _off[i] = to_ball if strike else _off[i].move_toward(to_ball, 2.5 * dt) # in a dribble the leg reaches, it does not jump
+				var to_ball: Vector3 = _off[i].lerp(kick_off + (expect - toe).limit_length(0.15 if strike else 0.34), clampf(dt / maxf(kick_in, dt), 0.0, 1.0)); _off[i] = to_ball if strike else _off[i].move_toward(to_ball, (5.0 if quick else 2.5) * dt) # in a dribble the leg reaches, it does not jump
 			else: _off[i] *= exp(-(6.0 if follow_for > 0.0 and i == follow_foot and ball else 13.0) * dt) # a leg that reached out for the ball comes back behind it, not through it
 		else: _off[i].y = 0.0
 		_lift[i] = lerpf(_lift[i], clampf((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 if brace and not on and i != sole_foot else 0.0, 1.0 - exp(-22.0 * dt)); toe.y += _lift[i] # a step to brake is lifted, not dragged

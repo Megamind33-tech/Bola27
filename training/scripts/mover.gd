@@ -111,7 +111,7 @@ func kick(clip: String, at: float, quick: float, way: float) -> void:
 ## How far out of position he is for the kick he is in: 0 = feet set, facing it; 1 = twisted, stretching, rushed and running flat out.
 func strain() -> float:
 	if n <= 0: return 0.0
-	var turned := smoothstep(0.4, 1.15, absf(twist) * n); var stretch := smoothstep(0.12, 0.42, slide.length() * n); var hurried := smoothstep(0.24, 0.12, n * TICK); var fast_in := smoothstep(4.6, 6.4, kick_pace)
+	var turned := smoothstep(0.4, 1.15, absf(twist) * n); var stretch := smoothstep(0.12, 0.42, slide.length() * n) if not match_ else smoothstep(0.35, 0.95, slide.length() * n); var hurried := smoothstep(0.24, 0.12, n * TICK); var fast_in := smoothstep(4.6, 6.4, kick_pace)
 	return 1.0 - (1.0 - 0.8 * turned) * (1.0 - 0.75 * stretch) * (1.0 - 0.45 * hurried) * (1.0 - 0.5 * fast_in)
 
 ## Starts a drag-back so that his sole is on the ball in so many ticks, and he has stopped a few ticks later. to: how far he turns; on: how much further than recorded he goes while he brakes.
@@ -249,7 +249,7 @@ func tick() -> void:
 			elif goal > 0.0 and pace <= 1.2: pace = 0.0; _go("idle", 0.2)
 			elif t > clips[act].length - 0.25: _go("idle", 0.4)
 		"cut":
-			if match_ and ball and t > 0.1: fast = move_toward(fast, 1.3 + 0.75 * nimble(), dt * (4.0 + 4.0 * nimble())) # with the ball at his feet it is over in 0.35 to 0.5 s, as measured in PES 2021: the clumsy man takes longest
+			if match_ and ball: fast = move_toward(fast, 1.5 + 0.7 * nimble(), dt * (9.0 + 6.0 * nimble())) # with the ball at his feet it is over in 0.35 to 0.5 s, as measured in PES 2021: the clumsy man takes longest
 			elif pace < 3.4: fast = maxf(fast, move_toward(fast, 1.0 + 0.9 * nimble(), dt * 4.0 * nimble()))
 			elif t > 0.1: fast = maxf(fast - dt * 1.5, 1.0) # a nimble man comes round quicker, but he brakes first like any other
 			_follow(dt); var left: float = clips[act].face[-1] - _at(act, "face", t)
@@ -327,8 +327,8 @@ func tick() -> void:
 			elif brake: goal = 2.6; steer = 0.0; wait = 0.0
 			elif sharp: # brake into the turn, and take it on the foot that can push him round
 				wait += dt; goal = 2.7 if not (match_ and ball) else lerpf(2.7, 1.5, smoothstep(1.4, 2.6, absf(off))); steer = 0.0 if rest > 0.3 else 3.0 # right round with the ball he all but stops first
-				if pace < lerpf(3.9, 4.4, nimble()) and rest > 0.3:
-					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / lerpf(0.5, 0.2, nimble()), 0.0, 1.0)))
+				if pace < (lerpf(4.3, 5.0, nimble()) if match_ and ball else lerpf(3.9, 4.4, nimble())) and rest > (0.12 if match_ and ball else 0.3):
+					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / (0.1 if match_ and ball else lerpf(0.5, 0.2, nimble())), 0.0, 1.0)))
 					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 2.0 if match_ and ball else 1.5))
 			else: wait = 0.0
 			if state == "move" and not back:
@@ -342,6 +342,6 @@ func tick() -> void:
 				_pick()
 				ahead = maxf(pace, 0.45) / stride(gait) * dt; phase = fposmod(phase + ahead, 1.0)
 	# he can only bend his run as hard as his boots grip
-	var grip := minf(minf((8.0 + 3.0 * nimble()) / maxf(pace, 0.9), 7.5 if match_ and ball else 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
+	var grip := minf(minf((8.0 + 3.0 * nimble() + (3.0 if match_ and ball else 0.0)) / maxf(pace, 0.9), 7.5 if match_ and ball else 5.5), steer); var spin := clampf(off * 7.0, -grip, grip)
 	turn = lerpf(turn, spin, 1.0 - exp(-(20.0 if match_ and ball else 12.0) * dt)) if steer > 0.0 else turn * exp(-12.0 * dt); facing = wrapf(facing + (turn * dt if state not in ["kick", "thigh", "chest", "head", "nod", "volley", "bike", "rise"] and not state.begins_with("gk") else 0.0), -PI, PI)
 	pos += Vector3(sin(facing), 0, cos(facing)) * go; _feel()
