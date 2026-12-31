@@ -20,7 +20,7 @@ func _ready() -> void:
 	_sheet(st, Vector3(1, top, -w), Vector3(1, top, w), Vector3(DEEP, 0, -w), Vector3(DEEP, 0, w), 24, 10) # back
 	_sheet(st, Vector3(0, top, -w), Vector3(0, top, w), Vector3(1, top, -w), Vector3(1, top, w), 24, 4) # roof
 	for s in [-1.0, 1.0]: _sheet(st, Vector3(0, top, s * w), Vector3(1, top, s * w), Vector3(0, 0, s * w), Vector3(DEEP, 0, s * w), 6, 10)
-	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = net; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = net; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_meta("small", true); add_child(m)
 
 func _bar(at: Vector3, long: Vector3, r: float, mt: Material) -> void:
 	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = long.length(); c.radial_segments = 16; c.rings = 1; m.mesh = c; m.material_override = mt; m.position = at
