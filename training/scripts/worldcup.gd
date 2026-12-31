@@ -44,7 +44,7 @@ func level(i: int) -> float: return clampf(Nations.ALL[teams[i]][2] + 0.02 * sta
 func shirt() -> Color: return Nations.ALL[me][3]
 func called(k: int) -> String: var i := Nations.faces(me).find(k); return Nations.ALL[me][6][i] if i >= 0 else ""
 func foe() -> Dictionary: return Nations.side(teams[rival()], shirt(), Nations.faces(me), 0.02 * stage())
-func field(men: Array) -> void: var f := Nations.faces(me); for i in 4: main.club.wear(men[i], i, f[i], Nations.can(me, i), shirt(), Nations.ALL[me][4])
+func field(men: Array) -> void: var f := Nations.faces(me); for i in 4: main.club.wear(men[i], i, f[i], Nations.can(me, i), Kit.nation(me, shirt(), Nations.ALL[me][4]))
 
 ## The table of a group: [team, points, goals for, goals against], best first.
 func table(g: int) -> Array:

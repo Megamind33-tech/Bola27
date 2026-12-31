@@ -26,7 +26,7 @@ func go() -> void:
 	tap("ENTER 1"); ok("in: seven others, all different", u.state == "on" and u.teams.size() == 7 and range(7).all(func(i): return u.teams.count(u.teams[i]) == 1)); await shot("tree"); var lev := u.level(u.rival())
 	tap("PLAY"); ok("face to face: " + u.name_of(u.rival()), m.menu.page == "match"); await shot("match"); tap("WHOLE TEAM"); tap("KICK OFF"); await shot("lineups"); tap("PLAY"); run(200); ok("the match is on", f.on and f.contest == u and m._which() == 6 and f.rival.name == u.name_of(u.rival()) and is_equal_approx(f.rival.level, lev))
 	m.pause(); ok("PAUSE in a cup: no starting again", m.menu.page == "pause" and not m.menu.hits.has("START AGAIN")); fits(); tap("RESUME"); run(5)
-	m._start(4); ok("left half way: nothing lost", u.state == "on" and u.ties[-1][0][2] < 0); u.open(); tap("PLAY"); tap("KICK OFF"); tap("PLAY"); f.half = 2; f.clock = 299.95; f.opening = false; f.sides[0].score = 1; f.sides[1].score = 1; f.ball.put(Vector3(1, 0, 0))
+	m._start(4); ok("left half way: nothing lost", u.state == "on" and u.ties[-1][0][2] < 0); u.open(); tap("PLAY"); tap("KICK OFF"); tap("PLAY"); f.phase = "play"; f.half = 2; f.clock = 299.95; f.opening = false; f.sides[0].score = 1; f.sides[1].score = 1; f.ball.put(Vector3(1, 0, 0))
 	for t in 60 * 9: run(1); if f.phase != "play": break
 	ok("level: golden goal", f.golden and f.phase == "golden"); run(200); f.clock = 299.0 + 900.0; run(120); ok("and it never ends without one", f.phase == "play" or f.phase == "goal"); f.opening = false; f._drop(); f.did = {4: [1.0, 1.0, 3.0, 1.0, 1.0], 10: [0.0, 9.0, 0.0, 0.0, 0.0]}; f.ball.put(Vector3(18, 0, 0.8)); f.ball.vel = Vector3(16, 0, 0); f._kicker = f.sides[0].men[3]; f.last = 0
 	for t in 60 * 25: run(1); if f.phase == "over": break

@@ -58,6 +58,12 @@ class Score extends Control:
 		for k in Nations.ALL: if Nations.ALL[k][0] == n: return Nations.ALL[k][1]
 		return n.replace(" ", "").left(3)
 	var flags := ["", ""] ## of countries
+	var crests := [{}, {}] ## of clubs
+	var _crest := []
+	func wear() -> void:
+		for e in _crest: remove_child(e); e.queue_free()
+		_crest = []; var x := 90.0
+		for i in 2: if flags[i] == "" and crests[i]: _crest.append(Emblem.put(self, crests[i], Vector2(x + (6 if i == 0 else 66 + 42 + 84 + 66), 3), 36.0))
 	var fouls := [] ## by the laws of futsal: how many each has
 	var lit := 9.0 ## seconds since the last goal
 	var by := 0 ## and whose it was
@@ -71,8 +77,9 @@ class Score extends Control:
 		if what.is_empty(): return
 		var x := 0.0; var f := Ui.font("Bold")
 		for q in [[what[0], 82, Ui.NIGHT, Color.WHITE, 27], ["", 8, what[6], Color.WHITE, 1], [short(what[2]), 66, Ui.TILE, Ui.INK, 28, 0], ["%d - %d" % [what[4], what[5]], 84, Ui.NIGHT, Color.WHITE, 30], [short(what[3]), 66, Ui.TILE, Ui.INK, 28, 1], ["", 8, what[7], Color.WHITE, 1], [what[1], 48, Color(Ui.NIGHT, 0.75), Color(0.85, 0.88, 0.92), 22]]:
-			var side: int = q[5] if q.size() > 5 else -1; var pic: String = flags[side] if side >= 0 else ""; var w: float = q[1] + (42.0 if pic else 0.0); draw_rect(Rect2(x, 0, w, 42), q[2]); var from := x
-			if pic: draw_texture_rect(Nations.flag(pic), Rect2(x + 9 if side == 0 else x + w - 45, 8, 36, 26), false); from = x + (42.0 if side == 0 else 0.0)
+			var side: int = q[5] if q.size() > 5 else -1; var pic: String = flags[side] if side >= 0 else ""; var sign: bool = side >= 0 and (pic != "" or crests[side]); var w: float = q[1] + (42.0 if sign else 0.0); draw_rect(Rect2(x, 0, w, 42), q[2]); var from := x
+			if pic: draw_texture_rect(Nations.flag(pic), Rect2(x + 9 if side == 0 else x + w - 45, 8, 36, 26), false)
+			if sign and side == 0: from = x + 42.0
 			if q[0] != "": draw_string(f, Vector2(from + (q[1] - f.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[4]).x) / 2.0, 31), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, q[4], q[3])
 			if q[1] == 84 and lit < 2.6: # the score lights up in the colour of who has scored, and the new number rolls in
 				var u := Tv.ease_(lit / 0.35) * Tv.ease_((2.6 - lit) / 0.4); draw_rect(Rect2(x, 42 * (1.0 - u), w, 42 * u), what[6 + by]); var n := "%d - %d" % [what[4], what[5]]; draw_string(f, Vector2(x + (w - f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x) / 2.0, 31), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color.WHITE)
@@ -87,7 +94,7 @@ class Chart extends Control:
 	func _draw() -> void:
 		var h := Vector2(Fives.L, Fives.B) * S; draw_rect(Rect2(-h, h * 2.0), Color(0.02, 0.03, 0.05, 0.34)); draw_rect(Rect2(-h, h * 2.0), Color(1, 1, 1, 0.38), false, 1.5); draw_line(Vector2(0, -h.y), Vector2(0, h.y), Color(1, 1, 1, 0.3), 1.5)
 		if fives.men.is_empty(): return
-		for r in fives.men: var p := Vector2(r.position.x, r.position.z) * S; var me: bool = r == fives.who(); draw_circle(p, 5.5, Club.bright(fives.shirt()) if fives.team[r] == 0 and fives.strange() else ours if fives.team[r] == 0 else fives.dot, true, -1.0, true); if me: draw_arc(p, 8.0, 0.0, TAU, 20, Color(1, 0.88, 0.25), 2.0, true)
+		for r in fives.men: var p := Vector2(r.position.x, r.position.z) * S; var me: bool = r == fives.who(); draw_circle(p, 5.5, Club.bright(fives.shirt()) if fives.team[r] == 0 and Club._off(fives.shirt(), Kit.INKS[0]) > 0.15 else ours if fives.team[r] == 0 else fives.dot, true, -1.0, true); if me: draw_arc(p, 8.0, 0.0, TAU, 20, Color(1, 0.88, 0.25), 2.0, true)
 		draw_circle(Vector2(fives.ball.spot.x, fives.ball.spot.z) * S, 3.4, Color.WHITE, true, -1.0, true)
 
 func build(m) -> void:
@@ -103,10 +110,10 @@ func place_() -> void:
 	for k: String in keys: keys[k].position = s + (keys[k].get_meta("at") as Vector2) + Vector2(-20, -12)
 
 func show_() -> void:
-	var f: Fives = main.fives; var play: bool = not main.menu.visible; visible = play; if not play: return
+	var f: Fives = main.fives; var play: bool = not main.menu.visible or main.menu.page == "ended"; visible = play; if not play: return
 	stick.held = main._stick >= 0; stick.push = main._thumb if main._stick >= 0 else Vector2.ZERO; score.visible = f.on; chart.visible = f.on; if f.on: var w := get_viewport().get_visible_rect().size; chart.position = Vector2(w.x / 2.0 - 40.0, w.y - 62) if main.view == 2 else Vector2(w.x - 236, 72); chart.queue_redraw() # from close behind he stands where the map would be
 	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0
-	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(f.shirt()), f.dot]; var fl := [f.land(), str(f.rival.get("nation", ""))]; var fo: Array = f.laws.fouls.duplicate() if f.laws else []; if fl != score.flags or fo != score.fouls: score.flags = fl; score.fouls = fo; score.queue_redraw()
+	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(f.shirt()), f.dot]; var fl := [f.land(), str(f.rival.get("nation", ""))]; var cr := [{} if fl[0] else f.kit().emblem, {} if fl[1] else Kit.side(f.rival).emblem]; var fo: Array = f.laws.fouls.duplicate() if f.laws else []; if fl != score.flags or fo != score.fouls or cr != score.crests: score.flags = fl; score.fouls = fo; score.crests = cr; score.wear(); score.queue_redraw()
 	var over: bool = f.on and f.phase in ["half", "over", "done"]
 	_toast = maxf(_toast - get_process_delta_time(), 0.0); if _toast <= 0.0 and main.daily.fresh and not again_(): var d: Array = main.daily.fresh.pop_front(); _toast = 3.6; _done(d)
 	toast.visible = _toast > 0.0; toast.position.x = 420.0 * (smoothstep(3.3, 3.6, _toast) + smoothstep(0.3, 0.0, _toast)) # in from the side, and out again
@@ -145,7 +152,7 @@ func _wipe(c: Control) -> void:
 func _goal(f: Fives) -> void:
 	_wipe(strip); var s := get_viewport().get_visible_rect().size; var x := s.x / 2.0 - 370.0; var y := s.y - 200.0; var h: Runner = f.hero; var t: int = f.team[h]; var shirt: Color = f.shirt() if t == 0 else f.rival.shirt; var paint := Club.bright(shirt)
 	var tag := Control.new(); tag.name = "again"; tag.mouse_filter = MOUSE_FILTER_IGNORE; strip.add_child(tag); Ui.bar(tag, Rect2(44, 84, 118, 38), Ui.RED, Ui.RED); Ui.text(tag, "REPLAY", Rect2(44, 84, 118, 38), 25, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(tag, "TOUCH TO GO ON", Rect2(s.x - 344, 40, 300, 34), 22, Color(1, 1, 1, 0.8), "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT)
-	var pic := Ui.bar(strip, Rect2(x, y - 34, 170, 184), paint.darkened(0.1), paint.darkened(0.55)); pic.clip_contents = true; Ui.portrait(pic, h.face, Vector2(-8, 4), 206, shirt)
+	var pic := Ui.bar(strip, Rect2(x, y - 34, 170, 184), paint.darkened(0.1), paint.darkened(0.55)); pic.clip_contents = true; Ui.portrait(pic, h.face, Vector2(-8, 4), 206, f.kit() if t == 0 else Kit.side(f.rival))
 	Ui.bar(strip, Rect2(x + 170, y, 570, 86), Ui.GOLD, Color(1.0, 0.68, 0.0), 0.0, 26.0); Ui.text(strip, "GOAL!", Rect2(x + 194, y, 190, 86), 62, Ui.NAVY, "Bold")
 	Ui.text(strip, "%d  %s" % [h.number, f.named(h)], Rect2(x + 372, y + 6, 330, 80), 36, Ui.NAVY, "Bold"); Ui.bar(strip, Rect2(x + 170, y + 86, 540, 64), Color(Ui.NAVY, 0.95), Color(Ui.NAVY, 0.95), 0.0, 20.0)
 	Ui.text(strip, "%d:%02d     %d - %d     SHOT %d KM/H" % [int(f.clock) / 60, int(f.clock) % 60, f.sides[0].score, f.sides[1].score, roundi(f.fast * 3.6)], Rect2(x + 194, y + 86, 500, 64), 29, Color.WHITE)
@@ -153,9 +160,12 @@ func _goal(f: Fives) -> void:
 func _sums(f: Fives) -> void:
 	_wipe(sums); var s := get_viewport().get_visible_rect().size; Ui.shade(sums, Rect2(Vector2.ZERO, s), Color(Ui.NAVY, 0.55), Color(Ui.NAVY, 0.65)); var x := s.x / 2.0 - 500.0; var y := 110.0; var a: Color = f.shirt(); var b: Color = f.rival.shirt; var pa := Club.bright(a); var pb := Club.bright(b)
 	Ui.bar(sums, Rect2(x, y, 1000, 500), Color(Ui.NAVY, 0.96), Color(Ui.NAVY, 0.96)); Ui.bar(sums, Rect2(x, y, 380, 150), pa.darkened(0.25), Ui.NAVY); Ui.bar(sums, Rect2(x + 620, y, 380, 150), Ui.NAVY, pb.darkened(0.25))
-	for q in [[f.sides[0], a, x + 4.0], [f.sides[1], b, x + 818.0]]: var hold := Control.new(); hold.clip_contents = true; hold.position = Vector2(q[2], y - 44); hold.size = Vector2(178, 194); hold.mouse_filter = MOUSE_FILTER_IGNORE; sums.add_child(hold); Ui.portrait(hold, q[0].men[3].face, Vector2.ZERO, 200, q[1])
+	for q in [[f.sides[0], a, x + 4.0], [f.sides[1], b, x + 818.0]]: var hold := Control.new(); hold.clip_contents = true; hold.position = Vector2(q[2], y - 44); hold.size = Vector2(178, 194); hold.mouse_filter = MOUSE_FILTER_IGNORE; sums.add_child(hold); Ui.portrait(hold, q[0].men[3].face, Vector2.ZERO, 200, f.kit() if q[0] == f.sides[0] else Kit.side(f.rival))
 	Ui.text(sums, "HALF TIME" if f.phase == "half" else "FULL TIME", Rect2(x + 350, y + 14, 300, 34), 27, Ui.GOLD, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(sums, "%d - %d" % [f.sides[0].score, f.sides[1].score], Rect2(x + 350, y + 44, 300, 96), 84, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
-	Ui.text(sums, f.name_, Rect2(x + 186, y + 66, 220, 60), 38, Color.WHITE, "Bold"); Ui.text(sums, f.rival.name, Rect2(x + 594, y + 66, 220, 60), 38 if str(f.rival.name).length() < 12 else 30, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
+	for q in [[f.kit(), f.land(), x + 306.0], [Kit.side(f.rival), str(f.rival.get("nation", "")), x + 614.0]]:
+		if q[1]: Menu._flag(sums, q[1], Rect2(q[2] + 14, y + 22, 56, 42))
+		else: Emblem.put(sums, q[0].emblem, Vector2(q[2], y + 4), 74.0)
+	Ui.text(sums, f.name_, Rect2(x + 186, y + 76, 220, 60), 38, Color.WHITE, "Bold"); Ui.text(sums, f.rival.name, Rect2(x + 594, y + 76, 220, 60), 38 if str(f.rival.name).length() < 12 else 30, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var had: Array = f.stats.had; var all := maxf(had[0] + had[1], 1.0); var mine := roundi(had[0] / all * 100.0); var rows := [["POSSESSION", mine, 100 - mine, "%"], ["SHOTS", f.stats.shots[0], f.stats.shots[1], ""], ["PASSES", f.stats.good[0], f.stats.good[1], ""], ["WON BACK", f.stats.won[0], f.stats.won[1], ""], ["SAVES", f.stats.saves[0], f.stats.saves[1], ""]]
 	y += 172
 	for q in rows:
@@ -163,4 +173,4 @@ func _sums(f: Fives) -> void:
 		for k in 2: var w: float = 260.0 * q[1 + k] / sum; Ui.box(sums, Rect2(x + (136 if k == 0 else 604), y + 22, 260, 12), Color(1, 1, 1, 0.11), 0); if w > 1.0: _bars.append([Ui.box(sums, Rect2(x + 396 - w if k == 0 else x + 604, y + 22, w, 12), (pa if k == 0 else pb).lightened(0.2), 0), w, k == 0, x + 396, 0.35 + 0.09 * (y - 282.0) / 62.0])
 		y += 62
 	if f.phase != "half" and f.better(): # who has got better
-		Ui.bar(sums, Rect2(x, 610, 1000, 58), Ui.GOLD, Color(1.0, 0.68, 0.0)); Ui.text(sums, "      ".join(f.better()), Rect2(x + 20, 610, 960, 58), 28, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
+		Ui.bar(sums, Rect2(x, 610, 1000, 42), Ui.GOLD, Color(1.0, 0.68, 0.0)); Ui.text(sums, "      ".join(f.better()), Rect2(x + 20, 610, 960, 42), 28, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER)

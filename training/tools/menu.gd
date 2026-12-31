@@ -26,7 +26,7 @@ func go() -> void:
 	tap("SQUAD")
 	for k in m.club.squad.duplicate(): tap("man %d" % k); if m.menu.hits.has("PLAY HIM"): tap("PLAY HIM")
 	for k in m.club.squad.duplicate(): tap("man %d" % k); if m.menu.hits.has("SELL"): tap("SELL")
-	ok("four are left", m.club.squad.size() == 4 and m.club.plays.all(func(k): return k in m.club.squad)); tap("STORE"); tap("shirt SKY"); tap("boots MINT"); ok("dressed", m.club.kit == "SKY" and m.club.boot == "MINT"); tap("SCOUT"); tap("SEND"); ok("sent", m.club.away); tap("BACK")
+	ok("four are left", m.club.squad.size() == 4 and m.club.plays.all(func(k): return k in m.club.squad)); tap("STORE"); tap("DESIGN"); tap("cut HALVES"); tap("part SHIRT"); tap("ink SKY"); tap("font STENCIL"); tap("room EMBLEM"); tap("sign GORILLA"); tap("shape ROUND"); tap("field RAYS"); tap("part RIM"); tap("ink SILVER"); tap("room SURPRISE ME"); tap("room NAME"); tap("room SHIRT"); tap("STORE"); tap("boots MINT"); ok("dressed", m.club.has_cut(m.club.design.design) and m.club.boot == "MINT"); tap("SCOUT"); tap("SEND"); ok("sent", m.club.away); tap("BACK")
 	tap("SETTINGS"); tap("CLOSE"); ok("close camera", m.eye == 7); tap("SIDE"); tap("SHOW"); run(40); tap("HIDE"); tap("SOUND OFF"); tap("SOUND ON"); ok("sound", not m.quiet); tap("BACK"); tap("MY PLAYER"); tap("move bike") if m.menu.hits.has("move bike") else null; tap("90"); ok("skill", m._gift == 2); tap("75"); tap("BACK")
 	for w in Place.COURTS:
 		tap("PLAY NOW"); tap(Place.LIST[w].name); tap("ONE PLAYER" if w == "beach" else "WHOLE TEAM"); tap("TOP"); tap("KICK OFF"); tap("PLAY") if w != "beach" else run_(5.0); run(30); ok("a match at " + w, m.fives.on and m.place.here == w and not m.menu.visible and m.fives.led() and m.fives.one == (w == "beach") and m.fives.level > 0.9)
@@ -36,4 +36,10 @@ func go() -> void:
 		touch(4, m.hud.pause.get_global_rect().get_center(), true); touch(4, Vector2.ZERO, false); ok("paused", m.menu.page == "pause"); fits(); var c: float = m.fives.clock; var at: Vector3 = m.ball.spot; run(30); ok("nothing moves", m.fives.clock == c and m.ball.spot == at); tap("MY PLAYER"); tap("BACK"); ok("back to the pause", m.menu.page == "pause"); tap("RESUME"); run(30); ok("on it goes", m.fives._t > 0.0 and not m.menu.visible)
 		m._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST); ok("the phone's back key", m.menu.page == "pause"); tap("START AGAIN"); run(5); ok("again", m.fives.clock < 0.2 and m.fives.level > 0.9); m.pause(); tap("QUIT"); run(10); ok("home", m.menu.page == "home" and m.show_off)
 	tap("TRAINING"); tap("GOALKEEPER"); run(30); ok("a drill", m.keeping and not m.fives.on and m.place.here == "field" and m.pitch.floor_.visible); m.pause(); fits(); tap("WARM UP"); run(20); ok("warm-up", m.warm.on); m.pause(); tap("QUIT"); run(5); ok("home from the warm-up", m.show_off and not m.warm.on)
+	m.go_home(); tap("PLAY NOW"); tap("KICK OFF"); tap("PLAY"); run(230) # a friendly ends: he is asked what next
+	for q in ["PLAY AGAIN", "CHANGE TEAMS", "MAIN MENU"]:
+		m.fives.phase = "play"; m.fives.opening = false; m.fives.half = 2; m.fives.clock = 299.95; m.fives.sides[0].score = 2; m.fives.sides[1].score = 1; m.ball.put(Vector3(1, 0.11, 0)); run(420); ok("the end asks", m.menu.page == "ended" and m.fives.phase == "over" and m.hud.sums.visible and m.hud.visible); fits(); run(600); ok("and waits", m.menu.page == "ended" and m.fives.sides[0].score == 2); tap(q)
+		if q == "PLAY AGAIN": run(30); ok("again", m.fives.on and not m.menu.visible and m.fives.sides[0].score == 0 and m.fives.half == 1)
+		elif q == "CHANGE TEAMS": ok("other teams", m.menu.page == "match"); tap("KICK OFF"); tap("PLAY"); run(230)
+		else: ok("home", m.menu.page == "home" and not m.fives.on)
 	print("MENU ", "all right" if bad == 0 else "%d WRONG" % bad); quit()

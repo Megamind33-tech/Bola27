@@ -4,7 +4,7 @@ class_name Fives extends RefCounted
 const L := 20.0
 const B := 10.0
 const N := 3 ## men in the field on each side
-const RIVAL := {"name": "RED", "shirt": Color(0.43, 0.05, 0.05), "shorts": Color(0.75, 0.75, 0.74), "level": 0.78}
+const RIVAL := {"name": "RED CLAY", "shirt": Color(0.43, 0.05, 0.05), "shorts": Color(0.75, 0.75, 0.74), "level": 0.78}
 const HOME := [Vector2(-L + 0.9, 0), Vector2(-10.5, 0.8), Vector2(-5.5, -5.5), Vector2(-4.6, 3.0)] ## before a kick-off; the last one takes it
 const INTRO := 3.4 ## seconds the camera flies in before the first kick-off, if he comes from the menu
 const HALF := 150.0 ## seconds of play in each half
@@ -131,6 +131,7 @@ func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 
 func _dress() -> void:
 	level = minf(rival.level, 1.0); edge = clampf(rival.level - 1.0, 0.0, 1.0); var paint: Color = rival.shirt; dot = Color.from_hsv(paint.h, paint.s * 0.9, clampf(0.35 + paint.v * 1.1, 0.35, 0.95))
 	for i in 4: var fc: int = rival.faces[i] if rival.has("faces") else Menu.RIVALS[i]; if sides[1].men[i].face != fc: sides[1].men[i].recast(fc)
+	Kit.keeper(sides[1].men[0], Kit.side(rival))
 	for r in sides[1].men:
 		r.mind.best = Mover.TOP * (lerpf(0.92, 1.12, level) + 0.18 * edge); r.mind.skill = lerpf(0.4, 0.8, level) + 0.2 * edge
 		if r == sides[1].men[0]:
@@ -138,8 +139,7 @@ func _dress() -> void:
 			continue
 		for k in ["strength", "sliding", "dribbling", "balance"]: r.able.can[k] = 0.78 + 0.22 * edge
 		for k in ["passing", "finishing", "control"]: r.able.can[k] = lerpf(0.75, 0.95, level) + 0.05 * edge
-		var pale: bool = (rival.shirt as Color).get_luminance() > 0.4; var ink := Color(0.05, 0.05, 0.06) if pale else Color(0.85, 0.85, 0.83)
-		r.paint({"shirt": rival.shirt, "second": rival.shirt, "socks": rival.shirt, "shorts": rival.shorts, "print": ink, "trim": ink})
+		r.paint(Kit.paint(r, Kit.side(rival)))
 
 func wide() -> float: return Futsal.OUT if laws else 0.0 ## from the lines to the fence
 
@@ -205,13 +205,15 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	ball.goal = sides[0].goal if ball.spot.x > 0.0 else sides[1].goal
 	for s in sides: s.kc._free += dt; s.duel._rest = maxf(s.duel._rest - dt, 0.0)
 	if phase == "intro": opening = true; if _t > INTRO: phase = "play"; _t = 0.0
-	if phase == "goal" and not again and led() and not main.menu.visible and _t > SHOW - Tv.LONG * Tv.HID and not main.tv.busy(): main.tv.wipe(Club.bright(shirt() if _won == 0 else rival.shirt))
+	if phase == "goal" and not again and led() and not main.menu.visible and _t > SHOW - Tv.LONG * Tv.HID and not main.tv.busy(): main.tv.wipe(Club.bright(shirt() if _won == 0 else rival.shirt), {"nation": land(), "kit": kit()} if _won == 0 else rival)
 	if phase == "goal" and _t > SHOW and not again and led() and not main.menu.visible:
 		again = true; if main.replay.begin(): _t = SHOW + 1.1; return
 	if phase == "goal" and _t > SHOW + 1.0 and golden: _end()
 	elif phase == "goal" and _t > (SHOW + 1.0 if led() else 5.0): kickoff(1 - _won)
 	elif phase == "golden" and _t > 2.6: kickoff(0)
 	elif phase == "over" and _t > (4.0 if main.club.learnt.is_empty() and not contest is Career else 6.0) and contest: phase = "done"; contest.finish(sides[0].score, sides[1].score); contest.open()
+	elif phase == "over" and led() and not contest: # a friendly: he chooses what comes next
+		if _t > 2.2 and not main.menu.visible: main._let_go(); main.menu.open("ended")
 	elif phase == "over" and _t > 6.0:
 		for s in sides: s.score = 0
 		clock = 0.0; half = 1; golden = false; if laws: laws.fouls = [0, 0]
@@ -260,10 +262,11 @@ func _tally(r: Runner, k: String) -> void:
 ## Whose shirts, whose names.
 func land() -> String: return contest.me if contest is WorldCup else main.land if contest == null else "" ## the country they play for
 func strange() -> bool: return contest is Career or land() != "" ## not his club's men
+func kit() -> Dictionary: return contest.kit() if contest is Career else Kit.nation(land(), Nations.ALL[land()][3], Nations.ALL[land()][4]) if land() else main.club.look()
 func shirt() -> Color: return contest.shirt() if contest is Career else Nations.ALL[land()][3] if land() else main.club.shirt()
 func _line_up() -> void:
 	var k := land(); if contest is Career: contest.field(sides[0].men)
-	elif k: var fs := Nations.faces(k); for i in 4: main.club.wear(sides[0].men[i], i, fs[i], Nations.can(k, i), Nations.ALL[k][3], Nations.ALL[k][4])
+	elif k: var fs := Nations.faces(k); for i in 4: main.club.wear(sides[0].men[i], i, fs[i], Nations.can(k, i), kit())
 	else: main.club.field(sides[0].men)
 func named(r: Runner) -> String:
 	if team[r] == 1: return str(rival.names[sides[1].men.find(r)]) if rival.has("names") else str(rival.name)

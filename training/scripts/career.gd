@@ -60,6 +60,7 @@ func title() -> String: return League.DIVISIONS[division]
 func when_() -> String: return "MATCH %d OF 5" % (round_ + 1)
 func ground_() -> String: return Place.COURTS[(division + round_ + 1) % Place.COURTS.size()]
 func shirt() -> Color: return League.SHIRTS[club][0]
+func kit() -> Dictionary: return Kit.club(name_of(0), League.SHIRTS[club][0], League.SHIRTS[club][1])
 func points(i: int) -> int: return rows[i][0] * 3 + rows[i][1]
 func order() -> Array:
 	var o := range(6); o.sort_custom(func(a, b):
@@ -80,7 +81,7 @@ func four() -> Array:
 		o.append([k, n, c])
 	return o
 func field(men: Array) -> void:
-	var t := four(); var c: Array = League.SHIRTS[club]; for i in 4: main.club.wear(men[i], i, t[i][0], t[i][2], c[0], c[1])
+	var t := four(); for i in 4: main.club.wear(men[i], i, t[i][0], t[i][2], kit())
 func called(k: int) -> String:
 	for q in four(): if q[0] == k: return q[1]
 	return name_

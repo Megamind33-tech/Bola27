@@ -1,6 +1,7 @@
 // A footballer in one pass: his own photographed head, and the kit, whose cloth is dyed by the team. COLOR.r says what a point belongs to: 0 head, 0.2 shirt, 0.4 shorts, 0.6 socks, 0.8 boots, 1 a goalkeeper's gloves.
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
+#include "res://design.gdshaderinc"
 uniform sampler2DArray heads : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray heads_relief : filter_linear_mipmap, repeat_disable;
 uniform sampler2D kit : source_color, filter_linear_mipmap;
@@ -20,13 +21,17 @@ uniform vec3 print : source_color = vec3(0.85);
 uniform vec3 gloves : source_color = vec3(0.8);
 uniform vec3 palms : source_color = vec3(0.72);
 uniform vec3 strap : source_color = vec3(0.03);
-uniform int design = 0; // 0 plain, 1 stripes, 2 hoops, 3 other sleeves, 4 a sash
+uniform int design = 0; // see design.gdshaderinc and Kit.DESIGNS
+uniform int font = 0; // of the numbers
+uniform bool own = false; // his club's own emblem and name, made by Emblem.cloth
+uniform sampler2D crest : source_color, filter_linear_mipmap, repeat_disable;
 uniform float worn = 1.0; // 1 = a club's kit with its print
 uniform int number = 0;
 uniform float lift = 0.0;
 varying flat float zone; varying float back; varying vec2 place; varying float hair;
 void vertex() { zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; }
-float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, p.y), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
+float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, (p.y * 0.98 + 0.01 + float(font)) / 3.0), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
+float wide_(vec2 p, int n) { float o = 0.0; for (int i = 0; i < 4; i++) { vec2 q = p + vec2(i < 2 ? 0.045 : -0.045, i % 2 == 0 ? 0.028 : -0.028); o = max(o, n < 10 ? figure(q + vec2(0.5, 0.0), n) : max(figure(q + vec2(0.96, 0.0), n / 10), figure(q + vec2(0.04, 0.0), n % 10))); } return o; } // the same, a little fatter: its outline
 float two(vec2 p, int n) { return n < 10 ? figure(p + vec2(0.5, 0.0), n) : max(figure(p + vec2(0.96, 0.0), n / 10), figure(p + vec2(0.04, 0.0), n % 10)); }
 // Skin is matt, darker skin more so: the same sheen would look like polish on it. Its own unevenness breaks the light up.
 float matt(vec3 c) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return clamp(mix(0.79, 0.64, smoothstep(0.03, 0.30, l)), 0.6, 0.8); }
@@ -50,15 +55,13 @@ void fragment() {
 			vec3 d = zone < 0.3 ? shirt : zone < 0.5 ? shorts : socks;
 			if (zone < 0.3) {
 				float sleeve = step(min(UV.x, 1.0 - UV.x), 0.375) * step(0.3, UV.y); float w = 0.0; float e = fwidth(place.x) + 0.0006;
-				if (design == 1) { float q = abs(fract(place.x / 0.13 + 0.25) - 0.5) * 0.13; w = smoothstep(-e, e, q - 0.0325) * (1.0 - sleeve); }
-				else if (design == 2) { float q = abs(fract(place.y / 0.16) - 0.5) * 0.16; w = smoothstep(-e, e, q - 0.04) * (1.0 - sleeve); }
-				else if (design == 3) w = sleeve;
-				else if (design == 4) { float q = abs((place.y - 1.2) - place.x * 1.15 * (back > 0.5 ? -1.0 : 1.0)) * 0.66; w = smoothstep(e, -e, q - 0.05) * (1.0 - sleeve); }
-				d = mix(d, second, w); vec2 p;
-				if (back > 0.5) { p = vec2(-place.x / 0.14, (1.385 - place.y) / 0.25); if (number > 0) d = mix(d, print, two(p, number)); }
+				w = dye(design, place, back > 0.5, sleeve, e);
+				d = mix(d, second, w); vec2 p; vec3 rimmed = dot(print, vec3(0.3, 0.59, 0.11)) > 0.18 ? min(shirt, second) * 0.35 : max(shirt, second) * 0.8 + 0.25;
+				if (back > 0.5) { p = vec2(-place.x / 0.14, (1.385 - place.y) / 0.25); if (number > 0 && p.x > -1.2 && p.x < 1.2 && p.y > -0.1 && p.y < 1.1) { if (design > 0) d = mix(d, rimmed, wide_(p, number)); d = mix(d, print, two(p, number)); } }
 				else if (worn > 0.5) {
-					p = vec2(place.x / 0.25 + 0.5, (1.262 - place.y) / 0.055); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) d = mix(d, print, texture(badge, vec2(0.02 + p.x * 0.96, 0.04 + p.y * 0.42)).r);
-					p = vec2((place.x - 0.088) / 0.062 + 0.5, (1.395 - place.y) / 0.062); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) { vec2 b = texture(badge, vec2(p.x * 0.234, 0.508 + p.y * 0.468)).gb; d = mix(d, mix(print, trim * 0.6 + shirt * 0.25, b.y), b.x); }
+					p = vec2(place.x / 0.25 + 0.5, (1.262 - place.y) / 0.055); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) if (own && design > 0) d = mix(d, rimmed, smoothstep(0.08, 0.5, textureLod(crest, vec2(p.x, p.y * 0.323), max(3.4, log2(max(fwidth(p.x) * 512.0, 1.0)))).a));
+						if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) d = mix(d, print, own ? texture(crest, vec2(p.x, p.y * 0.323)).a : texture(badge, vec2(0.02 + p.x * 0.96, 0.04 + p.y * 0.42)).r);
+					p = vec2((place.x - 0.088) / (own ? 0.076 : 0.062) + 0.5, (own ? 1.402 - place.y : 1.395 - place.y) / (own ? 0.076 : 0.062)); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) if (own) { vec4 b = texture(crest, vec2(4.0 + 248.0 * p.x, 132.0 + 248.0 * p.y) / vec2(512.0, 384.0)); d = mix(d, b.rgb * 0.85, b.a); } else { vec2 b = texture(badge, vec2(p.x * 0.234, 0.508 + p.y * 0.468)).gb; d = mix(d, mix(print, trim * 0.6 + shirt * 0.25, b.y), b.x); }
 				}
 			}
 			else if (zone < 0.5 && back < 0.5 && number > 0) d = mix(d, print, two(vec2((place.x + 0.125) / 0.05, (0.735 - place.y) / 0.085), number));

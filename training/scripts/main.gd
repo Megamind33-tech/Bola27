@@ -190,7 +190,7 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			if menu.visible: menu.touch(e.position); return
 			if replay.on: replay.stop(); tv.wipe(); tv._t = Tv.LONG * Tv.HID; return
-			if fives.on and fives.phase == "intro": fives._t = maxf(fives._t, Fives.INTRO - 0.01); return
+			if fives.on and fives.phase == "intro": fives._t = maxf(fives._t, Fives.INTRO); if e.position.x > get_viewport().get_visible_rect().size.x * 0.4: return # the thumb on the stick counts at once
 			if fives.on and fives.phase == "goal" and fives._t > 1.0 and fives._t < Fives.SHOW and fives.led(): fives._t = Fives.SHOW; return # on to the replay
 			if hud.pause.get_global_rect().grow(16).has_point(e.position): pause(); return
 			for b: String in hud.keys:
@@ -460,7 +460,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.42.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.43.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
@@ -471,6 +471,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST: # the phone's own key: one page back, and out of the first one
 		if not menu.visible: pause()
 		elif menu.page == "home": _note(""); get_tree().quit()
+		elif menu.page == "ended": go_home()
 		elif menu.hits.has("BACK"): (menu.hits["BACK"][1] as Callable).call()
 		elif menu.page == "pause": menu.close()
 func _process(dt: float) -> void:

@@ -3,9 +3,9 @@ class_name League extends RefCounted
 ## His own matches are played on the court; the others are drawn by lot, by how good the teams are. All names are made up.
 const DIVISIONS := ["STREET LEAGUE", "DISTRICT LEAGUE", "CITY LEAGUE", "NATIONAL LEAGUE"]
 const EASY := [0.95, 1.2, 1.45, 1.7] ## how good they are in each
-const TEAMS := [["DUST ROAD", "TIN ROOF", "BUS STOP BOYS", "CORNER SHOP", "RED CLAY"], ["MARKET LANE", "RAILSIDE", "NIGHT SHIFT", "BRIDGE END", "WATER TOWER"], ["ROOFTOP KINGS", "COPPER LANE", "FLOODLIGHT", "SIXTH STREET", "THE FOUNDRY"], ["CAGE MASTERS", "IRON CURB", "BLACK TARMAC", "GOLDEN HOUR", "LAST BUS HOME"]]
+const TEAMS := [["RED CLAY", "TIN ROOF", "BUS STOP BOYS", "CORNER SHOP", "DUST ROAD"], ["MARKET LANE", "RAILSIDE", "NIGHT SHIFT", "BRIDGE END", "WATER TOWER"], ["ROOFTOP KINGS", "FLOODLIGHT", "COPPER LANE", "SIXTH STREET", "THE FOUNDRY"], ["CAGE MASTERS", "IRON CURB", "GOLDEN HOUR", "BLACK TARMAC", "LAST BUS HOME"]]
 const SHIRTS := [[Color(0.43, 0.05, 0.05), Color(0.75, 0.75, 0.74)], [Color(0.72, 0.72, 0.70), Color(0.05, 0.05, 0.055)], [Color(0.62, 0.20, 0.02), Color(0.05, 0.05, 0.055)], [Color(0.05, 0.05, 0.055), Color(0.05, 0.05, 0.055)], [Color(0.22, 0.05, 0.30), Color(0.72, 0.72, 0.70)]]
-const YOU := "BOLA 27"
+static var YOU := "BOLA 27" ## what the owner calls his club
 const FILE := "user://league.cfg"
 var file := FILE if OS.has_feature("mobile") else "" ## the checks give it one of their own
 var main

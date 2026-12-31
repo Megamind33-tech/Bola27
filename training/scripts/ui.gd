@@ -42,9 +42,17 @@ static func figure(on: Control, what: String, at: Vector2, high: float, light :=
 	var t := TextureRect.new(); t.texture = load("res://assets/ui/%s.webp" % what); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.position = at; t.size = Vector2(high * t.texture.get_width() / t.texture.get_height(), high); t.modulate = Color(light, light, light); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(t); return t
 static var _dyes := {}
 ## The head and shoulders of one of the men, in the shirt of his team.
-static func portrait(on: Control, k: int, at: Vector2, high: float, shirt: Color, light := 1.0) -> TextureRect:
-	var t := figure(on, "men/%d" % k, at, high, light)
+static func portrait(on: Control, k: int, at: Vector2, high: float, shirt, light := 1.0) -> TextureRect: # shirt: a colour, or a whole kit
+	var t := figure(on, "men/%d" % k, at, high, light); if shirt is Dictionary: t.material = dyed(on, shirt)
+	if shirt is Dictionary: return t
 	if shirt != Club.KITS.BLUE[0]:
 		if not _dyes.has(shirt): var m := ShaderMaterial.new(); m.shader = load("res://portrait.gdshader"); var c := Club.bright(shirt); m.set_shader_parameter("shirt", Vector3(c.r, c.g, c.b)); m.set_shader_parameter("dyed", true); _dyes[shirt] = m
 		t.material = _dyes[shirt]
 	return t
+static var _kits := {}
+static func dyed(on: Node, k: Dictionary, whole := false) -> ShaderMaterial:
+	var key := "%s%s" % [k, whole]; if _kits.has(key): return _kits[key]
+	var m := ShaderMaterial.new(); m.shader = load("res://portrait.gdshader"); for q: String in ["shirt", "second", "trim", "shorts", "socks"]: var c := Club.bright(k[q]); m.set_shader_parameter(q, Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("design", k.design); m.set_shader_parameter("whole", whole); var t := Emblem.cloth(on.get_tree().root if on.is_inside_tree() else Engine.get_main_loop().root, k.emblem, k.chest, k.get("flag", "")) if k.emblem or k.get("flag", "") else null; m.set_shader_parameter("crest", t); m.set_shader_parameter("has", t != null)
+	if _kits.size() > 40: _kits.clear()
+	_kits[key] = m; return m

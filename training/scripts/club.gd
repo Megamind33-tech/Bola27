@@ -23,8 +23,9 @@ var plays := START.duplicate() ## who is in the team, by place
 var found := [] ## by the scout
 var away := false ## the scout is on his way: he is back after the next match of the league
 var news := "" ## what he brought
-var kits := ["BLUE"]
-var kit := "BLUE"
+var design := Kit.START.duplicate() ## his shirt, as he designed it
+var emblem := Emblem.OWN.duplicate()
+var cuts := [] ## patterns he has bought
 var boots := ["OWN"]
 var boot := "OWN"
 
@@ -93,7 +94,13 @@ func home(dice: RandomNumberGenerator) -> void:
 	if not away: return
 	var left := HIDDEN.filter(func(k): return k not in found); away = false; if left.is_empty(): return
 	var k: int = left[dice.randi() % left.size()]; found.append(k); news = "FOUND: %s, %s" % [called(k), SPOTS[spot(k)]]
-func dress(k: String) -> String: return _take(k, kits, KITS[k][2], "kit")
+## A pattern for the shirt: bought once with stars, or free.
+func cut(i: int) -> String:
+	if i not in cuts and Kit.COST[i] > 0:
+		if league.stars < Kit.COST[i]: return "NOT ENOUGH STARS"
+		league.stars -= Kit.COST[i]; cuts.append(i)
+	design.design = i; store(); return ""
+func has_cut(i: int) -> bool: return Kit.COST[i] == 0 or i in cuts
 func shoe(k: String) -> String: return _take(k, boots, BOOTS[k][1], "boot")
 func _take(k: String, own: Array, cost: int, what: String) -> String:
 	if k not in own:
@@ -104,26 +111,29 @@ func _take(k: String, own: Array, cost: int, what: String) -> String:
 ## How the colours look in a picture lit by the sun.
 static func bright(c: Color) -> Color: return Color.from_hsv(c.h, c.s * 0.92, clampf(0.12 + c.v * 1.55, 0.13, 0.96)) if c.s > 0.2 else Color.from_hsv(c.h, c.s, clampf(0.08 + c.v * 1.15, 0.13, 0.93))
 var against := Color(0, 0, 0, 0) ## the others' shirt: if his looks like theirs, his men wear another one
-func worn() -> String:
-	if against.a < 0.5: return kit
-	for k in [kit, "BLUE", "WHITE"]: if _off(KITS[k][0], against) > 0.28: return k
-	return kit
+## His colours as the others need them: his own; if theirs look the same, his two colours changed over, or white, or navy.
+func look() -> Dictionary:
+	var o := Kit.of(design, League.YOU, emblem); if against.a < 0.5 or _off(o.shirt, against) > 0.28: return o
+	for c: int in [design.second, 16, 0, 6]:
+		if _off(Kit.INKS[c], against) > 0.28: var d := design.duplicate(); d.second = d.shirt if c != d.shirt else d.second; d.shirt = c; d.socks = c; d.shorts = c; return Kit.of(d, League.YOU, emblem)
+	return o
 static func _off(a: Color, b: Color) -> float: var x := bright(a); var y := bright(b); return Vector3(x.r - y.r, x.g - y.g, x.b - y.b).length()
-func shirt() -> Color: return KITS[worn()][0]
+func shirt() -> Color: return look().shirt
 
 ## His four go on the court as themselves, in his colours.
-func field(men: Array) -> void: for i in 4: wear(men[i], i, plays[i], can(plays[i]), shirt(), KITS[worn()][1])
+func field(men: Array) -> void: for i in 4: wear(men[i], i, plays[i], can(plays[i]), look())
 ## One man: his face, what he can do, his shirt.
-func wear(r: Runner, i: int, k: int, c: Array, shirt_: Color, shorts: Color) -> void:
+func wear(r: Runner, i: int, k: int, c: Array, k_: Dictionary) -> void:
 	if r.face != k: r.recast(k)
-	if i == 0: r.able.can = {"reach": c[0] / 100.0, "reflexes": c[1] / 100.0, "handling": c[2] / 100.0, "distribution": c[3] / 100.0}; return
+	if i == 0: r.able.can = {"reach": c[0] / 100.0, "reflexes": c[1] / 100.0, "handling": c[2] / 100.0, "distribution": c[3] / 100.0}; Kit.keeper(r, k_); return
 	r.able.can = {"finishing": c[1] / 100.0, "power": c[1] / 100.0 - 0.07, "volleys": c[1] / 100.0 - 0.07, "passing": c[2] / 100.0, "control": c[3] / 100.0, "dribbling": c[3] / 100.0 - 0.07, "strength": c[4] / 100.0, "balance": c[4] / 100.0}; r.mind.best = Mover.TOP * (1.08 + (c[0] - 82) * 0.005)
-	var pale := shirt_.get_luminance() > 0.4; var ink := Color(0.05, 0.05, 0.06) if pale else Color(0.85, 0.85, 0.83); var shoe_: Color = Ground.KITS[r.looks].boots if boot == "OWN" else BOOTS[boot][0]; r.paint({"shirt": shirt_, "second": shirt_, "socks": shirt_, "shorts": shorts, "print": ink, "trim": ink, "boots": shoe_})
+	var shoe_: Color = Ground.KITS[r.looks].boots if boot == "OWN" else BOOTS[boot][0]; r.paint(Kit.paint(r, k_).merged({"boots": shoe_}))
 
-const KEEPS := ["squad", "plays", "found", "away", "news", "kits", "kit", "boots", "boot", "grown"]
+const KEEPS := ["squad", "plays", "found", "away", "news", "design", "emblem", "cuts", "boots", "boot", "grown"]
 func store() -> void: league.store()
 func write(c: ConfigFile) -> void:
 	for k in KEEPS: c.set_value("club", k, get(k))
+	c.set_value("club", "named", League.YOU)
 func fetch() -> void:
 	var c := ConfigFile.new(); if league.file == "" or c.load(league.file) != OK or not c.has_section("club"): return
 	var s = c.get_value("club", "squad", []); var p = c.get_value("club", "plays", []); var known := func(k) -> bool: return k is int and MEN.has(k) and called(k) != ""
@@ -132,7 +142,20 @@ func fetch() -> void:
 	var g = c.get_value("club", "grown", {})
 	if g is Dictionary: for k in g: if known.call(k) and k in squad and g[k] is Array and g[k].size() == MEN[k][2].size() and g[k].all(func(v): return v is float and v >= 0.0): grown[k] = range(g[k].size()).map(func(i): return minf(g[k][i], room(k, i)))
 	away = bool(c.get_value("club", "away", false)); news = str(c.get_value("club", "news", ""))
-	for q in [["kits", "kit", KITS], ["boots", "boot", BOOTS]]:
+	var de = c.get_value("club", "design", 0); var em = c.get_value("club", "emblem", 0); var cu = c.get_value("club", "cuts", []); if Kit.sound(de): design = de
+	if Emblem.sound(em): emblem = em
+	if cu is Array: cuts = cu.filter(func(i): return i is int and i >= 0 and i < Kit.DESIGNS.size())
+	if not has_cut(design.design): design.design = 0
+	var nm = c.get_value("club", "named", ""); if nm is String and tidy(nm): League.YOU = tidy(nm)
+	var olds = c.get_value("club", "kits", 0)
+	if olds is Array and de is int: # from before he could design: the shirt he wore stays, the stars he paid for shirts come back
+		var was := str(c.get_value("club", "kit", "")); if KITS.has(was): var i := Kit.near(KITS[was][0]); var j := Kit.near(KITS[was][1]); design = {"design": 0, "shirt": i, "second": 16 if i != 16 else 0, "trim": 19 if i == 16 else 16, "shorts": j, "socks": i, "ink": 19 if i == 16 else 16, "font": 0}
+		for k in olds: if KITS.has(k): league.stars += KITS[k][2]
+	for q in [["boots", "boot", BOOTS]]:
 		var own = c.get_value("club", q[0], [])
 		if own is Array: for k in own: if q[2].has(k) and k not in get(q[0]): get(q[0]).append(k)
 		var now := str(c.get_value("club", q[1], "")); if now in get(q[0]): set(q[1], now)
+## A name for the club: capital letters, figures and spaces, twelve at most.
+static func tidy(n: String) -> String:
+	var o := ""; for ch in n.to_upper(): if ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 " and not (ch == " " and (o == "" or o.ends_with(" "))): o += ch
+	return o.left(12).strip_edges()
