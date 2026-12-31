@@ -46,12 +46,14 @@ var _look := Vector3(0, 1, 0)
 var _worst := 0.0
 var _since := 0.0
 var _cost := 0.0
+var club := Club.new(league)
+var replay := Replay.new(self)
 var hud := Hud.new()
 var menu := Menu.new()
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
 var quiet := false
 var shows_rate := false
-var show_off := false ## behind the first page the game plays by itself
+var show_off := false ## the first pages are open: nothing is played and nothing of the court is drawn
 var word := Label.new() ## says how the last turn was timed
 var _said := 0
 const GIFTS := [60, 75, 90]
@@ -154,14 +156,14 @@ func _panel() -> void:
 	full.add_child(menu); menu.build(self); _rate(); _hush()
 
 # --- in and out of the pages
-func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = true; show_off = true; fives.start(); view = 2; slow = 1.0; _hush(); menu.open("home")
+func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")
 func _hush() -> void: AudioServer.set_bus_mute(0, quiet or show_off)
-func _on_with_it() -> void: menu.close(); fives.stop(); fives.by_itself = false; show_off = false; _hush(); _let_go()
+func _on_with_it() -> void: menu.close(); fives.stop(); fives.by_itself = false; show_off = false; get_viewport().disable_3d = false; _hush(); _let_go()
 func _let_go() -> void: # no finger counts any more
 	_stick = -1; _thumb = Vector2.ZERO; _hold = ""; _charge = 0.0; man.want = Vector2.ZERO; man.sprint = false; fives.pressing = false; fives.calling = false; for k in hud.keys: hud.keys[k].set_meta("by", -1)
-func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.rival = Fives.RIVAL.duplicate(); fives.rival.level = good; fives.start()
+func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.rival = Fives.RIVAL.duplicate(); fives.rival.level = good; fives.name_ = League.YOU; fives.start()
 func look_from(v: int) -> void: eye = v; _save(); if fives.on and not show_off: view = v
-func choose_place(k: String) -> void: where = k; _save(); if show_off: place.go(k)
+func choose_place(k: String) -> void: where = k; _save()
 ## The man his owner made: in a match he is one of the drills' two, put aside.
 func owner_() -> Runner: return fives._was[0] if fives.on else man
 func _paused() -> bool: return menu.visible and not show_off
@@ -172,6 +174,7 @@ func _input(e: InputEvent) -> void:
 		_idle = 0.0
 		if e.pressed:
 			if menu.visible: menu.touch(e.position); return
+			if replay.on: replay.stop(); return
 			if hud.pause.get_global_rect().grow(16).has_point(e.position): pause(); return
 			for b: String in hud.keys:
 				var key: Hud.Key = hud.keys[b]
@@ -429,7 +432,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.36.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.37.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
@@ -444,8 +447,11 @@ func _notification(what: int) -> void:
 		elif menu.page == "pause": menu.close()
 func _process(dt: float) -> void:
 	_noted += dt; if _noted > 2.0: _noted = 0.0; _note("%s %s %s, %s, %d fps, slowest %d ms" % [DRILLS[_which()], fives.board.text if fives.on else "", fives.phase, man.state, Engine.get_frames_per_second(), int(_worst * 1000)])
-	if show_off: _idle = 60.0
-	if not _paused(): tick(minf(dt, 0.125) * slow)
+	if show_off: pass
+	elif _paused(): pass
+	elif replay.on: replay.tick(minf(dt, 0.125))
+	else:
+		tick(minf(dt, 0.125) * slow); if fives.on and fives.led() and not replay.on: replay.keep(minf(dt, 0.125) * slow)
 	_worst = maxf(_worst, dt); _since += dt
 	if _since > 0.5: hud.rate.text = "%d FPS   slowest %d ms   %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), int(get_viewport().scaling_3d_scale * 100)] + ("   last cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); hud.rate.visible = shows_rate; _since = 0.0; _worst = 0.0
 	hud.show_()

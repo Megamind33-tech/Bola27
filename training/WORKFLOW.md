@@ -90,8 +90,17 @@ Open: the big stadium still stands round the small court.
 - Pass back to the goalkeeper: lost 2 in 20 at 35 pictures a second, 1 in 20 at 60, no goals. `comes.gd back` had put the others 30 m away; they now stand where a match has them. A ball coming fast no longer slips under him on the run.
 Open: stars buy nothing yet; no career of one man yet (names, his own abilities).
 
-### 0.37.0 (being made, not built yet)
-Stadium and crowd removed; four real places (`place.gd`, photographs) and the training field; new glass (`hud.gd`, keys rendered by `art/keys.py`), the stick stands still; pages in `menu.gd` (checked by `tools/menu.gd`, pictures by `tools/pages.gd`). The owner likes the HUD and the score strip, not the menu: four designs with our own players (`art/keyart.py`) were sent, **wait for the choice (A broadcast, B tiles, C face to face, D poster) before drawing the menu again**. Wanted in a match: line-ups, goal strip with replay, half-time card. Still open: `tools/keys.gd` seed 6, a THROUGH with nobody ahead rolls to no one; check.sh, comes, fives (seeds 217+) to be run again before building.
+### 0.37.0 (built)
+Stadium and crowd removed; four real places (`place.gd`, photographs) and the training field; glass in `hud.gd` (keys rendered by `art/keys.py`), the stick stands still. Pages in `menu.gd` made like a television broadcast (`art/keyart.py`, `art/pages.py` make the pictures): home, face to face before every match, line-ups, CLUB (`club.gd`: squad of at most 8, market, scout, store, paid with league stars only), my player, training, league, pause. Television pictures: goal strip, replay from beside the goal (`replay.gd`), card at half and full time. Checked by `tools/menu.gd`, `tools/league.gd` (also the club), `tools/fuzz.gd`; pictures by `tools/pages.gd`.
+Measured, a scripted hand on the keys: EASY 7:1 (2 games), FAIR 12:1 (3 games), TOP 1:3 (2 games). **FAIR is far too easy.** THROUGH finds a mate 40 of 40.
+
+### 0.38.0 (next, proposed to the owner: what makes one more match)
+1. Even matches: FAIR at about 3:2 for the scripted hand; close games end in a golden goal.
+2. A goal must feel good: sound, net, hit-stop, celebration.
+3. After each match one clear thing to go for: "2 stars more and VELVET is yours", rivals with a grudge.
+4. Three street challenges a day (score with a volley, win without conceding), no punishment for a missed day.
+5. Men grow by playing. Then tournament, then friends online (server: the owner decides).
+No real money, no lucky boxes.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
 Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.

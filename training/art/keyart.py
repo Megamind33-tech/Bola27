@@ -58,7 +58,7 @@ import bmesh
 bm = bmesh.new(); bm.from_mesh(body.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0004); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(body.data)
 s = body.modifiers.new('s', 'SUBSURF'); s.render_levels = 2; s.levels = 0; s.boundary_smooth = 'PRESERVE_CORNERS'
 for p in hair:
-    m, t, b = mat('hair'); a = tex(t, 'hair.png'); t.links.new(a.outputs[0], b.inputs['Base Color']); t.links.new(a.outputs[1], b.inputs['Alpha']); b.inputs['Roughness'].default_value = .85; b.inputs['Specular IOR Level'].default_value = .04; mesh('hair', p['v'], np.array(p['ix'], int).reshape(-1, 3), np.array(p['uv'], np.float32).reshape(-1, 2), [m])
+    m, t, b = mat('hair'); a = tex(t, 'hair.png'); dim = t.nodes.new('ShaderNodeHueSaturation'); dim.inputs['Value'].default_value = float(os.environ.get('HAIR', '1')); t.links.new(a.outputs[0], dim.inputs['Color']); t.links.new(dim.outputs[0], b.inputs['Base Color']); t.links.new(a.outputs[1], b.inputs['Alpha']); b.inputs['Roughness'].default_value = .85; b.inputs['Specular IOR Level'].default_value = .04; mesh('hair', p['v'], np.array(p['ix'], int).reshape(-1, 3), np.array(p['uv'], np.float32).reshape(-1, 2), [m])
 if withball:
     n0 = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=M + '../ball.glb'); new = [o for o in bpy.data.objects if o not in n0]
     pts = [o.matrix_world @ Vector(q) for o in new if o.type == 'MESH' for q in o.bound_box]; mid = sum(pts, Vector()) / len(pts); rad = max((q - mid)[2] for q in pts); g = fix(d['ball'])[0]

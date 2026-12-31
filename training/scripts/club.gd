@@ -1,0 +1,104 @@
+class_name Club extends RefCounted
+## His own club: who is in it, who plays, whom he can buy, and what they wear. Paid for with the stars the league brings; never with money. All names are made up.
+const SPOTS := ["KEEPER", "DEFENCE", "MIDFIELD", "ATTACK"]
+const NUMBER := [1, 4, 7, 11]
+const TELLS := [["REACH", "REFLEXES", "HANDS", "KICKING"], ["PACE", "SHOOTING", "PASSING", "CONTROL", "STRENGTH"]]
+const START := [0, 2, 4, 10]
+const HIDDEN := [5, 9, 12, 16, 20] ## only a scout finds these
+## The number is his face, too. [name, place, what he can do]
+const MEN := {
+	0: ["LATCH", 0, [75, 75, 80, 85]], 2: ["JET", 1, [80, 80, 85, 84, 86]], 4: ["ECHO", 2, [82, 83, 88, 87, 76]], 10: ["SPARK", 3, [84, 87, 83, 86, 77]],
+	8: ["GRANITE", 0, [84, 80, 86, 78]], 19: ["LONGARM", 0, [91, 88, 84, 86]], 5: ["THE WALL", 0, [94, 95, 93, 88]],
+	1: ["ANVIL", 1, [76, 74, 80, 78, 94]], 6: ["BRICK", 1, [84, 78, 86, 84, 91]], 14: ["RAZOR", 1, [90, 84, 88, 88, 88]], 9: ["HARBOUR", 1, [88, 86, 93, 91, 95]],
+	3: ["COMPASS", 2, [78, 78, 92, 86, 72]], 7: ["DOMINO", 2, [86, 85, 90, 90, 80]], 18: ["VELVET", 2, [84, 88, 94, 95, 76]], 12: ["SWITCH", 2, [92, 91, 95, 96, 84]],
+	21: ["ROCKET", 3, [95, 80, 74, 80, 72]], 16: ["PHANTOM", 3, [93, 95, 88, 95, 80]], 20: ["COMET", 3, [96, 92, 86, 92, 86]],
+	11: ["", 0, []], 13: ["", 1, []], 15: ["", 2, []], 17: ["", 3, []]} ## the others' men
+const KITS := {"BLUE": [Color(0.048, 0.095, 0.225), Color(0.048, 0.095, 0.225), 0], "WHITE": [Color(0.74, 0.74, 0.73), Color(0.05, 0.05, 0.055), 3], "BLACK": [Color(0.045, 0.045, 0.05), Color(0.045, 0.045, 0.05), 4], "ORANGE": [Color(0.66, 0.23, 0.03), Color(0.05, 0.05, 0.055), 4], "GREEN": [Color(0.02, 0.24, 0.10), Color(0.74, 0.74, 0.73), 5], "SKY": [Color(0.20, 0.44, 0.66), Color(0.74, 0.74, 0.73), 5]}
+const BOOTS := {"OWN": [Color(0, 0, 0), 0], "WHITE": [Color(0.75, 0.75, 0.73), 2], "YELLOW": [Color(0.72, 0.62, 0.03), 2], "RED": [Color(0.6, 0.04, 0.04), 2], "MINT": [Color(0.15, 0.62, 0.45), 3]}
+const FEE := 2 ## for the scout
+const MOST := 8 ## men in the club
+var league: League
+var squad := START.duplicate()
+var plays := START.duplicate() ## who is in the team, by place
+var found := [] ## by the scout
+var away := false ## the scout is on his way: he is back after the next match of the league
+var news := "" ## what he brought
+var kits := ["BLUE"]
+var kit := "BLUE"
+var boots := ["OWN"]
+var boot := "OWN"
+
+func _init(l: League) -> void: league = l; fetch()
+static func called(k: int) -> String: return MEN[k][0]
+static func spot(k: int) -> int: return MEN[k][1]
+static func can(k: int) -> Array: return MEN[k][2]
+static func worth(k: int) -> int:
+	var s := 0.0; for v in can(k): s += v
+	return roundi(s / maxi(can(k).size(), 1))
+func price(k: int) -> int: var p := maxi(roundi((worth(k) - 76) * 1.3), 3); return maxi(roundi(p * 0.7), 3) if k in found else p
+func back_for(k: int) -> int: return maxi(price(k) / 2, 1)
+## On the market: everybody who is free and known.
+func market() -> Array:
+	var o := []; for k in MEN: if called(k) != "" and k not in squad and (k not in HIDDEN or k in found): o.append(k)
+	o.sort_custom(func(a, b): return price(a) < price(b)); return o
+func buy(k: int) -> String:
+	if k in squad or k not in market(): return ""
+	if squad.size() >= MOST: return "YOUR SQUAD IS FULL"
+	if league.stars < price(k): return "NOT ENOUGH STARS"
+	league.stars -= price(k); squad.append(k); store(); return "%s IS YOURS" % called(k)
+func sell(k: int) -> String:
+	if k not in squad: return ""
+	if k in plays: return "HE IS IN THE TEAM"
+	league.stars += back_for(k); squad.erase(k); store(); return "%s SOLD" % called(k)
+func pick(k: int) -> void:
+	if k in squad: plays[spot(k)] = k; store()
+func send() -> String:
+	if away: return ""
+	if HIDDEN.all(func(k): return k in found): return "HE KNOWS EVERYBODY"
+	if league.stars < FEE: return "NOT ENOUGH STARS"
+	league.stars -= FEE; away = true; news = ""; store(); return "THE SCOUT IS ON HIS WAY"
+## After a match of the league.
+func home(dice: RandomNumberGenerator) -> void:
+	if not away: return
+	var left := HIDDEN.filter(func(k): return k not in found); away = false; if left.is_empty(): return
+	var k: int = left[dice.randi() % left.size()]; found.append(k); news = "FOUND: %s, %s" % [called(k), SPOTS[spot(k)]]
+func dress(k: String) -> String: return _take(k, kits, KITS[k][2], "kit")
+func shoe(k: String) -> String: return _take(k, boots, BOOTS[k][1], "boot")
+func _take(k: String, own: Array, cost: int, what: String) -> String:
+	if k not in own:
+		if league.stars < cost: return "NOT ENOUGH STARS"
+		league.stars -= cost; own.append(k)
+	set(what, k); store(); return ""
+
+## How the colours look in a picture lit by the sun.
+static func bright(c: Color) -> Color: return Color.from_hsv(c.h, c.s * 0.92, clampf(0.12 + c.v * 1.55, 0.13, 0.96)) if c.s > 0.2 else Color.from_hsv(c.h, c.s, clampf(0.08 + c.v * 1.15, 0.13, 0.93))
+var against := Color(0, 0, 0, 0) ## the others' shirt: if his looks like theirs, his men wear another one
+func worn() -> String:
+	if against.a < 0.5: return kit
+	for k in [kit, "BLUE", "WHITE"]: if _off(KITS[k][0], against) > 0.28: return k
+	return kit
+static func _off(a: Color, b: Color) -> float: var x := bright(a); var y := bright(b); return Vector3(x.r - y.r, x.g - y.g, x.b - y.b).length()
+func shirt() -> Color: return KITS[worn()][0]
+
+## His four go on the court as themselves, in his colours.
+func field(men: Array) -> void:
+	for i in 4:
+		var r: Runner = men[i]; var k: int = plays[i]; var c := can(k); if r.face != k: r.recast(k)
+		if i == 0: r.able.can = {"reach": c[0] / 100.0, "reflexes": c[1] / 100.0, "handling": c[2] / 100.0, "distribution": c[3] / 100.0}; continue
+		r.able.can = {"finishing": c[1] / 100.0, "power": c[1] / 100.0 - 0.07, "volleys": c[1] / 100.0 - 0.07, "passing": c[2] / 100.0, "control": c[3] / 100.0, "dribbling": c[3] / 100.0 - 0.07, "strength": c[4] / 100.0, "balance": c[4] / 100.0}; r.mind.best = Mover.TOP * (1.08 + (c[0] - 82) * 0.005)
+		var pale := shirt().get_luminance() > 0.4; var ink := Color(0.05, 0.05, 0.06) if pale else Color(0.85, 0.85, 0.83); var shoe_: Color = Ground.KITS[r.looks].boots if boot == "OWN" else BOOTS[boot][0]; r.paint({"shirt": shirt(), "second": shirt(), "socks": shirt(), "shorts": KITS[worn()][1], "print": ink, "trim": ink, "boots": shoe_})
+
+const KEEPS := ["squad", "plays", "found", "away", "news", "kits", "kit", "boots", "boot"]
+func store() -> void: league.store()
+func write(c: ConfigFile) -> void:
+	for k in KEEPS: c.set_value("club", k, get(k))
+func fetch() -> void:
+	var c := ConfigFile.new(); if league.file == "" or c.load(league.file) != OK or not c.has_section("club"): return
+	var s = c.get_value("club", "squad", []); var p = c.get_value("club", "plays", []); var known := func(k) -> bool: return k is int and MEN.has(k) and called(k) != ""
+	if not (s is Array and p is Array and p.size() == 4 and s.size() <= MOST and s.all(known) and range(4).all(func(i): return p[i] in s and spot(p[i]) == i)): return
+	squad = s; plays = p; var f = c.get_value("club", "found", []); if f is Array: found = f.filter(known)
+	away = bool(c.get_value("club", "away", false)); news = str(c.get_value("club", "news", ""))
+	for q in [["kits", "kit", KITS], ["boots", "boot", BOOTS]]:
+		var own = c.get_value("club", q[0], [])
+		if own is Array: for k in own: if q[2].has(k) and k not in get(q[0]): get(q[0]).append(k)
+		var now := str(c.get_value("club", q[1], "")); if now in get(q[0]): set(q[1], now)

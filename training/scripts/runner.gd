@@ -140,6 +140,15 @@ func see(n: int) -> void:
 	near = n; for i in 3: _parts[i].visible = i == n
 	gaze.active = not taped; gaze.far = n == 2 and not mind.gloves; settle.far = n == 2
 
+## Another man takes his place: head, build, skin and weight.
+func recast(k: int) -> void:
+	for m in _parts: skel.remove_child(m); m.queue_free()
+	face = k; _parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)]; var n := maxi(near, 0); near = -1; see(n)
+func paint(what: Dictionary) -> void:
+	for m: MeshInstance3D in _parts:
+		var c: ShaderMaterial = null if m.name == "Shade" else m.get_surface_override_material(0) as ShaderMaterial
+		if c: for q in what: c.set_shader_parameter(q, what[q])
+
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
 func _stride(v: float) -> float: return Mover.stride(v)

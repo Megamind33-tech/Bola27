@@ -16,6 +16,7 @@ var stars := 0
 var titles := 0
 var season := 1
 var one := false
+var results := [] ## of the last round, for the strip on the first page
 var said := "" ## what the last match brought
 var ended := "" ## the season is over: what it brought
 var dice := RandomNumberGenerator.new()
@@ -45,9 +46,9 @@ func finish(mine: int, theirs: int) -> void:
 	if ended != "" or round_ > 4: return
 	var got := (3 if mine > theirs else 1 if mine == theirs else 0) + int(mine > theirs and theirs == 0) + int(mine > theirs and mine >= 3); stars += got
 	said = "%s\n%s %d - %d %s\n%s" % ["YOU WON" if mine > theirs else "A DRAW" if mine == theirs else "YOU LOST", YOU, mine, theirs, name_of(rival()), "+%d STARS" % got if got != 1 else "+1 STAR"]
-	_book(0, rival(), mine, theirs); var p := pairs(round_)
-	for k in [1, 2]: var a: int = p[k][0]; var b: int = p[k][1]; _book(a, b, _lot(level(a) - level(b)), _lot(level(b) - level(a)))
-	round_ += 1
+	results = ["%s %d - %d %s" % [YOU, mine, theirs, name_of(rival())]]; _book(0, rival(), mine, theirs); var p := pairs(round_)
+	for k in [1, 2]: var a: int = p[k][0]; var b: int = p[k][1]; var x := _lot(level(a) - level(b)); var y := _lot(level(b) - level(a)); _book(a, b, x, y); results.append("%s %d - %d %s" % [name_of(a), x, y, name_of(b)])
+	round_ += 1; main.club.home(dice)
 	if round_ == 5:
 		var place := order().find(0) + 1
 		if place == 1: titles += 1
@@ -65,13 +66,14 @@ func next_season() -> void:
 
 func store() -> void:
 	if file == "": return
-	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "stars", "titles", "season", "one", "ended", "said"]: c.set_value("league", k, get(k))
+	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "stars", "titles", "season", "one", "ended", "said", "results"]: c.set_value("league", k, get(k))
+	main.club.write(c)
 	if c.save(file + ".new") == OK: DirAccess.rename_absolute(file + ".new", file) # never half a file
 func fetch() -> void:
 	var c := ConfigFile.new(); if file == "" or c.load(file) != OK: return
 	var r = c.get_value("league", "rows", []); if not (r is Array and r.size() == 6 and r.all(func(x): return x is Array and x.size() == 5 and x.all(func(n): return n is int))): return
 	rows = r; division = clampi(int(c.get_value("league", "division", 0)), 0, 3); round_ = clampi(int(c.get_value("league", "round_", 0)), 0, 5); stars = maxi(int(c.get_value("league", "stars", 0)), 0); titles = maxi(int(c.get_value("league", "titles", 0)), 0); season = maxi(int(c.get_value("league", "season", 1)), 1)
-	one = bool(c.get_value("league", "one", false)); said = str(c.get_value("league", "said", "")); ended = str(c.get_value("league", "ended", "")); if round_ == 5 and ended not in ["UP", "DOWN", "STAY"]: ended = "STAY"
+	one = bool(c.get_value("league", "one", false)); said = str(c.get_value("league", "said", "")); ended = str(c.get_value("league", "ended", "")); var x = c.get_value("league", "results", []); results = x if x is Array else []; if round_ == 5 and ended not in ["UP", "DOWN", "STAY"]: ended = "STAY"
 
 # --- the page (see Menu)
 func open() -> void: main.menu.open("league")
@@ -88,4 +90,4 @@ func words() -> Array:
 func ground_() -> String: return Place.COURTS[(division + round_) % Place.COURTS.size()]
 func go() -> void:
 	if ended != "": next_season(); open()
-	else: main.menu.close(); main.play_league()
+	else: main.menu.league = true; main.menu.open("match")

@@ -36,7 +36,7 @@ var calling := false ## and KEEPER: he comes out
 var opening := false ## a kick-off or free kick that has not been taken: the others keep their distance
 var clock := 0.0
 var by_itself := false ## both sides led by the game (for the checks)
-var stats := {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0]}
+var stats := {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0], "had": [0, 0], "saves": [0, 0]}
 var mark := MeshInstance3D.new() ## over the man under the thumb
 var board := Label.new() ## the score in words, for the checks
 var dot := Color(0.86, 0.14, 0.14) ## the others on the map
@@ -53,6 +53,9 @@ var _quiet := 0.0
 var _meant := []
 var _near := {} ## who has been on the ball of the man who has it, and for how long
 var _was := []
+var _stops := [0, 0]
+var fast := 0.0 ## the last kick, m/s
+var again := false ## this goal has been shown again
 var _when := {}
 
 func _init(m) -> void: main = m
@@ -96,13 +99,13 @@ func start() -> void:
 	for r: Runner in [_was[0], _was[1]]:
 		if r: r.touch.reset(); r.ball = null; r.want = Vector2.ZERO; r.visible = false; r.process_mode = Node.PROCESS_MODE_DISABLED; r.position = Vector3(0, 0, -36)
 	ball = main.balls[3]; ball.size(); for b: Ball in main.balls: b.visible = b == ball; if b != ball: b.put(Vector3(-50, 0, 30))
-	stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0]}; ball.box = Vector2(L, B); ball.boards = true; main.mate = null; main.ball = ball; main.bare = false; main.view = main.eye; var him: Runner = _was[0]
+	stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0], "had": [0, 0], "saves": [0, 0]}; ball.box = Vector2(L, B); ball.boards = true; main.mate = null; main.ball = ball; main.bare = false; main.view = main.eye; var him: Runner = _was[0]
 	for i in 2:
 		var s := sides[i]; s.goal = g if i == 0 else back_goal; s.own = back_goal if i == 0 else g; s.score = 0
 		for c in [s.kc, s.dc]: c.ball = ball; c.balls = [ball]; c.goal = s.own; c.man = s.men[1]; c.mate = sides[1 - i].men[1] if sides.size() > 1 else s.men[2]
 		s.keeper.side = -s.dir; s.lost = 9.0; s.men[0].fence = s.own
 	for k in range(1, N + 1): var r := sides[0].men[k]; r.mind.skill = him.mind.skill; r.touch.style = him.touch.style; r.touch.has = him.touch.has; r.touch.prefer = him.touch.prefer # what the owner chose holds for his whole side
-	_dress(); clock = 0.0; half = 1; pressing = false; calling = false; kickoff(0)
+	_dress(); main.club.against = rival.shirt; main.club.field(sides[0].men); clock = 0.0; half = 1; pressing = false; calling = false; kickoff(0)
 
 ## The others' shirts, and how good they are.
 func _dress() -> void:
@@ -114,14 +117,11 @@ func _dress() -> void:
 			continue
 		for k in ["passing", "finishing", "control"]: r.able.can[k] = lerpf(0.75, 0.95, level)
 		var pale: bool = (rival.shirt as Color).get_luminance() > 0.4; var ink := Color(0.05, 0.05, 0.06) if pale else Color(0.85, 0.85, 0.83)
-		for m: MeshInstance3D in r._parts:
-			if m.name == "Shade": continue
-			var c := m.get_surface_override_material(0) as ShaderMaterial; if c == null: continue
-			for q in [["shirt", rival.shirt], ["second", rival.shirt], ["socks", rival.shirt], ["shorts", rival.shorts], ["print", ink], ["trim", ink]]: c.set_shader_parameter(q[0], q[1])
+		r.paint({"shirt": rival.shirt, "second": rival.shirt, "socks": rival.shirt, "shorts": rival.shorts, "print": ink, "trim": ink})
 
 func stop() -> void:
 	if not on: return
-	league = false; rival = RIVAL; name_ = "BLUE"
+	main.replay.stop(); main.replay.wipe(); league = false; rival = RIVAL; name_ = "BLUE"
 	on = false; _drop(); for s in sides: if s.keeper.me: s.keeper.stop()
 	main.warm.visible = true; yard.visible = false; yard.process_mode = Node.PROCESS_MODE_DISABLED; main.pitch.lines.visible = true; ball.held = false; ball.box = Ball.BOX; ball.boards = false; Keeper.LINE = 52.5; main.goal = _was[2]; main.goal.visible = true; Goal.court(false); Ball.court(false); ball.size(); main.place.go("field"); main.pitch.floor_.visible = true; main.man = _was[0]; main.mate = _was[1]; main.view = _was[3]; ball.goal = main.goal
 	for r in men: r.position = Vector3(0, 0, -36)
@@ -178,13 +178,17 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	_n += 1; _t += dt; _since += dt; _picked += dt; _quiet = maxf(_quiet - dt, 0.0); _held = _held + dt if has(holder) else 0.0
 	ball.goal = sides[0].goal if ball.spot.x > 0.0 else sides[1].goal
 	for s in sides: s.kc._free += dt; s.duel._rest = maxf(s.duel._rest - dt, 0.0)
+	if phase == "goal" and _t > 2.8 and not again and led() and not main.menu.visible:
+		again = true; if main.replay.begin(): _t = 5.1; return
 	if phase == "goal" and _t > 5.0: kickoff(1 - last)
 	elif phase == "over" and _t > 4.0 and league: phase = "done"; main.league.finish(sides[0].score, sides[1].score); main.league.open()
 	elif phase == "over" and _t > 6.0:
 		for s in sides: s.score = 0
-		clock = 0.0; half = 1; stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0]}; kickoff(0)
+		clock = 0.0; half = 1; stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0], "had": [0, 0], "saves": [0, 0]}; kickoff(0)
 	elif phase == "half" and _t > 5.0: half = 2; kickoff(1)
-	if phase == "play" and not opening: clock += dt
+	if phase == "play" and not opening:
+		clock += dt; stats.had[last] += 1
+		for i in 2: var k: Keeper = sides[i].keeper; stats.saves[i] += maxi(k.saves - _stops[i], 0); _stops[i] = k.saves
 	if phase == "play" and clock > HALF * half and (holder == null or absf(ball.spot.x) < 10.0): # not in the middle of an attack
 		phase = "half" if half == 1 else "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; main.say("HALF TIME" if half == 1 else "FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(2 if half == 1 else 3)
 	if opening and (flat(ball.spot - _from).length() > 0.7 or _t > 9.0 and not (led() and holder == main.man)): opening = false
@@ -209,7 +213,7 @@ func _ball(dt: float) -> void:
 	for i in 2: # a goal
 		if sides[i].goal.hit != sides[1 - i].hits:
 			sides[1 - i].hits = sides[i].goal.hit
-			if phase == "play": sides[i].score += 1; phase = "goal"; _t = 0.0; last = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.whistle(1);
+			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.whistle(1);
 	for s in sides:
 		if s.keeper.me and s.keeper.holds:
 			if holder: holder.touch.reset(); holder.ball = null; holder = null
@@ -220,7 +224,7 @@ func _ball(dt: float) -> void:
 	if h:
 		if h.touch.mine() or h.touch.trap > -99: last = team[h]
 		if h.touch.away >= 0.0 and h.touch.away < 0.03 and not (_kicker == h and _since < 0.2):
-			_kicker = h; _since = 0.0; last = team[h]; kicked = last; _meant = []
+			fast = ball.vel.length(); _kicker = h; _since = 0.0; last = team[h]; kicked = last; _meant = []
 			if h.touch.passed: stats.passes[last] += 1; _meant = [last]
 			elif ball.vel.length() > 11.0 and ball.vel.x * of(h).dir > 5.0: stats.shots[last] += 1
 		if h.touch.passed and h.touch.away > 0.08:
@@ -499,6 +503,8 @@ func aim(way: Vector2, from: Runner = null) -> Runner:
 		if r == m or r.state not in READY + (["gk_ready", "gk_side"] if r == sides[0].men[0] else []): continue
 		var e := flat(r.position + r.mind.velocity() * 0.4 - m.position); var l := e.length(); if l < 2.5: continue
 		var a := absf(way.angle_to(e)); var c := a + l * 0.012 + 0.7 * (1.0 - _open(ball.spot, r.position + r.mind.velocity() * 0.4, sides[1])) + 1.2 * maxf(a - 0.9, 0.0) + (0.3 if r == sides[0].men[0] else 0.0); if c < least: least = c; best = r
+	if best == null: # nobody is ready this moment: then the one nearest that way who is on his feet, never into the void
+		for r in sides[0].men: if r != m and r != sides[0].men[0] and r.state != "slide": var a := absf(way.angle_to(flat(r.position - m.position))); if a < least: least = a; best = r
 	return best
 
 ## The keys with the ball in his goalkeeper's hands: PASS throws it to the man he looks at, CROSS and SHOOT kick it long.

@@ -13,7 +13,7 @@ func _go() -> void:
 			if down[i][0] <= 0: var u := InputEventScreenTouch.new(); u.index = i; u.pressed = false; u.position = down[i][1]; m._input(u); down.erase(i)
 		if dice.randf() < 0.08 and down.size() < 3:
 			var k: String = ["PASS", "SHOOT", "LOB", "SPRINT", "TRICK", "CAMERA", "PASS", "SHOOT", "THROUGH", "THROUGH"][dice.randi() % 10] if dice.randf() < 0.985 else ["DRILL", "SKILL", "BALL"][dice.randi() % 3]
-			if m.menu.visible: var p := InputEventScreenTouch.new(); p.index = 9; p.pressed = true; var all: Array = m.menu.hits.keys(); all.erase("QUIT" if dice.randf() < 0.8 else ""); p.position = m.menu.at("PLAY" if m.menu.hits.has("PLAY") and dice.randf() < 0.4 else all[dice.randi() % all.size()]); m._input(p); p = p.duplicate(); p.pressed = false; m._input(p); continue
+			if m.menu.visible: var p := InputEventScreenTouch.new(); p.index = 9; p.pressed = true; var all: Array = m.menu.hits.keys(); all.erase("QUIT" if dice.randf() < 0.8 else ""); p.position = m.menu.at("PLAY" if m.menu.hits.has("PLAY") and dice.randf() < 0.4 else "KICK OFF" if m.menu.hits.has("KICK OFF") and dice.randf() < 0.4 else all[dice.randi() % all.size()]); m._input(p); p = p.duplicate(); p.pressed = false; m._input(p); continue
 			if k in ["DRILL", "SKILL", "BALL", "CAMERA"]: var p := InputEventScreenTouch.new(); p.index = 9; p.pressed = true; p.position = m.hud.pause.get_global_rect().get_center(); m._input(p); p = p.duplicate(); p.pressed = false; m._input(p); continue
 			var i := 1; while down.has(i): i += 1
 			var q := InputEventScreenTouch.new(); q.index = i; q.pressed = true; q.position = (m.hud.keys[k] as Control).get_global_rect().get_center(); m._input(q); down[i] = [dice.randi_range(1, 25), q.position]; n += 1
