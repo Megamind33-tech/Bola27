@@ -47,7 +47,7 @@ var tree: AnimationTree
 var body: Node3D
 var skel: Skeleton3D ## the training man: every movement and every touch is worked out on him
 var form: Node3D ## where the man who is seen hangs
-var wear: Twist
+var wear
 var gaze
 var settle
 var plant
@@ -80,12 +80,42 @@ func _ready() -> void:
 	_parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)] if face >= 0 else 76.0; form = skel
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
-	tree = AnimationTree.new(); if _top == null: _top = _tree(_paces)
-	var top := _top
-	body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); wear = Twist.new(); skel.add_child(wear); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	if not native: _plant_tree(player, _paces)
+	settle = _made("settle"); skel.add_child(settle); gaze = _made("gaze"); skel.add_child(gaze); swing = _made("swing"); skel.add_child(swing); plant = _made("plant"); skel.add_child(plant); arms = _made("arms"); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = _made("solid"); skel.add_child(solid); wear = _made("twist"); skel.add_child(wear); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	if native: _learn(settle, player)
 
 	see(0)
+
+## What puts his bones right runs as machine code where there is some for this device (native/), or else as the scripts it was made from.
+static var native := ClassDB.class_exists("BodyPlant")
+static func _made(what: String) -> Node: return ClassDB.instantiate("Body" + what.capitalize()) if native else load("res://scripts/%s.gd" % what).new()
+
+func _plant_tree(player: AnimationPlayer, paces_) -> void:
+	tree = AnimationTree.new(); if _top == null: _top = _tree(paces_)
+	var top := _top; body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
+## The machine code has the recordings by number. (The tree works out every gait and passes through every node for one recording, for each man in each picture.)
+static var _clip := {}
+static func _learn(to, player: AnimationPlayer) -> void:
+	if not _clip.is_empty(): return
+	var sk: Skeleton3D = to.get_parent()
+	for c in player.get_animation_list():
+		var a := player.get_animation(c); _clip[c] = _clip.size(); to.clip(a.length, a.loop_mode != Animation.LOOP_NONE)
+		for i in a.get_track_count():
+			var kind := a.track_get_type(i); if kind == Animation.TYPE_POSITION_3D or kind == Animation.TYPE_ROTATION_3D: to.track(a, i, kind == Animation.TYPE_ROTATION_3D, sk.find_bone(a.track_get_path(i).get_concatenated_subnames()))
+var _idle := 0.0 ## how long he has been standing there: that recording runs by itself
+var _moment := 0.0 ## the moment of his recording that is shown
+func _show(to) -> void:
+	if mind.act == "idle": to.pose(_clip.idle, _clip.idle, 0.0, _idle)
+	elif state == "move":
+		var p := Mover.paces; var i := 0
+		while i < p.size() - 2 and mind.gait > p[i + 1]: i += 1
+		to.pose(_clip[GAITS[i]], _clip[GAITS[i + 1]], (mind.gait - p[i]) / (p[i + 1] - p[i]), _moment)
+	else: to.pose(_clip[mind.act], _clip[mind.act], 0.0, _moment)
+
+## For the tools: this recording at this moment.
+func show_at(act: String, at: float) -> void:
+	if native: settle.pose(_clip[act], _clip[act], 0.0, at)
+	else: tree.set("parameters/pick/transition_request", act); tree.set("parameters/%s_at/seek_request" % act, at); tree.advance(1.0 / 60.0)
 
 var number := 0
 var at_leisure := false ## nobody is near: he can let the ball come to him
@@ -145,10 +175,13 @@ func step(dt: float) -> void:
 	else: swing.tap = maxf(swing.tap, 0.0) + dt
 	if ball: ball.show_at(k); plant.expect = touch.was_toe.lerp(touch.now_toe, k)
 	wear.far = near == 2 and state in PLAIN; solid.active = near < 2 or not thrift and state not in PLAIN; arms.active = near < 2 or not thrift or state not in PLAIN # far away and only running, his hands need no watching
+	grab.active = not taped and grab.busy()
 	settle.low = 1.0 if mind.state == "slide" else 0.0
-	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); tree.set("parameters/pick/transition_request", mind.act)
-	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
-	elif mind.act != "idle": tree.set("parameters/%s_at/seek_request" % mind.act, maxf(mind.t - (1.0 - k) * Mover.TICK * mind.fast, 0.0))
+	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); _idle = -_owed - dt; if not native: tree.set("parameters/pick/transition_request", mind.act)
+	_moment = fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0) if state == "move" else maxf(mind.t - (1.0 - k) * Mover.TICK * mind.fast, 0.0)
+	if native: pass
+	elif state == "move": tree.set("parameters/foot/seek_request", _moment); tree.set("parameters/gait/blend_position", mind.gait)
+	elif mind.act != "idle": tree.set("parameters/%s_at/seek_request" % mind.act, _moment)
 	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.74 * clampf(pace / 4.0, 0.25, 1.0), -0.38, 0.38), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
 	# a hard turn with the ball: hips down between wide feet, the whole body leaning the way he is going, arms out
 	var hard: float = (1.0 if state in ["cut", "drag"] else smoothstep(2.2, 4.5, absf(_turn)) if state == "move" else 0.0) * smoothstep(0.9, 1.8, pace) if mine and playing else 0.0
@@ -168,7 +201,10 @@ func step(dt: float) -> void:
 	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
 	gaze.lean = clampf(lean + 0.2 * swing.round * _side, -0.48, 0.48); gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt)
 	_owed += dt
-	_posed = mind.serial; tree.advance(_owed); skel.advance(_owed); _owed = 0.0; _land(dt)
+	_posed = mind.serial; _idle += _owed
+	if native: _show(settle)
+	else: tree.advance(_owed)
+	skel.advance(_owed); _owed = 0.0; _land(dt)
 
 # --- his weight
 signal step_down(foot: int, hard: float)
@@ -186,9 +222,10 @@ func _weigh(dt: float) -> void:
 	var rest_at: float = clampf(maxf(-_felt * 0.0095, _felt * 0.004) + absf(pace * _turn) * 0.004, 0.0, 0.075) + 0.07 * swing.round if on or swing.round > 0.0 else 0.0
 	_fall += ((rest_at - _sink) * 420.0 - _fall * 30.0) * dt; _sink = clampf(_sink + _fall * dt, -0.012, 0.09 + 0.06 * swing.round); plant.sink = _sink
 func _land(dt: float) -> void:
+	var down: Array = plant.down
 	for i in 2:
-		_since[i] += dt
-		if plant.down[i] and not _was_down[i] and _since[i] > 0.2 and state in ["move", "run_stop", "run_start", "cut", "step", "roll", "drag", "kick"]:
+		_since[i] += dt; if down[i] == _was_down[i]: continue
+		if down[i] and _since[i] > 0.2 and state in ["move", "run_stop", "run_start", "cut", "step", "roll", "drag", "kick"]:
 			_since[i] = 0.0; var hard := clampf(pace / Mover.TOP, 0.0, 1.0); step_down.emit(i, hard)
 			if state in ["move", "run_stop", "run_start", "cut"]: _fall += (0.3 + 0.85 * hard) * mind.mass / 76.0
-		_was_down[i] = plant.down[i]
+		_was_down[i] = down[i]

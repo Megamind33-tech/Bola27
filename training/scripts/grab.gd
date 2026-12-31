@@ -13,6 +13,9 @@ const BEND := 0.7
 const PALM := 12.5 ## from the middle of the ball to the root of his middle finger, in centimetres
 var REACH := 44.0 ## a throw-in asks for more
 
+## Has he anything to do with his hands? Most men never have.
+func busy() -> bool: return hands[0] + hands[1] + _w[0] + _w[1] + empty + _empty + _drop + hug + _hug > 0.0
+
 func _frame(a: Vector3, c: Vector3) -> Basis: a = a.normalized(); c = (c - a * c.dot(a)).normalized(); return Basis(a, c, a.cross(c))
 
 func _process_modification_with_delta(dt: float) -> void:

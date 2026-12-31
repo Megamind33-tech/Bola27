@@ -1,6 +1,5 @@
 class_name Twist extends SkeletonModifier3D
 ## The last touch before he is drawn: a turn of the hand is shared out along the forearm and a turn of the upper arm fades out towards the shoulder, as muscle does, so that no arm is wrung.
-signal did
 var _b := [] ## per side: forearm twist, hand, its rest turn, upper arm twist, upper arm, its rest turn
 var _feet := [] ## foot or toe bone, where it ends, how near the ground that may come
 var _was := [0.0, 0.0, 0.0, 0.0]
@@ -56,7 +55,7 @@ func _process_modification_with_delta(_dt: float) -> void:
 		_odd = not _odd
 		if _odd and not _kept.is_empty():
 			for k in _kept: sk.set_bone_pose_position(k[0], k[1]); sk.set_bone_pose_rotation(k[0], k[2])
-			did.emit(); return
+			return
 	if _b.is_empty():
 		for s in ["L ", "R "]: var h := sk.find_bone("Bip01 " + s + "Hand"); var u := sk.find_bone("Bip01 " + s + "UpperArm"); _b.append([sk.find_bone("Bip01 " + s + "ForeTwist"), h, sk.get_bone_rest(h).basis.get_rotation_quaternion().inverse(), sk.find_bone("Bip01 " + s + "UpTwist"), u, sk.get_bone_rest(u).basis.get_rotation_quaternion().inverse()])
 	if _feet.is_empty():
@@ -84,4 +83,4 @@ func _process_modification_with_delta(_dt: float) -> void:
 	if far:
 		for h in _half: _kept.append([h[0], sk.get_bone_pose_position(h[0]), sk.get_bone_pose_rotation(h[0])])
 		for b in _b: for i in [0, 3]: _kept.append([b[i], Vector3.ZERO, sk.get_bone_pose_rotation(b[i])])
-	did.emit()
+

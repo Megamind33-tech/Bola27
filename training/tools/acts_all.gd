@@ -16,11 +16,11 @@ func _go() -> void:
 				var pick := []; for i in o.many:
 					var u := (rest[i] - p0).dot(p1 - p0) / (p1 - p0).length_squared(); if absf(u - u0) < 0.07 and rest[i].distance_to(p0 + (p1 - p0) * u) < 0.15: pick.append(i)
 				if pick.size() >= 8: rings.append([s + l[0], u0, pick, _wide(pick, rest)])
-	var thin := {}; r.wear.did.connect(func(): seen = o.bones())
+	var thin := {}; r.wear.modification_processed.connect(func(): seen = o.bones())
 	for ai in range(int(a[0]), acts.size(), int(a[1])):
-		var act: String = acts[ai]; var lg: float = p.get_animation(act).length; r.settle.change(0.0); r.tree.set("parameters/pick/transition_request", act); var under := 9.0; var uw := 0; var ut := 0.0; var st := 0.0; var sw := ""
+		var act: String = acts[ai]; var lg: float = p.get_animation(act).length; r.settle.change(0.0); pass; var under := 9.0; var uw := 0; var ut := 0.0; var st := 0.0; var sw := ""
 		for f in int(lg * 60) + 1:
-			r.tree.set("parameters/%s_at/seek_request" % act, f / 60.0); r.tree.advance(1 / 60.0); r.skel.advance(1 / 60.0); await process_frame
+			r.show_at(act, f / 60.0); r.skel.advance(1 / 60.0); await process_frame
 			if f % 7: continue
 			var q := o.all(seen)
 			for i in o.many: if q[i].y < under: under = q[i].y; uw = i; ut = f / 60.0

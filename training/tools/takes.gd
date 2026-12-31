@@ -10,7 +10,7 @@ func _go() -> void:
 	var traps := {}; var state := {}; var gap := {}; var speed := 0.0; var live := []; var all := []; var stood := {}; var waits := []; var close := {}
 	for r in m.men:
 		traps[r] = 0; state[r] = ""; gap[r] = 9.0
-		r.wear.did.connect(func(): var b: Vector3 = m.ball.spot; var l := 9.0; for n in ["L Foot", "R Foot", "L Toe0", "R Toe0"]: l = minf(l, bone(r, n).distance_to(b)); gap[r] = l)
+		r.wear.modification_processed.connect(func(): var b: Vector3 = m.ball.spot; var l := 9.0; for n in ["L Foot", "R Foot", "L Toe0", "R Toe0"]: l = minf(l, bone(r, n).distance_to(b)); gap[r] = l)
 	var before := Vector3.ZERO
 	for i in int(float(a[0]) * 60):
 		await process_frame

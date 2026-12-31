@@ -5,7 +5,7 @@ static func bone(r: Runner, n: String) -> Vector3: return r.skel.global_transfor
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); seed(int(a[1])); var g := RandomNumberGenerator.new(); g.seed = int(a[1]); var m = load("res://match.tscn").instantiate(); root.add_child(m); m.user = -1; m.idle = 99.0; RenderingServer.render_loop_enabled = false; await process_frame
 	var film: int = int(a[3]) if a.size() > 3 else -1; var ev: int = int(a[4]) if a.size() > 4 else 4; var most: int = int(a[5]) if a.size() > 5 else 30; var view := float(a[6]) if a.size() > 6 else 9.0; var tot := {}; var c := Camera3D.new(); root.add_child(c); c.fov = 7.5; var hands := {}
-	for s in m.sides: var r: Runner = s.gk; hands[r] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; r.wear.did.connect(func(): hands[r] = [bone(r, "L Finger1"), bone(r, "R Finger1"), bone(r, "Pelvis")])
+	for s in m.sides: var r: Runner = s.gk; hands[r] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]; r.wear.modification_processed.connect(func(): hands[r] = [bone(r, "L Finger1"), bone(r, "R Finger1"), bone(r, "Pelvis")])
 	for n in int(a[0]):
 		var s = m.sides[n % 2]; var f = m.sides[1 - n % 2]; var k: Keeper = f.keeper; var gk: Runner = f.gk; m.phase = "play"; m._opening = false; m._drop()
 		var d := g.randf_range(9.0, 26.0); var z := g.randf_range(-0.55, 0.55) * d; var p := Vector3(s.dir * (52.5 - d), 0, z); var r: Runner = s.men[[9, 10, 8, 7][n % 4]]

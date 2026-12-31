@@ -19,7 +19,7 @@ func _go() -> void:
 		print("without %s as well: %.0f us" % [n, await go.call()])
 	var t := Time.get_ticks_usec(); for k in 240: for r in men: r.mind.want = r.want; r.mind.tick()
 	print("mover alone %.0f us" % ((Time.get_ticks_usec() - t) / 240.0 / men.size()))
-	t = Time.get_ticks_usec(); for k in 240: for r in men: r.tree.advance(1.0 / 60.0)
+	t = Time.get_ticks_usec(); for k in 240: for r in men: r._show(r.settle)
 	print("tree alone %.0f us" % ((Time.get_ticks_usec() - t) / 240.0 / men.size()))
 	t = Time.get_ticks_usec(); for k in 240: for r in men: r.skel.advance(1.0 / 60.0)
 	print("skel alone %.0f us" % ((Time.get_ticks_usec() - t) / 240.0 / men.size()))

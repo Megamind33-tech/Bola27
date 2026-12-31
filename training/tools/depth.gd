@@ -9,7 +9,7 @@ func _go() -> void:
 	if a[0] == "high": m._balls(true)
 	if a[0] == "duel": m._duel(true)
 	m._idle = 99.0
-	for r in [m.man, m.mate]: r.wear.did.connect(see.bind(r))
+	for r in [m.man, m.mate]: r.wear.modification_processed.connect(see.bind(r))
 	for r in [m.man, m.mate]: parts[r] = Worn.of(r, 1)
 	for t in int(a[2]) * 60: await process_frame
 	for k in worst: print("DEPTH %5.1f cm %-28s %s" % [worst[k][0] * 100, k, worst[k][1]])

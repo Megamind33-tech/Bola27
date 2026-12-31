@@ -9,7 +9,7 @@ func _go() -> void:
 			if with: r.ball = Ball.new(); root.add_child(r.ball); r.ball.put(Vector3(0, 0.11, 0.8))
 			var sk := r.skel; var id := func(n: String) -> int: return sk.find_bone("Bip01 " + n)
 			var log := []; var on := [false]
-			r.wear.did.connect(func() -> void:
+			r.wear.modification_processed.connect(func() -> void:
 				if not on[0]: return
 				var i := r.global_transform.affine_inverse() * sk.global_transform; var at := func(n: String) -> Vector3: return i * sk.get_bone_global_pose(id.call(n)).origin
 				var s: Vector3 = at.call("L UpperArm") - at.call("R UpperArm"); var h: Vector3 = at.call("L Thigh") - at.call("R Thigh"); var up: Vector3 = at.call("Neck") - at.call("Pelvis"); var o := []
