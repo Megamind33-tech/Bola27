@@ -76,7 +76,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [ ] Curled and lifted shots, juggling, roulette, more feints
 - [ ] Goalkeeper: low roll out, one against one, punch, coming for crosses
 - [x] Throw-in, corner, free kick, goal kick, penalty
-- [ ] Defensive wall at free kicks; curled free kicks
+- [x] Defensive wall at free kicks; curled free kicks (0.19.0: 2 to 5 men by distance; of 42: 7 in, 9 saved, 7 into the wall)
 - [ ] Celebrations, protest, injury, tiredness that can be seen
 - [ ] What each position does best, and differences between men
 
@@ -85,7 +85,8 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [ ] Team play: shape, runs, pressing, cover, offside line, set pieces
 - [ ] Opponents that make choices like players, at several levels
 - [ ] Thumb controls: every press answered, passes and shots go where meant
-- [ ] Rules and referee: fouls, advantage, cards, offside, throw-ins, added time, substitutes
+- [x] Referee, fouls, yellow and red cards, offside, throw-ins (0.19.0)
+- [ ] Advantage, added time, substitutes, assistant referees
 - [ ] A whole match, start to finish, played by simulated thumbs 20 times without a fault
 
 ### 5. Broadcast
