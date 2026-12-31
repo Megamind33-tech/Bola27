@@ -152,6 +152,7 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 The signing key is not in this repository. A machine without it makes an app the phone will not accept as an update, and the old one has to be removed first.
 
 ## Asked for (newest first; goes before the stages)
+- [ ] FIVE A SIDE FIRST (after 0.32.0): only `training/main.tscn` is built on; see "Next here" under 0.32.0 in training/WORKFLOW.md or below. Wait for the user's word on 0.32.0 before more men are added.
 - 2026-12-31, before sleeping: carry on without waiting, judge the work yourself against PES 2021, and have something playable to find in the morning. So: speed first, then the smallest real match (keepers, goals, score, broadcast camera), then more men
 
 ## Known faults
