@@ -221,7 +221,9 @@ var _was_down := [false, false]
 func _weigh(dt: float) -> void:
 	var a := (pace - _speed_was) / maxf(dt, 0.001); _speed_was = pace; _felt = lerpf(_felt, clampf(a, -8.0, 6.0), 1.0 - exp(-9.0 * dt)); var on := state in ["move", "run_stop", "run_start", "cut"]
 	var rest_at: float = clampf(maxf(-_felt * 0.0095, _felt * 0.004) + absf(pace * _turn) * 0.004, 0.0, 0.075) + 0.07 * swing.round if on or swing.round > 0.0 else 0.0
-	_fall += ((rest_at - _sink) * 420.0 - _fall * 30.0) * dt; _sink = clampf(_sink + _fall * dt, -0.012, 0.09 + 0.06 * swing.round); plant.sink = _sink
+	var n := ceili(dt / 0.02); var bit := dt / maxi(n, 1) # a spring this stiff, worked out once in a long picture, kicks harder each time until its numbers burst: in short bits it settles
+	for i in n: _fall += ((rest_at - _sink) * 420.0 - _fall * 30.0) * bit; _sink = clampf(_sink + _fall * bit, -0.012, 0.09 + 0.06 * swing.round)
+	plant.sink = _sink
 func _land(dt: float) -> void:
 	var down: Array = plant.down
 	for i in 2:

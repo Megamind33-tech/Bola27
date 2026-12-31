@@ -276,7 +276,7 @@ var met := 0
 func _off_boots(m: Mover, b: Ball) -> void:
 	if man.plant.sole or man.plant.over or b.spot.y > 0.3: return
 	for k in 2:
-		var at: Vector3 = man.plant.toes[k]; var boot := Vector3.ZERO if man.plant.down[k] else _front(m) * m.pace * 1.4; var d := b.spot - at; var soon := d + (b.vel - boot) * Mover.TICK * 1.5; if minf(d.length(), soon.length()) > 0.165 or at.distance_to(m.pos) > 1.2: continue
+		var at: Vector3 = man.plant.toes[k]; var boot := Vector3.ZERO if man.plant.down[k] else _front(m) * m.pace * 1.4; var d := b.spot - at; var soon := d + (b.vel - boot) * Mover.TICK * 1.5; if minf(d.length(), soon.length()) > 0.165 or not at.distance_to(m.pos) <= 1.2: continue
 		var n := Vector3(d.x, 0, d.z); if n.length() < 0.02: n = _front(m)
 		n = n.normalized(); var into := (b.vel - boot).dot(n)
 		b.spot += n * clampf(0.165 - d.length(), 0.0, 0.05)

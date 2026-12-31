@@ -57,7 +57,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		if _stage: _raw[i] = q
 		var f := _off[i]; q = _rot(f) * q; sk.set_bone_pose_rotation(i, q); most = maxf(most, f.length() + _vel[i].length() * 0.05); next[i] = q
 	_before = _was; _was = next; _dt = dt
-	if _stage == 1: _off[n] = _pos + _pos_speed * dt - root
+	if _stage == 1: _off[n] = _pos + _pos_speed * minf(dt, 0.05) - root
 	else:
 		if _stage == 2: _vel[n] = _pos_speed - (root - _raw_pos) / dt
 		var k := _vel[n] + _off[n] * _rate; _off[n] = (_off[n] + k * dt) * fall; _vel[n] = (_vel[n] - k * _rate * dt) * fall

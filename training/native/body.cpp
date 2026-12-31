@@ -31,7 +31,8 @@ struct Work {
 	void put_rot(int i, Q q) { need(i); rot[i] = q; dr[i] = 1; stale(i); }
 	void put(int i, const T &t) { need(i); int p = par[i]; T l = p >= 0 ? inv(at(p)) * t : t; pos[i] = l.o; rot[i] = rotq(l.b); V s = scale(l.b); dp[i] = dr[i] = 1; if (len2(s - scl[i]) > 1e-10f) { scl[i] = s; ds[i] = 1; } stale(i); }
 	void put(int i, const B &b, V o) { T t = {b, o}; put(i, t); }
-	void end() { for (int i = 0; i < n; i++) if (have[i]) { if (dp[i]) tell(m_spos, sk, i, pos[i]); if (dr[i]) tell(m_srot, sk, i, rot[i]); if (ds[i]) tell(m_sscl, sk, i, scl[i]); } }
+	static bool fine(V v) { return len2(v) < 1e12f; } // false for what is not a number as well
+	void end() { for (int i = 0; i < n; i++) if (have[i]) { if (dp[i] && fine(pos[i])) tell(m_spos, sk, i, pos[i]); if (dr[i] && dotq(rot[i], rot[i]) < 4.0f) tell(m_srot, sk, i, rot[i]); if (ds[i]) tell(m_sscl, sk, i, scl[i]); } }
 };
 static Work W;
 
@@ -83,7 +84,7 @@ struct Settle : Mod { bool far; D low; bool first, was_far, live; int stage; D r
 			if (stage) raw[i] = q;
 			V f = off[i]; q = rot(f) * q; W.put_rot(i, q); most = maxd(most, len(f) + len(vel[i]) * 0.05); before[i] = w; was[i] = q; }
 		last = dt; V &on = off[MAX], &vn = vel[MAX];
-		if (stage == 1) on = pos_ + pos_speed * dt - root; else { if (stage == 2) vn = pos_speed - (root - raw_pos) / dt; V k = vn + on * rate; on = (on + k * dt) * fall; vn = (vn - k * (rate * dt)) * fall; }
+		if (stage == 1) on = pos_ + pos_speed * mind(dt, 0.05) - root; else { if (stage == 2) vn = pos_speed - (root - raw_pos) / dt; V k = vn + on * rate; on = (on + k * dt) * fall; vn = (vn - k * (rate * dt)) * fall; }
 		raw_pos = root; root += on; W.put_pos(0, root); pos_speed = (root - pos_) / dt; pos_ = root;
 		if (stage == 1) { stage = 2; live = true; } else if (stage == 2) stage = 0; else if (most < 0.002) { live = false; for (int i = 0; i <= MAX; i++) off[i] = vel[i] = O3; }
 		W.end(); }
@@ -216,7 +217,7 @@ struct Seg { V a, b; const D *r; bool arm; };
 struct Solid : Mod { bool on, measured; V ahead, f_, x_, u_, was[2], bent[2]; V rest_at[NR]; B rest_view[NR]; V c[NR]; B view[NR];
 	void init() { on = true; ahead = {0, 0, 1}; }
 	V out(V p, D thick, const Seg *near, int nn, V mine, V front) { D most = 0.0, t = thick + 3.6; V push = O3;
-		for (int k = 0; k < nn; k++) { const Seg &q = near[k]; V ab = q.b - q.a; D z = clampd(dot(p - q.a, ab) / len2(ab), 0.0, 1.0); V d = p - (q.a + ab * z); int i = (int)(z * 5.0); if (i > 4) i = 4; D r = lerpd(q.r[i], q.r[i + 1], z * 5.0 - i) + t; if (len(d) >= r) continue;
+		for (int k = 0; k < nn; k++) { const Seg &q = near[k]; V ab = q.b - q.a; D z = clampd(dot(p - q.a, ab) / len2(ab), 0.0, 1.0); V d = p - (q.a + ab * z); int i = z > 0.0 ? (int)(z * 5.0) : 0; if (i > 4) i = 4; D r = lerpd(q.r[i], q.r[i + 1], z * 5.0 - i) + t; if (len(d) >= r) continue;
 			V o = q.arm ? front : mine; o -= ab * (dot(o, ab) / len2(ab)); V way = norm(d + norm(o) * r * 0.75); D x = dot(d, way), l = sq(maxd(x * x + r * r - len2(d), 0.0)) - x, w = l * l * l; most += w; push += way * l * w; }
 		D best = 1e9, part = 0.0; int a = 0; for (int i = 0; i < NR - 1; i++) { V ab = c[i + 1] - c[i]; D k = dot(p - c[i], ab) / len2(ab); if ((k < 0.0 && i == 0) || (k > 1.0 && i == NR - 2)) continue; k = clampd(k, 0.0, 1.0); D l = len2(p - (c[i] + ab * k)); if (l < best) { best = l; a = i; part = k; } }
 		if (best > 900.0) return push / maxd(most, 1e-6);
