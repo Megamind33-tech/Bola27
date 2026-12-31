@@ -885,7 +885,7 @@ func _receive(m: Mover, b: Ball) -> void:
 ## In a match he does not wait for a pass: he goes to where he can have it soonest, which is towards the ball; hard, if somebody else wants it too.
 func _go_and_meet(m: Mover, b: Ball, gap: Vector3) -> bool:
 	if _calm(m, b): return false
-	if _plain() or m.state == "kick" or gap.length() < 1.8 or gap.dot(b.vel) > 0.0 and b.vel.length() > 1.0: return false
+	if _calmly() or m.state == "kick" or gap.length() < 1.8 or gap.dot(b.vel) > 0.0 and b.vel.length() > 1.0: return false
 	var q := b.spot; var u := b.vel; var g := b.skid; var d := Vector2.ZERO; var run := m.velocity(); var from := m.pos + run * 0.45 # as he runs now
 	for i in 170:
 		u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK; d = Vector2(q.x - from.x, q.z - from.z)

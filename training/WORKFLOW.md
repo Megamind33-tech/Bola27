@@ -69,7 +69,13 @@ The user on 0.32.0: the goalkeepers stay in the goal and do nothing, even when t
 - `Keeper.roams`: further off his line, goes at once to a loose ball he reaches first (`claims`), cuts out what rolls past him, throws himself on it, pulls in what lies beside him. `hunts`: runs at a man who is through with nobody on him.
 - `tools/comes.gd`, 24 each at 35 pictures a second, before -> after, he has it: rolls his way 12 -> 21, lies in front of goal 0 -> 21, drops in front of him 0 -> 16; alone against him, goals 20 -> 7. A clumsy thumb, seeds 103-114 at 60: goals 7:1.
 - `tools/legs.gd` used to step the game at 30, so its older counts (17 -> 1 and so on) were taken with the ball at half speed. At 60, 2 games of 60 s: others 0, the man on the ball 6.
-Open: he may pick up a pass back from his own man (against the laws); he does not play with his feet outside his area.
+
+### 0.34.0
+- The laws for the goalkeeper: a ball his own man has kicked to him, or that he has just let go himself, is not for his hands (`Fives.kicked`, `Keeper.barred`); nor is any ball outside the 8 m line (`Fives.AREA`). Then he plays it with his feet as every other man does (`Fives._own` takes his gloves off, `_back_in_goal` puts them on again), led by the thumb on side 0. A mate can be passed to who is the goalkeeper (`aim`).
+- Everybody runs to meet a pass now (`Touch._go_and_meet` had been off for men without a job).
+- `tools/comes.gd`, 20 each at 35 pictures a second: passed back 0 in his hands, 0 goals, 1 lost; loose outside his area 19 cleared, 0 goals, 1 lost.
+- Reported by the user: an update stops half way and the old app stays. The files are whole, all signed with the same key, numbers rising: not found from here. The version now stands on the screen, and `apk.sh` refuses to build if it does not match.
+Open: no free kick is given for a goalkeeper's hand ball, because he never does it.
 
 ## Trial: Gameplay Football's match engine against ours (after 0.30.0)
 Source github.com/google-research/football (original public domain, Google's changes Apache 2.0). Built outside this repository; nothing of it is in the game. Scripts in `tools/trial/`. Computer against computer, 8 matches each (ours 150 s, theirs 300 s); PES 2021 from 33 s of its radar, of which only 73 looks have a man on the ball, so its last three rows are rough.

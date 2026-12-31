@@ -23,6 +23,9 @@ var bold := 0.0 ## how far he dares to come out: somebody is through, alone
 var mild := 0.0 ## how gently he plays: 1 against a beginner
 var claims := false ## in a match: he gets to this loose ball before anybody else
 var roams := false ## in a game: he comes off his line, cuts out what rolls by him, and goes to a loose ball at once
+var barred := false ## the ball was kicked to him by his own man, or he has just let it go himself: no hands (law 12), except on what flies at his goal
+var area := 0.0 ## how far from the middle of his goal he may use his hands; 0 = anywhere
+func _hands(b: Ball) -> bool: return not barred and (area <= 0.0 or Vector2(b.spot.x - LINE, b.spot.z).length() < area)
 var hunts := false ## a man is through and close: he goes for the ball at his feet
 var _pass := false ## what comes at him is no shot, only a ball he can reach
 var _task := "" ## what he does with a ball he has: "", "hold", "roll", "play"
@@ -31,7 +34,7 @@ var _at := Vector3.ZERO
 func _init(m) -> void: main = m
 static func _s(u: float) -> float: return u * u * (3.0 - 2.0 * u)
 
-func start(r: Runner) -> void: me = r; me.mind.gloves = true; _saw = -1; _plan = []; holds = false; _task = ""; _goals = main.goal.hit; me.mind.keep("gk_ready", 0.0, 0.3)
+func start(r: Runner, runs := false) -> void: me = r; me.mind.gloves = true; _saw = -1; _plan = []; holds = false; _task = ""; _goals = main.goal.hit; if not runs: me.mind.keep("gk_ready", 0.0, 0.3)
 func stop() -> void:
 	if me == null: return
 	if holds: _has.held = false; holds = false; _has = null; _send = ""
@@ -79,23 +82,23 @@ func _tick(dt: float) -> void:
 	var b: Ball = main.ball; var m := me.mind; _since += dt; m.haste = 0.0 if holds or told == "GOAL" else 1.0; me.plant.crouch = 0.0 if holds or me.state not in ["gk_ready", "gk_side"] or b.held or not b.visible or b.spot.x > LINE else 1.0 if _saw >= 0 else smoothstep(36.0, 22.0, LINE - b.spot.x) * 0.9; me.want = Vector2.ZERO; me.sprint = false; if _task == "" and m.pos.x < LINE + 0.5 and absf(m.pos.z) < 3.6: m.pos.x = minf(m.pos.x, LINE - 0.25)
 	if main.goal.hit != _goals: _goals = main.goal.hit; beaten += 1; told = "GOAL"; _saw = -1
 	me.grab_man = main.man if holds else null; if holds: _hold(dt); return
-	if roams and (claims or bold > 0.5) and _saw < 0 and _plan.is_empty() and me.state != "gk_pick" and (b.vel.length() > 2.2 or main.man.position.distance_to(b.spot) < 3.0) and _smother(b): _task = ""; return # there is no time to bend for it: he throws himself on it
+	if roams and (claims or bold > 0.5) and _saw < 0 and _plan.is_empty() and _hands(b) and me.state != "gk_pick" and (b.vel.length() > 2.2 or main.man.position.distance_to(b.spot) < 3.0) and _smother(b): _task = ""; return # there is no time to bend for it: he throws himself on it
 	if _task == "fetch":
-		if _saw < 0 and not (b.vel.x > 6.0 and b.spot.x < LINE - 3.0) and (_mine(b) or me.state == "gk_pick"): _fetch(b); return
+		if _saw < 0 and not (b.vel.x > 6.0 and b.spot.x < LINE - 3.0) and (_mine(b) and _hands(b) or me.state == "gk_pick"): _fetch(b); return
 		_task = ""; _dull = 0.0
-	_dull = _dull + dt if _mine(b) and _plan.is_empty() else 0.0
+	_dull = _dull + dt if _mine(b) and _hands(b) and _plan.is_empty() else 0.0
 	if _dull > (0.0 if roams and claims else 0.45) and (not me.state.begins_with("gk") or me.state in ["gk_ready", "gk_side"]): _task = "fetch"; _fetch(b); return
 	var on: bool = b.vel.x > (2.5 if roams else 5.0) and b.spot.x < LINE and not b.held and _since > 0.4 and (main.man.ball != b or main.man.touch.away >= 0.0)
 	if not on:
 		if _plan.is_empty(): _saw = -1
 	elif _saw < 0 and _plan.is_empty():
 		var w := b.flight(150); var i := _cross(w, LINE); if i > 0 and absf(w[i].z) < Goal.W + 0.35 and w[i].y < Goal.H + 0.3: _saw = 0; shots += 1; _pass = false; _slow = roundi(lerpf(17.0, 7.0, me.able.of("reflexes")) + randf_range(-1.5, 2.5) + 6.0 * mild); told = ""
-		elif roams and b.spot.x < m.pos.x - 0.5:
+		elif roams and not barred and b.spot.x < m.pos.x - 0.5:
 			var n := _cross(w, m.pos.x - 0.3); if n > 12 and n < 70 and absf(w[n].z - m.pos.z) < 2.0 and w[n].y < 2.3: _saw = 0; _pass = true; _slow = 6; told = "" # not at the goal, but past him: it is his
 	if not _plan.is_empty(): _saving(b); return
 	if me.state == "gk_throw": return # lets his arm swing through
-	if _saw < 0 and _comes(b): return
-	if bold > 0.5 and _saw < 0 and (_spread_out(b) or _smother(b)): return
+	if _saw < 0 and not barred and _comes(b): return
+	if bold > 0.5 and _saw < 0 and (_spread_out(b) or _hands(b) and _smother(b)): return
 	if _saw < 0 and _sets(b): return
 	if not me.state.begins_with("gk"):
 		if _saw >= 0 and _faces(b) < 1.1 and me.state in ["idle", "rest", "move", "turn", "run_start", "run_stop"]: _saw += 1; _halt(0.16); return # caught on the way back: he sets himself
@@ -158,7 +161,7 @@ func _saving(b: Ball) -> void:
 		if _left < 9 and not foot and (_plan[6] < TIPS or _up): me.grab.at = _plan[7]; me.grab.hands = [1.0 if w != 2 else 0.0, 1.0 if w != 1 else 0.0]
 		if _left > 0: return
 		_meet(b, w, foot); return
-	if roams and not holds and not b.held and me.state.begins_with("gk") and me.state not in ["gk_ready", "gk_side", "gk_kick", "gk_throw"] and b.vel.length() < 2.5 and b.spot.y < 0.5 and Vector2(b.spot.x - me.position.x, b.spot.z - me.position.z).length() < 0.95 and main.man.state != "kick": # it has come to lie beside him: he pulls it in
+	if roams and not holds and _hands(b) and not b.held and me.state.begins_with("gk") and me.state not in ["gk_ready", "gk_side", "gk_kick", "gk_throw"] and b.vel.length() < 2.5 and b.spot.y < 0.5 and Vector2(b.spot.x - me.position.x, b.spot.z - me.position.z).length() < 0.95 and main.man.state != "kick": # it has come to lie beside him: he pulls it in
 		var who: Runner = main.man; if who.ball == b: who.touch.reset(); who.ball = null
 		main._free = 0.0; caught += 1; told = "GATHERED"; _low = false; _take(b); return
 	_up = false
@@ -320,7 +323,7 @@ func _off(f: float) -> void: # on his toes already: his first step is a real one
 func _fetch(b: Ball) -> void:
 	var m := me.mind; m.still = 0.0
 	if m.state == "gk_pick": # bends for it
-		if m.run_up == 0 and not holds and m.pos.distance_to(b.spot) < 1.2 and b.vel.length() < 3.0 and b.spot.y < 0.6: _take(b); _plan = []
+		if m.run_up == 0 and not holds and _hands(b) and m.pos.distance_to(b.spot) < 1.2 and b.vel.length() < 3.0 and b.spot.y < 0.6: _take(b); _plan = []
 		return
 	if m.state == "gk_ready" or m.state == "gk_side": _off(0.25)
 	var h: Vector3 = m.hand_at("gk_pick", -1, GRAB)[0]; h.z += Mover._at("gk_pick", "road", GRAB); var p := b.spot + b.vel * clampf(m.pos.distance_to(b.spot) / 4.0, 0.0, 0.8); var go := _way(m.pos, p) - m.pos; go.y = 0.0; var d := b.spot - m.pos; d.y = 0.0

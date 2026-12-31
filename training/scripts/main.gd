@@ -456,6 +456,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
+const VERSION := "0.34.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
@@ -466,7 +467,7 @@ func _process(dt: float) -> void:
 	_noted += dt; if _noted > 2.0: _noted = 0.0; _note("%s %s %s, %s, %d fps, slowest %d ms" % [DRILLS[_which()], fives.board.text if fives.on else "", fives.phase, man.state, Engine.get_frames_per_second(), int(_worst * 1000)])
 	tick(minf(dt, 0.125) * slow); _worst = maxf(_worst, dt); _since += dt
 	if _since > 0.5:
-		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told if not keeping else keeper.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")] + ("\nlast time it was cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); _since = 0.0; _worst = 0.0
+		info.text = "%s%d frames a second\nslowest frame %d ms   player %.2f ms\n%.1f m/s   %s   %s camera   drawn at %d%%%s" % ["VERSION " + VERSION + "\n", Engine.get_frames_per_second(), int(_worst * 1000), _cost, man.pace, man.state.replace("_", " "), VIEWS[view], int(get_viewport().scaling_3d_scale * 100), ("   quarter speed" if slow < 1 else "") + ("\n%s   goals %d" % [man.touch.told if not keeping else keeper.told, goal.hit] if man.touch.told != "" else "") + ("\nWarm-up: " + warm.title() if warm.on else "")] + ("\nlast time it was cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); _since = 0.0; _worst = 0.0
 	var h := get_viewport().get_visible_rect().size; var c := _from if _stick >= 0 else Vector2(170, h.y - 170); ring.position = c - ring.size / 2; knob.position = c + (man.want.rotated(-_view_turn()) * 85.0 if _idle < 6.0 else Vector2.ZERO) - knob.size / 2
 	if man.touch.grades != _said: # only for the thumb, not while he trains by himself
 		_said = man.touch.grades; if _idle < 6.0: word.text = man.touch.graded; word.modulate = Color(1.0, 0.45, 0.35) if man.touch.heavy > 0.45 else (Color(0.5, 1.0, 0.5) if man.mind.timing > 0.3 else Color(1.0, 0.9, 0.5))
