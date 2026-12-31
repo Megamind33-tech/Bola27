@@ -60,12 +60,13 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 - [x] Three levels of detail: close, play, broadcast (all parts / 7,100 triangles in one draw / 3,100 in one draw)
 - [ ] Life in the eyes: blinking, looking, moisture. Expressions: effort, pain, joy
 - [ ] Hair: less even; eight styles, beards
-- [ ] At least 24 faces, in several skin tones, ages and builds (22 heads, skins, hair and beards made for a match with `faces.gd`; builds, ages and the close-up head still to do)
+- [x] At least 24 faces, in several skin tones, ages and five builds with their own weight in kilos (0.21.0, `men.gd`)
 - [ ] Sweat, mud and grass stains that grow during a match
 
 ### 2. Kit and equipment
-- [ ] Real shirts, shorts and socks: cut, seams, collar, folds that follow the movement, names and numbers
-- [ ] Boots with studs and laces; goalkeeper gloves
+- [x] Real shirts, shorts and socks: cut, collar, piping, folds, numbers, badge, sponsor (0.21.0). Names still to do
+- [x] Boots with studs and laces (0.21.0)
+- [ ] Goalkeeper gloves and long sleeves
 - [ ] Home, away and goalkeeper kits for every club, with invented badges
 - [ ] Goalposts, a net that gives when the ball hits it, corner flags, benches, match ball
 
@@ -158,7 +159,7 @@ The signing key is not in this repository. A machine without it makes an app the
 - Balls left lying in a pile pass through the boots of a man standing among them
 - Goalkeeper wears short sleeves and no gloves
 - Every man's movement is still worked out in script; how 22 of them run on the phone is not yet known
-- Match: plain kits; the 22 heads all come from one master head, so expressions are alike; one stadium, by day only
+- Match: plain kits; faces do not move yet; one stadium, by day only
 - Goalkeeper takes about one corner in three (23 of 72); he jumps with his arms up a little early
 - A shot on the turn still takes up to 2-3 seconds (half of all shots within 0.8)
 - Free kicks at goal: 7 of 42 go in, more than in real football; the wall does not jump

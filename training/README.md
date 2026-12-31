@@ -15,7 +15,7 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 
 **Moves stand side by side.** A new move never replaces an older one that is sound football. Each man has his own set (`Touch.has`, listed in `Touch.MOVES`) and his own habit (`Touch.style`: safe, mixed, flair); then the situation and the thumb decide. To add a move: put it in `MOVES`, ask `has` where it is chosen, and leave the plain way as it was.
 
-**Two bodies in one man.** Movement, ball contact and every correction are worked out on the training man's skeleton (`assets/runner.glb`, not drawn). `scripts/wear.gd` runs last and dresses it all in the master footballer: his feet and hands come exactly where the other's are, and his own longer legs, shorter back, twist and elbow bones follow. `scripts/looks.gd` makes the man who is seen.
+**One skeleton.** Movement, ball contact and every correction are worked out on Microsoft Rocketbox's own skeleton (`assets/runner.glb`), and the men who are seen (`assets/men`, put together by `scripts/men.gd`) hang on that same skeleton: nothing is translated from one body to another. `scripts/twist.gd` runs last: it shares out the turn of an arm, keeps shoulders, elbows, hips and knees full with a bone half way round each joint, and keeps feet, hands and back out of the grass.
 
     bash tools/setup.sh    # a new machine: fetch Godot, import
     bash tools/check.sh    # every check, four at a time
@@ -23,12 +23,9 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 
 | File | What it does |
 | --- | --- |
-| `art/master/lite.py` | The master for a phone: skin only where it shows, shirt, shorts, socks and boots of their own, 19,000 triangles; brows and lashes only close by |
-| `art/master/hair.py` | His hair: seven see-through layers of short curls and a fade painted into the skin. Run after `wear.py`, whose head pictures it finishes |
-| `art/master/wear.py` | The table `wear.gd` needs, the phone-size pictures and the folds of the cloth |
+| `art/rocket.py` | The men of a match out of Rocketbox: one kit body, 24 heads, three measures of detail, skin weights, the cloth in grey for dyeing. Needs Blender as a Python module and a Rocketbox checkout |
 | `art/runner.py` | Packs the body and all recordings into `assets/runner.glb` with Blender's Python module. Takes out the travel, lines strides up by foot, mirrors starts, stops and cuts |
 | `art/real.py` | Carries a recorded person onto the body, joint by joint, and mends frames where the cameras lost a foot |
-| `art/mate.py` | (Before the master footballer) made the team mate: same clothes in orange, another man's head, hair and skin. Same skeleton, so he shares every recording |
 | `scripts/pal.gd` | What a man does without a thumb to lead him: finds space, takes a pass, looks up, plays it back |
 | `scripts/mover.gd` | Where he is and what he does next: pace, turning, which recording plays. Has no pictures, so a copy can be run ahead |
 | `scripts/runner.gd` | Shows him: plays the recordings the mover asks for |
@@ -46,7 +43,7 @@ Rules: plain training clothes and grass only; real recorded movement; 60 frames 
 | `scripts/arms.gd` | Makes the chest solid: an arm swung across the body goes round it, never through it |
 | `scripts/swing.gd` | Adds what the recordings lack: in a shot, chest over the ball, pointed toes and the leg whipping through, as much as the power asks for; on the ball, a lower body and elbows out |
 | `scripts/match.gd` | The match: who has the ball, what everybody does about it, the laws, the main camera |
-| `scripts/faces.gd` | Gives each of the twenty-two his own skull, jaw, nose, hair, beard and skin; `tools/faces.gd` shows them |
+| `scripts/men.gd` | Puts each man together: head, build and weight, kit colours, number, badge |
 | `scripts/replay.gd` | Writes down the last five seconds of every man's finished pose and shows a goal again |
 | `scripts/hud.gd` | Score, small map, stick and buttons of the match |
 | `scripts/ground.gd` | Kits, light, stands, crowd and boards |

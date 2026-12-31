@@ -29,11 +29,9 @@ Match sounds are cut from recordings by `art/snd.py`:
 Side-foot pass, standing tackle, ready stances, throw-in, step-overs and three celebrations: "Free mocap pack 05: Soccer" by Anderson Rohr, <https://andersonrohr.gumroad.com/l/mocap_pack5>. Free for commercial use inside a game; the source files may not be passed on, so they are not in this repository. `art/rko.py` reads them.
 Clubs, players and sponsors are invented. No PES, GAFFER or club material is used.
 
-## The master footballer (`training/master`, made by `training/art/master`)
+## The footballers (`training/assets/men`, made by `training/art/rocket.py`)
 
-- Body and first layout: [MakeHuman](https://github.com/makehumancommunity/makehuman) base mesh and system assets, CC0.
-- Skin of face, body and hands, the fade and the shape of the hairline: person HSR0042, scans 045 and 018, from [HSRD-100](https://huggingface.co/datasets/digitalrealitylab/HSRD-100) by Digital Reality Lab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: laid on another body and face, cleaned, evened out in tone; the shape of the face is a mixture of three heads and is meant to be nobody's likeness.
-- Fine relief of the skin and part of the face's shape: "Infinite, 3D Head Scan" by Lee Perry-Smith, [ir-ltd.net](https://www.ir-ltd.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: wrapped on another head and mixed.
+- Kit body (Sports_Male_03), 24 heads with their hair, skin of arms and legs, skeleton: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), (c) 2020 Microsoft, MIT, see `training/assets/LICENSE-Rocketbox.txt`. Its printed names, numbers and sponsor were taken out and replaced with our own; the kit is dyed in invented colours.
 
 ## The streets round the grounds
 

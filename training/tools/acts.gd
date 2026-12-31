@@ -1,4 +1,4 @@
-# -- out dist yaw act act ... : 6 moments of each recording, worn by the master
+# -- out dist yaw act act ... : 6 moments of each recording, as he is seen
 extends SceneTree
 func _init() -> void: _go()
 func _go() -> void:

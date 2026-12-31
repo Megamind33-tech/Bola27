@@ -20,6 +20,7 @@ var _f: Vector3
 var _x: Vector3
 var _u: Vector3
 var _was := [Vector3.ZERO, Vector3.ZERO] ## how far each hand is moved now, seen from the chest
+var _bent := [Vector3.ZERO, Vector3.ZERO] ## and each elbow, round the line from shoulder to hand
 var _c := PackedVector3Array() ## the middle of each ring
 var _view := [] ## and which way it lies
 
@@ -63,8 +64,15 @@ func _arm(sk: Skeleton3D, i: int, legs: Array, dt: float) -> void:
 		goal += push / most; h2 = _reach(a, goal, l1 + l2, a.distance_to(h)); b2 = _elbow(a, b, h, h2, l1, l2)
 	var need: Vector3 = view.inverse() * (h2 - h); need *= need.length() / (need.length() + 3.0); var was: Vector3 = _was[i]
 	var now := was.lerp(need, 1.0 - exp(-(55.0 if need.length() > was.length() else 10.0) * dt)); _was[i] = now # out of the way quickly, back gently
-	if now.length() < 0.03: return
-	h2 = a + (h + view * now - a).limit_length(maxf((l1 + l2) * 0.99, a.distance_to(h))); b2 = _elbow(a, b, h, h2, l1, l2)
+	h2 = h; b2 = b
+	if now.length() >= 0.03: h2 = a + (h + view * now - a).limit_length(maxf((l1 + l2) * 0.99, a.distance_to(h))); b2 = _elbow(a, b, h, h2, l1, l2)
+	var b3 := b2 # the elbow and the sleeve stay out of the trunk as well: the hand is where it is, the elbow goes round
+	for turn in 5:
+		var v := _out(b3, 1.6, [], mine, front) + _out(a.lerp(b3, 0.6), 2.0, [], mine, front); if v.length() < 0.15: break
+		b3 = _round(a, h2, b3 + v, l1, l2)
+	var bend: Vector3 = view.inverse() * (b3 - b2); was = _bent[i]; bend = was.lerp(bend, 1.0 - exp(-(40.0 if bend.length() > was.length() else 9.0) * dt)); _bent[i] = bend
+	if now.length() < 0.03 and bend.length() < 0.05: return
+	if bend.length() >= 0.05: b2 = _round(a, h2, b2 + view * bend, l1, l2)
 	up.basis = Basis(Quaternion((b - a).normalized(), (b2 - a).normalized())) * up.basis; fore.basis = Basis(Quaternion((h - b).normalized(), (h2 - b2).normalized())) * fore.basis; fore.origin = b2; hand.origin = h2
 	sk.set_bone_global_pose(_id(s + "UpperArm"), up); sk.set_bone_global_pose(_id(s + "Forearm"), fore); sk.set_bone_global_pose(_id(s + "Hand"), hand)
 
@@ -76,6 +84,11 @@ func _reach(a: Vector3, h: Vector3, full: float, was: float) -> Vector3:
 func _elbow(a: Vector3, b: Vector3, h: Vector3, t: Vector3, l1: float, l2: float) -> Vector3:
 	var was := (h - a).normalized(); var d := t - a; var l := clampf(d.length(), absf(l1 - l2) + 0.5, l1 + l2 - 0.05); d = d.normalized()
 	var view: Basis = _view[6]; var side := (b - a) - (b - a).dot(was) * was - view * _f * 0.6 * minf(h.distance_to(t) * 0.2, 1.0); side -= side.dot(d) * d; side = side.normalized()
+	var x := (l1 * l1 - l2 * l2 + l * l) / (2.0 * l); return a + d * x + side * sqrt(maxf(l1 * l1 - x * x, 0.0))
+
+## The nearest place to p where an elbow between a and t can be.
+func _round(a: Vector3, t: Vector3, p: Vector3, l1: float, l2: float) -> Vector3:
+	var d := t - a; var l := clampf(d.length(), absf(l1 - l2) + 0.5, l1 + l2 - 0.05); d = d.normalized(); var side := p - a; side = (side - side.dot(d) * d).normalized()
 	var x := (l1 * l1 - l2 * l2 + l * l) / (2.0 * l); return a + d * x + side * sqrt(maxf(l1 * l1 - x * x, 0.0))
 
 ## What takes a point this thick out of whatever it is deepest in. mine: towards his own side, where that hand belongs. The way out never flips

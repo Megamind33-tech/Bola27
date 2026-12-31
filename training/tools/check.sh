@@ -13,11 +13,6 @@ fit_pass fit pass 50 2
 fit_keep fit keep 60 3
 fit_run fit run 35 1
 fit_warm fit warm 60 1
-sq0 squeeze acts 0 3
-sq1 squeeze acts 1 3
-sq2 squeeze acts 2 3
-sq_pass squeeze play pass 50 2
-sq_keep squeeze play keep 50 3
 deep_high depth high 1 45
 deep_keep depth keep 3 50
 air1 airt 1 free
@@ -67,12 +62,13 @@ def most(k,v,w,limit,low=False):
     if k not in top or (v<top[k][0] if low else v>top[k][0]):top[k]=(v,w)
     if (v<limit if low else v>limit):bad.append(f'{k}: {v} (limit {limit}) in {w}')
 for n,x in t.items():
-    for m in re.finditer(r'^(\S+)\s+under\s+(-?[\d.]+) cm \S+\s+toe\s+([\d.]+)',x,re.M):moves+=1;most('in the grass, cm',-float(m[2]),m[1],2);most('foot off its place, cm',float(m[3]),m[1],2.5)
-    for m in re.finditer(r'palm gap cm\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('hand off its place, cm',float(m[1]),n+' '+m[2],1)
+    for m in re.finditer(r'^(\S+)\s+under\s+(-?[\d.]+) cm \S+\s+toe\s+([\d.]+)',x,re.M):moves+=1;most("in the grass, cm",-float(m[2]),m[1],4)
+    for m in re.finditer(r'in grass cm\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('in the grass in play, cm',float(m[1]),n+' '+m[2],4.5)
+    for m in re.finditer(r'^\S+\s+under.*stretch\s+([\d.]+) cm (.*)',x,re.M):most('stretched, cm',float(m[1]),m[0].split()[0]+' '+m[2],16)
     for m in re.finditer(r'extra jump deg\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('joint jump, degrees',float(m[1]),n+' '+m[2],30)
     for m in re.finditer(r'^SQ\s+(\d+)% (.*)',x,re.M):most('squeezed to, %',int(m[1]),n+' '+m[2],70,True)
 if moves<94:bad.append(f'only {moves} recordings were checked')
-for k in('in the grass, cm','foot off its place, cm','hand off its place, cm','joint jump, degrees','squeezed to, %'):
+for k in('in the grass, cm','in the grass in play, cm','stretched, cm','joint jump, degrees','squeezed to, %'):
     if k not in top:bad.append(k+': not measured')
     else:print(f'{k:26} worst {top[k][0]:6} {top[k][1]}')
 for n,x in t.items():

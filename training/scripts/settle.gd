@@ -12,6 +12,7 @@ var _raw_pos := Vector3.ZERO
 var _stage := 0 ## 1 = the recording has just changed, 2 = one frame later, when its own speed is known
 var _rate := 14.0
 var _live := false
+var low := 0.0 ## how far his arms are kept from going up (a slide)
 
 func change(seconds: float) -> void:
 	if _was.is_empty(): return
@@ -26,6 +27,7 @@ static func _rot(v: Vector3) -> Quaternion:
 
 func _process_modification_with_delta(dt: float) -> void:
 	var sk := get_skeleton(); var n := sk.get_bone_count(); if dt <= 0.0: return
+	Twist.back(sk); if low > 0.0: Twist.lower(sk, low)
 	var root := sk.get_bone_pose_position(0)
 	if _was.is_empty():
 		_off.resize(n + 1); _vel.resize(n + 1); _speed.resize(n)

@@ -11,7 +11,7 @@ var _side := 1.0
 var _walks := false
 
 func _init(g) -> void:
-	game = g; man = Runner.new(); man.light = true; man.face = 22; man.looks = "referee"; man._off_beat = true; g.add_child(man); g.sounds.hear(man); man.watch = g.ball
+	game = g; man = Runner.new(); man.face = 22; man.looks = "referee"; man._off_beat = true; g.add_child(man); g.sounds.hear(man); man.watch = g.ball
 	var q := BoxMesh.new(); q.size = Vector3(0.075, 0.105, 0.004); card.mesh = q; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; card.material_override = m; card.visible = false; g.add_child(card); man.skel.skeleton_updated.connect(_in_hand)
 ## Only once his arm has been put where it goes is it known where his fingers are.
 func _in_hand() -> void:

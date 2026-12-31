@@ -1,0 +1,65 @@
+// A footballer in one pass: his own photographed head, and the kit, whose cloth is dyed by the team. COLOR.r says what a point belongs to: 0 head, 0.2 shirt, 0.4 shorts, 0.6 socks, 0.8 boots.
+shader_type spatial;
+render_mode cull_disabled, specular_schlick_ggx;
+uniform sampler2DArray heads : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2DArray heads_relief : filter_linear_mipmap, repeat_disable;
+uniform sampler2D kit : source_color, filter_linear_mipmap;
+uniform sampler2D kit_relief : filter_linear_mipmap; // x and y of the relief; blue = the trim
+uniform sampler2D digits : filter_linear_mipmap, repeat_disable;
+uniform sampler2D badge : filter_linear_mipmap, repeat_disable;
+uniform float head = 0.0;
+uniform vec3 face = vec3(1.0); // his head's tint
+uniform vec3 tone = vec3(1.0); // the skin of his arms and legs
+uniform vec3 shirt : source_color = vec3(0.07, 0.15, 0.40);
+uniform vec3 second : source_color = vec3(0.07, 0.15, 0.40);
+uniform vec3 trim : source_color = vec3(0.8);
+uniform vec3 shorts : source_color = vec3(0.05);
+uniform vec3 socks : source_color = vec3(0.62);
+uniform vec3 boots : source_color = vec3(0.035);
+uniform vec3 print : source_color = vec3(0.85);
+uniform int design = 0; // 0 plain, 1 stripes, 2 hoops, 3 other sleeves, 4 a sash
+uniform float worn = 1.0; // 1 = a club's kit with its print
+uniform int number = 0;
+uniform float lift = 0.0;
+varying flat float zone; varying float back; varying vec2 place; varying float hair;
+void vertex() { zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; }
+float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, p.y), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
+float two(vec2 p, int n) { return n < 10 ? figure(p + vec2(0.5, 0.0), n) : max(figure(p + vec2(0.96, 0.0), n / 10), figure(p + vec2(0.04, 0.0), n % 10)); }
+// Skin is matt, darker skin more so: the same sheen would look like polish on it. Its own unevenness breaks the light up.
+float matt(vec3 c) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return clamp(mix(0.79, 0.64, smoothstep(0.03, 0.30, l)), 0.6, 0.8); }
+void fragment() {
+	if (zone < 0.1) {
+		vec3 c = texture(heads, vec3(UV, head)).rgb; vec2 r = texture(heads_relief, vec3(UV, head)).rg; float eye = step(UV.x, 0.37) * step(0.765, UV.y); float dark = hair;
+		if (face.g < 0.9) c *= mix(vec3(1.0), mix(vec3(0.75), vec3(0.20, 0.12, 0.08), smoothstep(0.42, 0.22, c.r)), eye); // brown eyes with brown skin
+		ALBEDO = c * mix(face, vec3(1.0), eye); NORMAL_MAP = vec3(r, 1.0); NORMAL_MAP_DEPTH = 1.0; float dull = matt(c * face); ROUGHNESS = mix(mix(dull, 0.85, dark), 0.2, eye); SPECULAR = mix(0.2, 0.02, dark); }
+	else {
+		vec4 k = texture(kit, UV); vec3 r = texture(kit_relief, UV).rgb; float s = smoothstep(0.16, 0.34, (k.r - k.b) / max(k.r, 0.02));
+		if (zone > 0.7) { float g = k.g; ALBEDO = mix(boots * (0.45 + 1.1 * smoothstep(0.0, 0.05, g)), vec3(0.72), smoothstep(0.25, 0.6, g)); ROUGHNESS = 0.42; SPECULAR = 0.45; s = 0.0; }
+		else {
+			vec3 d = zone < 0.3 ? shirt : zone < 0.5 ? shorts : socks;
+			if (zone < 0.3) {
+				float sleeve = step(min(UV.x, 1.0 - UV.x), 0.375) * step(0.3, UV.y); float w = 0.0; float e = fwidth(place.x) + 0.0006;
+				if (design == 1) { float q = abs(fract(place.x / 0.13 + 0.25) - 0.5) * 0.13; w = smoothstep(-e, e, q - 0.0325) * (1.0 - sleeve); }
+				else if (design == 2) { float q = abs(fract(place.y / 0.16) - 0.5) * 0.16; w = smoothstep(-e, e, q - 0.04) * (1.0 - sleeve); }
+				else if (design == 3) w = sleeve;
+				else if (design == 4) { float q = abs((place.y - 1.2) - place.x * 1.15 * (back > 0.5 ? -1.0 : 1.0)) * 0.66; w = smoothstep(e, -e, q - 0.05) * (1.0 - sleeve); }
+				d = mix(d, second, w); vec2 p;
+				if (back > 0.5) { p = vec2(-place.x / 0.14, (1.385 - place.y) / 0.25); if (number > 0) d = mix(d, print, two(p, number)); }
+				else if (worn > 0.5) {
+					p = vec2(place.x / 0.25 + 0.5, (1.262 - place.y) / 0.055); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) d = mix(d, print, texture(badge, vec2(0.02 + p.x * 0.96, 0.04 + p.y * 0.42)).r);
+					p = vec2((place.x - 0.088) / 0.062 + 0.5, (1.395 - place.y) / 0.062); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) { vec2 b = texture(badge, vec2(p.x * 0.234, 0.508 + p.y * 0.468)).gb; d = mix(d, mix(print, trim * 0.6 + shirt * 0.25, b.y), b.x); }
+				}
+			}
+			else if (zone < 0.5 && back < 0.5 && number > 0) d = mix(d, print, two(vec2((place.x + 0.125) / 0.05, (0.735 - place.y) / 0.085), number));
+			else if (zone > 0.5) d = mix(d, trim, step(0.427, place.y) * step(place.y, 0.445));
+			d = mix(d, trim, r.b);
+			float fold = pow(k.g / 0.40, 1.45); vec3 cloth = mix(vec3(dot(d, vec3(0.3, 0.59, 0.11))), d, 0.80) * fold * mix(0.80, 1.0, smoothstep(0.72, 1.0, place.y)); ALBEDO = mix(cloth, k.rgb * tone, s); ROUGHNESS = mix(0.9, matt(k.rgb * tone), s); SPECULAR = mix(0.02, 0.18, s);
+			if (!FRONT_FACING) ALBEDO *= 0.3; else ALBEDO *= 1.0 + lift;
+		}
+		NORMAL_MAP = vec3(r.rg, 1.0); NORMAL_MAP_DEPTH = mix(2.6, 1.2, s);
+	}
+}
+void light() {
+	bool skin = zone < 0.1 || ALBEDO.r > ALBEDO.b * 1.6 && ROUGHNESS < 0.82 && ROUGHNESS > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.13, 0.07, 0.055) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * d;
+	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0); }
+}

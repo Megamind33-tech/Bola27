@@ -65,7 +65,7 @@ func _ready() -> void:
 	for i in 2:
 		var s := Team.new(); sides.append(s); s.dir = 1.0 if i == 0 else -1.0; s.name = ["BLU", "RED"][i]
 		for k in 11:
-			var r := Runner.new(); r.light = true; r.face = i * 11 + k; r.number = [1, 2, 4, 5, 3, 6, 8, 10, 11, 9, 7][k]; r._off_beat = (k + i) % 2 == 0; r.looks = ("home" if i == 0 else "away") if k > 0 else ("keeper1" if i == 0 else "keeper2"); r.looks += "" if k % 3 == 0 else ("_b" if k % 3 == 1 else "_c"); add_child(r); sounds.hear(r); var j := Job.new(); j.side = i; j.no = k; r.job = j; men.append(r); s.men.append(r)
+			var r := Runner.new(); r.face = i * 11 + k; r.number = [1, 2, 4, 5, 3, 6, 8, 10, 11, 9, 7][k]; r._off_beat = (k + i) % 2 == 0; r.looks = ("home" if i == 0 else "away") if k > 0 else ("keeper1" if i == 0 else "keeper2"); r.looks += "" if k % 3 == 0 else ("_b" if k % 3 == 1 else "_c"); add_child(r); sounds.hear(r); var j := Job.new(); j.side = i; j.no = k; r.job = j; men.append(r); s.men.append(r)
 			if k > 0: j.home = Vector2(FORM[k - 1][0], FORM[k - 1][1])
 			_gifts(r, k); r.watch = ball
 		s.gk = s.men[0]; s.keeper = Keeper.new(s.kc); s.duel = Duel.new(s.dc); s.kc.ball = ball; s.dc.ball = ball; s.dc.balls = [ball]
@@ -80,6 +80,7 @@ func _gifts(r: Runner, k: int) -> void:
 	for q in ["passing", "long_ball", "finishing", "long_shot", "control", "balance", "strength", "power", "dribbling", "sliding", "tackling"]: c[q] = clampf(0.7 + rg.randf_range(-0.1, 0.1), 0.0, 1.0)
 	var up_: Array = {0: ["reach", "reflexes", "handling", "distribution"], 1: ["passing", "sliding"], 2: ["strength", "sliding", "tackling"], 3: ["strength", "sliding", "tackling"], 4: ["passing", "sliding"], 5: ["tackling", "passing", "strength"], 6: ["passing", "long_ball", "control"], 7: ["passing", "long_shot", "control"], 8: ["dribbling", "control"], 9: ["finishing", "power", "strength"], 10: ["dribbling", "finishing"]}[k]
 	for q in up_: c[q] = clampf(c.get(q, 0.72) + 0.16, 0.0, 0.97)
+	c.strength = clampf(c.strength + (r.mind.mass - 76.0) * 0.011, 0.0, 0.99) # weight counts, shoulder to shoulder
 	c["weak_foot"] = rg.randf_range(0.4, 0.85); r.able.can = c; r.able.foot = 0 if k in [1, 8] or rg.randf() < 0.15 else 1; r.mind.skill = c.dribbling * 0.75; r.mind.best = Mover.TOP * (rg.randf_range(1.0, 1.08) if k in [1, 4, 8, 9, 10] else rg.randf_range(0.93, 1.02)) * 1.08; r.mind.burst = rg.randf_range(0.95, 1.1)
 
 func _ends() -> void: # which goal each side attacks

@@ -6,9 +6,9 @@ const KITS := {
 	"referee": {"shirt": Color(0.028, 0.03, 0.034), "shorts": Color(0.028, 0.03, 0.034), "socks": Color(0.028, 0.03, 0.034), "boots": Color(0.03, 0.03, 0.034), "tone": Vector3(1.0, 1.0, 1.0)}, "keeper1": {"shirt": Color(0.75, 0.68, 0.05), "shorts": Color(0.04, 0.04, 0.045), "socks": Color(0.75, 0.68, 0.05), "boots": Color(0.04, 0.04, 0.045), "tone": Vector3(1.0, 1.0, 1.0)}, "keeper2": {"shirt": Color(0.08, 0.5, 0.2), "shorts": Color(0.08, 0.5, 0.2), "socks": Color(0.08, 0.5, 0.2), "boots": Color(0.7, 0.7, 0.68), "tone": Vector3(1.5, 1.55, 1.58)}}
 
 static func light(on: Node3D) -> DirectionalLight3D:
-	var e := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load("res://assets/sky.jpg"); sky.sky_material = pm; e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.68, 0.76, 0.9); e.ambient_light_energy = 0.42; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var e := Environment.new(); var sky := Sky.new(); var pm := PanoramaSkyMaterial.new(); pm.panorama = load("res://assets/sky.jpg"); sky.sky_material = pm; e.background_mode = Environment.BG_SKY; e.sky = sky; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.68, 0.76, 0.9); e.ambient_light_energy = 0.62; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = e; on.add_child(we)
-	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.78; sun.shadow_enabled = false; on.add_child(sun); return sun
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-48, 38, 0); sun.light_color = Color(1, 0.95, 0.86); sun.light_energy = 0.72; sun.shadow_enabled = false; on.add_child(sun); return sun
 
 var crowd: ShaderMaterial
 var joy := 0.0

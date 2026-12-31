@@ -15,7 +15,7 @@ func roar() -> void: _voice("roar", -5.0).play()
 func whistle(times: int) -> void:
 	for i in times: _voice("whistle", -11.0).play(); await get_tree().create_timer(0.55).timeout
 func hear(man: Runner) -> void:
-	man.step_down.connect(func(_f: int, hard: float): play(_steps[_luck.randi() % 4], lerpf(-24.0, -9.0, sqrt(hard)), _luck.randf_range(0.92, 1.08) * lerpf(1.08, 0.94, hard), man.global_position))
+	man.step_down.connect(func(_f: int, hard: float): play(_steps[_luck.randi() % 4], lerpf(-24.0, -9.0, sqrt(hard)) + (man.mind.mass - 76.0) * 0.15, _luck.randf_range(0.92, 1.08) * lerpf(1.08, 0.94, hard), man.global_position))
 func play(s: AudioStream, loud: float, high: float, at: Vector3) -> void:
 	var c := get_viewport().get_camera_3d(); var far := c.global_position.distance_to(at) if c else 8.0; var p: AudioStreamPlayer = _out[_next]; _next = (_next + 1) % _out.size(); p.stream = s; p.pitch_scale = high; p.volume_db = loud - 20.0 * log(maxf(far, 6.0) / 6.0) / log(10.0) * 0.7; p.play()
 ## A ball that suddenly goes quicker or another way has been struck.

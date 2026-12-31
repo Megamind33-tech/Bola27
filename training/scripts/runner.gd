@@ -44,8 +44,8 @@ var _pitch := 0.0
 var tree: AnimationTree
 var body: Node3D
 var skel: Skeleton3D ## the training man: every movement and every touch is worked out on him
-var form: Node3D ## the man who is seen
-var wear: Wear
+var form: Node3D ## where the man who is seen hangs
+var wear: Twist
 var gaze
 var settle
 var plant
@@ -74,22 +74,22 @@ func _ready() -> void:
 	body = load("res://assets/runner.glb").instantiate(); add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	_chest = skel.find_bone("Bip01 Spine2")
-	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.visible = false # the training man only moves; who is seen is the master
-	form = Looks.make(looks, light, number, face); body.add_child(form)
+	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.free() # the training man only moves; who is seen comes from Men
+	_parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)] if face >= 0 else 76.0; form = skel
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 	for c in _clips: player.get_animation(c).loop_mode = Animation.LOOP_LINEAR if _clips[c].loop or c == "idle" else Animation.LOOP_NONE
 	tree = AnimationTree.new(); if _top == null: _top = _tree(_paces)
 	var top := _top
 	body.add_child(tree); tree.root_node = tree.get_path_to(player.get_node(player.root_node)); tree.anim_player = tree.get_path_to(player); tree.tree_root = top; tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; tree.active = true
-	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); wear = Wear.new(); skel.add_child(wear); wear.dress(skel, form.find_children("*", "Skeleton3D", true, false)[0]); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	settle = load("res://scripts/settle.gd").new(); skel.add_child(settle); gaze = load("res://scripts/gaze.gd").new(); skel.add_child(gaze); swing = load("res://scripts/swing.gd").new(); skel.add_child(swing); plant = load("res://scripts/plant.gd").new(); skel.add_child(plant); arms = load("res://scripts/arms.gd").new(); skel.add_child(arms); grab = load("res://scripts/grab.gd").new(); skel.add_child(grab); solid = load("res://scripts/solid.gd").new(); skel.add_child(solid); wear = Twist.new(); skel.add_child(wear); var own := (body.global_transform.affine_inverse() * skel.global_transform).basis.orthonormalized().inverse(); gaze.side = own * Vector3.RIGHT; swing.side = gaze.side; swing.ahead = own * Vector3.BACK; plant.ahead = own * Vector3.BACK; gaze.ahead = plant.ahead; arms.ahead = plant.ahead; solid.ahead = plant.ahead; skel.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 
-	_parts = Looks.far(form, skel); see(0)
+	see(0)
 
 var number := 0
-var face := -1 ## which of the men he is; -1 = the master himself
+var face := -1 ## which of the men he is; -1 = the main man of the training ground
 var light := false ## never seen from close by: he has no near body
 var _parts := []
-var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance, on whom only the feet are exact
+var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance
 static var CLOSE := 4.8
 ## Which of his bodies is shown, by how far the camera is away. (A long lens brings him nearer.)
 func seen_from(cam: Camera3D) -> void:
@@ -97,10 +97,9 @@ func seen_from(cam: Camera3D) -> void:
 	var k := CLOSE + (0.4 if near == 0 else 0.0); var l := 13.0 + (1.0 if near == 1 else 0.0); see(0 if d < k and not light else 1 if d < l else 2)
 func see(n: int) -> void:
 	if light and n == 0: n = 1
-	if n == near or _parts[2] == null and n == 2: return
-	near = n; for m: MeshInstance3D in _parts[0]: m.visible = n == 0
-	_parts[1].visible = n == 1; if _parts[2]: _parts[2].visible = n == 2
-	wear.active = n < 2; solid.active = n < 2; arms.active = n < 2; gaze.active = (n < 2 or mind.gloves) and not taped
+	if n == near: return
+	near = n; for i in 3: _parts[i].visible = i == n
+	solid.active = n < 2 or not thrift; arms.active = n < 2 or not thrift; gaze.active = (n < 2 or mind.gloves) and not taped
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
@@ -132,11 +131,12 @@ func step(dt: float) -> void:
 	if mine and touch.left >= 0 and touch.left < 10 and (swing.tap > 0.15 or swing.tap < 0.0): swing.tap = -touch.left * Mover.TICK; swing.tap_foot = touch.foot
 	else: swing.tap = maxf(swing.tap, 0.0) + dt
 	if ball: ball.show_at(k); plant.expect = touch.was_toe.lerp(touch.now_toe, k)
+	settle.low = 1.0 if mind.state == "slide" else 0.0
 	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); tree.set("parameters/pick/transition_request", mind.act)
 	if state == "move": tree.set("parameters/foot/seek_request", fposmod(mind.phase - mind.ahead * (1.0 - k), 1.0)); tree.set("parameters/gait/blend_position", mind.gait)
 	elif mind.act != "idle": tree.set("parameters/%s_at/seek_request" % mind.act, maxf(mind.t - (1.0 - k) * Mover.TICK * mind.fast, 0.0))
-	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.52 * clampf(pace / 4.0, 0.25, 1.0), -0.27, 0.27), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
-	_pitch = lerpf(_pitch, gain * 0.026, 1.0 - exp(-7.0 * dt)); _pushes = lerpf(_pushes, push, 1.0 - exp(-9.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean - _pushes) * Basis(Vector3(1, 0, 0), _pitch)
+	lean = lerpf(lean, clampf(atan(pace * _turn / 9.8) * 0.74 * clampf(pace / 4.0, 0.25, 1.0), -0.38, 0.38), 1.0 - exp(-7.0 * dt)); var gain := clampf((pace - before) / maxf(dt, 0.001), -7.0, 7.0) if state == "move" and was == "move" else 0.0
+	_pitch = lerpf(_pitch, gain * 0.036, 1.0 - exp(-7.0 * dt)); _pushes = lerpf(_pushes, push, 1.0 - exp(-9.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -lean - _pushes) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh", "chest", "head", "nod", "volley"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0) and not (state in ["chest", "head", "nod"] and mind.t < Mover.clips[mind.act].hit + 0.12):
@@ -164,12 +164,12 @@ var _was_down := [false, false]
 ## Every landing pushes his hips down and his knees push them up again: a stiff spring, well damped. Braking, turning hard and pushing off keep him low.
 func _weigh(dt: float) -> void:
 	var a := (pace - _speed_was) / maxf(dt, 0.001); _speed_was = pace; _felt = lerpf(_felt, clampf(a, -8.0, 6.0), 1.0 - exp(-9.0 * dt)); var on := state in ["move", "run_stop", "run_start", "cut"]
-	var rest_at := clampf(maxf(-_felt * 0.0095, _felt * 0.004) + absf(pace * _turn) * 0.003, 0.0, 0.065) if on else 0.0
+	var rest_at := clampf(maxf(-_felt * 0.0095, _felt * 0.004) + absf(pace * _turn) * 0.004, 0.0, 0.075) if on else 0.0
 	_fall += ((rest_at - _sink) * 420.0 - _fall * 30.0) * dt; _sink = clampf(_sink + _fall * dt, -0.012, 0.09); plant.sink = _sink
 func _land(dt: float) -> void:
 	for i in 2:
 		_since[i] += dt
 		if plant.down[i] and not _was_down[i] and _since[i] > 0.2 and state in ["move", "run_stop", "run_start", "cut", "step", "roll", "drag", "kick"]:
 			_since[i] = 0.0; var hard := clampf(pace / Mover.TOP, 0.0, 1.0); step_down.emit(i, hard)
-			if state in ["move", "run_stop", "run_start", "cut"]: _fall += 0.25 + 0.65 * hard
+			if state in ["move", "run_stop", "run_start", "cut"]: _fall += (0.3 + 0.85 * hard) * mind.mass / 76.0
 		_was_down[i] = plant.down[i]

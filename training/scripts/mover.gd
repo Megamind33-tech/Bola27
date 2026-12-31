@@ -46,6 +46,8 @@ var rush := 0.0 ## what he brings from his run
 var flow := 0.0 ## after a shot: seconds of jogging on that his run still has in it
 var best := TOP ## his own top speed
 var burst := 1.0 ## and how fast he gets there
+var mass := 76.0 ## in kilos: a heavy man takes longer to get going, to stop and to come round
+func light(p: float) -> float: return pow(76.0 / mass, p)
 var kick_pace := 0.0 ## how fast he came into the kick
 var skill := 0.5 ## how good he is on the ball, 0 = ordinary, 1 = one of the best
 var timing := 0.0 ## how well this turn was timed with the thumb, 0..1
@@ -206,7 +208,7 @@ func _follow(dt: float) -> void:
 	var a := t; ahead = dt * fast; t += ahead; var f0 := _at(act, "face", a); var on := _at(act, "road", t) - _at(act, "road", a); var side := _at(act, "side", t) - _at(act, "side", a)
 	var w := facing - f0; pos += Vector3(sin(w), 0, cos(w)) * on + Vector3(cos(w), 0, -sin(w)) * side; pace = Vector2(on, side).length() / dt; facing += (_at(act, "face", t) - f0) * warp
 
-func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, clampf(burst, 0.94, 1.06) * (1.0 + 0.08 * skill)) # his own weight has to be got moving: no quicker than the man who was recorded
+func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0, 0.25, clampf(burst * light(0.5), 0.9, 1.07) * (1.0 + 0.08 * skill)) # his own weight has to be got moving: no quicker than the man who was recorded
 
 func tick() -> void:
 	if state != "move": back = false # he only backs away on his feet: anything else ends it
@@ -319,7 +321,7 @@ func tick() -> void:
 					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 1.5))
 			else: wait = 0.0
 			if state == "move" and not back:
-				var up := lerpf(4.5, 1.3, clampf(pace / best, 0.0, 1.0)) * burst * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else (7.0 + 4.0 * nimble() if brake else (6.0 + 3.0 * nimble() if sharp else (5.0 if pace > 3.3 else 3.0)))))
+				var up := lerpf(4.5, 1.3, clampf(pace / best, 0.0, 1.0)) * burst * light(0.7) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else light(0.7) * (7.0 + 4.0 * nimble() if brake else (6.0 + 3.0 * nimble() if sharp else (5.0 if pace > 3.3 else 3.0)))))
 				if goal == 0.0 and before > 1.9 and pace < 4.4: # out of a sprint he first takes some braking steps
 					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
 					if not c.is_empty(): _enter(c[0], c[1], 0.28, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3))
