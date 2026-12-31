@@ -9,15 +9,17 @@ var ahead := Vector3.BACK
 var side := Vector3.RIGHT ## his left-right axis, in the skeleton's own directions
 var eyes := 0.0 ## 1 = whatever the recording did with his head, it comes up or down until he sees what he looks at
 var pitch := 0.0 ## how far up that is, in radians
+var far := false ## seen from far away: only neck and head
+var _ids := []
 var _eyes := 0.0
 var _by := 0.0
 var _bones := [["Bip01 Spine", 0.0, 0.16], ["Bip01 Spine1", 0.0, 0.16], ["Bip01 Spine2", 0.22, 0.16], ["Bip01 Neck", 0.3, 0.15], ["Bip01 Head", 0.4, 0.2]]
 func _process_modification_with_delta(dt: float) -> void:
 	_eyes = move_toward(_eyes, eyes, dt * 4.0); if _eyes > 0.0: _look_up(dt)
 	if absf(yaw) < 0.01 and absf(lean) < 0.004 and absf(down) < 0.01 and stoop < 0.01: return
-	var sk := get_skeleton()
-	for b in _bones:
-		var i := sk.find_bone(b[0]); if i < 0: continue
+	var sk := get_skeleton(); if _ids.is_empty(): for b in _bones: _ids.append(sk.find_bone(b[0]))
+	for n in range(3 if far else 0, 5):
+		var b: Array = _bones[n]; var i: int = _ids[n]
 		var g := sk.get_bone_global_pose(i); g.basis = Basis(Vector3.UP, yaw * b[1]) * Basis(side, down * b[1] + stoop * (0.1 if b[1] < 0.25 else -0.07)) * Basis(ahead, lean * b[2]) * g.basis; sk.set_bone_global_pose(i, g)
 
 func _look_up(dt: float) -> void:

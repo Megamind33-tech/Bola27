@@ -39,6 +39,8 @@ var lead := Vector3.ZERO ## while he brakes for that: how far ahead the other fo
 var _on := 0.0
 var alert := 0.0 ## on his toes, feet apart, knees soft: 0..1
 var _wide := 0.0
+var game := 0.0 ## 0..1: he is in a match: lower, arms away from his body, his weight going from one foot to the other
+var _own := fmod(get_instance_id() * 0.618, 1.0) * TAU ## no two men sway together
 var _beat := 0.0
 var _trap_in := Vector3.ZERO
 var trap := 0.0 ## how far he is into it, 0..1
@@ -102,12 +104,13 @@ func _process_modification_with_delta(dt: float) -> void:
 ## Knees soft and elbows bent while he waits; at the touch his weight goes over the standing leg.
 func _balance(sk: Skeleton3D, to_world: Transform3D, to_sk: Transform3D, w: float, wide: float) -> void:
 	var a: Vector3 = to_world * sk.get_bone_global_pose(_ids[trap_foot][3]).origin; var b: Vector3 = to_world * sk.get_bone_global_pose(_ids[1 - trap_foot][3]).origin; var d := (b - a) * 0.5; d.y = 0.0; d = d.limit_length(0.09) * w * 0.8; var soft := smoothstep(0.0, 1.0, wide)
-	d.y = -lerpf(0.055 * soft, 0.07, w) + 0.007 * sin(_beat * 7.5) * soft * (1.0 - w)
+	d.y = -lerpf((0.055 + 0.04 * game) * soft, 0.07, w) + 0.007 * sin(_beat * 7.5) * soft * (1.0 - w); var over_ := sin(_beat * 2.1 + _own + 0.9 * sin(_beat * 0.63 + _own)) * game * soft * (1.0 - w)
+	if game > 0.0: var right := to_world.basis.orthonormalized() * ahead.cross((to_sk.basis.orthonormalized() * Vector3.UP).normalized()); right.y = 0.0; d += right * 0.045 * over_
 	sk.set_bone_pose_position(0, sk.get_bone_pose_position(0) + to_sk.basis * d)
 	var across := ahead.cross((to_sk.basis.orthonormalized() * Vector3.UP).normalized()).normalized()
 	for i in 2:
-		var arm := sk.find_bone("Bip01 %s UpperArm" % ["L", "R"][i]); var g := sk.get_bone_global_pose(arm); g.basis = Basis(across, 0.22 * maxf(w, soft)) * Basis(ahead, maxf((0.24 if i == trap_foot else 0.16) * w, 0.13 * soft) * (1.0 if i == 0 else -1.0)) * g.basis; sk.set_bone_global_pose(arm, g)
-		var fore := sk.find_bone("Bip01 %s Forearm" % ["L", "R"][i]); g = sk.get_bone_global_pose(fore); g.basis = Basis(across, maxf((0.62 if i == trap_foot else 0.5) * w, 0.42 * soft)) * g.basis; sk.set_bone_global_pose(fore, g) # elbows bend
+		var arm := sk.find_bone("Bip01 %s UpperArm" % ["L", "R"][i]); var g := sk.get_bone_global_pose(arm); g.basis = Basis(across, 0.22 * maxf(w, soft) + 0.1 * over_ * (1.0 if i == 0 else -1.0)) * Basis(ahead, maxf((0.24 if i == trap_foot else 0.16) * w, (0.13 + 0.07 * game) * soft) * (1.0 if i == 0 else -1.0)) * g.basis; sk.set_bone_global_pose(arm, g)
+		var fore := sk.find_bone("Bip01 %s Forearm" % ["L", "R"][i]); g = sk.get_bone_global_pose(fore); g.basis = Basis(across, maxf((0.62 if i == trap_foot else 0.5) * w, (0.42 + 0.25 * game) * soft) + 0.12 * over_) * g.basis; sk.set_bone_global_pose(fore, g) # elbows bend
 
 ## The hip turns the boot outward and brings its inside to the ball.
 func _open(sk: Skeleton3D, id: Array, to_world: Transform3D, to_sk: Transform3D, i: int, w: float, from: Vector3) -> void:

@@ -7,7 +7,7 @@ const FORM := [[-1.0, -0.82], [-1.0, -0.27], [-1.0, 0.27], [-1.0, 0.82], [-0.38,
 const READY := ["idle", "rest", "move", "turn", "run_start", "run_stop", "cut"]
 
 class Job: ## one man's part in it
-	var side := 0; var no := 0; var home := Vector2.ZERO; var at := Vector3.ZERO; var walks := false; var run := 0.0; var fast := false; var held := 0.0; var mark: Runner; var when := 99.0; var there := Vector3.ZERO; var rest := 0.0; var yellow := 0; var fouls := 0; var out := false; var wall := -1
+	var side := 0; var no := 0; var home := Vector2.ZERO; var at := Vector3.ZERO; var walks := false; var run := 0.0; var fast := false; var held := 0.0; var mark: Runner; var when := 99.0; var there := Vector3.ZERO; var rest := 0.0; var idle := 0.0; var drift := Vector2.ZERO; var gear := 0; var yellow := 0; var fouls := 0; var out := false; var wall := -1
 class Team:
 	var men: Array[Runner] = []; var dir := 1.0; var score := 0; var name := ""; var gk: Runner; var keeper: Keeper; var kc := Seen.new(); var duel: Duel; var dc := Seen.new(); var press: Runner; var goal: Goal; var last := 0.0; var nerve := 0.15; var look := 0; var lost := 99.0; var saved := 0; var hunt := false; var second: Runner
 class Seen: ## what a goalkeeper or a tackler needs to know: himself and one other man
@@ -105,7 +105,7 @@ func _own(r: Runner, wait: bool) -> void:
 func has(r: Runner) -> bool: return r != null and r.ball == ball and r.touch.mine() and ball.spot.y < 0.9 and flat(ball.spot - r.mind.pos).length() < 2.3
 
 func _place(r: Runner, p: Vector3, face: Vector3) -> void:
-	r.touch.reset(); r.ball = null; r.pace = 0.0; r.mind.back = false; r.want = Vector2.ZERO; r.sprint = false; r.job.walks = false; r.job.run = 0.0; r.position = Vector3(p.x, 0, p.z); var d := face - p; r.facing = atan2(d.x, d.z); r.mind._go("idle", 0.2)
+	r.touch.reset(); r.ball = null; r.pace = 0.0; r.mind.back = false; r.drops = false; r.want = Vector2.ZERO; r.sprint = false; r.job.walks = false; r.job.run = 0.0; r.position = Vector3(p.x, 0, p.z); var d := face - p; r.facing = atan2(d.x, d.z); r.mind._go("idle", 0.2)
 
 func _first(s: Team) -> Runner:
 	for k in [9, 10, 8, 6, 5]: if not s.men[k].job.out: return s.men[k]
@@ -526,7 +526,9 @@ func _think(dt: float) -> void:
 		if not _set.is_empty() and _set.man == r: continue
 		if r == me and user >= 0 and idle < 6.0 and (r == holder or led(r)): _led(r); continue
 		if (_n + j.no * 2 + j.side) % 8 == 0 or r == holder and _n % 4 == 0: _decide(r)
+		r.playing = phase in ["play", "set", "dead", "kickoff"]
 		if r != holder: _go_to(r)
+		else: r.drops = false
 	if law.who and law.who.state in READY and not law.who.job.out and law.who != _set.get("man"): law.who.want = Vector2.ZERO; law.who.sprint = false; _turn(law.who, law.man.position)
 	if holder: holder.hot = holder.touch.coming and _nearest(ball.spot + ball.vel * 0.4, 1 - holder.job.side).position.distance_to(holder.position) < 7.0
 	for s in sides: _defend(s, dt)
@@ -637,12 +639,33 @@ func _go_to(r: Runner) -> void:
 	var j: Job = r.job; if r == of(r).press or r == of(r).second: return
 	var d := flat(j.at - r.position); var l := d.length()
 	if j.wall >= 0 and l < 1.6: r.sprint = false; r.want = d / l * clampf(l * 0.5, 0.2, 0.6) if l > (0.16 if j.walks else 0.4) else Vector2.ZERO; j.walks = r.want != Vector2.ZERO; if not j.walks: _turn(r, ball.spot); return
-	if j.walks and l < 0.9: j.walks = false
-	elif not j.walks and l > (1.6 if j.mark else 2.6): j.walks = true
+	if phase != "play" or waiting() or r == holder: r.drops = false
+	if (phase == "play" or phase in ["set", "dead"] and j.wall < 0 and r != taker()) and r != holder: # nobody stands still for long in a match: he shifts a step or two with the play, at a walk
+		if not r.drops: j.idle -= 1.0 / 60.0
+		if j.idle <= 0.0: j.idle = randf_range(1.1, 3.2); j.drift = Vector2.from_angle(randf() * TAU) * randf_range(0.5, 1.0) * (1.3 if j.mark else 2.3)
+		d += j.drift; l = maxf(d.length(), 0.01)
+		if j.mark: var o := flat(r.position - j.mark.position); if o.length() < 1.15: d += o.normalized() * 1.2; l = maxf(d.length(), 0.01) # an arm's length off him, not against him
+	if j.walks and l < 0.5: j.walks = false; j.gear = 0
+	elif not j.walks and l > (0.95 if phase in ["play", "set", "dead"] else 1.6 if j.mark else 2.6): j.walks = true
 	if j.run <= 0.0 and holder and holder.touch.asked != "" and holder.touch.to == r and holder.touch.away < 0.0: # it is about to be played to him: he opens himself to it and comes a step
 		var o := flat(ball.spot - r.position); r.want = o.normalized() * (0.45 if o.length() > 7.0 else 0.2); r.sprint = false; return
-	r.want = Vector2.ZERO; r.sprint = false
-	if j.walks: r.want = d / l * clampf(0.28 + l * 0.075, 0.3, 1.0); r.sprint = j.fast or l > 13.0 and phase == "play"
+	r.want = Vector2.ZERO; r.sprint = false; var b := flat(ball.spot - r.position)
+	if r.drops: # backwards, his face to the ball, while his place is behind him and not far
+		if not j.walks or l > 8.0 or j.fast or d.dot(b) > 0.2 * l * b.length() or b.length() < 4.5: r.drops = false
+		else: r.want = d / l * (0.3 if l < 1.5 else 0.6); r.mind.facing = rotate_toward(r.mind.facing, atan2(-d.x, -d.y), 0.02); return
+	if r.mind.back: return # first he stops
+	if j.walks and phase == "play":
+		if not j.fast and l > 1.2 and l < 6.0 and r.pace < 1.6 and r.state in ["idle", "rest", "move"] and b.length() > 7.0 and d.dot(b) < -0.7 * l * b.length() and absf(wrapf(atan2(-d.x, -d.y) - r.facing, -PI, PI)) < 0.6: r.drops = true; r.mind.back = true; r.mind.pace = 0.3; r.mind.running = false; if r.state != "move": r.mind.move_from(0.25, 0.28)
+		# as fast as he needs to be: a stroll when he is nearly there, a sprint when the play has left him behind
+		var s := of(r); var ours := holder != null and holder.job.side == j.side; var beaten := not ours and holder != null and (r.position.x - ball.spot.x) * s.dir > 1.0 and ball.spot.x * s.dir < 20.0
+		# four gears: he lets it go a few metres at a walk, then makes one run of it until he is there, instead of trotting along all the time
+		var need := l * (1.7 if beaten else 1.35 if ours and holder and has(holder) and ball.spot.x * s.dir > -10.0 else 1.1) * (0.85 + 0.03 * ((j.no * 7 + j.side * 3) % 11)); var g := 3 if need > 14.0 else 2 if need > 9.0 else 1 if need > 7.2 else 0
+		if g > j.gear: j.gear = g
+		elif l < (1.6 if j.gear == 1 else 2.4): j.gear = 0
+		elif j.gear == 3 and need < 6.5: j.gear = 2
+		var v: float = [minf(1.2 + 0.12 * l, 1.65), 3.1, 4.2, 7.0][j.gear]; v = maxf(v, 1.2)
+		var x := clampf((v - 1.2) / 3.0, 0.0, 1.0); r.want = d / l * (0.26 + 0.7 * (0.5 - sin(asin(1.0 - 2.0 * x) / 3.0))); r.sprint = j.fast or j.gear == 3
+	elif j.walks: r.want = d / l * clampf(0.28 + l * 0.075, 0.3, 1.0); r.sprint = j.fast
 	else: _turn(r, ball.spot)
 
 func _turn(r: Runner, p: Vector3) -> void: var d := flat(p - r.position); if d.length() > 0.4 and absf(wrapf(atan2(d.x, d.y) - r.facing, -PI, PI)) > (0.35 if r.state == "turn" else 0.75): r.want = d.normalized() * 0.2

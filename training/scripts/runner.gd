@@ -89,6 +89,9 @@ var number := 0
 var hot := false ## somebody else is close to the ball that is coming to him
 var face := -1 ## which of the men he is; -1 = the main man of the training ground
 const PLAIN := ["move", "idle", "rest", "turn", "run_start", "run_stop", "cut"]
+var drops := false ## he goes backwards because he wants to
+var playing := false ## in a match, not on the training ground
+var _peek := fmod(get_instance_id() * 0.618, 1.0) * 2.9 ## when the ball is behind him he looks over his shoulder now and then
 var light := false ## never seen from close by: he has no near body
 var _parts := []
 var near := -1 ## 0 = every hair of him, 1 = the whole man in one piece, 2 = the man for a distance
@@ -101,7 +104,7 @@ func see(n: int) -> void:
 	if light and n == 0: n = 1
 	if n == near: return
 	near = n; for i in 3: _parts[i].visible = i == n
-	gaze.active = (n < 2 or mind.gloves) and not taped
+	gaze.active = not taped; gaze.far = n == 2 and not mind.gloves
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
@@ -119,10 +122,10 @@ func step(dt: float) -> void:
 	while _left >= Mover.TICK - 0.00001:
 		_left -= Mover.TICK; _was_pos = mind.pos; _was_facing = mind.facing
 		if ball: touch.tick()
-		else: mind.want = want if not mind.back or mind.gloves else Vector2.ZERO; mind.sprint = sprint; mind.tick()
+		else: mind.want = want if not mind.back or mind.gloves or drops else Vector2.ZERO; mind.sprint = sprint; mind.tick()
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
-	plant.ball = ball if ball and touch.mine() else null
+	plant.ball = ball if ball and touch.mine() else null; mind.match_ = playing and not mind.gloves
 	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
 	if state == "kick": # how hard he swings goes with the power; a side-foot is only leaned into
 		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = lerpf(0.5, 1.0, touch.power) if "hard" in mind.act else (0.0 if touch.to or touch.passed or "heel" in mind.act or "wide" in mind.act else 0.35 * touch.power)
@@ -144,11 +147,11 @@ func step(dt: float) -> void:
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh", "chest", "head", "nod", "volley"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0) and not (state in ["chest", "head", "nod"] and mind.t < Mover.clips[mind.act].hit + 0.12):
-		var d := (watch.position if meets == null else meets.position + Vector3.UP * 0.75) - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); if absf(o) < 2.0: see = clampf(o, -1.1, 1.1); down = clampf(atan2(0.75 - d.y, maxf(Vector2(d.x, d.z).length(), 0.8)), -0.6, 0.6) if touch.high or d.y > 1.0 else minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
+		var d := (watch.position if meets == null else meets.position + Vector3.UP * 0.75) - position; var o := wrapf(atan2(d.x, d.z) - facing, -PI, PI); _peek = fmod(_peek + dt, 2.9); if absf(o) < 1.9 or _peek < 0.9: see = clampf(o, -1.1, 1.1); down = clampf(atan2(0.75 - d.y, maxf(Vector2(d.x, d.z).length(), 0.8)), -0.6, 0.6) if touch.high or d.y > 1.0 else minf(atan2(1.5, maxf(Vector2(d.x, d.z).length(), 0.8)) * 0.85, 0.75)
 	gaze.eyes = 1.0 if mind.gloves and watch and state in ["gk_ready", "gk_side", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "idle", "rest", "turn", "move", "run_start", "run_stop"] else 0.0
 	if gaze.eyes > 0.0: var o := (watch.position if not grab_man else grab_man.position + Vector3(0, 1.4, 0)) - (position + Vector3(0, 1.6, 0)); gaze.pitch = clampf(atan2(o.y, maxf(Vector2(o.x, o.z).length(), 0.7)), -0.75, 0.45); down = 0.0
-	plant.alert = 0.0 if state not in ["idle", "rest"] or watch == null or pace > 0.3 else (1.0 if touch.coming else (0.4 if ball and touch.mine() else 0.6))
-	gaze.stoop = lerpf(gaze.stoop, maxf(0.35 * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
+	plant.alert = 0.0 if state not in ["idle", "rest"] and not (playing and state == "turn") or watch == null or pace > 0.3 else (0.45 if state == "turn" else 1.0 if touch.coming or playing else (0.4 if ball and touch.mine() else 0.6)); plant.game = lerpf(plant.game, 1.0 if playing and not mind.gloves and not (ball and touch.mine()) else 0.0, 1.0 - exp(-4.0 * dt))
+	gaze.stoop = lerpf(gaze.stoop, maxf((0.35 + 0.55 * plant.game) * plant._wide, plant.trap), 1.0 - exp(-7.0 * dt))
 	if state == "drag": see = minf(absf(wrapf(mind.way1 - mind.facing, -PI, PI)), 0.4) * (-1.0 if mind.act == "drag" else 1.0) # over the shoulder he turns to
 	plant.brace = state == "drag"; plant.lead = mind.lead if state == "drag" else Vector3.ZERO
 	gaze.lean = lean; gaze.yaw = lerpf(gaze.yaw, see, 1.0 - exp(-8.0 * dt)); gaze.down = lerpf(gaze.down, down, 1.0 - exp(-7.0 * dt)); _weigh(dt)
