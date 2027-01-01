@@ -149,7 +149,23 @@ func see(n: int) -> void:
 ## Another man takes his place: head, build, skin and weight.
 func recast(k: int) -> void:
 	for m in _parts: skel.remove_child(m); m.queue_free()
-	face = k; _parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)]; var n := maxi(near, 0); near = -1; see(n)
+	face = k; _parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)]; var n := maxi(near, 0); near = -1; see(n); if outfit >= 0: clothe(outfit)
+## -1 his kit, 0 a T-shirt, 1 a track top, 2 a hoodie (with joggers and trainers).
+var outfit := -1
+func clothe(o: int) -> void:
+	outfit = o; if face < 0 or mind.gloves: outfit = -1; return
+	for i in 3: (_parts[i] as MeshInstance3D).mesh = Men.body(face, i, false, o)
+	(_parts[3] as MeshInstance3D).mesh = Men.outline(face, false, o)
+	paint({"street": o, "kit": load("res://assets/men/" + ("wear%d_color.png" % o if o >= 0 else "kit_color.png")), "kit_relief": load("res://assets/men/" + ("wear%d_normal.png" % o if o >= 0 else "kit_normal.png"))})
+var _sun := 1.0
+var _flap := 0.0
+func sway(dt: float) -> void: # the wind of his own running in loose clothes
+	if outfit < 0 or near > 1: return
+	var v := mind.velocity().length(); _flap = fmod(_flap + dt * (4.0 + 3.2 * v), TAU * 10.0); ((_parts[0] as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("flap", Vector2(_flap, 0.011 * smoothstep(0.5, 7.0, v)))
+func shine(v: float) -> void: # how much of the sun reaches him where he runs
+	if absf(v - _sun) < 0.02: return
+	_sun = move_toward(_sun, v, 0.14); paint({"sunlit": _sun})
+	for i in 3: for h in (_parts[i] as Node).get_children(): ((h as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("sunlit", _sun)
 func paint(what: Dictionary) -> void:
 	for m: MeshInstance3D in _parts:
 		var c: ShaderMaterial = null if m.name == "Shade" else m.get_surface_override_material(0) as ShaderMaterial

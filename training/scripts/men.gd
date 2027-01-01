@@ -16,15 +16,27 @@ static func _read() -> void:
 	if not _raw.is_empty(): return
 	var g: Node = (load("res://assets/men/men.glb") as PackedScene).instantiate()
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = m.mesh; _skin = m.skin
+	g.free(); g = (load("res://assets/men/wear.glb") as PackedScene).instantiate()
+	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = _same(m.mesh, m.skin)
 	g.free()
+
+## The clothes come with a skeleton of their own, whose bones may be numbered in another order.
+static func _same(m: Mesh, from: Skin) -> Mesh:
+	var to := {}; for i in _skin.get_bind_count(): to[String(_skin.get_bind_name(i))] = i
+	var map := []; for i in from.get_bind_count(): map.append(to[String(from.get_bind_name(i))])
+	if map == range(map.size()): return m
+	var a := m.surface_get_arrays(0); var b: PackedInt32Array = a[Mesh.ARRAY_BONES]; for i in b.size(): b[i] = map[b[i]]
+	a[Mesh.ARRAY_BONES] = b; var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return o
 
 static func layer(k: int) -> int: return posmod(k, HEADS.size()) if k < 22 else 23
 static func build(k: int) -> int: return [1, 0, 2, 4, 3, 1, 0, 2, 1, 4, 3][posmod(k * 3 + k / 11, 11)]
 
 ## Head and kit in one mesh. n: 0 all there is, 1 half, 2 for a distance.
-static func body(k: int, n: int, keeps := false) -> Mesh:
-	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0); if _made.has(key): return _made[key]
-	var a: Array = _raw[("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[l], n]].surface_get_arrays(0); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
+## wear: -1 in his kit, 0 to 2 in the clothes of the street (assets/men/wear.glb).
+const WEAR := ["m019", "m022", "m027"]
+static func body(k: int, n: int, keeps := false, wear := -1) -> Mesh:
+	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0) + 2000 * (wear + 1); if _made.has(key): return _made[key]
+	var a: Array = _raw["Wear_%s_%d" % [WEAR[wear], n] if wear >= 0 else ("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[l], n]].surface_get_arrays(0); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: var q = a[i].duplicate(); q.append_array(h[i]); o[i] = q
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2].duplicate(); u.resize(many + more); o[Mesh.ARRAY_TEX_UV2] = u; var c: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); c.append_array(h[Mesh.ARRAY_COLOR])
 	o[Mesh.ARRAY_COLOR] = c; var t: PackedInt32Array = h[Mesh.ARRAY_INDEX].duplicate(); for i in t.size(): t[i] += many
@@ -43,9 +55,9 @@ static func _faces() -> Dictionary:
 	return _face
 
 ## What throws his shadow: the same man in a few hundred corners, each on the bone that carries most of it. Flat on the grass nobody can tell.
-static func outline(k: int, keeps := false) -> Mesh:
-	var key := layer(k) * 4 + 3 + (1000 if keeps else 0); if _made.has(key): return _made[key]
-	var a: Array = body(k, 2, keeps).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var b: PackedInt32Array = a[Mesh.ARRAY_BONES]; var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]; var per := b.size() / v.size(); var ids := {}; var to := PackedInt32Array(); var sum := PackedVector3Array(); var n := PackedInt32Array(); var on := PackedInt32Array(); var wide := 0.0
+static func outline(k: int, keeps := false, wear := -1) -> Mesh:
+	var key := layer(k) * 4 + 3 + (1000 if keeps else 0) + 2000 * (wear + 1); if _made.has(key): return _made[key]
+	var a: Array = body(k, 2, keeps, wear).surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var b: PackedInt32Array = a[Mesh.ARRAY_BONES]; var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]; var per := b.size() / v.size(); var ids := {}; var to := PackedInt32Array(); var sum := PackedVector3Array(); var n := PackedInt32Array(); var on := PackedInt32Array(); var wide := 0.0
 	for p in v: wide = maxf(wide, absf(p.y))
 	var cell := wide / 1.8 * 0.05
 	for i in v.size():

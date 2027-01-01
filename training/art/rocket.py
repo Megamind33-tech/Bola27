@@ -1,10 +1,12 @@
 # The footballers of a match, from Microsoft Rocketbox (MIT): one man in full kit, and twenty-four heads with photographed skin and hair, each set into the same collar.
 # The printed design is taken off the kit; what stays is cloth: weave, seams, hems, folds. The game dyes it.
-# <python with bpy> rocket.py <Microsoft-Rocketbox folder> <output folder> [mesh|pictures]
+# <python with bpy> rocket.py <Microsoft-Rocketbox folder> <output folder> [mesh|pictures|wear]
+# wear: what they have on in the street (T-shirt, track top, hoodie, each with joggers and trainers) -> wear.glb, wear0..2_color.png, wear0..2_normal.png; kit_color.png must be there already
 import sys,os,glob,re,numpy as np
 from PIL import Image
 import scipy.ndimage as nd
 R,OUT=sys.argv[1:3];ONLY=sys.argv[3] if len(sys.argv)>3 else '';os.makedirs(OUT,exist_ok=True)
+WEAR='m019 m022 m027'.split()
 HEADS='m007 m301 m016 m019 m300 m026 m006 m027 m008 m176 m013 m001 m025 m011 m021 m024 m175 m014 m005 m017 m020 m003 m002 m106'.split()
 def folder(h):return os.path.dirname(os.path.dirname(sorted(glob.glob(R+f'/Assets/Avatars/*/*/Textures/{h}_head_color.tga'))[0]))
 def pic(p,mode='RGB'):return np.asarray(Image.open(p).convert(mode)).astype(np.float32)/255
@@ -35,6 +37,30 @@ def pictures():
     def sheet(a):return np.concatenate([np.concatenate(a[i*6:i*6+6],1) for i in range(4)],0)
     save('heads_color.jpg',sheet(cols));save('heads_normal.jpg',sheet(nors));save('heads_hair.png',sheet(hairs))
     open(OUT+'/tones.txt','w').write('\n'.join(f'{h} {t}' for h,t in zip(HEADS,tones)));print(open(OUT+'/tones.txt').read())
+def worn(): # the clothes of the street, without their dye: R G B = folds in grey (skin and shoes in their own colour), A = 1 where the second colour of a track top goes; relief x, y, and the trim in blue
+    K=pic(OUT+'/kit_color.png');sk=(K[...,0]-K[...,2])/np.maximum(K[...,0],.02)>.34;to=lambda x:np.where(x<.04045,x/12.92,((x+.055)/1.055)**2.4);un=lambda x:np.where(x<.0031308,x*12.92,1.055*np.maximum(x,1e-9)**(1/2.4)-.055)
+    base=np.median(to(K[sk]),0);h_,w_=K.shape[:2];cloth=K[int(.2*h_):int(.4*h_),int(.42*w_):int(.58*w_)][...,1];mid=np.median(cloth);print('skin of the kit',base.round(3),'grey of its shirt',mid);C=[];N=[]
+    for h in WEAR:
+        T=folder(h)+'/Textures/'+h;c=pic(T+'_body_color.tga');n=pic(T+'_body_normal.tga');y,x=np.mgrid[:2048,:2048];m=np.minimum(x,2047-x);l=c@np.array([.3,.59,.11],np.float32);a=np.zeros_like(l);trim=np.zeros_like(l)
+        r,g,b=c[...,0],c[...,1],c[...,2];arm=(m<645)&(y>890)&(y<2048);shoe=(y>1400)&(m>430)&((m<662)|(y>1790)&(m<868))&~((m<560)&(r>b*1.25)&(r>.3));skin=arm&(r>b*1.22)&(r>.38)&~shoe
+        if h=='m027':skin&=(y>1420)
+        if h=='m022':skin&=(y>1690)
+        if h=='m019':skin&=(y>1180)
+        skin=nd.binary_opening(nd.binary_closing(skin,iterations=4),iterations=3);hand=arm&~shoe&(y>dict(m019=1195,m022=1745,m027=1445)[h]);watch=hand&~skin # no watch: skin from round about
+        far,ix=nd.distance_transform_edt(~nd.binary_erosion(skin,iterations=9),return_indices=True);watch=nd.binary_dilation(watch,iterations=7)&hand;c=np.where(watch[...,None]&(far[...,None]<90),c[tuple(ix)],c);skin=skin|(watch&(far<90))
+        def folds(mask,wide,k,l_=l): # the light and dark of the cloth itself, without the wear and the colour of the piece
+            w=(mask&nd.binary_erosion(l>.018,iterations=3)).astype(np.float32);L=np.log(np.maximum(l,.015))*w;big=lambda s:nd.gaussian_filter(L,s)/np.maximum(nd.gaussian_filter(w,s),1e-3);return np.exp(np.clip((np.log(np.maximum(l_,.015))-big(wide))*k,-.9,.55))
+        legs=(m<645)&(y<965);out=np.ones_like(l)*mid;out=np.where(legs,np.clip(mid*folds(legs,46,.8,nd.gaussian_filter(l,2.2)),0,1),out);top=~legs&~skin&~shoe
+        if h=='m022': # a track top: shoulders and sleeves one colour, the body the second, dark bands and the zip
+            blue=top&(b>r*1.7)&(b>.25);dark=top&(l<.13)&~blue;grey=top&~blue&~dark;dark=nd.binary_opening(dark,iterations=3);out2=np.where(blue,folds(blue,40,.75),np.where(grey,folds(grey,40,1.1),folds(dark,40,.3)))
+            zipp=(abs(x-1023)<17)&(y>850)&(y<1640);a=nd.gaussian_filter((grey&~zipp).astype(np.float32),1.2);trim=nd.gaussian_filter((dark|zipp&grey).astype(np.float32),1.)
+            tag=(x>1060)&(x<1230)&(y>1005)&(y<1065);out2=np.where(tag,1,out2)
+        elif h=='m019': # his T-shirt without its picture
+            pict=(x>870)&(x<1175)&(y>1075)&(y<1515);q=nd.gaussian_filter(pict.astype(np.float32),9);o=folds(top&~pict,60,1.5);relief=n[...,1]*2-1;out2=o*(1-q)+np.exp(-nd.gaussian_filter(relief,3)*.5)*q
+        else:out2=folds(top,60,1.5)
+        out=np.where(top,np.clip(mid*out2,0,1),out);rgb=np.repeat(out[...,None],3,-1);lin=to(c);s_=base/np.maximum(np.median(lin[skin],0),1e-4);rgb=np.where(skin[...,None],un(np.clip(lin*s_,0,1)),rgb);rgb=np.where(shoe[...,None]&~skin[...,None],np.repeat(l[...,None],3,-1),rgb);edge=nd.gaussian_filter(skin.astype(np.float32),.8)
+        C.append(half(np.concatenate([rgb,a[...,None]],-1)));N.append(half(np.concatenate([n[...,:2],trim[...,None]],-1)));print(h,'skin share',skin.mean().round(3),'trim',trim.mean().round(3),'second',a.mean().round(3))
+    for i in range(len(C)):save(f'wear{i}_color.png',C[i]);save(f'wear{i}_normal.png',N[i])
 def mesh():
     import bpy;from mathutils import Vector
     bpy.ops.wm.read_factory_settings(use_empty=True);keep=lambda n:not re.search(r'Nub|Eye|Lid|Brow|Cheek|Lip|Mouth|Jaw|Nose|Tongue|Teeth|Pony|Footsteps',n,re.I)
@@ -130,7 +156,56 @@ def mesh():
             for n,q in w:
                 if q/s>.004:G.setdefault(n,o.vertex_groups.new(name=n) if n not in G else G[n]).add([i],q/s,'REPLACE')
     dress(body,twist(weights(body,arm),at(body)));done=[('Body',body,(1,.56,.30))]
-    for h in HEADS:
+    if ONLY=='wear':
+        done=[]
+        for h in WEAR:
+            o,a=take(h);b=part(o,'body');W=weights(b,a);P=at(b);b.data.update();e={}
+            for p in b.data.polygons:
+                for q in p.edge_keys:e[q]=e.get(q,0)+1
+            A=[[] for _ in P]
+            for x,y in e:A[x].append(y);A[y].append(x)
+            twins={}
+            for i,q in enumerate(P):twins.setdefault(tuple(q.round(4)),[]).append(i)
+            for t in twins.values():
+                for i in t:A[i]+=[j for j in t if j!=i]
+            edge={x for q,c in e.items() if c==1 for x in q if len(twins[tuple(P[x].round(4))])==1 or sum(1 for z in twins[tuple(P[x].round(4))])<2}
+            edge={x for x in edge if P[x][2]>1.38 and np.hypot(*(P[x]-cen)[:2])<.16};seen=set();loops=[]
+            for x in edge:
+                if x in seen:continue
+                q=[x];l={x}
+                while q:
+                    for z in A[q.pop()]:
+                        if z in edge and z not in l:l.add(z);q.append(z)
+                seen|=l;loops.append(list(l))
+            loops=[l for l in loops if len(l)>7];print(h,'openings near the neck',[(len(l),P[l].mean(0).round(3).tolist(),np.ptp(P[l],axis=0).round(3).tolist()) for l in loops])
+            if loops: # the opening closes round the same neck as the kit's collar does
+                rg=max(loops,key=len);far=np.full(len(P),9.);import heapq;H=[]
+                for v in rg:far[v]=0;heapq.heappush(H,(0.,v))
+                while H:
+                    d,v=heapq.heappop(H)
+                    if d>far[v] or d>.12:continue
+                    for z in A[v]:
+                        k=d+np.linalg.norm(P[z]-P[v])
+                        if k<far[z]:far[z]=k;heapq.heappush(H,(k,z))
+                ar=ang(P[rg]);mv=np.zeros((len(rg),3))
+                for i,(v,t) in enumerate(zip(rg,ar)):
+                    w=np.exp(-.5*(np.angle(np.exp(1j*(a0-t)))/.12)**2);q=(r0*w[:,None]).sum(0)/w.sum();mv[i]=q-P[v]
+                aa=ang(P);reach=.10 if h=='m019' else .05
+                for i in range(len(P)):
+                    if far[i]<reach:
+                        w=np.exp(-.5*(np.angle(np.exp(1j*(ar-aa[i])))/.2)**2);t=1-far[i]/reach;P[i]=P[i]+(mv*w[:,None]).sum(0)/w.sum()*t*t*(3-2*t)
+                print(h,'neck moved up to %.3f'%np.linalg.norm(mv,axis=1).max())
+            st=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1));uv=b.data.uv_layers[0];leg=np.zeros(len(P),bool)
+            for l in b.data.loops:
+                q=uv.data[l.index].uv;leg[l.vertex_index]|=min(q[0],1-q[0])<.315 and q[1]>.525
+            for i in np.nonzero(leg)[0]: # joggers: wide at the thigh, close at the ankle, pulled up a little so that the shoe shows
+                s='L' if P[i][0]>0 else 'R';k,f=J[f'Bip01 {s} Calf'],J[f'Bip01 {s} Foot'];z=P[i][2]
+                if z<k[2]:
+                    t=np.clip((k[2]-z)/(k[2]-f[2]),0,1.2);c=k+(f-k)*min(t,1);g=1-.30*st(.25,1.,t);P[i][0]=c[0]+(P[i][0]-c[0])*g;P[i][1]=c[1]+.012+(P[i][1]-c[1]-.012)*g
+                    if z<.16:P[i][2]=.085+(z-.02)*.55 if z>.02 else .085
+            put(b,P);dress(b,twist(W,P));b['wear']=1;done.append(('Wear_'+h,b,(1,.56,.30)))
+            for k in(o,a):bpy.data.objects.remove(k)
+    for h in HEADS if ONLY!='wear' else []:
         o,a=take(h);hd=part(o,'head');
         if h=='m021': # he came with a bare chest: only his neck is wanted
             P=at(hd);on(hd)
@@ -148,7 +223,7 @@ def mesh():
         print(h,'neck ring',len(rg),'at %.3f'%z,'moved up to %.3f'%np.linalg.norm(move,axis=1).max());put(hd,P+D);dress(hd,W);done.append(('Head_'+h,hd,(1,.55,.26)))
         if any('opac' in m.name for m in o.data.materials):hr=part(o,'opac');dress(hr,weights(hr,a));done.append(('Hair_'+h,hr,(1,)))
         for k in(o,a):bpy.data.objects.remove(k)
-    bpy.data.objects.remove(man) if h!='m300' and man.name in bpy.data.objects else None;bpy.data.objects.remove(first)
+    h='';bpy.data.objects.remove(man) if h!='m300' and man.name in bpy.data.objects else None;bpy.data.objects.remove(first)
     # the skeleton: only what the game moves, and the four that share out a twist
     bpy.context.view_layer.objects.active=arm;arm.name='Armature' if False else arm.name;on(arm);bpy.ops.object.mode_set(mode='EDIT');E=arm.data.edit_bones
     for b in list(E):
@@ -166,8 +241,8 @@ def mesh():
             q=o.copy();q.data=o.data.copy();bpy.context.scene.collection.objects.link(q);q.name=n+(f'_{l}' if len(cuts)>1 else '');q.data.name=q.name;on(q)
             for m in list(q.modifiers):q.modifiers.remove(m)
             if c<1:m=q.modifiers.new('d','DECIMATE');m.ratio=c;bpy.ops.object.modifier_apply(modifier='d')
-            P=at(q)
-            if n=='Body': # where on the kit a point is, and what it belongs to
+            q.parent=arm;bpy.context.view_layer.update();P=at(q);turned=q.matrix_world.to_3x3()
+            if n=='Body' or 'Wear' in n: # where on the kit a point is, and what it belongs to
                 me=q.data;me.uv_layers.new(name='place');[me.color_attributes.remove(z) for z in list(me.color_attributes)];me.color_attributes.new('zone','FLOAT_COLOR','CORNER');uv=me.uv_layers[0];u2=me.uv_layers['place'];me.uv_layers.active_index=0;co=me.color_attributes['zone'];gn=[g.name for g in q.vertex_groups];W=[{gn[g.group]:g.weight for g in v.groups} for v in me.vertices]
                 for p in me.polygons:
                     cu=np.mean([uv.data[i].uv for i in p.loop_indices],0);x,y=min(cu[0],1-cu[0])*2048,(1-cu[1])*2048;torso=x>585 and (y<1870 and (x>700 or 30<y<1300)) or (x>470 and 620<y<1290);hi=np.mean([P[v][2] for v in p.vertices]);boot=hi<.22 and y>1170;inner=535<x<=725 and y<640
@@ -177,8 +252,9 @@ def mesh():
                     elif x<535 and 640<=y<1170:zone=.6
                     elif x<585 and 415<=y<650:zone=.4
                     elif x<640 and y>1170:zone=.2
+                    if n!='Body':zone=.8 if y>1400 and 430<x<870 and hi<.16 else .4 if x<645 and y<970 and hi<1.15 and not(hi>.9 and abs(np.mean([P[v][0] for v in p.vertices]))>.34) else .2
                     for i in p.loop_indices:
-                        v=me.loops[i].vertex_index;u2.data[i].uv=(P[v][0],1-P[v][2]);co.data[i].color=(zone,1. if p.normal.y*1>0 else 0.,0,1)
+                        v=me.loops[i].vertex_index;u2.data[i].uv=(P[v][0],1-P[v][2]);co.data[i].color=(zone,1. if (p.normal.y if n=='Body' else (turned@p.normal).y)>0 else 0.,0,1)
             else: # where his hair grows: it does not shine like skin
                 me=q.data;[me.color_attributes.remove(z) for z in list(me.color_attributes)];me.color_attributes.new('zone','FLOAT_COLOR','CORNER');co=me.color_attributes['zone'];st=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
                 for l_ in me.loops:v=P[l_.vertex_index];f_=-v[1];co.data[l_.index].color=(0,0,max(st(1.722,1.748,v[2]+max(0,.05-f_)*.6),st(.0,-.03,f_)*st(1.60,1.63,v[2])),1)
@@ -187,7 +263,8 @@ def mesh():
     keepers=set(final)|{arm}
     for o in list(bpy.data.objects):
         if o not in keepers:bpy.data.objects.remove(o)
-    bpy.ops.export_scene.gltf(filepath=OUT+'/men.glb',export_format='GLB',export_animations=False,export_materials='NONE',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
-    print('men.glb %.1f MB'%(os.path.getsize(OUT+'/men.glb')/1e6))
-if ONLY!='mesh':pictures()
+    bpy.ops.export_scene.gltf(filepath=OUT+('/wear.glb' if ONLY=='wear' else '/men.glb'),export_format='GLB',export_animations=False,export_materials='NONE',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
+    print('MB %.1f'%(os.path.getsize(OUT+('/wear.glb' if ONLY=='wear' else '/men.glb'))/1e6))
+if ONLY=='wear':worn()
+elif ONLY!='mesh':pictures()
 if ONLY!='pictures':mesh()

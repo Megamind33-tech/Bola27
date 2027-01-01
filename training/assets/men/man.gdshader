@@ -30,12 +30,17 @@ uniform int design = 0; // see design.gdshaderinc and Kit.DESIGNS
 uniform int font = 0; // of the numbers
 uniform bool own = false; // his club's own emblem and name, made by Emblem.cloth
 uniform sampler2D crest : source_color, filter_linear_mipmap, repeat_disable;
+uniform int street = -1; // what he wears: -1 the kit, 0 a T-shirt, 1 a track top, 2 a hoodie, all with joggers
+uniform float sunlit = 1.0; // 0 where a house or a tree keeps the sun from him
+uniform vec2 flap = vec2(0.0); // loose cloth moves as he runs: where in the movement, and how far
 uniform float worn = 1.0; // 1 = a club's kit with its print
 uniform int number = 0;
 uniform float lift = 0.0;
 varying float open; varying flat float zone; varying float back; varying vec2 place; varying float hair;
 void vertex() {
 	if (COLOR.r < 0.1 && step_ > 0.0) VERTEX += turn * (CUSTOM0.xyz * mood.x + CUSTOM1.xyz * mood.y + CUSTOM2.xyz * mood.z + CUSTOM3.xyz * mood.w) * (127.0 * step_);
+	if (street >= 0 && flap.y > 0.0 && COLOR.r > 0.1 && COLOR.r < 0.5) { float shin = smoothstep(0.62, 0.34, UV2.y) * smoothstep(0.10, 0.20, UV2.y); float belly = smoothstep(1.34, 1.12, UV2.y) * step(0.84, UV2.y) * step(abs(UV2.x), 0.26); float arm = smoothstep(0.22, 0.34, abs(UV2.x)) * 0.5;
+		float a = sin(flap.x + UV2.y * 21.0 + UV2.x * 13.0 + COLOR.g * 2.1); float b = sin(flap.x * 1.7 - UV2.y * 34.0 + UV2.x * 25.0); VERTEX += NORMAL * flap.y * (0.55 + 0.3 * a + 0.3 * b) * max(max(shin, belly), arm * step(0.84, UV2.y)); }
 	zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; open = 0.5 + 0.5 * normalize(MODEL_NORMAL_MATRIX * NORMAL).y; }
 float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, (p.y * 0.98 + 0.01 + float(font)) / 3.0), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
 float wide_(vec2 p, int n) { float o = 0.0; for (int i = 0; i < 4; i++) { vec2 q = p + vec2(i < 2 ? 0.045 : -0.045, i % 2 == 0 ? 0.028 : -0.028); o = max(o, n < 10 ? figure(q + vec2(0.5, 0.0), n) : max(figure(q + vec2(0.96, 0.0), n / 10), figure(q + vec2(0.04, 0.0), n % 10))); } return o; } // the same, a little fatter: its outline
@@ -72,26 +77,28 @@ void fragment() {
 			vec3 d = zone < 0.3 ? shirt : zone < 0.5 ? shorts : socks;
 			if (zone < 0.3) {
 				float sleeve = step(min(UV.x, 1.0 - UV.x), 0.375) * step(0.3, UV.y); float w = 0.0; float e = fwidth(place.x) + 0.0006;
-				w = dye(design, place, back > 0.5, sleeve, e);
-				d = mix(d, second, w); vec2 p; vec3 rimmed = dot(print, vec3(0.3, 0.59, 0.11)) > 0.18 ? min(shirt, second) * 0.35 : max(shirt, second) * 0.8 + 0.25;
+				w = street > 0 ? 0.0 : dye(design, place, back > 0.5, sleeve, e);
+				d = mix(d, second, w); if (street >= 0) d *= 1.0 + 0.7 * smoothstep(0.16, 0.05, dot(d, vec3(0.3, 0.59, 0.11))); if (street == 1) { d = mix(d, d * 0.42 + 0.004, k.a); d = mix(d, vec3(0.022) + d * 0.08, r.b); r.b = 0.0; } if (street == 0 && UV.y > 0.865 && abs(UV.x - 0.5) < 0.14) d = vec3(0.03); vec2 p; vec3 rimmed = dot(print, vec3(0.3, 0.59, 0.11)) > 0.18 ? min(shirt, second) * 0.35 : max(shirt, second) * 0.8 + 0.25;
 				if (back > 0.5) { p = vec2(-place.x / 0.14, (1.385 - place.y) / 0.25); if (number > 0 && p.x > -1.2 && p.x < 1.2 && p.y > -0.1 && p.y < 1.1) { if (design > 0) d = mix(d, rimmed, wide_(p, number)); d = mix(d, print, two(p, number)); } }
 				else if (worn > 0.5) {
 					p = vec2(place.x / 0.25 + 0.5, (1.262 - place.y) / 0.055); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) if (own && design > 0) d = mix(d, rimmed, smoothstep(0.08, 0.5, textureLod(crest, vec2(p.x, p.y * 0.323), max(3.4, log2(max(fwidth(p.x) * 512.0, 1.0)))).a));
 						if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) d = mix(d, print, own ? texture(crest, vec2(p.x, p.y * 0.323)).a : texture(badge, vec2(0.02 + p.x * 0.96, 0.04 + p.y * 0.42)).r);
-					p = vec2((place.x - 0.088) / (own ? 0.076 : 0.062) + 0.5, (own ? 1.402 - place.y : 1.395 - place.y) / (own ? 0.076 : 0.062)); if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) if (own) { vec4 b = texture(crest, vec2(4.0 + 248.0 * p.x, 132.0 + 248.0 * p.y) / vec2(512.0, 384.0)); d = mix(d, b.rgb * 0.85, b.a); } else { vec2 b = texture(badge, vec2(p.x * 0.234, 0.508 + p.y * 0.468)).gb; d = mix(d, mix(print, trim * 0.6 + shirt * 0.25, b.y), b.x); }
+					float big = street >= 0 ? 0.060 : own ? 0.076 : 0.062; p = street >= 0 ? vec2((place.x - 0.080) / big + 0.5, (1.345 - place.y) / big) : vec2((place.x - 0.088) / big + 0.5, (own ? 1.402 - place.y : 1.395 - place.y) / big); if (sleeve < 0.5 && p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) if (own) { vec4 b = texture(crest, vec2(4.0 + 248.0 * p.x, 132.0 + 248.0 * p.y) / vec2(512.0, 384.0)); d = mix(d, b.rgb * 0.85, b.a); } else { vec2 b = texture(badge, vec2(p.x * 0.234, 0.508 + p.y * 0.468)).gb; d = mix(d, mix(print, trim * 0.6 + shirt * 0.25, b.y), b.x); }
 				}
 			}
+			else if (street >= 0 && zone < 0.5) { if (street == 1) d = shirt * 0.72 + 0.004; d = dot(d, vec3(0.3, 0.59, 0.11)) > 0.20 ? mix(vec3(0.20), d, 0.12) : d * 1.15 + 0.010; }
 			else if (zone < 0.5 && back < 0.5 && number > 0) d = mix(d, print, two(vec2((place.x + 0.125) / 0.05, (0.735 - place.y) / 0.085), number));
 			else if (zone > 0.5) d = mix(d, trim, step(0.427, place.y) * step(place.y, 0.445));
 			d = mix(d, trim, r.b);
-			float fold = pow(k.g / 0.40, 1.45); vec3 cloth = mix(vec3(dot(d, vec3(0.3, 0.59, 0.11))), d, 0.80) * fold * mix(0.80, 1.0, smoothstep(0.72, 1.0, place.y)); ALBEDO = mix(cloth, k.rgb * tone, s); ROUGHNESS = mix(0.9, matt(k.rgb * tone), s); SPECULAR = mix(0.02, 0.18, s);
+			float fold = pow(k.g / 0.40, street < 0 ? 1.45 : zone < 0.3 ? 1.15 : 0.95); vec3 cloth = mix(vec3(dot(d, vec3(0.3, 0.59, 0.11))), d, 0.80) * fold * mix(0.80, 1.0, smoothstep(0.72, 1.0, place.y)); ALBEDO = mix(cloth, k.rgb * tone, s); ROUGHNESS = mix(0.9, matt(k.rgb * tone), s); SPECULAR = mix(0.02, 0.18, s);
 			if (!FRONT_FACING) ALBEDO *= 0.3; else ALBEDO *= 1.0 + lift;
 		}
-		if (zone < 0.7) ALBEDO = tame(ALBEDO, mix(0.88, 0.80, s));
-		NORMAL_MAP = vec3(r.rg, 1.0); NORMAL_MAP_DEPTH = mix(2.6, 1.2, s);
+		if (zone < 0.7) ALBEDO = tame(ALBEDO, mix(street < 0 ? 0.84 : 0.76, 0.80, s));
+		NORMAL_MAP = vec3(r.rg, 1.0); NORMAL_MAP_DEPTH = mix(street < 0 ? 2.6 : zone < 0.3 ? 1.9 : 1.5, 1.2, s);
 	}
 }
 void light() {
-	bool skin = zone < 0.1 || ALBEDO.r > ALBEDO.b * 1.6 && ROUGHNESS < 0.82 && ROUGHNESS > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.30, 0.13, 0.085) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * d;
-	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0); }
+	float ATT = ATTENUATION * sunlit;
+	bool skin = zone < 0.1 || ALBEDO.r > ALBEDO.b * 1.6 && ROUGHNESS < 0.82 && ROUGHNESS > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.30, 0.13, 0.085) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * d;
+	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0); }
 }

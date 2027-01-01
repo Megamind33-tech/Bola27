@@ -67,6 +67,7 @@ var menu := Menu.new()
 var contact: Contact
 var tv := Tv.new()
 var entrance := Entrance.new()
+var kits := false ## the kit on the street courts too, not what they came in
 var short := false ## only the camera flying in before a match, not the whole entrance
 var rules := "street" ## "street": boards, no stops; "futsal": the laws of futsal
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
@@ -163,7 +164,8 @@ func _look_up(dt: float) -> void:
 ## What each key does depends on who has the ball.
 func _names() -> void:
 	var own: bool = fives.mine() if fives.on else man.ball != null or not duelling; var n := {"PASS": "PASS", "SHOOT": "SHOOT", "LOB": "CROSS", "THROUGH": "THROUGH"}
-	if fives.on and not own and fives.one: n = {"PASS": "CALL", "SHOOT": "", "LOB": "", "THROUGH": ""} if fives.ours() else {"PASS": "PRESS", "SHOOT": "CLEAR", "LOB": "SLIDE", "THROUGH": "KEEPER"}
+	if fives.on and not own and fives.gloved(): n = {"PASS": "CALL", "SHOOT": "", "LOB": "", "THROUGH": ""} if fives.ours() else {"PASS": "", "SHOOT": "DIVE", "LOB": "", "THROUGH": "COME OUT"}
+	elif fives.on and not own and fives.one: n = {"PASS": "CALL", "SHOOT": "", "LOB": "", "THROUGH": ""} if fives.ours() else {"PASS": "PRESS", "SHOOT": "CLEAR", "LOB": "SLIDE", "THROUGH": "KEEPER"}
 	elif fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "CLEAR", "LOB": "SLIDE", "THROUGH": "KEEPER"}
 	elif fives.on and fives.hands(): n = {"PASS": "THROW", "SHOOT": "LONG", "LOB": "KICK", "THROUGH": "THROUGH"}
 	elif not own: n = {"PASS": "TACKLE", "SHOOT": "", "LOB": "SLIDE", "THROUGH": ""}
@@ -187,7 +189,13 @@ func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(fal
 func visitors(good: float) -> Dictionary:
 	if guest == "": var r := Clubs.fill(Fives.RIVAL.duplicate(), club.plays); r.level = good; return r
 	var r := Nations.side(guest, Nations.ALL[land][3] if land else club.shirt(), Nations.faces(land) if land else club.plays); r.level = clampf(good + (Nations.ALL[guest][2] - 1.6) * 0.4, 0.0, 2.0); r.set("asked", good); return r
-func look_from(v: int) -> void: eye = v; _save(); if fives.on and not show_off: view = v
+## The goalkeeper sees the game from behind his own back unless he chooses otherwise; the others keep what they chose for themselves.
+var eye_gk := 7
+func eye_for(c) -> int: return eye_gk if (c.place == 0 if c is Career else c == null and fives.one and fives.goalie) else eye
+func look_from(v: int, c = null, all := false) -> void:
+	if not all and eye_for(c) == eye_gk and (c is Career and c.place == 0 or c == null and fives.one and fives.goalie): eye_gk = v
+	else: eye = v
+	_save(); if fives.on and not show_off: view = v
 func play_by(k: String) -> void: rules = k; _save()
 func choose_place(k: String) -> void:
 	if k in Place.VENUES: big = k
@@ -215,6 +223,12 @@ func _input(e: InputEvent) -> void:
 					if b == "SPRINT": man.sprint = true; hud.keys[b].set_meta("by", e.index)
 					elif fives.on and fives.hands() and b in Hud.Key.WHICH: fives.order(b)
 					elif fives.on and not fives.mine() and b in Hud.Key.WHICH: # without the ball the same keys win it back
+						if fives.gloved():
+							match b:
+								"SHOOT": fives.dive_()
+								"THROUGH" when not fives.ours(): fives.calling = true; hud.keys[b].set_meta("by", e.index)
+								"PASS" when fives.ours(): fives.wants = 2.5
+							return
 						match b:
 							"LOB" when not (fives.one and fives.ours()): fives.tackle(true)
 							"SHOOT" when not (fives.one and fives.ours()): fives.clear_()
@@ -269,18 +283,18 @@ func play_contest(c) -> void: _on_with_it(); _balls(false); _duel(false); _keep(
 
 func _save() -> void:
 	if not OS.has_feature("mobile"): return
-	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "big", big); c.set_value("game", "short", short); c.set_value("game", "rules", rules); c.set_value("game", "land", land); c.set_value("game", "guest", guest); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
+	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "kits", kits); c.set_value("game", "goalie", fives.goalie); c.set_value("game", "eye_gk", eye_gk); c.set_value("game", "where", where); c.set_value("game", "big", big); c.set_value("game", "short", short); c.set_value("game", "rules", rules); c.set_value("game", "land", land); c.set_value("game", "guest", guest); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
 
 func _load() -> void:
 	var c := ConfigFile.new(); if not OS.has_feature("mobile") or c.load(OWNER) != OK: return
 	_gift = clampi(int(c.get_value("player", "gift", _gift)), 0, GIFTS.size() - 1); man.touch.style = clampi(int(c.get_value("player", "style", 0)), -1, 1); var had: Dictionary = c.get_value("player", "moves", {})
 	for k: String in man.touch.has: man.touch.has[k] = bool(had.get(k, true))
 	man.touch.prefer = clampi(int(c.get_value("player", "foot", -1)), -1, 1); var w := str(c.get_value("game", "where", where)); if w in Place.COURTS: where = w
-	short = bool(c.get_value("game", "short", false)); w = str(c.get_value("game", "big", big)); if w in Place.VENUES: big = w
+	kits = bool(c.get_value("game", "kits", false)); short = bool(c.get_value("game", "short", false)); w = str(c.get_value("game", "big", big)); if w in Place.VENUES: big = w
 	land = str(c.get_value("game", "land", "")); guest = str(c.get_value("game", "guest", "")); if not Nations.ALL.has(land): land = ""
 	if not Nations.ALL.has(guest) or guest == land: guest = ""
 	rules = "futsal" if str(c.get_value("game", "rules", rules)) == "futsal" else "street"
-	eye = 7 if int(c.get_value("game", "eye", 2)) == 7 else 2; fives.one = bool(c.get_value("game", "one", false)); menu.strong = clampi(int(c.get_value("game", "strong", 1)), 0, Menu.LEVELS.size() - 1); quiet = bool(c.get_value("game", "quiet", false)); shows_rate = bool(c.get_value("game", "rate", false))
+	eye = 7 if int(c.get_value("game", "eye", 2)) == 7 else 2; fives.one = bool(c.get_value("game", "one", false)); fives.goalie = bool(c.get_value("game", "goalie", false)); eye_gk = 2 if int(c.get_value("game", "eye_gk", 7)) == 2 else 7; menu.strong = clampi(int(c.get_value("game", "strong", 1)), 0, Menu.LEVELS.size() - 1); quiet = bool(c.get_value("game", "quiet", false)); shows_rate = bool(c.get_value("game", "rate", false))
 
 ## How good he is on the ball, out of 100. It decides how quickly he gets round, how close he keeps it, and how much good timing is worth.
 func _rate() -> void: owner_().mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0)
@@ -449,7 +463,8 @@ func tick(dt: float) -> void:
 	_names()
 	if fives.on:
 		var him: Runner = fives.who(); var o := (ball.position - him.position) * Vector3(0.5, 0, 0.5); if fives.phase == "goal" and fives._t > 0.45: o = Vector3.ZERO
-		var see_ := him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0); if view == 2: see_.z = minf(see_.z, Fives.B - 3.5) # never down past the edge of the place
+		o = o.limit_length(5.0); if fives.gloved() and him == man and fives.phase != "goal": var far_ := (ball.position - him.position) * Vector3(1, 0, 0.7); var l_ := far_.length(); o = far_ / maxf(l_, 0.01) * maxf(l_ * 0.5, l_ - 7.0) # the goalkeeper watches the game: the picture goes with the ball and comes back to him with it
+		var see_ := him.position + o + Vector3(0, 0.95, 0); if view == 2: see_.z = minf(see_.z, Fives.B - 3.5) # never down past the edge of the place
 		_look = _look.lerp(see_, 1.0 - exp(-4.0 * dt))
 	else: _look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt))
 	_swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
@@ -465,8 +480,10 @@ func tick(dt: float) -> void:
 			_close = lerpf(_close, 0.62 if fives.on and fives.phase == "goal" and fives._t > 0.45 else 1.0, 1.0 - exp(-2.2 * dt)); cam.position = _look + (Vector3(0, 6.3, 16.6) * _close if fives.on else Vector3(0, 9.0, 20.0)); if fives.on: aim = _look + Vector3(0, 0.55, 0)
 		7: # close behind his man: toward the goal with the ball, toward the ball without it
 			var him: Runner = fives.who(); var to := (goal.position if fives.mine() else ball.position) - him.position; to.y = 0.0
+			if fives.gloved() and him == man: to = (to.normalized() + Vector3(0.9, 0, 0)).normalized() * to.length() # never with the goal between him and the camera
 			if to.length() > 1.5: _line = lerp_angle(_line, atan2(to.x, to.z), 1.0 - exp(-2.4 * dt))
-			var g := Vector3(sin(_line), 0, cos(_line)); var from := him.position + Vector3(0, 1.0, 0); _near = _near.lerp(from, 1.0 - exp(-9.0 * dt)) if _near.distance_to(from) < 4.0 else _near.lerp(from, 1.0 - exp(-5.0 * dt)); cam.position = _near - g * 5.4 + Vector3(0, 1.75, 0); aim = _near + g * 5.0 + Vector3(0, -0.35, 0)
+			var g := Vector3(sin(_line), 0, cos(_line)); var from := him.position + Vector3(0, 1.0, 0); _near = _near.lerp(from, 1.0 - exp(-9.0 * dt)) if _near.distance_to(from) < 4.0 else _near.lerp(from, 1.0 - exp(-5.0 * dt)); var near_ := 3.7 if fives.gloved() else 5.4; cam.position = _near - g * near_ + Vector3(0, 1.75 if near_ > 5.0 else 1.35, 0); if near_ < 5.0: cam.position.x = maxf(cam.position.x, -Fives.L - 0.2); cam.position.y += 1.15 * smoothstep(1.9, 0.35, cam.position.x + Fives.L) # he stands on his line: over the bar
+			aim = _near + g * (5.0 if near_ > 5.0 else 11.0) + Vector3(0, -0.35, 0)
 		3: cam.position = _look - f * 6.0 + Vector3(0, 1.3, 0)
 		5: cam.position = _look + f.rotated(Vector3.UP, 0.5) * 6.4 + Vector3(0, 0.4, 0)
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
@@ -480,6 +497,7 @@ func tick(dt: float) -> void:
 		if l.kind in ["free", "ten", "penalty"]: from = l.spot - g * 5.6 + side * 1.6 + Vector3(0, 1.9, 0); at = l.spot + g * 4.0 + Vector3(0, 0.8, 0)
 		if u <= 0.0: _look = l.spot + Vector3(0, 0.95, 0)
 		cam.position = from.lerp(cam.position, u); aim = at.lerp(aim, u)
+	if fives.on and fives.back_goal: fives.back_goal.web.visible = not (view == 7 and fives.gloved() and fives.phase == "play" and cam.position.x < -Fives.L + 0.4) # he looks out through the net
 	cam.look_at(aim); if entrance.on and entrance.tilt: cam.rotate_object_local(Vector3.BACK, entrance.tilt)
 	if place.folk: place.folk.look(ball.position)
 	man.seen_from(cam); if mate: mate.seen_from(cam)

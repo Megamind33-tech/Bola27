@@ -2,21 +2,23 @@ class_name Career extends Season
 ## The career of one man: he is made by his owner, begins at a small street club and is one player in every match. He learns what he does, the coach trusts him or leaves him on the bench, and at the end of a season better clubs may ask for him. In the last division he is a professional. All names are made up.
 const FACES := [1, 2, 3, 4, 6, 7, 9, 10, 12, 14, 16, 18, 20, 21]
 const KEEPERS := [0, 5, 8, 19]
-const PLACES := ["DEFENCE", "MIDFIELD", "ATTACK"]
+const PLACES := ["IN GOAL", "DEFENCE", "MIDFIELD", "ATTACK"]
 const CALLED := ["ZIGGY", "TANGO", "PEPPER", "NOVA", "BISCUIT", "TURBO", "MANGO", "SHADOW", "KITE", "DYNAMO", "COCOA", "FALCON", "JAZZ", "PIXEL", "RIO GRANDE", "THUNDER"]
 const MATES := ["ABARO", "BENTU", "CORVIN", "DALEKO", "EMBAR", "FENNICK", "GORUBA", "HALVEN", "IKANDO", "JORVIK", "KASEMBE", "LUNARDO", "MOTTAR", "NYLAND", "OSUNDE", "PELLARO", "QUARSH", "RENDELO", "SITALI", "TORVALE", "UMBEKI", "VANTOR"]
-const BEGIN := [[72, 66, 70, 69, 76], [71, 68, 75, 73, 67], [75, 74, 67, 71, 67]] ## what he can do on the first day, by place: pace, shooting, passing, control, strength
+const BEGIN := [[70, 72, 70, 68], [72, 66, 70, 69, 76], [71, 68, 75, 73, 67], [75, 74, 67, 71, 67]] ## what he can do on the first day, by place: pace, shooting, passing, control, strength; in goal reach, reflexes, hands, kicking
 const TOP := 97
 const A_MATCH := 2
+const KEEPS_ := [1.1, 0.7, 0.9, 1.0] ## and the same for a goalkeeper
 const SHARE := [1.2, 1.0, 0.9, 0.7, 0.35] ## one man under the thumb does much of some things
 const NEED := [0.0, 75.0, 82.0, 88.0] ## how good he has to be for each division to ask for him
 const PAY := [1, 2, 3, 5] ## stars for each match
 const BENCH := 40.0 ## trusted less than this he comes on at half time
 const TASKS := {"passes": ["Play %d good passes", [11, 12, 10]], "won": ["Win the ball %d times", [15, 13, 12]], "goals": ["Score %d goal", [1, 1, 1]], "assists": ["Set up %d goal", [1, 1, 1]], "shots": ["Shoot %d times", [3, 4, 4]]}
+const GLOVES := {"saves": ["Make %d saves", 4], "passes": ["Find a team mate %d times", 6], "clean": ["Let in no more than %d", 2]}
 var on := false
 var name_ := ""
 var face := 4
-var place := 2 ## 1 defence, 2 midfield, 3 attack
+var place := 2 ## 0 in goal, 1 defence, 2 midfield, 3 attack
 var can := [] ## what he can do, the part behind the dot is the way to the next point
 var trust := 45.0
 var task := "passes"
@@ -32,14 +34,14 @@ var one := true
 func _init(m) -> void: main = m; dice.randomize(); fetch()
 static func none() -> Dictionary: return {"matches": 0, "goals": 0, "assists": 0, "marks": 0.0, "titles": 0, "awards": 0}
 func begin(who: String, f: int, p: int) -> void:
-	on = true; name_ = who; face = f; place = p; can = BEGIN[p - 1].map(func(v): return float(v)); division = 0; club = dice.randi() % 5; trust = 45.0; season = 1; all = none(); past = []; offers = []; said = "Welcome to %s. Show what you can do." % League.TEAMS[0][club].capitalize(); mark = 0.0; learnt = []; _fresh(); main.league.store()
+	on = true; name_ = who; face = f; place = p; can = BEGIN[p].map(func(v): return float(v)); division = 0; club = dice.randi() % 5; trust = 45.0; season = 1; all = none(); past = []; offers = []; said = "Welcome to %s. Show what you can do." % League.TEAMS[0][club].capitalize(); mark = 0.0; learnt = []; _fresh(); main.league.store()
 func _fresh() -> void:
 	_rows(); now = none(); offers = []; _ask()
 func quit() -> void: on = false; main.league.store()
 
 func skill() -> int:
 	var s := 0.0; for v in can: s += int(v + 0.0001)
-	return roundi(s / 5.0)
+	return roundi(s / can.size())
 func able() -> Array: return can.map(func(v): return int(v + 0.0001))
 
 # --- his team
@@ -59,11 +61,15 @@ func called(k: int) -> String:
 
 # --- the coach
 func starts() -> bool: return trust >= BENCH
-func _ask() -> void: var k := TASKS.keys().filter(func(q): return q != task and not (place == 1 and q == "goals")); task = k[dice.randi() % k.size()]
-func asks() -> String: return TASKS[task][0] % need()
-func need() -> int: return ceili(TASKS[task][1][place - 1] * (1.0 if starts() else 0.5))
+func _ask() -> void:
+	if place == 0: var g := GLOVES.keys().filter(func(q): return q != task); task = g[dice.randi() % g.size()]; return
+	var k := TASKS.keys().filter(func(q): return q != task and not (place == 1 and q == "goals")); task = k[dice.randi() % k.size()]
+func asks() -> String: return (GLOVES if place == 0 else TASKS)[task][0] % need()
+func need() -> int: return ceili(GLOVES[task][1] * (1.0 if starts() else 0.5)) if place == 0 else ceili(TASKS[task][1][place - 1] * (1.0 if starts() else 0.5))
 ## On the bench: what the score is when he comes on.
 func before() -> Array: var by := level(0) - level(rival()); return [mini(main.league._lot(by), 3), mini(main.league._lot(-by), 3)]
+## What a goalkeeper is worth: what he stops, what he lets in, and whether his side has the ball again when he has played it.
+static func stops(m: Dictionary, mine: int, theirs: int, part: float) -> float: return clampf(6.1 + m.get("saves", 0) * 0.28 + (m.passes - 5.0 * part) * 0.05 + m.assists * 0.8 + m.goals * 1.5 - (theirs - 2.0 * part) * 0.45 + (0.6 if theirs == 0 and part >= 1.0 else 0.0) + (0.4 if mine > theirs else -0.4 if mine < theirs else 0.0), 3.0, 10.0)
 static func rate(m: Dictionary, mine: int, theirs: int, back: bool, part: float) -> float:
 	var v: float = m.goals * 1.0 + m.assists * 0.8 + m.shots * 0.06 + (m.passes - 9.0 * part) * 0.08 + (m.won - 12.0 * part) * 0.08 - (m.lost - 8.0 * part) * 0.07; if back and theirs == 0: v += 0.5 # 9 passes, 12 balls won and 8 lost are an ordinary match (tools/career_play.gd)
 	return clampf(6.0 + v + (0.4 if mine > theirs else -0.4 if mine < theirs else 0.0), 3.0, 10.0)
@@ -71,12 +77,12 @@ static func rate(m: Dictionary, mine: int, theirs: int, back: bool, part: float)
 ## The whistle: what he has learnt, and his mark. part: 1 = the whole match, less if he came on later.
 func played(m: Dictionary, did: Array, mine: int, theirs: int, part: float, hard: float) -> void:
 	if ended or round_ > 4: return
-	learnt = []; mark = snappedf(rate(m, mine, theirs, place == 1, part), 0.1)
-	for i in mini(5, did.size()):
-		var was := int(can[i] + 0.0001); can[i] = minf(can[i] + minf(did[i] * SHARE[i] * (0.6 + 0.4 * hard) * clampf((mark - 4.0) / 3.0, 0.2, 1.3) / (0.9 + 0.12 * maxf(can[i] - BEGIN[place - 1][i], 0.0)), A_MATCH), TOP); if int(can[i] + 0.0001) > was: learnt.append([i, int(can[i] + 0.0001) - was])
-	var done: bool = m[task] >= need(); trust = clampf(trust + (mark - 6.3) * 7.0 + (5.0 if done else -2.0), 0.0, 100.0); var got: int = PAY[division] + int(done); main.league.stars += got
+	learnt = []; mark = snappedf(stops(m, mine, theirs, part) if place == 0 else rate(m, mine, theirs, place == 1, part), 0.1)
+	for i in mini(can.size(), did.size()):
+		var was := int(can[i] + 0.0001); can[i] = minf(can[i] + minf(did[i] * (KEEPS_ if place == 0 else SHARE)[i] * (0.6 + 0.4 * hard) * clampf((mark - 4.0) / 3.0, 0.2, 1.3) / (0.9 + 0.12 * maxf(can[i] - BEGIN[place][i], 0.0)), A_MATCH), TOP); if int(can[i] + 0.0001) > was: learnt.append([i, int(can[i] + 0.0001) - was])
+	var done: bool = theirs <= need() if task == "clean" else m.get(task, 0) >= need(); trust = clampf(trust + (mark - 6.3) * 7.0 + (5.0 if done else -2.0), 0.0, 100.0); var got: int = PAY[division] + int(done); main.league.stars += got
 	for q in [now, all]: q.matches += 1; q.goals += m.goals; q.assists += m.assists; q.marks += mark
-	said = "%s\nMark %.1f, %s\n+%d STAR%s" % ["The coach got what he asked for." if done else "The coach wanted more.", mark, "%d goal%s, %d set up" % [m.goals, "" if m.goals == 1 else "s", m.assists], got, "" if got == 1 else "S"]
+	said = "%s\nMark %.1f, %s\n+%d STAR%s" % ["The coach got what he asked for." if done else "The coach wanted more.", mark, "%d save%s, %d let in" % [m.get("saves", 0), "" if m.get("saves", 0) == 1 else "s", theirs] if place == 0 else "%d goal%s, %d set up" % [m.goals, "" if m.goals == 1 else "s", m.assists], got, "" if got == 1 else "S"]
 func finish(mine: int, theirs: int) -> void:
 	if ended or round_ > 4: return
 	_round(mine, theirs); _ask(); if round_ == 5: _over()
@@ -116,7 +122,7 @@ func fetch() -> void:
 		if not c.has_section_key("career", k): return
 		v[k] = c.get_value("career", k, null); if typeof(v[k]) != typeof(get(k)): return
 	var num := func(n) -> bool: return (n is int or n is float) and n >= 0
-	if not (v.on and v.name_ != "" and v.name_.length() < 20 and v.face in FACES and v.place in [1, 2, 3] and v.can.size() == 5 and v.can.all(func(n): return n is float and n >= 40.0 and n <= TOP) and v.division in range(4) and v.club in range(5) and v.trust >= 0.0 and v.trust <= 100.0 and v.season > 0 and v.round_ in range(6) and v.ended == (v.round_ == 5) and TASKS.has(v.task)): return
+	if not (v.on and v.name_ != "" and v.name_.length() < 20 and v.face in FACES and v.place in [0, 1, 2, 3] and v.can.size() == (4 if v.place == 0 else 5) and v.can.all(func(n): return n is float and n >= 40.0 and n <= TOP) and v.division in range(4) and v.club in range(5) and v.trust >= 0.0 and v.trust <= 100.0 and v.season > 0 and v.round_ in range(6) and v.ended == (v.round_ == 5) and (GLOVES if v.place == 0 else TASKS).has(v.task)): return
 	if not (v.rows.size() == 6 and v.rows.all(func(r): return r is Array and r.size() == 5 and r.all(func(n): return n is int)) and [v.now, v.all].all(func(q): return q.has_all(none().keys()) and none().keys().all(func(k): return num.call(q[k])))): return
 	if not (v.offers.all(func(o): return o is Array and o.size() == 2 and o[0] in range(4) and o[1] in range(5)) and v.past.all(func(q): return q is Array and q.size() == 6)): return
 	for k in KEEPS: set(k, v[k])

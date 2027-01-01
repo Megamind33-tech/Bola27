@@ -133,12 +133,12 @@ func _match(s: Vector2) -> void:
 	_key("KICK OFF", Rect2(m - 160, 322, 320, 86), func(): open("lineups"), true)
 	Ui.shade(self, Rect2(48, low - 34, m - 110, 58), pa.darkened(0.15), Color(pa.darkened(0.15), 0.0), true); Ui.text(self, "%s   %d" % [u_.name, u_.skill], Rect2(70, low - 34, 500, 58), 44, Color.WHITE, "Bold"); Ui.shade(self, Rect2(m + 62, low - 34, m - 110, 58), Color(pb.darkened(0.15), 0.0), pb.darkened(0.15), true); var good := _four(r); Ui.text(self, "%d   %s" % [good, r.name], Rect2(s.x - 570, low - 34, 500, 58), 44, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var w := s.x - 96.0; var y := s.y - 198.0
-	if contest is Career: _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2); open("match")); Ui.text(self, "%s: %s.%s" % [contest.name_, contest.asks(), "" if contest.starts() else " You come on at half time."], Rect2(48 + w * 0.51, y + 31, w * 0.49, 57), 27, Color.WHITE, "SemiBold")
-	elif contest is Manager: _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2); open("match")); Ui.text(self, "Your orders from the line count at once.", Rect2(48 + w * 0.51, y + 31, w * 0.49, 57), 27, Color.WHITE, "Medium")
-	elif contest: _pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER"], int(main.league.one), Rect2(48, y, w * 0.49, 88), func(i): main.league.one = i == 1; main.league.store(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48 + w * 0.51, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2); open("match"))
+	if contest is Career: _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2, contest); open("match")); Ui.text(self, "%s: %s.%s" % [contest.name_, contest.asks(), "" if contest.starts() else " You come on at half time."], Rect2(48 + w * 0.51, y + 31, w * 0.49, 57), 27, Color.WHITE, "SemiBold")
+	elif contest is Manager: _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2, contest); open("match")); Ui.text(self, "Your orders from the line count at once.", Rect2(48 + w * 0.51, y + 31, w * 0.49, 57), 27, Color.WHITE, "Medium")
+	elif contest: _pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER"], int(main.league.one), Rect2(48, y, w * 0.49, 88), func(i): main.league.one = i == 1; main.league.store(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48 + w * 0.51, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2, contest); open("match"))
 	else:
-		var spots: Array = Place.VENUES if main.international() else Place.COURTS; _pick("PLACE", spots.map(func(k): return Place.LIST[k].name), spots.find(_where()), Rect2(48, y, w * 0.33, 88), func(i): main.choose_place(spots[i]); open("match")); _pick("THE OTHERS", LEVELS.map(func(q): return q[0]), strong, Rect2(48 + w * 0.342, y, w * 0.292, 88), func(i): strong = i; main._save(); open("match"))
-		_pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER"], int(main.fives.one), Rect2(48 + w * 0.646, y, w * 0.21, 88), func(i): main.fives.one = i == 1; main._save(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48 + w * 0.865, y, w * 0.135, 88), func(i): main.look_from(7 if i else 2); open("match"))
+		var spots: Array = Place.VENUES if main.international() else Place.COURTS; _pick("PLACE", spots.map(func(k): return Place.LIST[k].name), spots.find(_where()), Rect2(48, y, w * 0.30, 88), func(i): main.choose_place(spots[i]); open("match")); _pick("THE OTHERS", LEVELS.map(func(q): return q[0]), strong, Rect2(48 + w * 0.308, y, w * 0.262, 88), func(i): strong = i; main._save(); open("match"))
+		_pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER", "KEEPER"], 0 if not main.fives.one else 2 if main.fives.goalie else 1, Rect2(48 + w * 0.578, y, w * 0.28, 88), func(i): main.fives.one = i > 0; main.fives.goalie = i == 2; main._save(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48 + w * 0.865, y, w * 0.135, 88), func(i): main.look_from(7 if i else 2, contest); open("match"))
 	for q in [[u_, Rect2(70, low - 84, 66, 48)], [r, Rect2(s.x - 136, low - 84, 66, 48)]]: _mark(self, q[0], q[1])
 	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): (contest.open() if contest else open("home")))
 	var x := 236.0; var e := (s.x - 48.0 - x) / 4.0; var i := 0
@@ -350,9 +350,9 @@ func _career(s: Vector2) -> void:
 	var u: Career = main.career; _ground(s, u.ground_() if u.on else "estate", 0.5); _stars(s)
 	if not u.on: _made(s); return
 	var shirt := u.shirt(); var paint := Club.bright(shirt); _tag("CAREER", "SEASON %d" % u.season); var p := Ui.shade(self, Rect2(48, 104, 400, 490), paint.darkened(0.2), Ui.NAVY); p.clip_contents = true; Ui.portrait(p, u.face, Vector2(200 - 340 * 0.444, 8), 340, u.kit()); Emblem.put(p, u.kit().emblem, Vector2(12, 12), 92.0)
-	Ui.shade(p, Rect2(0, 170, 400, 60), Color(Ui.NAVY, 0.0), Ui.NAVY); Ui.box(p, Rect2(0, 230, 400, 260), Ui.NAVY, 0); Ui.text(p, u.name_, Rect2(20, 222, 280, 52), 42, Color.WHITE, "Bold"); Ui.text(p, str(u.skill()), Rect2(290, 214, 92, 64), 56, Ui.GOLD, "Bold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(p, "%s   ·   %s" % [Career.PLACES[u.place - 1], u.name_of(0)], Rect2(20, 268, 360, 30), 21, Ui.DIM)
-	for i in 5:
-		var y := 302.0 + 36.0 * i; var v: float = u.can[i]; Ui.text(p, Club.TELLS[1][i], Rect2(20, y, 130, 34), 21, Color.WHITE); Ui.box(p, Rect2(150, y + 11, 170, 10), Color(1, 1, 1, 0.13), 0); Ui.box(p, Rect2(150, y + 11, 170 * clampf((v - 50) / 50.0, 0.02, 1.0), 10), Ui.GREEN.lightened(0.15) if v >= 80 else Ui.GOLD, 0); Ui.box(p, Rect2(150, y + 23, 170 * fmod(v + 0.0001, 1.0), 3), Ui.GOLD, 0); Ui.text(p, str(int(v + 0.0001)), Rect2(322, y, 60, 34), 25, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
+	Ui.shade(p, Rect2(0, 170, 400, 60), Color(Ui.NAVY, 0.0), Ui.NAVY); Ui.box(p, Rect2(0, 230, 400, 260), Ui.NAVY, 0); Ui.text(p, u.name_, Rect2(20, 222, 280, 52), 42, Color.WHITE, "Bold"); Ui.text(p, str(u.skill()), Rect2(290, 214, 92, 64), 56, Ui.GOLD, "Bold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(p, "%s   ·   %s" % [Career.PLACES[u.place], u.name_of(0)], Rect2(20, 268, 360, 30), 21, Ui.DIM)
+	for i in u.can.size():
+		var y := 302.0 + 36.0 * i; var v: float = u.can[i]; Ui.text(p, Club.TELLS[0 if u.place == 0 else 1][i], Rect2(20, y, 130, 34), 21, Color.WHITE); Ui.box(p, Rect2(150, y + 11, 170, 10), Color(1, 1, 1, 0.13), 0); Ui.box(p, Rect2(150, y + 11, 170 * clampf((v - 50) / 50.0, 0.02, 1.0), 10), Ui.GREEN.lightened(0.15) if v >= 80 else Ui.GOLD, 0); Ui.box(p, Rect2(150, y + 23, 170 * fmod(v + 0.0001, 1.0), 3), Ui.GOLD, 0); Ui.text(p, str(int(v + 0.0001)), Rect2(322, y, 60, 34), 25, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var x := 462.0; var w := (s.x - 48.0 - x - 14.0) * 0.52; var c := Ui.box(self, Rect2(x, 104, w, 490), Color(Ui.NAVY, 0.95), 0); c.clip_contents = true; var y := 14.0; var words := []; var q := u.said.split("\n")
 	for n in q.size(): words.append([q[n], [28, 23, 24][mini(n, 2)], n != 1])
 	if not u.ended: words += [["", 4, false], ["NEXT:  " + u.when_(), 21, false], [u.name_of(u.rival()), 38, true], ["Skill %d, at the %s" % [League.skill(u.level(u.rival())), str(Place.LIST[u.ground_()].name).to_lower()], 23, false], ["", 4, false], ["THE COACH ASKS", 21, false], [u.asks() + ".", 27, true]]
@@ -377,12 +377,12 @@ func _again() -> void: # touched twice: he begins anew
 	if (hits["NEW CAREER"][0] as Control).get_child(0).text == "REALLY?": main.career.quit(); open("career")
 	else: _sure = true; open("career")
 func _made(s: Vector2) -> void:
-	_tag("NEW CAREER"); var p := Ui.shade(self, Rect2(48, 104, 400, 490), Club.bright(Club.KITS.BLUE[0]).darkened(0.1), Ui.NAVY); p.clip_contents = true; Ui.portrait(p, _new.face, Vector2(200 - 430 * 0.444, 14), 430, Club.KITS.BLUE[0]); Ui.box(p, Rect2(0, 400, 400, 90), Ui.NAVY, 0); Ui.text(p, Career.CALLED[_new.name], Rect2(20, 402, 360, 54), 44, Color.WHITE, "Bold"); Ui.text(p, Career.PLACES[_new.place - 1], Rect2(20, 452, 360, 30), 22, Ui.DIM)
+	_tag("NEW CAREER"); var p := Ui.shade(self, Rect2(48, 104, 400, 490), Club.bright(Club.KITS.BLUE[0]).darkened(0.1), Ui.NAVY); p.clip_contents = true; Ui.portrait(p, _new.face, Vector2(200 - 430 * 0.444, 14), 430, Club.KITS.BLUE[0]); Ui.box(p, Rect2(0, 400, 400, 90), Ui.NAVY, 0); Ui.text(p, Career.CALLED[_new.name], Rect2(20, 402, 360, 54), 44, Color.WHITE, "Bold"); Ui.text(p, Career.PLACES[_new.place], Rect2(20, 452, 360, 30), 22, Ui.DIM)
 	var x := 470.0; var w := s.x - 48.0 - x; var g := 8.0; var each := (w - g * 6) / 7.0; Ui.text(self, "HIS FACE", Rect2(x, 92, 300, 28), 20, Ui.DIM, "SemiBold")
 	for i in Career.FACES.size():
 		var k: int = Career.FACES[i]; var q := Ui.shade(self, Rect2(x + (each + g) * (i % 7), 124 + 140 * (i / 7), each, 132), Color(0.35, 0.42, 0.55), Ui.NAVY); q.clip_contents = true; Ui.portrait(q, k, Vector2(each / 2.0 - 170 * 0.444, 2), 170, Club.KITS.BLUE[0]); if k == _new.face: Ui.box(q, Rect2(0, 122, each, 10), Ui.GOLD, 0)
 		_hit("face %d" % k, q, func(): _new.face = k; open("career"))
-	_pick("WHERE HE PLAYS", Career.PLACES, _new.place - 1, Rect2(x, 412, w * 0.55, 88), func(i): _new.place = i + 1; open("career")); var n: int = Career.CALLED.size()
+	_pick("WHERE HE PLAYS", Career.PLACES, _new.place, Rect2(x, 412, w * 0.55, 88), func(i): _new.place = i; open("career")); var n: int = Career.CALLED.size()
 	Ui.text(self, "HIS NAME", Rect2(x + w * 0.57, 412, 200, 28), 20, Ui.DIM, "SemiBold"); _key("NEXT NAME", Rect2(x + w * 0.57, 443, w * 0.43, 57), func(): _new.name = (_new.name + 1) % n; open("career"), false, "%s     NEXT >" % Career.CALLED[_new.name]); Ui.text(self, "He begins at a small street club. Play well, and better ones will want him.", Rect2(x, 516, w, 40), 25, Color.WHITE, "Medium")
 	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): main.go_home()); _key("BEGIN", Rect2(s.x - 448, s.y - 104, 400, 76), func(): main.career.begin(Career.CALLED[_new.name], _new.face, _new.place); open("career"), true)
 
@@ -501,10 +501,10 @@ func _player(s: Vector2) -> void:
 
 func _settings(s: Vector2) -> void:
 	_ground(s, "school", 0.62); _tag("SETTINGS"); var w := minf(s.x - 96.0, 900.0)
-	_pick("CAMERA IN A MATCH", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48, 130, w, 108), func(i): main.look_from(7 if i else 2); open("settings"))
+	_pick("CAMERA IN A MATCH", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48, 130, w, 108), func(i): main.look_from(7 if i else 2, null, true); open("settings"))
 	_pick("SOUND", ["SOUND ON", "SOUND OFF"], int(main.quiet), Rect2(48, 262, w, 108), func(i): main.quiet = i == 1; main._hush(); main._save(); open("settings"))
 	_pick("BEFORE A MATCH", ["FULL INTRO", "SHORT INTRO"], int(main.short), Rect2(48, 394, w, 108), func(i): main.short = i == 1; main._save(); open("settings"))
-	_pick("FRAME RATE ON THE SCREEN", ["HIDE", "SHOW"], int(main.shows_rate), Rect2(48, 520, w * 0.6, 92), func(i): main.shows_rate = i == 1; main._save(); open("settings"))
+	_pick("FRAME RATE ON THE SCREEN", ["HIDE", "SHOW"], int(main.shows_rate), Rect2(48, 520, w * 0.49, 92), func(i): main.shows_rate = i == 1; main._save(); open("settings")); _pick("ON THE STREET THEY WEAR", ["STREET CLOTHES", "THE KIT"], int(main.kits), Rect2(48 + w * 0.51, 520, w * 0.49, 92), func(i): main.kits = i == 1; main._save(); open("settings"))
 	_key("NAMES", Rect2(s.x - 388, 32, 340, 56), func(): _club_ = ""; open("names"), false, "RENAME CLUBS AND MEN")
 	_back_key(s)
 

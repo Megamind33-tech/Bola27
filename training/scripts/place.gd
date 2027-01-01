@@ -26,6 +26,11 @@ var toward := Vector3.UP ## where the light comes from
 var _around := ShaderMaterial.new()
 var _floor := ShaderMaterial.new()
 
+var _sunny: Image ## how much of the sun falls on each spot of the court
+func sunlit(at: Vector3) -> float: # 1 in the sun, 0 in the shade of a house or a tree
+	if _sunny == null: return 1.0
+	var r: Vector2 = Town.LIST[here].floor; var w := _sunny.get_width(); var h := _sunny.get_height(); var c := _sunny.get_pixel(clampi(int((at.x / r.x * 0.5 + 0.5) * w), 0, w - 1), clampi(int((at.z / r.y * 0.5 + 0.5) * h), 0, h - 1))
+	return smoothstep(0.2, 0.6, c.g)
 func _init(e: Environment, s: DirectionalLight3D) -> void: env = e; sun = s
 func _ready() -> void:
 	_around.shader = load("res://around.gdshader"); _floor.shader = load("res://court.gdshader"); _floor.set_shader_parameter("wear", load("res://assets/places/wear.jpg")); lines = ShaderMaterial.new(); lines.shader = load("res://line.gdshader"); lines.set_shader_parameter("wear", load("res://assets/places/wear.jpg"))
@@ -40,6 +45,7 @@ func go(where: String, wide := 0.0) -> void:
 	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); if built: turn = Town.LIST[where].sun.x; up = deg_to_rad(Town.LIST[where].sun.y)
 	toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
 	Pitch.shade.set_shader_parameter("sun", -toward); Pitch.shade.set_shader_parameter("dark", p.dark)
+	_sunny = null
 	if town: town.queue_free(); town = null
 	walls.visible = not built; if built: town = Town.new(where); add_child(town); town.sun(turn)
 	if not built: walls.mesh = _shell(p)
@@ -48,7 +54,8 @@ func go(where: String, wide := 0.0) -> void:
 	var pl := PlaneMesh.new(); pl.size = (Town.LIST[where].floor if built else p.floor) * 2.0; if not built and p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
 	ground.mesh = pl
 	for k in ["tile", "tint", "inside", "marked", "photo"]: _floor.set_shader_parameter(k, p[k])
-	_floor.set_shader_parameter("lit", 1.0 if built else 0.0); if built: _floor.set_shader_parameter("photo", Vector2(-1, 0)); _floor.set_shader_parameter("sunmap", load("res://assets/town/%s_court.png" % where)); _floor.set_shader_parameter("sunroom", Town.LIST[where].floor)
+	_floor.set_shader_parameter("lit", 1.0 if built else 0.0); _sunny = (load("res://assets/town/%s_court.png" % where) as Texture2D).get_image() if built else null
+	if built: _floor.set_shader_parameter("photo", Vector2(-1, 0)); _floor.set_shader_parameter("sunmap", load("res://assets/town/%s_court.png" % where)); _floor.set_shader_parameter("sunroom", Town.LIST[where].floor)
 	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink)
 	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p)
 
