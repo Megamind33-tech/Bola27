@@ -610,6 +610,9 @@ func _attack(s: Five) -> void:
 		at[0].x = clampf(at[0].x * s.dir, -L, L - 3.5) * s.dir
 		if free.size() > 2: at[2] = Vector3((x + 2.5) * s.dir, 0, side * 9.5) if absf(b.z) < 3.0 else Vector3((x - 7.5) * s.dir, 0, side * 2.5) # nobody has it yet: one goes for it, the other two already make room
 		at[0].x += 2.0 * on * s.dir; at[1].x += 2.5 * on * s.dir
+		if s.plan.ball == 0 and x > L - 13.0: at[0].z = -side * 2.5 # near their goal one goes to the far post
+		elif s.plan.ball == 0: at[0] = Vector3((x + 8.0) * s.dir, 0, -side * 3.0); at[2] = Vector3((x + 4.0) * s.dir, 0, b.z + (7.0 if b.z < 0.0 else -7.0)) if free.size() < 3 else at[2] # short: they come to him, always two to give it to
+		elif s.plan.ball == 2: at[0].x = (x + 13.0) * s.dir; at[1].x += 3.0 * s.dir; at[2].x += 3.5 * s.dir # direct: one stays right up against the last man
 		at[0].x = clampf(at[0].x * s.dir, -L, L - 3.5) * s.dir
 		if (i == 1 or watched) and ed > 0.0 and not by_itself and on < 1: # a good side always has a last man at home, in the middle; if it is lost, somebody is there
 			at[1] = Vector3((x - 3.5 - 4.5 * ed) * s.dir, 0, -side * lerpf(5.0, 1.5, ed)); at[1].x = maxf(at[1].x * s.dir, -L + 5.0) * s.dir
@@ -659,16 +662,17 @@ func _defend(s: Five, dt: float) -> void:
 	if push and main.man.state in READY: p = main.man
 	s.press = p; var left := []; for q in sides[1 - i].men: if q != sides[1 - i].men[0] and q != h: left.append(q)
 	left.sort_custom(func(x, y): return x.position.distance_squared_to(g) < y.position.distance_squared_to(g)); var free := s.men.filter(func(r): return r != s.men[0] and r != p)
+	var wary: bool = sides[1 - i].plan.ball == 2 and not left.is_empty() and not user # they play it long: whoever guards the man furthest up stays with him
 	var home: bool = him and ed > 0.0 and not by_itself and h != null and flat(b - g).length() < 6.0 + 6.0 * ed # in front of his own goal two of them go to him
 	if push or home or (by_itself or him and lv > 0.6) and s.lost < (3.5 if by_itself else 9.0 * lv * (1.0 - 0.7 * ed)) and high >= 0 and b.x * s.dir > (-4.0 + 4.0 * ed * float(not by_itself) if high == 0 else -19.0) and not opening and not ball.held: # one more goes with him, from the other side
 		var two: Runner = null; var m := 9.0 if push else 7.0
-		for r: Runner in free: var d: float = r.position.distance_to(b); if r.state in READY and d < m: m = d; two = r
+		for r: Runner in free: var d: float = r.position.distance_to(b); if r.state in READY and d < m and not (wary and s.marks.get(r) == left[0]): m = d; two = r
 		if two and p: free.erase(two); var from := (p.position - b) * Vector3(1, 0, 1); _go(two, b + ((g - b).normalized() - from.normalized() * 0.6).normalized() * (1.1 if push or home else 3.2) + (h.mind.velocity() * 0.35 if h else Vector3.ZERO), 0.4, true)
 	for q: Runner in left: # the others stand between their men and the goal, a little to the side of the ball
 		var best: Runner = null; var m := 1e9
 		for r: Runner in free: var d: float = r.position.distance_to(q.position) - (2.5 if s.marks.get(r) == q else 0.0); if d < m: m = d; best = r
 		if best == null: break
-		free.erase(best); s.marks[best] = q; var a := q.position + q.mind.velocity() * 0.3; var at := a + (g - a).normalized() * 1.8 + (b - a).limit_length(1.0); if opening: at = _back(at)
+		free.erase(best); s.marks[best] = q; var a := q.position + q.mind.velocity() * 0.3; var at := a + (g - a).normalized() * (1.0 if wary and q == left[0] else 1.8) + (b - a).limit_length(1.0); if opening: at = _back(at)
 		elif him and ed > 0.0 and not by_itself and h and has(h) and q == left[-1] and flat(b - g).length() < 17.0: at = at.lerp(b + (g - b) * 0.42, minf(0.35 + ed * 0.65, 1.0)) # the man furthest from the goal is left: his guard closes the way to it behind the one who goes to the ball
 		if p and not opening and flat(b - g).length() > (10.0 if user else 7.0) and flat(at - b).length() < COVER and p.position.distance_to(b) < 4.0: # one is at the ball already; he covers behind him and does not join in
 			var back := flat(g - b).normalized(); var off := flat(at - b); var to := (back * 2.0 + (off.normalized() if off.length() > 0.5 else Vector2.ZERO)).normalized() * COVER; at = Vector3(b.x + to.x, 0, b.z + to.y)
@@ -769,8 +773,15 @@ func _play(r: Runner) -> void:
 		if far > 2.0:
 			wants = 0.0; r.touch.ask("lob" if far > 6.0 and clear < 0.3 and o.length() > 1.5 else "side", 0.35, m, o.length() < 2.2); return
 	if first: return
-	if not called and (early or _held > (0.35 if hard else 1.0 if not opening else 0.9) * (1.0 - (0.55 * _more(r) if not opening else 0.0))):
-		var best: Runner = null; var most := 0.75 if hard or opening else 1.25 - 0.3 * _more(r) + (0.2 if d < 20.0 else 0.0) - (0.15 if s.plan.ball == 0 else 0.0); if gk: most = 1.1 # so near his own goal only what is safe
+	if s.plan.ball == 2 and not called and not early and not gk and not opening and _held > 0.55 and d > 13.0: # direct: over the top of them as soon as somebody is far enough up
+		var far_: Runner = null; for m in s.men: if m != r and m != s.men[0] and m.state in READY and (m.position.x - r.position.x) * s.dir > 7.5 and (far_ == null or m.position.x * s.dir > far_.position.x * s.dir): far_ = m
+		if far_ and absf(wrapf(atan2(far_.position.x - r.position.x, far_.position.z - r.position.z) - r.facing, -PI, PI)) < 1.2:
+			var clear := _open(ball.spot, far_.position + far_.mind.velocity() * 0.4, them); var room := _nearest(far_.position, 1 - team[r]).position.distance_to(far_.position)
+			if o.length() > 1.5 and room > 1.5 and (clear < 0.5 or far_.position.distance_to(r.position) > 11.0): r.touch.ask("lob", 0.5, far_, hard); return
+			if clear > 0.5: r.touch.ask("side", 0.45, far_, hard); return
+	var wait_: float = 1.0 if opening or gk else [0.45 if d > 14.0 else 0.8, 1.0, 0.9][s.plan.ball] # short: one or two touches and on
+	if not called and (early or _held > (0.35 if hard else 1.0 if not opening else 0.9) * wait_ * (1.0 - (0.55 * _more(r) if not opening else 0.0))):
+		var best: Runner = null; var most := 0.75 if hard or opening else 1.25 - 0.3 * _more(r) + (0.2 if d < 20.0 else 0.0) - (0.45 if s.plan.ball == 0 and d > 14.0 else 0.0); if gk: most = 1.1 # so near his own goal only what is safe
 		for m in s.men:
 			if m == r or m == s.men[0] or m.state not in READY: continue
 			var e := flat(m.position - r.position); var l := e.length(); if l < (3.5 if hard else 4.5): continue # to a man beside him is no pass
@@ -778,7 +789,7 @@ func _play(r: Runner) -> void:
 			if _more(r) > 0.0 and clear < (0.8 if deep else 0.55) * _more(r): continue # only what is really open
 			var v: float = clear + 0.03 * e.x * s.dir + (0.14 if gk else 0.08) * minf(_nearest(m.position, 1 - team[r]).position.distance_to(m.position), 5.0) - 0.02 * absf(l - [6.5, 9.5, 13.0][s.plan.ball]) - (0.03 * maxf(l - 8.0, 0.0) if s.plan.ball == 0 else 0.0) - 0.12 * absf(wrapf(atan2(e.x, e.y) - r.facing, -PI, PI))
 			if not gk and not opening: # the goal is that way: back is only for a man in trouble, and not at once to him who gave it
-				var on := e.x * s.dir; v += [0.02, 0.035, 0.06][s.plan.ball] * clampf(on, 0.0, 8.0) - (0.02 if hard else 0.07) * clampf(-on, 0.0, 8.0) - (0.15 if m == _kicker else 0.0)
+				var on := e.x * s.dir; v += [0.055, 0.035, 0.06][s.plan.ball] * clampf(on, 0.0, 8.0) - (0.02 if hard else 0.07) * clampf(-on, 0.0, 8.0) - (0.15 if m == _kicker and s.plan.ball != 0 else 0.0) + (0.012 * clampf(-on, 0.0, 5.0) if s.plan.ball == 0 and d > 14.0 else 0.0)
 			if v > most: most = v; best = m
 		if best: r.touch.ask("side", randf_range(0.2, 0.5), best, hard); return
 		if gk and _held > 0.8: r.touch.ask("lob", 0.7, _nearest(r.position + Vector3(15.0 * s.dir, 0, 0), team[r]), true); return # nobody free: long

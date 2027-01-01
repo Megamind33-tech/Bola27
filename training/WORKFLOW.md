@@ -209,3 +209,12 @@ Not alike: the two thumbs press at different moments and theirs plays against a 
 - Pictures on the pages retaken: `tools/photo.gd`, `art/photos.py` (eyes open, looking at the reader). `art/keyart.py` still cuts heads_color.jpg by the OLD layout: put it right before running it again.
 - Not real yet: short hair has a hard outline, teeth are one strip, the same four movements for everybody.
 - `tools/fives.gd` takes LEVEL as a number (0.97 EASY, 1.5 STRONG), not a name: a name gives the weakest level without a word.
+
+## 0.51.0: the passing orders count
+Each order has its own shape, tempo and pass (`_attack`, `_play` in `scripts/fives.gd`): SHORT brings two men close and gives it on after one or two touches, DIRECT keeps one right up the court and plays it over the top. Whoever plays DIRECT finds the man by the goal guarded closer (`wary` in `_defend`): without that it won 21:6 and was no choice. `tools/orders.gd -- order seed seconds`, 24 games of 90 s each:
+
+| order | passes to a mate | length | forward | high balls | his goals : theirs |
+|---|---|---|---|---|---|
+| SHORT | 11.9 | 8.0 m | 1.2 m | 0.7 | 11 : 5 |
+| MIXED | 8.8 | 8.7 m | 1.0 m | 0.5 | 11 : 10 |
+| DIRECT | 7.4 | 9.5 m | 2.9 m | 0.8 | 15 : 8 |
