@@ -141,7 +141,7 @@ func show_() -> void:
 		stick.visible = false; for k: String in keys: keys[k].visible = false
 		chart.position = Vector2(get_viewport().get_visible_rect().size.x - 150.0, 150.0)
 	if bench.visible != (f.on and f.watched and not bare): bench.visible = f.on and f.watched and not bare; if bench.visible: _orders()
-	var bk: Array = f.laws.shown if f.on and f.laws else []; var see: bool = not bk.is_empty() and bk[2] < 3.4 and not over and not goal and not again
+	var bk: Array = (f.laws.shown if f.laws and not f.laws.street else f.fit.shown) if f.on else []; var see: bool = not bk.is_empty() and bk[2] < 3.4 and not over and not goal and not again
 	if see and _booked != bk[0]: _booked = bk[0]; _card(f, bk)
 	elif not see: _booked = null
 	booked.visible = see; if see: booked.position.x = -760.0 * (1.0 - Tv.ease_((bk[2] - 0.35) / 0.4)) - 760.0 * Tv.ease_((bk[2] - 3.0) / 0.4)
@@ -195,7 +195,7 @@ func _card(f: Fives, q: Array) -> void:
 	_wipe(booked); var r: Runner = q[0]; var t: int = f.team[r]; var red: bool = q[1] == "RED"; var ink := Color(0.90, 0.10, 0.12) if red else Color(1.0, 0.83, 0.05); var y := 150.0; var paint := Club.bright(f.shirt() if t == 0 else f.rival.shirt)
 	var pic := Ui.bar(booked, Rect2(44, y, 120, 128), paint.darkened(0.1), paint.darkened(0.55)); pic.clip_contents = true; Ui.portrait(pic, r.face, Vector2(-4, 4), 142, f.kit() if t == 0 else Kit.side(f.rival))
 	Ui.bar(booked, Rect2(164, y, 440, 72), Ui.NAVY, Color(Ui.NAVY, 0.94), 0.0, 20.0); Ui.text(booked, "%d  %s" % [r.number, f.named(r)], Rect2(256, y, 330, 72), 38, Color.WHITE, "Bold"); var c := Ui.box(booked, Rect2(190, y + 9, 38, 54), ink, 5); c.rotation = 0.12
-	Ui.bar(booked, Rect2(164, y + 72, 420, 56), ink, ink, 0.0, 16.0); Ui.text(booked, "SENT OFF  ·  A MAN SHORT" if red else "YELLOW CARD", Rect2(190, y + 72, 380, 56), 27, Color.WHITE if red else Ui.NAVY, "Bold")
+	Ui.bar(booked, Rect2(164, y + 72, 420, 56), ink, ink, 0.0, 16.0); Ui.text(booked, ("SENT OFF  ·  A MAN SHORT" if f.laws else "SENT OFF") if red else "YELLOW CARD", Rect2(190, y + 72, 380, 56), 27, Color.WHITE if red else Ui.NAVY, "Bold")
 
 ## The strip at the bottom: his picture, his number, how hard he hit it.
 func _goal(f: Fives) -> void:

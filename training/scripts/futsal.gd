@@ -35,7 +35,7 @@ func over() -> void:
 	street = true; var b := f.ball.spot; var by := 1 - f.last; var z := clampf(b.z, -Fives.B + 2.3, Fives.B - 2.3)
 	if absf(b.x) < Fives.L - 0.3: call_("in", by, Vector3(clampf(b.x, -Fives.L + 3.0, Fives.L - 3.0), 0, (Fives.B - 2.3) * signf(b.z)))
 	else:
-		var end := 0 if b.x < 0.0 else 1
+		var end := 0 if b.x * f.sides[0].dir < 0.0 else 1
 		if f.last == end: call_("corner", 1 - end, Vector3((Fives.L - 2.0) * signf(b.x), 0, (Fives.B - 2.3) * signf(b.z + 0.001)))
 		else: call_("clear", end, Vector3((Fives.L - 0.5) * signf(b.x), 0, clampf(z, -5.0, 5.0)))
 	f.main.sounds.whistle(1)
@@ -47,26 +47,24 @@ func shot() -> bool: return kind in ["ten", "penalty"] ## he must shoot, and nob
 ## The foul of the man who went in: a word, a yellow card or a red one.
 func book(i: int) -> void:
 	var s := f.sides[i]; var r := s.dc.man; var him := s.dc.mate; if r == null or him == null or r not in s.men or r == s.men[0]: return
-	var slid := r.state == "slide"; var behind := Fives.flat(him.position - r.position).dot(Vector2(sin(him.facing), cos(him.facing))) > 0.25; var g := s.own.position; var far := him.position.distance_to(g); bad[r] = bad.get(r, 0) + 1
+	f.fit.fouled(him, r); var slid := r.state == "slide"; var behind := Fives.flat(him.position - r.position).dot(Vector2(sin(him.facing), cos(him.facing))) > 0.25; var g := s.own.position; var far := him.position.distance_to(g); bad[r] = bad.get(r, 0) + 1
 	var last_ := far < 14.0 and not s.men.any(func(q): return q != r and q != s.men[0] and q.position.distance_to(g) < far) # nobody but the goalkeeper was left
-	if slid and (last_ or behind) and randf() < (0.5 if last_ else 0.12): card(r, "RED"); return
-	if randf() < 0.12 + (0.35 if slid else 0.0) + (0.2 if behind else 0.0) + (0.25 if last_ else 0.0) or bad[r] >= 3: bad[r] = 0; card(r, "RED" if cards.has(r) else "YELLOW")
+	if slid and (last_ or behind) and randf() < (0.5 if last_ else 0.12) * r.able.temper: card(r, "RED"); return
+	if randf() < 0.12 * r.able.temper + (0.35 if slid else 0.0) + (0.2 if behind else 0.0) + (0.25 if last_ else 0.0) or bad[r] >= 3: bad[r] = 0; card(r, "RED" if cards.has(r) else "YELLOW")
 func card(r: Runner, what: String) -> void:
 	var i: int = f.team[r]; if what == "YELLOW": cards[r] = true
 	elif not sent[i].is_empty(): what = "YELLOW" # never two of them short
 	else: leaves = r
-	shown = [r, what, 0.0]; given[what] = given.get(what, 0) + 1
+	f.fit.card(r, what); shown = [r, what, 0.0]; given[what] = given.get(what, 0) + 1
 func _goes(r: Runner) -> void: # behind the change of the picture he is taken off
 	leaves = null; var i: int = f.team[r]; var s := f.sides[i]; var k := s.men.find(r); if k < 1: return
 	r.touch.reset(); r.ball = null; if f.holder == r: f.holder = null
 	s.men.erase(r); f.men.erase(r); sent[i] = [r, k, SHORT, f.sides[1 - i].score]; s.spots = {}; s.marks = {}; if s.press == r: s.press = null
 	for q in f.sides: for c in [q.dc, q.kc]: if c.man == r: c.man = null if c == q.dc else q.men[1] if q != s else s.men[1]
 	r.visible = false; r.process_mode = Node.PROCESS_MODE_DISABLED; r.position = Vector3(0, 0, -36); if f.main.man == r: f._lead(f._nearest(f.ball.spot, i))
-	if f.contest is Career and i == 0 and k == f.contest.place: f.off = true; f.tally.reds = 1; return # for him it is over
+	if f.contest is Career and i == 0 and k == f.contest.place: f.off = true; f.why_off = "SENT OFF"; f.tally.reds = 1; return # for him it is over
 	if f.one and i == 0: return # he himself comes back
-	var used := f.men.map(func(q): return q.face); var others := Career.FACES.filter(func(q): return q not in used and q != r.face); var n: int = others[(r.face + int(f.clock)) % others.size()]
-	var here := f.sides[i].men.map(func(q): return f.named(q)); var free := Career.MATES.filter(func(q): return q not in here)
-	r.recast(n); r.set_meta("sub", Club.called(n) if Club.MEN.has(n) and Club.called(n) != "" else free[n % free.size()]); r.paint(Kit.paint(r, f.kit() if i == 0 else Kit.side(f.rival)))
+	f.fit.another(r, i)
 ## Another man comes on for him.
 func back(i: int, over := false) -> void:
 	if sent[i].is_empty(): return
@@ -96,7 +94,7 @@ func watch() -> void:
 	var by := 1 - f.last
 	if absf(b.spot.z) > Fives.B + Ball.R and absf(b.spot.x) < Fives.L + Ball.R: call_("in", by, Vector3(b.spot.x, 0, Fives.B * signf(b.spot.z))); f.main.sounds.whistle(1); return
 	if absf(b.spot.x) > Fives.L + Ball.R:
-		var end := 0 if b.spot.x < 0.0 else 1 # whose line it is
+		var end := 0 if b.spot.x * f.sides[0].dir < 0.0 else 1 # whose line it is
 		if f.last == end: call_("corner", 1 - end, Vector3((Fives.L - 0.12) * signf(b.spot.x), 0, (Fives.B - 0.12) * signf(b.spot.z + 0.001)))
 		else: call_("clear", end, Vector3((Fives.L - 0.5) * signf(b.spot.x), 0, clampf(b.spot.z, -5.0, 5.0)))
 		f.main.sounds.whistle(1)

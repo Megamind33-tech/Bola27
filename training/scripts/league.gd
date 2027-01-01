@@ -79,10 +79,11 @@ func store() -> void:
 	if main.manager: main.manager.write(c)
 	if main.world: main.world.write(c)
 	if main.daily: main.daily.write(c)
+	if main.fives and main.fives.fit: main.fives.fit.write(c)
 	if c.save(file + ".new") == OK: DirAccess.rename_absolute(file + ".new", file) # never half a file
 func fetch() -> void:
 	var c := ConfigFile.new(); if file == "" or c.load(file) != OK: return
-	Names.read(c); var r = c.get_value("league", "rows", []); if not (r is Array and r.size() == 6 and r.all(func(x): return x is Array and x.size() == 5 and x.all(func(n): return n is int))): return
+	main.fives.fit.read(c); Names.read(c); var r = c.get_value("league", "rows", []); if not (r is Array and r.size() == 6 and r.all(func(x): return x is Array and x.size() == 5 and x.all(func(n): return n is int))): return
 	rows = r; division = clampi(int(c.get_value("league", "division", 0)), 0, 3); round_ = clampi(int(c.get_value("league", "round_", 0)), 0, 5); stars = maxi(int(c.get_value("league", "stars", 0)), 0); titles = maxi(int(c.get_value("league", "titles", 0)), 0); season = maxi(int(c.get_value("league", "season", 1)), 1)
 	one = bool(c.get_value("league", "one", false)); said = str(c.get_value("league", "said", "")); ended = str(c.get_value("league", "ended", "")); var x = c.get_value("league", "results", []); results = x if x is Array else []; x = c.get_value("league", "sore", []); sore = x.filter(func(q): return q is String) if x is Array else []; if round_ == 5 and ended not in ["UP", "DOWN", "STAY"]: ended = "STAY"
 

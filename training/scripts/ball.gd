@@ -8,6 +8,9 @@ var spot := Vector3(0, R, 0)
 var vel := Vector3.ZERO
 var skid := 0.0 ## how much faster it moves than it turns
 var _hop := 0.0 ## upward speed
+var sway := 0.0 ## hit without any spin: it swerves one way and the other, radians a second
+var sly := 0 ## ticks in which nobody can read yet that it will bend or swerve
+var trail := 0.0 ## seconds for which it still draws a line behind it
 var curl := 0.0 ## how fast its spin bends its flight, radians a second
 var goal = null
 var _was := Vector3.ZERO
@@ -50,9 +53,10 @@ var hall := Vector2(INF, INF) ## the walls of the house itself, if they play in 
 var ground := Callable() ## how high the ground is out there, if it is not flat
 func tick() -> void:
 	if held: return
-	_move()
+	sly = maxi(sly - 1, 0); trail = maxf(trail - Mover.TICK, 0.0); _move()
 	if goal: goal.meet(self)
 
+var _sways := 0
 func _move() -> void:
 	var deep := R
 	if out:
@@ -70,7 +74,8 @@ func _move() -> void:
 	_was = spot; var v := vel.length(); var up := spot.y > deep + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
 	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0)
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
-	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= 0.985 if up else 0.93
+	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= (0.995 if trail > 0.0 else 0.985) if up else 0.93
+	if sway != 0.0: vel = vel.rotated(Vector3.UP, sway * sin(_sways * 0.16) * Mover.TICK); _sways += 1; if not up: sway = 0.0
 	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop) * Mover.TICK; spot.y += _hop * Mover.TICK
 	if spot.y <= deep:
 		if deep > R + 0.3 and _was.y > deep - 0.3: vel *= 0.3 # into the people
@@ -80,39 +85,42 @@ func _move() -> void:
 		else: _hop = 0.0
 
 ## Where it will be in each of the next n ticks if nobody touches it.
+func _now() -> Array: return [spot, vel, skid, _hop, curl, _was, out, sway, _sways, sly, trail]
+func _as(w: Array) -> void: spot = w[0]; vel = w[1]; skid = w[2]; _hop = w[3]; curl = w[4]; _was = w[5]; out = w[6]; sway = w[7]; _sways = w[8]; sly = w[9]; trail = w[10]
 func flight(n: int) -> PackedVector3Array:
-	var o := PackedVector3Array(); var was := [spot, vel, skid, _hop, curl, _was, out]
+	var o := PackedVector3Array(); var was := _now()
+	if sly > 0: curl = 0.0; sway = 0.0
 	for i in n: _move(); o.append(spot)
-	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; out = was[6]; return o
+	_as(was); return o
 
 ## How hard to hit it, at this lift, so that it comes down through the height of p just there.
 func lob(p: Vector3, lift: float) -> float:
-	var far := Vector2(p.x - spot.x, p.z - spot.z).length(); var a := 5.0; var b := 30.0; var was := [spot, vel, skid, _hop, curl, _was, out]
+	var far := Vector2(p.x - spot.x, p.z - spot.z).length(); var a := 5.0; var b := 30.0; var was := _now()
 	for i in 12:
 		var v := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, v, lift, 0.0); var k := 0
 		while k < 260 and (_hop > 0.0 or spot.y > p.y): _move(); k += 1
 		if spot.z + 40.0 < far: a = v
 		else: b = v
-	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; out = was[6]; return b
+	_as(was); return b
 
 ## The lift that takes it, hit this hard, through height h so far away; if it cannot get up there, the best it can do.
 func rise(speed: float, far: float, h: float) -> float:
-	var a := -0.35; var b := 0.75; var was := [spot, vel, skid, _hop, curl, _was, out]
+	var a := -0.35; var b := 0.75; var was := _now()
 	for i in 11:
 		var l := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, speed, l, 0.0); var k := 0; var y0 := spot.y
 		while spot.z + 40.0 < far and k < 200 and not (_hop < 0.0 and spot.y <= R + 0.13): y0 = spot.y; _move(); k += 1
 		if spot.z + 40.0 < far or spot.y < h: a = l
 		else: b = l
-	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; out = was[6]; return a
+	_as(was); return a
 
 ## A real kick: speed along the ground way, and lift.
-func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; spot.y = maxf(spot.y, R)
+func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; sway = 0.0; sly = 0; trail = 0.0; spot.y = maxf(spot.y, R)
 
 ## The whole pitch turned half round, for whoever works things out at one end only.
 func about() -> void: var h := Vector3(-1, 1, -1); spot *= h; vel *= h; _was *= h
 func end() -> float: return signf(goal.position.x) if goal else 1.0
 
-func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; curl = 0.0; _hop = clampf(d * 0.12, 0.0, 0.55)
+func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; curl = 0.0; sway = 0.0; sly = 0; _hop = clampf(d * 0.12, 0.0, 0.55)
 
 ## How far it gets in n ticks if struck to v0.
 func _reach(v0: float, dir: Vector3, n: int) -> float:
@@ -130,6 +138,18 @@ func strike_for(p: Vector3, n: int) -> Vector3:
 		else: b = m
 	return d * b
 
+var _line: MeshInstance3D ## the streak behind a special shot
+var _past: PackedVector3Array = []
+func _streak() -> void:
+	if _line == null: _line = MeshInstance3D.new(); _line.mesh = ImmediateMesh.new(); _line.top_level = true; _line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; _line.material_override = m; add_child(_line); _line.global_transform = Transform3D.IDENTITY
+	_past.append(position); if _past.size() > 16: _past.remove_at(0)
+	var q: ImmediateMesh = _line.mesh; q.clear_surfaces(); if _past.size() < 3: return
+	for side in [Vector3.UP, Vector3.RIGHT.cross(Vector3.UP)]:
+		q.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for i in _past.size(): var u := float(i) / (_past.size() - 1); q.surface_set_color(Color(1.0, 0.97, 0.88, 0.34 * u * u * minf(trail * 3.0, 1.0))); var w: Vector3 = side * R * 0.85 * u; q.surface_add_vertex(_past[i] + w); q.surface_set_color(Color(1.0, 0.97, 0.88, 0.34 * u * u * minf(trail * 3.0, 1.0))); q.surface_add_vertex(_past[i] - w)
+		q.surface_end()
 func show_at(k: float) -> void:
 	var p := _was.lerp(spot, k); var d := p - position; position = p; d.y = 0.0
+	if trail > 0.0 and not held: _streak()
+	elif _past: _past = []; (_line.mesh as ImmediateMesh).clear_surfaces()
 	if d.length() > 0.0005 and d.length() < 1.0: _mesh.basis = Basis(Vector3.UP.cross(d).normalized(), d.length() / R) * _mesh.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * R / 0.11)

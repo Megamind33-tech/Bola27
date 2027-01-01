@@ -68,10 +68,10 @@ func put(face: int, spot: int) -> String: ## he plays there; who stood there tak
 	plays[spot] = face; waits = true; return ""
 func four() -> Array: return range(4).map(func(i): var q := of(plays[i]); return [q.face, q.name, now_(q, i)])
 ## What he can do today, for the match.
-static func now_(q: Dictionary, spot: int) -> Array: var k := (0.9 + 0.1 * float(q.fresh)) * (1.0 if q.spot == spot else 0.97); return q.can.map(func(v): return v * k)
+static func now_(q: Dictionary, spot: int) -> Array: var k := (1.0 if q.spot == spot else 0.97); return q.can.map(func(v): return v * k)
 func field(men: Array) -> void:
 	for i in 4:
-		var q := of(plays[i]); main.club.wear(men[i], i, q.face, now_(q, i), kit()); var g := more(); men[i].mind.skill = lerpf(0.5, 1.0, g); men[i].mind.keen = lerpf(0.5, 1.0, g); if i: men[i].mind.best *= 0.92 + 0.08 * q.fresh
+		var q := of(plays[i]); main.club.wear(men[i], i, q.face, now_(q, i), kit()); var g := more(); men[i].mind.skill = lerpf(0.5, 1.0, g); men[i].mind.keen *= lerpf(0.5, 1.0, g); men[i].able.wind = q.fresh
 func called(k: int) -> String: var q := of(k); return q.name if q else ""
 func strength() -> float: return range(4).reduce(func(a, i): return a + today(of(plays[i]), i), 0.0) / 4.0
 func team_skill() -> int: return roundi(strength())
@@ -106,7 +106,7 @@ func finish(mine: int, theirs: int) -> void:
 	main.league.store()
 func _week() -> void: # between two matches
 	for q in squad:
-		q.fresh = minf(q.fresh + (0.45 if work == 3 else 0.28), 1.0)
+		q.fresh = lerpf(q.fresh, 1.0, 0.9 if work == 3 else 0.62)
 		if work == 3: continue
 		for n in 2: var i: int = [range(q.can.size()), [1, 2], [0, 4]][work][dice.randi() % [q.can.size(), 2, 2][work]] if q.spot else dice.randi() % 4; q.can[i] = minf(q.can[i] + 0.32 * _young(q), Career.TOP)
 	_market()

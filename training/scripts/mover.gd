@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "keen", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "early", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back", "match_", "mass", "cap"]
+const KEEP := ["want", "keen", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "early", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back", "match_", "mass", "cap", "legs"]
 var back := false ## he walks backwards, his eyes on the ball
 var gloves := false ## he keeps goal: between two saves he stands ready
 var want := Vector2.ZERO
@@ -48,6 +48,7 @@ var again := 0 ## repetitions still to do of a warm-up exercise
 var rush := 0.0 ## what he brings from his run
 var flow := 0.0 ## after a shot: seconds of jogging on that his run still has in it
 var best := TOP ## his own top speed
+var legs := 1.0 ## and what is left of it: a tired man, or a hurt one
 var burst := 1.0 ## and how fast he gets there
 var mass := 76.0 ## in kilos: a heavy man takes longer to get going, to stop and to come round
 func light(p: float) -> float: return pow(76.0 / mass, p)
@@ -222,7 +223,7 @@ func _start() -> void: _enter("run_start" if off >= 0.0 else "run_start_m", 0.0,
 func tick() -> void:
 	if state != "move": back = false # he only backs away on his feet: anything else ends it
 	var dt := TICK; struck = false; var push := want.length(); var aim := atan2(want.x, want.y) if push > 0.12 else facing; off = wrapf(aim - facing, -PI, PI); var before := pace; var go := 0.0; var steer := 0.0; var was := state
-	var top := best * lerpf(0.86, 0.92, skill) if ball and not hurry else best; var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
+	var top := best * legs * (lerpf(0.86, 0.92, skill) if ball and not hurry else 1.0); var goal := 0.0 if push <= 0.12 else (top if sprint else lerpf(1.2, 4.2, smoothstep(0.25, 0.95, push)))
 	if calm: goal = minf(goal, 3.6)
 	goal = minf(goal, cap)
 	if goal > 0.0 and state == "move": flow = 0.0
