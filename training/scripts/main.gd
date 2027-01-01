@@ -505,6 +505,7 @@ func tick(dt: float) -> void:
 	if fives.on and fives.back_goal: fives.back_goal.open_(view == 7 and fives.gloved() and fives.phase == "play" and cam.position.x < -Fives.L + 0.4) # he looks out through the net
 	cam.look_at(aim); if entrance.on and entrance.tilt: cam.rotate_object_local(Vector3.BACK, entrance.tilt)
 	if place.folk: place.folk.look(ball.position)
+	if place.fans: place.fans.look(ball.position)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
 
 func _drill(dt: float) -> void:
@@ -513,7 +514,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.55.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.56.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

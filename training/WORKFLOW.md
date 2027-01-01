@@ -252,3 +252,14 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - A substitute with a face that is in nobody's club had no name (error in `tools/laws.gd`): he now has one from `Career.MATES` that nobody beside him has.
 - Draw calls in the match picture 89 to 94, triangles 81 000 to 129 000 (estate most). `folk_moves.bin` 23.8 MB.
 - Left: people in the big stands are still flat pictures behind the first rows; no cars drive; two alike people can sit near each other.
+
+## 0.56.0: real people in the stands, cars that drive
+
+- **Stands** (`scripts/fans.gd`): the first `REAL` = 4 rows are the same modelled people as on the street, in blocks (`_block`), on real steps and seats (`_steps`); they look at the ball (`look`), clap, and get up after a goal. Behind them still pictures, now as bright as the real ones. `stands`, `dim` in `folk.gdshader`.
+- **Getting up** after a goal: one by one within a second (`stir` in `scripts/folk.gd`), before that the whole stand was up within one picture.
+- **Cars** (`scripts/cars.gd`, `car.gdshader`, shapes from `art/town.py ... cars` -> `assets/town/cars.bin`): eight on the estate (both streets), six on the beach road. Each lane has one speed, so nobody runs into anybody. Wheels turn, the paint and glass mirror the sky. Parked cars on the beach road had sunk into it: fixed.
+- **Far people were torn:** the coarse pictures of a spectator had holes at the crown, shoulders and waist, because the two sides of a seam moved apart. `art/folk.py` now uses meshoptimizer (MIT; only when baking), which keeps seams closed and faces readable, and there is a third picture of 190 triangles. The engine chooses (`NEAR`, `FAR` in `scripts/folk.gd`).
+- The low boards before the camera cut their words in half: they now show a smaller whole one.
+- MultiMesh in the compatibility renderer: with custom data but no instance colours COLOR arrives black. Ask for both.
+- Triangles in the match picture: stadium and arena 74 000 to 79 000, estate 91 000 (was 129 000); close camera towards a full stand 164 000. Places open in 0.3 to 0.4 s (computer, without drawing).
+- Left: rows behind the fourth are flat pictures; above the stands still a photograph; cars are simple shapes and drive straight on, without people in them; not measured on the phone.

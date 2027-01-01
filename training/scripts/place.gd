@@ -122,7 +122,7 @@ func _people(p: Dictionary) -> void:
 		while s < half_ - 0.6:
 			var n := d.randi_range(2, 4) if not big else d.randi_range(3, 7)
 			for i in n:
-				var on := s + i * (0.66 if not big else 0.60) + d.randf_range(-0.08, 0.08); var back := 0.62 + (0.55 if i % 3 == 1 and not big else 0.0) + d.randf_range(0.0, 0.18); var at := dir * (far + back) + t * on
+				var on := s + i * (0.66 if not big else 0.60) + d.randf_range(-0.08, 0.08); var back := 0.62 + (0.55 if i % 3 == 1 and not big else 0.0) + d.randf_range(0.0, 0.18 if not big else 0.06); var at := dir * (far + back) + t * on
 				if on > half_ - 0.4 or side % 2 == 1 and out == 0.0 and absf(on) < Goal.W + 0.9 or side == 0 and seats.any(func(q): return at.x > q[0] - 0.3 and at.x < q[1] + 0.3): continue
 				add.call(Vector3(at.x, 0, at.y), way + d.randf_range(-0.35, 0.35), false)
 			s += n * 0.63 + (d.randf_range(0.5, 1.4) if big else d.randf_range(1.3, 4.0) * (2.0 if side == 2 else 1.0))
@@ -133,16 +133,17 @@ func _people(p: Dictionary) -> void:
 ## Lit boards on the lines, or beside them; over them, when the ball stays in, clear panes; behind them the stands.
 func _venue(p: Dictionary) -> void:
 	rim = Node3D.new(); add_child(rim); var st := _new(); var L := Fives.L + out; var B := Fives.B + out; var mouth := Goal.W + 0.2 if out == 0.0 else 0.0; var far := 0.0; var glass := _new(); var posts := _new()
+	# the low one before the camera shows the middle of each picture, smaller, so that no word is cut
 	for q in [[Vector2(-L, -B), Vector2(L, -B), 0.95], [Vector2(L, -B), Vector2(L, -mouth), 0.95], [Vector2(L, mouth), Vector2(L, B), 0.95], [Vector2(L, B), Vector2(-L, B), 0.35], [Vector2(-L, B), Vector2(-L, mouth), 0.95], [Vector2(-L, -mouth), Vector2(-L, -B), 0.95]]:
 		var a: Vector2 = q[0]; var b: Vector2 = q[1]; var l := a.distance_to(b); var t := (b - a) / l; var n := Vector2(t.y, -t.x) * 0.14; a += n - t * 0.14; b += n + t * 0.14; var high: float = q[2]
-		for e in [[a, 0.0, 0.0], [b, 0.0, 1.0], [a, high, 0.0], [b, 0.0, 1.0], [b, high, 1.0], [a, high, 0.0]]: st.set_uv(Vector2((far + e[2] * l) / 6.3, 1.0 - e[1] / 0.95)); st.add_vertex(Vector3(e[0].x, e[1], e[0].y))
+		for e in [[a, 0.0, 0.0], [b, 0.0, 1.0], [a, high, 0.0], [b, 0.0, 1.0], [b, high, 1.0], [a, high, 0.0]]: st.set_uv(Vector2((far + e[2] * l) / 6.3, 1.0 - e[1] / 0.95) if high > 0.5 else Vector2(e[2] * l / 3.9, 0.8 - e[1] / high * 0.6)); st.add_vertex(Vector3(e[0].x, e[1], e[0].y))
 		far += l; if out > 0.0 or high < 0.5: continue
 		for e in [[a, high], [b, high], [a, 3.2], [b, high], [b, 3.2], [a, 3.2]]: glass.add_vertex(Vector3(e[0].x, e[1], e[0].y))
 		var many := maxi(roundi(l / 3.5), 1); for i in many + 1: var at := a.lerp(b, float(i) / many); _pole(posts, Vector3(at.x, 0, at.y), Vector3(0, 3.2, 0), 0.02)
 	var lit := ShaderMaterial.new(); lit.shader = load("res://board.gdshader"); lit.set_shader_parameter("ads", load("res://assets/venue/ads.png")); _paint(rim, st, lit)
 	if out == 0.0:
 		var clear := StandardMaterial3D.new(); clear.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; clear.albedo_color = Color(0.85, 0.92, 1.0, 0.045); clear.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, glass, clear); var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.20, 0.21, 0.24); steel.roughness = 0.5; posts.generate_normals(); _paint(rim, posts, steel)
-	var f: Dictionary = p.fans; fans = Fans.new(maxf(L, Fives.L + 2.2), maxf(B, Fives.B + 2.2), f.rows, f.light, f.seat); rim.add_child(fans)
+	var f: Dictionary = p.fans; fans = Fans.new(maxf(L, Fives.L + 2.2), maxf(B, Fives.B + 2.2), f.rows, f.light, f.seat, p, toward); rim.add_child(fans)
 
 ## A long box, darker at its foot, each side in its own light.
 func _box(st: SurfaceTool, at: Vector3, big: Vector3, c: Color, cap: Color) -> void:

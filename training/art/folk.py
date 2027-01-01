@@ -1,12 +1,12 @@
 # The people round the court and in the streets, in three dimensions, from Microsoft Rocketbox (MIT): twenty-four in everyday clothes, three of them children, with eight recorded movements.
 # A head is one stiff piece with many corners (only its place and turn are kept for every picture); of the body the place of every corner is kept, and the game reads both from a texture.
 # From far away only some of the corners are used (the second list of triangles). <python with bpy> folk.py bake <folder with a/ and m/> <work> <which>   then   folk.py pack <work> <assets/folk>
-# folk.bin: for each person corners, triangles near and far, how light his clothes are, how far he gets with two steps and how long they take; then his corners (picture, dye, stiff, place, way it looks) and triangles.
+# folk.bin: for each person corners, triangles near, far and very far, how light his clothes are, how far he gets with two steps and how long they take; then his corners (picture, dye, stiff, place, way it looks) and triangles.
 # folk_moves.bin: half floats, x y z and the way the corner looks; the last two columns of a person are his head: where it is, and its turn.
 import sys,os,glob,math
 import numpy as np
 WHO=['Male_Adult_02','Male_Adult_03','Male_Adult_05','Male_Adult_09','Male_Adult_14','Male_Adult_18','Delivery_Male_01','Business_Male_07','Wood_Male_01','Male_Child_01','Male_Child_02','Female_Child_01']+['Female_Adult_%02d'%i for i in (1,2,3,4,5,6,7,8,9,12,13,17)]
-TRIS,FAR=2100,620
+TRIS,FAR,DOT=2100,620,190
 MOVES=[('idle_neutral_02',4.2,8),('idle_waiting_01',4.2,8),('claphands_0',1.0,20),('cheer_0',2.6,24),('sit_chair_',4.2,8),('walk_neutral',0,20),('cell_phone_textmessage',3.0,4),('gestic_talk_',4.5,12)] # seconds and pictures of each
 ROWS=sum(q[2] for q in MOVES);COLS=4;CELL=512
 if sys.argv[1]=='bake':
@@ -47,11 +47,13 @@ if sys.argv[1]=='bake':
                 T.append(t)
             e.to_mesh_clear()
         return np.array(V),np.array(U),np.array(M),np.array(T),np.array(W)
-    V,U,M,T,W=cut(TRIS);V2,U2,M2,T2,_=cut(FAR);near=np.zeros(len(V2),int) # the far one stands on corners of the near one
-    for k in range(3):
-        a=np.where(M==k)[0];b=np.where(M2==k)[0]
-        if len(a) and len(b):near[b]=a[cKDTree(np.c_[V[a],U[a]*.6]).query(np.c_[V2[b],U2[b]*.6])[1]]
-    T2=near[T2];T2=T2[(T2[:,0]!=T2[:,1])&(T2[:,1]!=T2[:,2])&(T2[:,0]!=T2[:,2])]
+    V,U,M,T,W=cut(TRIS);
+    import ctypes as c;from meshoptimizer._loader import lib # its own python call lacks the kinds of the numbers
+    less=lib.meshopt_simplifyWithAttributes;less.restype=c.c_size_t;less.argtypes=[c.c_void_p,c.c_void_p,c.c_size_t,c.c_void_p,c.c_size_t,c.c_size_t,c.c_void_p,c.c_size_t,c.c_void_p,c.c_size_t,c.c_void_p,c.c_size_t,c.c_float,c.c_uint,c.c_void_p]
+    def on(T,goal): # the far ones stand on corners of the near one, and no seam opens; the head counts more
+        h=W[:,stiff].sum(1)[:,None];P=V+h*(V-V[h[:,0]>.5].mean(0))*1.6;P=np.ascontiguousarray(P,np.float32);o=np.zeros(T.size,np.uint32);I=np.ascontiguousarray(T.ravel(),np.uint32);A=np.ascontiguousarray(np.c_[U,(M==1)*1.],np.float32);w=np.float32([1,1,1]);A[:,:2]*=np.where(h>.5,3.,.5)
+        n=less(o.ctypes.data,I.ctypes.data,I.size,P.ctypes.data,len(P),12,A.ctypes.data,12,w.ctypes.data,3,None,goal*3,.2,8,None);return o[:n].reshape(-1,3).astype(int) # 8: small loose pieces may go
+    T2=on(T,FAR);T3=on(T2,DOT)
     def rigid(x):q=x.to_quaternion();return np.array(q.to_matrix()),np.array(x.translation)
     rest=[rigid(G@b.matrix_local) for b in arm.data.bones]
     top={n:rest[i][1][2] for n,i in ni.items()};neck=[v for k,v in top.items() if k.endswith('Neck')][0];PEL=ni[[n for n in names if n.endswith('Pelvis')][0]];hip=rest[PEL][1][2]
@@ -133,7 +135,7 @@ if sys.argv[1]=='bake':
         out.append((Q,N,np.array(B))) # he looks along +z, y is up
         print(p,mv,round(long,1),'high',Q[...,1].max().round(2),'wide',np.abs(Q[...,0]).max().round(2),'hand',(Y@(R_[0][bone('R Hand')][1]-off)).round(2),flush=True)
     Q,N,_=out[0];c=Q[0].mean(0);turned=((Q[0][:n0]-c)*N[0][:n0]).sum()<0 # triangles must look outwards
-    if turned:T=T[:,::-1];T2=T2[:,::-1];out=[(q,-n,b) for q,n,b in out]
+    if turned:T=T[:,::-1];T2=T2[:,::-1];T3=T3[:,::-1];out=[(q,-n,b) for q,n,b in out]
     still=n3(V);loc=V-rest[HEAD][1]
     body_=np.asarray(Image.open(tx['body']).convert('RGB').resize((512,512)))/255.;ix=np.clip((U[:,0]*512).astype(int),0,511);iy=np.clip(((1-U[:,1])*512).astype(int),0,511);c=body_[iy,ix];skinny=(c[:,0]>.3)&(c[:,0]>c[:,2]*1.35)&(c[:,0]>c[:,1]*1.1);far=[any(w in names[i] for w in('Hand','Finger','Thigh','Calf','Head','Foot','Toe')) for i in W.argmax(1)];top_=(M==0)&(V[:,2]>hip+.03)&(V[:,2]<neck)&~np.array(far);like=float(skinny[top_].mean());skinny&=like<.25 or like>.999;print('like skin',round(like,2));dye=(M==0)&(V[:,2]>hip+.03)&(V[:,2]<neck+.1)&~np.array(far)&~skinny
     from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_components # a shirt is dyed down to its hem: whole pieces of the picture, not by height
@@ -143,10 +145,10 @@ if sys.argv[1]=='bake':
     if tx['opacity']:put('opacity',(368,0,144,400))
     Image.open(tx['head']).convert('RGB').resize((CELL,CELL),Image.LANCZOS).save(f'{OUT}/{K:02d}_head.png')
     BX=np.array([(0,0,368,512),(0,0,512,512),(368,0,144,400),(430,440,20,20)],float)[M];uv=np.stack([BX[:,0]+U[:,0]*(BX[:,2]-2)+1,BX[:,1]+(1-U[:,1])*(BX[:,3]-2)+1],1)/CELL;lum=float(np.percentile(body_[iy,ix][dye]@[.3,.59,.11],75)) if dye.any() else .5
-    cell.save(f'{OUT}/{K:02d}.png');order=np.argsort(hard,kind='stable');to=np.argsort(order);T=to[T];T2=to[T2];n=int((~hard).sum())
+    cell.save(f'{OUT}/{K:02d}.png');order=np.argsort(hard,kind='stable');to=np.argsort(order);T=to[T];T2=to[T2];T3=to[T3];n=int((~hard).sum())
     loc=loc[order];nn=still[order] # a stiff corner: its place and its way to look in the head's own frame
-    np.savez(f'{OUT}/{K:02d}.npz',T=T,T2=T2,uv=uv[order],dye=dye[order],face=(M==1)[order],soft=n,loc=loc,nn=nn,P=np.concatenate([q[:,order[:n]] for q,_,_ in out]),N=np.concatenate([v[:,order[:n]] for _,v,_ in out]),B=np.concatenate([b for _,_,b in out]),lum=lum,step=step,time=time_)
-    print(p,'corners',len(V),'of them stiff',int(hard.sum()),'triangles',len(T),'far',len(T2),'dyed',int(dye.sum()),'from',total,'turned',turned)
+    np.savez(f'{OUT}/{K:02d}.npz',T=T,T2=T2,T3=T3,uv=uv[order],dye=dye[order],face=(M==1)[order],soft=n,loc=loc,nn=nn,P=np.concatenate([q[:,order[:n]] for q,_,_ in out]),N=np.concatenate([v[:,order[:n]] for _,v,_ in out]),B=np.concatenate([b for _,_,b in out]),lum=lum,step=step,time=time_)
+    print(p,'corners',len(V),'of them stiff',int(hard.sum()),'triangles',len(T),'far',len(T2),len(T3),'dyed',int(dye.sum()),'from',total,'turned',turned)
 else:
     from PIL import Image
     from scipy.ndimage import distance_transform_edt
@@ -154,7 +156,7 @@ else:
     tex=np.zeros((R*ROWS,COLS*wide,4),np.float16);head=np.array([n,wide,ROWS,len(MOVES)]+[q[2] for q in MOVES],np.int32).tobytes();tail=b''
     for k,d in enumerate(ds):
         im.paste(Image.open(f'{IN}/{k:02d}.png'),(k%COLS*CELL,k//COLS*CELL));hd.paste(Image.open(f'{IN}/{k:02d}_head.png'),(k%COLS*CELL,k//COLS*CELL));m=len(d['uv']);s=int(d['soft']);uv=(d['uv']+[k%COLS,k//COLS])/[COLS,R];kind=d['dye']*1.+d['face']*2.
-        head+=np.array([m,s,len(d['T']),len(d['T2'])],np.int32).tobytes()+np.float32([d['lum'],d['step'],d['time']]).tobytes();tail+=np.concatenate([uv,kind[:,None],d['loc'],d['nn']],1).astype(np.float32).tobytes()+d['T'].astype(np.int32).tobytes()+d['T2'].astype(np.int32).tobytes()
+        head+=np.array([m,s,len(d['T']),len(d['T2']),len(d['T3'])],np.int32).tobytes()+np.float32([d['lum'],d['step'],d['time']]).tobytes();tail+=np.concatenate([uv,kind[:,None],d['loc'],d['nn']],1).astype(np.float32).tobytes()+d['T'].astype(np.int32).tobytes()+d['T2'].astype(np.int32).tobytes()+d['T3'].astype(np.int32).tobytes()
         N=d['N'];q=np.abs(N).sum(-1,keepdims=True)+1e-9;o=N/q;q=np.where(o[...,1:2]>=0,o[...,[0,2]],(1-np.abs(o[...,[2,0]]))*np.where(o[...,[0,2]]>=0,1,-1));e=np.clip(np.round((q*.5+.5)*44),0,44);code=e[...,0]*45+e[...,1] # 45 x 45 ways to look fit into a half float whole
         y=k//COLS*ROWS;x=k%COLS*wide;tex[y:y+ROWS,x:x+s]=np.concatenate([d['P'],code[...,None]],-1);tex[y:y+ROWS,x+wide-2:x+wide]=d['B'].reshape(ROWS,2,4)
     a=np.asarray(im).copy();bad=a[...,3]<100;i=distance_transform_edt(bad,return_distances=False,return_indices=True);a[...,:3]=a[i[0],i[1],:3]

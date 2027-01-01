@@ -1,5 +1,5 @@
 # What stands round the courts, built in three dimensions, with the light of the day worked out beforehand by following rays (sun, sky, one bounce).
-# <python with numpy, trimesh, embreex> town.py <parts> <downloads> <assets> sheet | estate | roof | beach | school
+# <python with numpy, trimesh, embreex> town.py <parts> <downloads> <assets> sheet | estate | roof | beach | school | cars
 # out: town/<place>.bin (corners in four directions, leaves apart), town/<place>.png (light on large faces), town/<place>_court.png (shade on the court), town/<place>_sky.jpg; sheet: surfaces.jpg (4 x 5 surfaces) and leaves.png
 import sys,math,numpy as np,time
 from PIL import Image
@@ -117,7 +117,7 @@ def solid(P,F,C,x,z,turn,y=0.,smooth=True): # a small mesh of plain colours
     M.append((np.array(V)@R.T+[x,y,z],np.array(N)@R.T,np.tile(WHITE,(len(V),1)),np.array(T),PROPS,np.array(K)))
 CAR=[(-2.05,.36,.74,.60,.66,.62),(-1.93,.22,.82,.70,.74,.73),(-1.05,.20,.85,.86,.74,.92),(-.32,.20,.86,.90,.60,1.40),(.35,.20,.86,.91,.60,1.45),(1.10,.20,.86,.92,.60,1.42),(1.62,.20,.85,.93,.60,1.30),(1.96,.24,.83,.90,.68,.99),(2.05,.36,.76,.72,.68,.76)]
 VAN=[(-2.25,.36,.80,.66,.70,.70),(-2.12,.24,.90,.86,.78,.92),(-1.62,.22,.94,1.05,.80,1.16),(-1.05,.22,.95,1.10,.80,1.86),(0,.22,.95,1.10,.82,1.95),(1.2,.22,.95,1.10,.82,1.95),(2.1,.24,.94,1.10,.82,1.90),(2.25,.34,.90,1.05,.80,1.80)]
-def car(x,z,turn,col,S=CAR,van=False):
+def car(x,z,turn,col,S=CAR,van=False,y=0.):
     col=lin(col)*1.4;gl=lin((.20,.23,.27));P=[];F=[];C=[];bl=lin((.10,.10,.10))
     for s in S:X,y0,w,yb,wr,yr=s;P+=[(X,y0,-w*.94),(X,(y0+yb)/2,-w*1.02),(X,yb,-w),(X,yr,-wr),(X,yr+.03,0),(X,yr,wr),(X,yb,w),(X,(y0+yb)/2,w*1.02),(X,y0,w*.94)]
     for i in range(len(S)-1):
@@ -133,7 +133,7 @@ def car(x,z,turn,col,S=CAR,van=False):
             b=len(P);n=12;r=.32;zo=sd*(S[3][2]+.02);P+=[(X+r*math.cos(k*math.tau/n),.32+r*math.sin(k*math.tau/n),zo) for k in range(n)]+[(X+r*math.cos(k*math.tau/n),.32+r*math.sin(k*math.tau/n),zo-sd*.2) for k in range(n)]+[(X+.19*math.cos(k*math.tau/n),.32+.19*math.sin(k*math.tau/n),zo+sd*.012) for k in range(n)]+[(X,.32,zo+sd*.0)]
             for k in range(n):
                 j=(k+1)%n;o=(lambda f:f if sd>0 else f[::-1]);F.append(o((b+k,b+j,b+2*n+j,b+2*n+k)));C.append(bl*.6);F.append(o((b+2*n+k,b+2*n+j,b+3*n)));C.append(lin((.55,.56,.58))*(1 if k%2 else .5));F.append(o((b+n+k,b+n+j,b+j,b+k)));C.append(bl*.5)
-    F=[f if True else f for f in F];solid(P,F,C,x,z,turn)
+    F=[f if True else f for f in F];solid(P,F,C,x,z,turn,y)
 def card(P,uv,tint,sway,n=None,sz=1.):LV.append((np.array(P,float),uv,np.array(tint,float)*np.ones(3),sway,n,sz))
 crown=np.load(f'{PARTS}/crown.npz');trunk=np.load(f'{PARTS}/trunk.npz')
 GREEN=v3(.50,.66,.27)
@@ -167,6 +167,14 @@ def pole(x,z,h=8.5,to=None):
             n=7;q=[(x+(to[0]-x)*i/n+s,h-.6-1.1*4*(i/n)*(1-i/n)*.5,z+(to[1]-z)*i/n) for i in range(n+1)]
             for i in range(n):bar(q[i],q[i+1],.016,PROPS,(.05,.05,.05),3)
 COL=lambda *c:lin(np.array(c)*.72+np.mean(c)*.28)*1.5
+if WHAT=='cars': # those that drive: two shapes, each corner with what it is made of (0 as it is, 1 painted, 2 glass, 3 wheel, 4 lamp) and, for a wheel, where its axle is
+    import struct
+    b=b''
+    for S,van in((CAR,False),(VAN,True)):
+        M.clear();car(0,0,0.,(.5,.5,.5),S,van);P,N,_,T,_,K=M[0];paint=lin((.5,.5,.5))*1.4;gl=lin((.20,.23,.27));bl=lin((.10,.10,.10));like=lambda c:np.abs(K-c).max(1)<1e-6
+        kind=np.zeros(len(P));kind[like(paint)]=1;kind[like(gl)]=2;wheel=like(bl*.6)|like(bl*.5)|like(lin((.55,.56,.58)))|like(lin((.55,.56,.58))*.5);kind[wheel]=3;kind[like(lin((1,1,.95))*1.5)|like(lin((.75,.06,.05)))]=4
+        ax=np.where(P[:,0]<0,-1.30,1.28 if not van else 1.35);f=lambda a:np.ascontiguousarray(a,'<f4').tobytes();b+=struct.pack('<II',len(P),len(T)*3)+f(P)+f(N)+f(np.c_[K,kind/8.])+f(np.c_[np.where(wheel,ax,0),np.where(wheel,.32,0)])+np.ascontiguousarray(T[:,::-1],'<i4').tobytes();print(len(P),len(T),[int((kind==k).sum()) for k in range(5)],P.min(0),P.max(0))
+    open(f'{OUT}/town/cars.bin','wb').write(b);sys.exit()
 # ======================================================================= the places
 SUN=None
 if WHAT=='estate':
@@ -239,7 +247,7 @@ if WHAT=='beach':
     T=[(.96,.94,.88),(.95,.84,.66),(.92,.72,.58),(.86,.90,.92),(.96,.90,.76),(.80,.62,.52)];x=-120.;i=0
     while x<120:w=[12.,15.1,9.1,18.][i%4];house((x+w,66.),(x,66.),11,[3,4,2,5][i%4],PLASTER,COL(*T[i%6]),[[0,7],[1,0],[2,0]][i%3],9,1,balcony=[(a,b) for a in range(0,6,2) for b in(1,2,3) if b<[3,4,2,5][i%4]],roof='flat' if i%3 else 'tile',y0=1.1);x+=w+(3 if i%2 else 0);i+=1
     for i,x in enumerate(np.arange(-90,95,9.)):palm(x+rng.uniform(-1,1),50.5,rng.uniform(7,10),1.1)
-    for i,x in enumerate(np.arange(-80,85,13.)):car(x,60.6,math.pi,[(.85,.85,.86),(.70,.12,.10),(.12,.22,.40),(.82,.80,.74)][i%4])
+    for i,x in enumerate(np.arange(-80,85,13.)):car(x,60.6,math.pi,[(.85,.85,.86),(.70,.12,.10),(.12,.22,.40),(.82,.80,.74)][i%4],y=1.0)
     for x in np.arange(-84,90,24.):thing('street_lamp_01',x,48,y=1.1)
     for cx,cz in((46,-8),(-50,6)): # beach bars: posts, a counter, a roof of planks
         for a in(-3,3):

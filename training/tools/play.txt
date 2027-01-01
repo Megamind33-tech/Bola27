@@ -22,7 +22,7 @@ sticks STICK Behind: (0.0 -1.0)->(-0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-
 sticks STICK Front: (0.0 -1.0)->(0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-1.0 -0.0) (1.0 0.0)->(1.0 -0.0)
 sticks STICK Warm-up: (0.0 -1.0)->(-0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-1.0 -0.0) (1.0 0.0)->(1.0 -0.0)
 trail TRAIL of 60: ball left behind 0, touched from more than 1 m away 3 times, worst gap 1.22
-upass UPASS come back 16, furthest from his feet 3 s after 1.7 m, seed 1 fps 60: asked 18, reached him 17, not in 9 s: [] | men never nearer than 0.57 m | ball nobody's for at most 5.3 s | 183 s
+upass UPASS come back 16, furthest from his feet 3 s after 1.7 m, seed 1 fps 60: asked 18, reached him 17, not in 9 s: [] | men never nearer than 0.57 m | ball nobody's for at most 5.3 s | 178 s
 wild1 WILD seed 1 fps 60 touches 152 furthest 1.29 away>1.3m 0.0s no plan 1.0s longest 0.7 | stick answered median 0.20 90% 0.43 worst 1.06 
 wild2 WILD seed 2 fps 30 touches 152 furthest 2.13 away>1.3m 2.4s no plan 1.5s longest 0.0 | stick answered median 0.22 90% 0.73 worst 1.03 
 wild3 WILD seed 3 fps 45 touches 148 furthest 1.39 away>1.3m 0.3s no plan 1.6s longest 0.0 | stick answered median 0.22 90% 0.54 worst 0.80 
