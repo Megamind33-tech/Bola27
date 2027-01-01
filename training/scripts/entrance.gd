@@ -35,7 +35,8 @@ func call_(u: Dictionary, r: Dictionary, line: String) -> void:
 	if main.place.tunnel: # a big place: they wait in the tunnel, and come out of it
 		for k in [9, 7, 4]: shots.remove_at(k)
 		shots = [["tunnel", 0, 0, 7], ["out", 0, 0, 5], ["walk", 0, 0, 7]] + shots
-	if main.place.led.screens: shots.push_front(["show", 0, 0, 10] if main.ground() == "arena" else ["screen", 0, 0, 8]) # first the house shows who plays
+	if main.place.led.screens: shots.push_front(["show", 0, 0, 10] if main.ground() == "arena" else ["sky", 0, 0, 9] if main.ground() == "stadium" else ["screen", 0, 0, 8]) # first the house shows who plays
+	if main.ground() == "stadium" and main.place.led.screens: shots.insert(1, ["screen", 0, 0, 8])
 	for q in shots: q[3] *= BEAT
 	long = 0.0; for q in shots: long += q[3]
 	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true); if main.place.fans: main.sounds.roar(-4.0)
@@ -57,12 +58,13 @@ func _next(i: int) -> void:
 	for m in f.men:
 		_put(m, Vector3(-9.0 + 2.1 * back, 0, -8.5), 0.0); back += 1
 		if m.mood == null: m.mood = Mood.new(m)
-		m.mood.mirror = null; m.mood.set_ = null; m.visible = m == r and not q[0] in ["show", "screen"] or q[0] in ["walk", "duel", "tunnel", "out"] or q[0] == "pose" and f.team[m] == q[1] # a trick is shown alone
+		m.mood.mirror = null; m.mood.set_ = null; m.visible = m == r and not q[0] in ["show", "screen", "sky"] or q[0] in ["walk", "duel", "tunnel", "out"] or q[0] == "pose" and f.team[m] == q[1] # a trick is shown alone
 	_dark(1.0, -1.0); match q[0]:
 		"show":
 			_dark(0.0, 0.0)
 			if main.place.fans: main.place.fans.joy = 0.6
 		"screen": main.place.led.sides()
+		"sky": main.place.blaze.rest(); main.place.blaze.flares(0, 5, 20.0); main.place.blaze.flares(1, 5, 20.0); main.place.blaze.show_(2.2, -1, 0.24)
 		"tunnel", "out", "walk":
 			var z: float = main.place.tunnel.mouth - {"tunnel": 4.6, "out": 5.4, "walk": 0.6}[q[0]]; main.place.tunnel.open = q[0] != "tunnel"; if q[0] == "walk": main.place.tunnel.now(true)
 			for s in 2: for k in 4:
@@ -70,7 +72,7 @@ func _next(i: int) -> void:
 				if q[0] != "tunnel": _walks.append(m)
 				m.mood.mirror = Vector3(0, 1.62, 3.0) if q[0] == "tunnel" else null; if q[0] == "tunnel": m.mind.still = -6.0; m.mood.set_ = Vector4(0.35 * float(k % 2), 0, 0, 0.9)
 			main.sounds.air.behind({"tunnel": 1.0, "out": 0.72, "walk": 0.0}[q[0]])
-			if q[0] == "walk": main.sounds.roar(2.0)
+			if q[0] == "walk": main.sounds.roar(2.0); main.place.blaze.jets(q[3] + 0.8, false); if main.ground() == "arena": main.place.blaze.flares(0, 4, 14.0); main.place.blaze.flares(1, 4, 14.0)
 		"dribble":
 			_put(r, Vector3(0, 0, -6.0), 0.0); b.visible = true; b.put(Vector3(0.1, 0, -5.4)); r.ball = b; r.want = Vector2(0, 0.62); for k in 50: r._left = 0.0; r.step(Mover.TICK, false)
 			_cues[1] = (func(): _over(r, b, q[1]))
@@ -168,6 +170,7 @@ func _film(cam: Camera3D, i: int, t: float) -> Vector3:
 	var q: Array = shots[i]; var u := clampf((t - _from(i)) / q[3], 0.0, 1.0); var e := 1.0 - pow(1.0 - u, 3.0); var r := _man(q[1], q[2]); var p := r.position; var side := 1.0 if q[1] == 0 else -1.0; tilt = 0.0; var h := r.skel.global_transform * r.skel.get_bone_global_pose(r.skel.find_bone("Bip01 Head")).origin + Vector3(0, 0.055, 0)
 	match q[0]:
 		"show": var s := t - _from(i); _dark(clampf((s - q[3] + 0.25) / 0.25, 0.0, 1.0), s); cam.fov = lerpf(62, 50, u); var a := lerpf(-0.45, 0.25, u); cam.position = Vector3(sin(a) * 19.0, lerpf(15.0, 9.5, u), cos(a) * lerpf(19.0, 16.5, u)); return Vector3(0, 0, -0.5)
+		"sky": cam.fov = lerpf(74, 66, u); cam.position = Vector3(lerpf(-5.0, 3.0, u), lerpf(1.2, 2.6, u), 11.0); tilt = lerpf(0.05, -0.03, u); return Vector3(lerpf(-2.0, 1.0, u), lerpf(14.0, 19.5, e), -14.0)
 		"screen":
 			var g: Array = main.place.led.screens[0]; var on_: Vector3 = g[0]; var way: Vector3 = g[1]; var high := float(g[2].y); cam.fov = lerpf(34, 52, e); var back := lerpf(high * 1.25, high * 3.6, u * u * (3.0 - 2.0 * u)); var aside := way.cross(Vector3.UP) * lerpf(0.5, -1.3, u) * high
 			cam.position = on_ + way * back + aside + Vector3(0, lerpf(-0.10, 0.45 if on_.y < 9.0 else -1.6, u) * high, 0); tilt = lerpf(0.06, 0.0, u); return on_ + Vector3(0, lerpf(0.0, -0.28, u) * high, 0)
@@ -185,7 +188,7 @@ func _film(cam: Camera3D, i: int, t: float) -> Vector3:
 	var a := lerpf(0.75, -0.12, e); var far := lerpf(3.4, 2.0, u); cam.fov = lerpf(52, 31, e); tilt = 0.10 * (1.0 - e); cam.position = Vector3(sin(a) * far, lerpf(0.5, 1.45, e), 0.9 + cos(a) * far); return Vector3(0, lerpf(1.1, 1.52, e), 0.9)
 
 func _write(q: Array) -> void:
-	_wipe(); var s := size; var low := s.y - 214.0; var plain: bool = q[0] in ["show", "screen", "tunnel", "out"]; var left: bool = q[1] == 0; var t := _us if left else _them; var paint := Club.bright(t.shirt) if t else Ui.NAVY
+	_wipe(); var s := size; var low := s.y - 214.0; var plain: bool = q[0] in ["show", "screen", "sky", "tunnel", "out"]; var left: bool = q[1] == 0; var t := _us if left else _them; var paint := Club.bright(t.shirt) if t else Ui.NAVY
 	if plain: pass
 	elif q[0] in ["walk", "duel"]:
 		for k in 2:

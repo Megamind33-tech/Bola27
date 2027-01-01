@@ -227,6 +227,11 @@ class Shine extends Control: ## light behind the cup, and paper in its colours t
 	func _process(dt: float) -> void: age += minf(dt, 0.05); queue_redraw()
 	func _draw() -> void:
 		var on := clampf(age / 0.7, 0.0, 1.0)
+		for k in 7: # fireworks behind it all
+			var t := fposmod(age * 0.42 + k * 0.143, 1.0) * 2.4; var turn := int(age * 0.42 + k * 0.143); var d := RandomNumberGenerator.new(); d.seed = k * 31 + turn * 7 + 1; var at := Vector2((0.06 + 0.26 * d.randf()) if k % 2 == 0 else (0.68 + 0.26 * d.randf()), 0.10 + 0.34 * d.randf()) * size; var hue: Color = Blaze.HUES[d.randi() % 6]; var far := size.y * d.randf_range(0.16, 0.26)
+			if t < 1.7:
+				for n in 46:
+					var a := d.randf() * TAU; var r := far * sqrt(d.randf()) * 1.05; var e1 := 1.0 - exp(-2.4 * t); var e0 := 1.0 - exp(-2.4 * maxf(t - 0.13, 0.0)); var way := Vector2.from_angle(a) * r; var c := Color.WHITE.lerp(hue, minf(t * 4.0, 1.0)); c.a = clampf((1.7 - t) * 1.3, 0.0, 1.0) * on; draw_line(at + way * e0 + Vector2(0, 30.0 * t * t), at + way * e1 + Vector2(0, 34.0 * t * t), c, 2.2)
 		for i in 14:
 			var a := TAU * i / 14.0 + age * 0.10; var w := 0.10 + 0.05 * sin(i * 2.1); var r := size.y * 1.1; var c := Color(1.0, 0.86, 0.45, 0.13 * on)
 			draw_polygon([mid, mid + Vector2.from_angle(a - w) * r, mid + Vector2.from_angle(a + w) * r], [c, Color(c, 0.0), Color(c, 0.0)])

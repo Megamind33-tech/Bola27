@@ -89,7 +89,7 @@ func _ready() -> void:
 	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color(0.5, 0.55, 0.6); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = e; add_child(we)
 	var sun := DirectionalLight3D.new(); sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 9.0; sun.shadow_blur = 2.4; sun.shadow_opacity = 0.68; add_child(sun) # this one is only for the folds of his own body; the ground has its own shadow
-	pitch = Pitch.new(Vector3.DOWN); add_child(pitch); place = Place.new(e, sun); add_child(place); place.go("field"); contact = Contact.new(self); add_child(contact)
+	pitch = Pitch.new(Vector3.DOWN); add_child(pitch); place = Place.new(e, sun); place.say = _heard; add_child(place); place.go("field"); contact = Contact.new(self); add_child(contact)
 	add_child(goal); goal.position = Vector3(52.5, 0, 0); man = Runner.new(); add_child(man); man.fence = goal; man.position = Vector3(20, 0, 4) if drill != "run" else Vector3(-24, 0, 4); man.facing = PI / 2
 	if drill == "pass": mate = Runner.new(); mate.looks = "mate"; add_child(mate); mate.position = Vector3(34, 0, -1); mate.facing = -PI / 2; man.position = Vector3(23, 0, 3); pals = [Pal.new(man, mate), Pal.new(mate, man)]; mate.touch.style = Touch.FLAIR; _line = atan2(11.0, -4.0); mate.mind.t = 1.0
 	for i in 6: # balls laid out for shooting
@@ -431,6 +431,7 @@ func _apart() -> void: # they do not walk through each other
 var beats := 1
 var part := 0.0
 var part_was := 0.0
+func _heard(n: String, loud: float, high: float) -> void: sounds.air.once(n, loud, high)
 func tick(dt: float) -> void:
 	part_was = part; var due := part * Mover.TICK + dt; beats = int((due + 0.00001) / Mover.TICK); part = clampf(due / Mover.TICK - beats, 0.0, 1.0)
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0

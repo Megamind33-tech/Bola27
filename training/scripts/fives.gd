@@ -171,6 +171,7 @@ func start() -> void:
 	var from := str(rival.get("nation", "")); if main.place.fans: main.place.fans.dress(shirt(), rival.shirt, land(), from)
 	if main.place.folk: main.place.folk.skin.set_shader_parameter("tan", Vector3(Nations.tan(land()), Nations.tan(from), 0.35))
 	for q in men: if q.has_meta("sub"): q.remove_meta("sub")
+	if main.place.blaze: main.place.blaze.rest(); main.place.blaze.dress(shirt(), rival.shirt)
 	_dress(); main.club.against = rival.shirt; _line_up(); fit.start(); flair.start(); _clothes(); for k in range(1, N + 1): sides[0].men[k].touch.has = Trait.moves(sides[0].men[k].able, him.touch.has)
 	main.club.learnt = []; tally = NONE.duplicate(); off = false; _part = 1.0; _comes = -1.0; _gave = []; clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; ends(true); kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
@@ -445,7 +446,7 @@ func _end() -> void:
 	elif led() and not strange(): main.club.learn(did, level + edge)
 	did = {}
 	phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; if led() and not watched: main.daily.count(stats.good[0], stats.won[0]); main.daily.over(a, b, level + edge, main.ground(), one)
-	main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3); main.sounds.air.over(a, b)
+	main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3); main.sounds.air.over(a, b); if main.place.blaze and a != b: main.place.blaze.win(0 if a > b else 1)
 func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else _seen() if watched else main.man # whom the thumb leads
 
 func _seen() -> Runner: return holder if holder else sides[last].men[0] if ball.held and sides[last].keeper.holds else _nearest(ball.spot, last) ## and whom the camera follows if it leads nobody
@@ -785,6 +786,7 @@ func _back(p: Vector3) -> Vector3: var d := p - _from; d.y = 0.0; var l := 5.2 i
 
 ## The people in the stands: glad, or up for a moment because something may happen.
 func _cheer(i: int, much: float) -> void:
+	if much >= 1.0 and main.place.blaze: main.place.blaze.goal(i)
 	var q: Folk = main.place.folk
 	if q: q.joy = maxf(q.joy, much) if i == 0 else maxf(q.joy, much * 0.5); q.woe = maxf(q.woe, much) if i == 1 else maxf(q.woe, much * 0.5)
 	var w: Fans = main.place.fans

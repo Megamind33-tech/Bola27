@@ -6,7 +6,7 @@ const LIST := {
 	"beach": {"name": "BEACH", "town": "By the sea, afternoon", "lift": 0.95, "mid": 0.17, "eye": Vector3(0, 1.7, 0), "room": Vector3(90, 45, 60), "low": -0.2, "floor": Vector2(90, 60), "photo": Vector2(6.0, 26.0), "tex": "sand", "tile": 3.2, "tint": Color(1.22, 1.11, 0.93), "warm": Color(1.15, 1.06, 0.91), "sand": true, "inside": Color(0, 0, 0, 0), "marked": Color(0, 0, 0, 0), "round": Color(0, 0, 0, 0), "ink": Vector3(0.03, 0.12, 0.34), "sun": Vector2(0.60, 40), "sunlight": Color(1.0, 0.95, 0.85), "power": 0.74, "sky": Color(0.80, 0.84, 0.95), "fill": 0.46, "dark": 0.42, "wall": "planks", "paint": Color(1.7, 1.62, 1.5), "cap": Color(1.9, 1.8, 1.6), "wire": Color(0.93, 0.93, 0.90)},
 	"estate": {"name": "ESTATE", "town": "Between the blocks", "lift": 0.74, "mid": 0.36, "eye": Vector3(0, 3.45, 0), "room": Vector3(28.2, 45, 17), "low": -0.2, "floor": Vector2(28.2, 17), "photo": Vector2(1.4, 3.6), "tex": "tar", "tile": 3.6, "tint": Color(1.35, 1.36, 1.38), "inside": Color(0.27, 0.41, 0.36, 0.86), "marked": Color(0.23, 0.36, 0.32, 0.86), "round": Color(0, 0, 0, 0), "ink": Vector3(0.72, 0.72, 0.68), "sun": Vector2(0.70, 62), "sunlight": Color(1.0, 0.98, 0.95), "power": 0.45, "sky": Color(0.86, 0.88, 0.92), "fill": 0.62, "dark": 0.26, "wall": "concrete", "paint": Color(0.95, 1.0, 0.96), "cap": Color(1.15, 1.15, 1.1), "wire": Color(0.24, 0.26, 0.25), "mural": "mural_sky", "border": Color(0.22, 0.30, 0.42, 0.86), "slab": 5.0, "mark": 0.6, "leaves": 0.34},
 	"school": {"name": "SCHOOL HALL", "town": "Under the roof", "lift": 0.95, "mid": 0.27, "eye": Vector3(0, 2.45, 0), "room": Vector3(29.6, 45, 18.8), "low": -0.2, "floor": Vector2(29.6, 18.8), "photo": Vector2(1.0, 4.0), "tex": "concrete", "tile": 3.0, "tint": Color(0.86, 0.80, 0.70), "inside": Color(0.10, 0.36, 0.26, 0.9), "marked": Color(0.72, 0.50, 0.16, 0.9), "round": Color(0, 0, 0, 0), "ink": Vector3(0.75, 0.74, 0.70), "sun": Vector2(0.10, 70), "sunlight": Color(1.0, 0.94, 0.82), "power": 0.45, "sky": Color(0.95, 0.90, 0.80), "fill": 0.62, "dark": 0.22, "wall": "planks", "paint": Color(1.8, 1.55, 1.2), "cap": Color(1.9, 1.6, 1.25), "wire": Color(0.16, 0.24, 0.20), "border": Color(0.66, 0.46, 0.15, 0.9), "slab": 5.0, "mark": 0.5},
-	"stadium": {"name": "GRAND STADIUM", "town": "Full house, afternoon", "hall": "open", "fans": {"rows": 15, "light": 1.0, "seat": Color(0.62, 0.40, 0.02)}, "lift": 0.95, "mid": 0.12, "eye": Vector3(0, 1.7, 0), "room": Vector3(95, 60, 75), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "concrete", "tile": 3.0, "tint": Color(0.66, 0.67, 0.70), "inside": Color(0.12, 0.42, 0.20, 0.97), "marked": Color(0.08, 0.32, 0.15, 0.97), "round": Color(0.09, 0.20, 0.45, 0.97), "ink": Vector3(0.80, 0.80, 0.78), "sun": Vector2(0.62, 46), "sunlight": Color(1.0, 0.96, 0.88), "power": 0.66, "sky": Color(0.82, 0.87, 0.97), "fill": 0.56, "dark": 0.34, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
+	"stadium": {"name": "GRAND STADIUM", "town": "Full house, evening", "hall": "open", "dusk": 1.0, "fans": {"rows": 15, "light": 1.0, "seat": Color(0.62, 0.40, 0.02)}, "lift": 0.95, "mid": 0.12, "eye": Vector3(0, 1.7, 0), "room": Vector3(95, 60, 75), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "concrete", "tile": 3.0, "tint": Color(0.66, 0.67, 0.70), "inside": Color(0.12, 0.42, 0.20, 0.97), "marked": Color(0.08, 0.32, 0.15, 0.97), "round": Color(0.09, 0.20, 0.45, 0.97), "ink": Vector3(0.80, 0.80, 0.78), "sun": Vector2(0.62, 46), "sunlight": Color(1.0, 0.96, 0.88), "power": 0.66, "sky": Color(0.82, 0.87, 0.97), "fill": 0.56, "dark": 0.34, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
 	"arena": {"name": "NATIONAL ARENA", "town": "Under the lights, sold out", "hall": "closed", "fans": {"rows": 17, "light": 0.72, "seat": Color(0.16, 0.02, 0.02)}, "lift": 1.1, "mid": 0.52, "eye": Vector3(0, 4.0, 0), "room": Vector3(60, 45, 48), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "planks", "tile": 3.4, "tint": Color(1.5, 1.25, 0.95), "inside": Color(0.07, 0.30, 0.55, 0.97), "marked": Color(0.04, 0.20, 0.42, 0.97), "round": Color(0.58, 0.10, 0.12, 0.97), "ink": Vector3(0.85, 0.85, 0.85), "sun": Vector2(0.60, 72), "sunlight": Color(1.0, 0.96, 0.92), "power": 0.66, "sky": Color(0.90, 0.88, 0.95), "fill": 0.60, "dark": 0.24, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
 	"field": {"name": "TRAINING FIELD", "town": "Grass", "lift": 0.72, "mid": 0.27, "eye": Vector3(30, 1.7, 0), "room": Vector3(110, 45, 90), "low": -0.2, "sun": Vector2(0.55, 48), "sunlight": Color(1, 0.96, 0.90), "power": 0.62, "sky": Color(0.80, 0.84, 0.92), "fill": 0.55, "dark": 0.30},
 }
@@ -20,6 +20,8 @@ const COURTS := ["roof", "beach", "estate", "school"]
 const VENUES := ["stadium", "arena"] ## where countries meet: these have stands full of people
 var fans: Fans ## only there
 var tunnel: Tunnel ## only there, too
+var blaze: Blaze ## what burns when it is a big moment
+var say := Callable() ## plays a sound of the place
 var folk: Folk ## close round every court
 var town: Town ## the houses, trees, streets or hall round a street court
 var here := ""
@@ -60,7 +62,7 @@ func go(where: String, wide := 0.0) -> void:
 	if town: town.queue_free(); town = null
 	walls.visible = not built and not p.has("hall"); if built: town = Town.new(where); add_child(town); town.sun(turn)
 	if not built: walls.mesh = _shell(p)
-	ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; tunnel = null; led.screens = []; if rim: rim.queue_free(); rim = null
+	ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; tunnel = null; blaze = null; led.screens = []; if rim: rim.queue_free(); rim = null
 	if not p.has("floor"): return
 	var pl := PlaneMesh.new(); pl.size = (Town.LIST[where].floor if built else p.floor) * 2.0; if not built and p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
 	ground.mesh = pl
@@ -68,7 +70,7 @@ func go(where: String, wide := 0.0) -> void:
 	_floor.set_shader_parameter("lit", 1.0 if built else 0.0); _sunny = (load("res://assets/town/%s_court.png" % where) as Texture2D).get_image() if built else null
 	if built: _floor.set_shader_parameter("photo", Vector2(-1, 0)); _floor.set_shader_parameter("sunmap", load("res://assets/town/%s_court.png" % where)); _floor.set_shader_parameter("sunroom", Town.LIST[where].floor)
 	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink)
-	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p)
+	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p); if rim: _fire(p)
 
 ## A room with round corners, open at the top but for a lid far above.
 func _shell(p: Dictionary) -> ArrayMesh:
@@ -158,11 +160,26 @@ func _venue(p: Dictionary) -> void:
 		var clear := StandardMaterial3D.new(); clear.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; clear.albedo_color = Color(0.85, 0.92, 1.0, 0.045); clear.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, glass, clear); var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.20, 0.21, 0.24); steel.roughness = 0.5; posts.generate_normals(); _paint(rim, posts, steel)
 	var f: Dictionary = p.fans; fans = Fans.new(maxf(L, Fives.L + 2.2), maxf(B, Fives.B + 2.2), f.rows, f.light, f.seat, p, toward); rim.add_child(fans); tunnel = Tunnel.new(maxf(B, Fives.B + 2.2) + 1.5, 1.0 if p.hall == "open" else 0.8, led.poster); rim.add_child(tunnel); for i in 2: var at: Vector2 = wings[i].get_meta("at"); tunnel.wing(i, Vector3(at.x, 0, at.y), wings[i])
 	if p.hall == "open": # the real sky over it
-		var ball_ := SphereMesh.new(); ball_.radius = 1500.0; ball_.height = 3000.0; ball_.radial_segments = 32; ball_.rings = 16; ball_.flip_faces = true; var air := ShaderMaterial.new(); air.shader = load("res://sky.gdshader"); air.set_shader_parameter("photo", load("res://assets/town/beach_sky.jpg")); air.set_shader_parameter("haze", Color(0.75, 0.82, 0.90)); air.set_shader_parameter("sun", atan2(toward.x, -toward.z)); var sky := MeshInstance3D.new(); sky.mesh = ball_; sky.material_override = air; sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(sky)
+		var ball_ := SphereMesh.new(); ball_.radius = 1500.0; ball_.height = 3000.0; ball_.radial_segments = 32; ball_.rings = 16; ball_.flip_faces = true; var air := ShaderMaterial.new(); air.shader = load("res://sky.gdshader"); air.set_shader_parameter("photo", load("res://assets/town/beach_sky.jpg")); air.set_shader_parameter("haze", Color(0.75, 0.82, 0.90)); air.set_shader_parameter("sun", atan2(toward.x, -toward.z)); air.set_shader_parameter("dusk", p.get("dusk", 0.0)); var sky := MeshInstance3D.new(); sky.mesh = ball_; sky.material_override = air; sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(sky)
 		for i in 2: led.screen(rim, Vector3((Fives.L + 9.0) * (1.0 if i else -1.0), 20.6, 0), -PI / 2 if i else PI / 2, Vector2(10.5, 5.9), _black())
 	else:
 		for i in 4: led.screen(rim, Hall.CUBE + Vector3(sin(i * PI / 2), 0, cos(i * PI / 2)) * 2.73, i * PI / 2, Vector2(5.3, 2.98), null)
 		var hall := Hall.new("closed"); var far_: float = (f.rows + Hall.TIER.closed) * Fans.DEEP + 1.0; hall.ceiling(maxf(L, Fives.L + 2.2) + 1.5 + far_, maxf(B, Fives.B + 2.2) + 1.5 + far_); _paint(rim, hall._st, Hall.stone()); _paint(rim, hall._shine, Hall.light())
+
+## Where fountains stand, and where a flare may burn in a hand: among the supporters of each side, behind the far boards and at its own end.
+func _fire(p: Dictionary) -> void:
+	var big: bool = p.has("fans"); var dusk: float = p.get("dusk", 0.55 if big else 0.0); blaze = Blaze.new(self, not big or p.hall == "open", dusk, lerpf(1.0, 0.42, dusk)); blaze.say = say; rim.add_child(blaze)
+	if not big:
+		if here == "school": return # not under the roof of a school
+		for s in 2: for i in 5: blaze.spots[s].append(Vector3((5.0 + 2.9 * i) * (1.0 if s else -1.0), 1.75, -(Fives.B + out + 1.7)))
+		return
+	var fx := maxf(Fives.L + out, Fives.L + 2.2) + 1.5; var fz := maxf(Fives.B + out, Fives.B + 2.2) + 1.5
+	for x: float in [-3.3, 3.3, -10.0, 10.0, -18.0, 18.0]: blaze.jets_at.append(Vector3(x, 0.05, tunnel.mouth + 0.55))
+	for s in 2:
+		var side := 1.0 if s else -1.0
+		for r in [1, 3, 5, 7, 9]:
+			for i in 4: blaze.spots[s].append(Vector3(side * (5.5 + 4.6 * i + 0.9 * (r % 2)), 2.45 + r * Fans.RISE, -(fz + r * Fans.DEEP)))
+			for z in [-8.0, 0.5, 8.0]: blaze.spots[s].append(Vector3(side * (fx + r * Fans.DEEP), 2.45 + r * Fans.RISE, z + r * 0.4))
 
 func tell(a: String, b: String, x: int, y: int, clock: int) -> void: led.tell(a, b, x, y, clock)
 

@@ -15,4 +15,4 @@ func go() -> void:
 			var near: bool = f._nearest(m.ball.spot, 0) == me; var go_: Vector2 = d if near else home; me.want = go_.limit_length(1.0) if go_.length() > 0.6 else Vector2.ZERO; me.sprint = near and d.length() > 5.0
 			if near and d.length() < 1.6 and t % 30 == 0: f.press()
 		m.tick(1.0 / 60.0); if f.phase == "over": break
-	print("PLAYED div %d place %d  %d:%d mark %.1f trust %d %s learnt %s asked %s" % [u.division + 1, u.place, f.sides[0].score, f.sides[1].score, u.mark, u.trust, f.tally, u.learnt, u.task]); quit()
+	print("PLAYED div %d place %d  %d:%d mark %.1f team %.1f %s learnt %s asked %s" % [u.division + 1, u.place, f.sides[0].score, f.sides[1].score, u.mark, u.team, f.tally, u.learnt, u.task]); quit()
