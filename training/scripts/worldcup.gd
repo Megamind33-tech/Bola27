@@ -69,9 +69,9 @@ func finish(mine: int, theirs: int) -> void:
 	else:
 		var now: Array = ties[-1]; now[0][2] = mine; now[0][3] = theirs; for t in now.slice(1): _lots(t)
 		if not beat: state = "out"; head = "OUT IN THE " + STAGES[at]; _rest()
-		elif at == 3: state = "won"; won[me] = int(won.get(me, 0)) + 1; head = "CHAMPIONS OF THE WORLD"
+		elif at == 3: state = "won"; won[me] = int(won.get(me, 0)) + 1; head = "CHAMPIONS OF THE WORLD"; main.league.cabinet_("world", NAME, Nations.name_of(me))
 		else: _next(); head = "THROUGH TO THE " + STAGES[at + 1]
-	main.league.stars += got; said = "%s\n%s %d - %d %s\n%s" % [head, name_of(0), mine, theirs, foe_, "+%d STAR%s" % [got, "" if got == 1 else "S"]]; main.club.home(dice); main.league.store()
+	got *= 50; main.league.coins += got; said = "%s\n%s %d - %d %s\n%s" % [head, name_of(0), mine, theirs, foe_, "+%d COINS" % got]; main.club.home(dice); main.league.store()
 static func _through(t: Array) -> int: return t[0] if t[2] > t[3] else t[1]
 func _next() -> void: var w: Array = ties[-1].map(_through); ties.append(range(0, w.size(), 2).map(func(i): return [w[i], w[i + 1], -1, -1])); _front()
 func _front() -> void: # his tie stands first, and he on its left

@@ -168,7 +168,7 @@ func _scene() -> void:
 	var b := f.ball; var s := f.sides[side]; placed = true; f.cut_ = 0.0
 	for q in f.sides: if q.keeper.holds: q.keeper._let_go(b); q.keeper._for = null
 	f._drop(); if leaves: _goes(leaves)
-	if f.watched and f.contest.waits: f.contest.field(f.all_(0)); f.contest.waits = false
+	if f.contest is Manager and f.contest.waits: f.contest.field(f.all_(0)); f.contest.waits = false
 	if taker not in s.men: taker = f._nearest(spot, side)
 	b.held = false; var l := _look(); var set_ := func(r: Runner, p: Vector2, to: Vector2) -> void: r.touch.reset(); r.pace = 0.0; r.want = Vector2.ZERO; r.sprint = false; r.position = Fives.up(p); r.facing = atan2(to.x, to.y); r.mind._go("idle", 0.01)
 	if kind == "clear":

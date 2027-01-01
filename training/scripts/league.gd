@@ -12,7 +12,8 @@ var main
 var division := 0
 var round_ := 0
 var rows := [] ## for each team, he first: [won, drawn, lost, scored, let in]
-var stars := 0
+var coins := 0 ## gold coins: earned by playing, in every mode, never bought
+var cups := [] ## what he has won: [which cup, what it says, where, how often, the day of the last]
 var titles := 0
 var season := 1
 var one := false
@@ -49,16 +50,16 @@ func _book(a: int, b: int, x: int, y: int) -> void:
 ## His match is over: the table, his stars, and at the end of the season up or down.
 func finish(mine: int, theirs: int) -> void:
 	if ended != "" or round_ > 4: return
-	var got := (3 if mine > theirs else 1 if mine == theirs else 0) + int(mine > theirs and theirs == 0) + int(mine > theirs and mine >= 3); var foe := name_of(rival()); var back := mine > theirs and foe in sore; got += 2 * int(back); stars += got
+	var got := (3 if mine > theirs else 1 if mine == theirs else 0) + int(mine > theirs and theirs == 0) + int(mine > theirs and mine >= 3); var foe := name_of(rival()); var back := mine > theirs and foe in sore; got += 2 * int(back); got *= 50; coins += got
 	if back: sore.erase(foe)
 	elif mine < theirs and foe not in sore: sore.append(foe)
-	said = "%s\n%s %d - %d %s\n%s" % ["REVENGE!" if back else "YOU WON" if mine > theirs else "A DRAW" if mine == theirs else "YOU LOST", YOU, mine, theirs, name_of(rival()), "+%d STARS" % got if got != 1 else "+1 STAR"]
+	said = "%s\n%s %d - %d %s\n%s" % ["REVENGE!" if back else "YOU WON" if mine > theirs else "A DRAW" if mine == theirs else "YOU LOST", YOU, mine, theirs, name_of(rival()), "+%d COINS" % got]
 	results = ["%s %d - %d %s" % [YOU, mine, theirs, name_of(rival())]]; _book(0, rival(), mine, theirs); var p := pairs(round_)
 	for k in [1, 2]: var a: int = p[k][0]; var b: int = p[k][1]; var x := _lot(level(a) - level(b)); var y := _lot(level(b) - level(a)); _book(a, b, x, y); results.append("%s %d - %d %s" % [name_of(a), x, y, name_of(b)])
 	round_ += 1; main.club.home(dice)
 	if round_ == 5:
 		var place := order().find(0) + 1
-		if place == 1: titles += 1
+		if place == 1: titles += 1; cabinet_("street", DIVISIONS[division], League.YOU)
 		if place <= 2 and division < 3: ended = "UP"
 		elif place == 6 and division > 0: ended = "DOWN"
 		else: ended = "STAY"
@@ -71,9 +72,15 @@ func _lot(by: float) -> int:
 func next_season() -> void:
 	division = clampi(division + (1 if ended == "UP" else -1 if ended == "DOWN" else 0), 0, 3); season += 1; said = ""; _fresh(); store()
 
+## One more for the cabinet.
+var fresh_cup := [] ## won just now: shown once
+func cabinet_(k: String, what: String, where: String) -> void:
+	fresh_cup = [k, what, where]
+	for q in cups: if q[0] == k and q[1] == what: q[2] = where; q[3] += 1; q[4] = Daily.date(); return
+	cups.append([k, what, where, 1, Daily.date()])
 func store() -> void:
 	if file == "": return
-	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "stars", "titles", "season", "one", "ended", "said", "results", "sore"]: c.set_value("league", k, get(k))
+	var c := ConfigFile.new(); for k in ["division", "round_", "rows", "coins", "cups", "titles", "season", "one", "ended", "said", "results", "sore"]: c.set_value("league", k, get(k))
 	Names.write(c); main.club.write(c); if main.cup: main.cup.write(c)
 	if main.career: main.career.write(c)
 	if main.manager: main.manager.write(c)
@@ -84,7 +91,7 @@ func store() -> void:
 func fetch() -> void:
 	var c := ConfigFile.new(); if file == "" or c.load(file) != OK: return
 	main.fives.fit.read(c); Names.read(c); var r = c.get_value("league", "rows", []); if not (r is Array and r.size() == 6 and r.all(func(x): return x is Array and x.size() == 5 and x.all(func(n): return n is int))): return
-	rows = r; division = clampi(int(c.get_value("league", "division", 0)), 0, 3); round_ = clampi(int(c.get_value("league", "round_", 0)), 0, 5); stars = maxi(int(c.get_value("league", "stars", 0)), 0); titles = maxi(int(c.get_value("league", "titles", 0)), 0); season = maxi(int(c.get_value("league", "season", 1)), 1)
+	rows = r; division = clampi(int(c.get_value("league", "division", 0)), 0, 3); round_ = clampi(int(c.get_value("league", "round_", 0)), 0, 5); coins = maxi(int(c.get_value("league", "coins", 50 * int(c.get_value("league", "stars", 0)))), 0); var cu = c.get_value("league", "cups", []); cups = cu.filter(func(q): return q is Array and q.size() == 5) if cu is Array else []; titles = maxi(int(c.get_value("league", "titles", 0)), 0); season = maxi(int(c.get_value("league", "season", 1)), 1)
 	one = bool(c.get_value("league", "one", false)); said = str(c.get_value("league", "said", "")); ended = str(c.get_value("league", "ended", "")); var x = c.get_value("league", "results", []); results = x if x is Array else []; x = c.get_value("league", "sore", []); sore = x.filter(func(q): return q is String) if x is Array else []; if round_ == 5 and ended not in ["UP", "DOWN", "STAY"]: ended = "STAY"
 
 # --- the page (see Menu)
@@ -94,7 +101,7 @@ func words() -> Array:
 	var o := []; if said != "": var q := said.split("\n"); o += [[q[0] + "  " + q[2], 34, true], [q[1], 24, false], ["", 6, false]]
 	if ended == "":
 		var i := rival(); o += [["NEXT MATCH, %d OF 5" % (round_ + 1), 22, false], [name_of(i), 38, true], ["%s, at the %s" % ["Easy" if level(i) < 1.1 else "Fair" if level(i) < 1.35 else "Strong" if level(i) < 1.6 else "Very strong", str(Place.LIST[ground_()].name).to_lower()], 24, false]]
-		if name_of(i) in sore: o += [["They beat you. Win, and it is 2 stars more.", 24, true]]
+		if name_of(i) in sore: o += [["They beat you. Win, and it is 100 coins more.", 24, true]]
 		var near: String = main.club.next_(); if near: o += [[near, 24, true]]
 		if division < 3: o += [["The first two go up%s." % ("" if division == 0 else ", the last one goes down"), 22, false]]
 	else:

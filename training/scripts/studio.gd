@@ -73,7 +73,7 @@ func _shirt(r: Rect2) -> void:
 		var mine := c.has_cut(i); var p := Ui.box(menu, Rect2(r.position.x + (w + g) * (i % 10), r.position.y + (h + g) * (i / 10), w, h), Color.WHITE, 3); p.clip_contents = true; Ui.shade(p, Rect2(0, 0, w, h - 26), Color(0.84, 0.87, 0.92), Color(0.62, 0.68, 0.76)); var a := minf(w - 6, h - 32); var t := ColorRect.new(); t.position = Vector2((w - a) / 2.0, (h - 26 - a) / 2.0); t.size = Vector2.ONE * a; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(t)
 		var m := ShaderMaterial.new(); m.shader = load("res://kitcut.gdshader"); m.set_shader_parameter("design", i); for q in ["shirt", "second", "trim"]: var v := Kit.ink(d[q]); m.set_shader_parameter(q, Vector3(v.r, v.g, v.b))
 		t.material = m; Ui.text(p, Kit.DESIGNS[i], Rect2(2, h - 27, w - 4, 26), 17 if w > 85 else 13, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
-		if not mine: var b := Ui.box(p, Rect2(w - 46, 3, 43, 25), Ui.NAVY, 3); menu._star(b, Vector2(13, 13), 8.0); Ui.text(b, str(Kit.COST[i]), Rect2(23, 0, 20, 25), 19, Color.WHITE, "Bold")
+		if not mine: var b := Ui.box(p, Rect2(w - 46, 3, 43, 25), Ui.NAVY, 3); menu._star(b, Vector2(11, 13), 7.0); Ui.text(b, str(Kit.COST[i]), Rect2(21, 0, 24, 25), 14, Color.WHITE, "Bold")
 		if d.design == i: Ui.box(p, Rect2(0, h - 5, w, 5), Ui.GREEN, 0)
 		menu._hit("cut " + Kit.DESIGNS[i], p, func(): menu.told = c.cut(i); menu.open("club"))
 	var x := r.size.x - 150.0; var y := r.position.y + top + 4; _inks(Rect2(r.position.x, y, x - 10, r.size.y - top - 4), PARTS, part, d, func(i): part = i); var e := (r.size.y - top - 4 - g * 2) / 3.0

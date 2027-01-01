@@ -18,7 +18,7 @@ var _mesh: Node3D
 
 func _ready() -> void:
 	_mesh = load("res://assets/ball.glb").instantiate(); add_child(_mesh); _was = spot
-	var mt := StandardMaterial3D.new(); mt.albedo_texture = load("res://assets/ball_col.jpg"); mt.normal_enabled = true; mt.normal_texture = load("res://assets/ball_nor.jpg"); mt.roughness = 0.45
+	var mt := StandardMaterial3D.new(); _coat = mt; mt.albedo_texture = load("res://assets/ball_col.jpg"); mt.normal_enabled = true; mt.normal_texture = load("res://assets/ball_nor.jpg"); mt.roughness = 0.45
 	for m: MeshInstance3D in _mesh.find_children("*", "MeshInstance3D", true, false): m.material_override = mt; m.lod_bias = 2.0
 
 func put(p: Vector3) -> void:
@@ -138,6 +138,9 @@ func strike_for(p: Vector3, n: int) -> Vector3:
 		else: b = m
 	return d * b
 
+var glow := Color(1.0, 0.97, 0.88) ## its colour
+var _coat: StandardMaterial3D
+func dye(c: Color, shine := 0.0) -> void: _coat.albedo_color = c; _coat.metallic = shine; _coat.roughness = lerpf(0.45, 0.3, shine)
 var _line: MeshInstance3D ## the streak behind a special shot
 var _past: PackedVector3Array = []
 func _streak() -> void:
@@ -146,7 +149,7 @@ func _streak() -> void:
 	var q: ImmediateMesh = _line.mesh; q.clear_surfaces(); if _past.size() < 3: return
 	for side in [Vector3.UP, Vector3.RIGHT.cross(Vector3.UP)]:
 		q.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-		for i in _past.size(): var u := float(i) / (_past.size() - 1); q.surface_set_color(Color(1.0, 0.97, 0.88, 0.34 * u * u * minf(trail * 3.0, 1.0))); var w: Vector3 = side * R * 0.85 * u; q.surface_add_vertex(_past[i] + w); q.surface_set_color(Color(1.0, 0.97, 0.88, 0.34 * u * u * minf(trail * 3.0, 1.0))); q.surface_add_vertex(_past[i] - w)
+		for i in _past.size(): var u := float(i) / (_past.size() - 1); q.surface_set_color(Color(glow, 0.40 * u * u * minf(trail * 3.0, 1.0))); var w: Vector3 = side * R * 0.85 * u; q.surface_add_vertex(_past[i] + w); q.surface_set_color(Color(glow, 0.40 * u * u * minf(trail * 3.0, 1.0))); q.surface_add_vertex(_past[i] - w)
 		q.surface_end()
 func show_at(k: float) -> void:
 	var p := _was.lerp(spot, k); var d := p - position; position = p; d.y = 0.0

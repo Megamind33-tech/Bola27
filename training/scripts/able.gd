@@ -12,8 +12,9 @@ var air := 0.0 ## better or worse at a high ball
 # --- how he is at this moment: see Fit
 var wind := 1.0 ## 1 fresh, 0 finished: the whole match
 var breath := 1.0 ## and the last half minute
+var mood := 1.0 ## how he feels: see Career
 var hurt := 0.0 ## seconds he still limps; INF: he has to come off
-func of(what: String) -> float: return can.get(what, 0.78) * (1.0 if wind > 0.6 else lerpf(0.84, 1.0, wind / 0.6)) * (1.0 if hurt <= 0.0 else 0.9) # a tired man's feet are heavy
+func of(what: String) -> float: return can.get(what, 0.78) * mood * (1.0 if wind > 0.6 else lerpf(0.84, 1.0, wind / 0.6)) * (1.0 if hurt <= 0.0 else 0.9) # a tired man's feet are heavy
 ## What is left of his speed.
 func legs() -> float: return lerpf(0.85, 1.0, smoothstep(0.0, 0.7, wind)) * lerpf(0.93, 1.0, smoothstep(0.0, 0.35, breath)) * (1.0 if hurt <= 0.0 else 0.55 if hurt == INF else 0.84)
 ## Spread of a strike in radians when everything is right.

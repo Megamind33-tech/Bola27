@@ -32,7 +32,7 @@ func start() -> void:
 func _reach(k: String, n: int) -> void:
 	if k not in list or k in done: return
 	have[k] = mini(maxi(int(have.get(k, 0)), n), ALL[k][1]); if have[k] < ALL[k][1]: return
-	done.append(k); main.league.stars += ALL[k][3]; fresh.append([ALL[k][0], ALL[k][3]]); if done.size() == 3: streak += 1; main.league.stars += 2; fresh.append(["All three of today", 2])
+	done.append(k); main.league.coins += ALL[k][3] * 50; fresh.append([ALL[k][0], ALL[k][3] * 50]); if done.size() == 3: streak += 1; main.league.coins += 100; fresh.append(["All three of today", 100])
 	main.league.store()
 func _add(k: String) -> void: _reach(k, int(have.get(k, 0)) + 1)
 

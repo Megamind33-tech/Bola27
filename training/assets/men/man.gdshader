@@ -26,6 +26,7 @@ uniform vec3 print : source_color = vec3(0.85);
 uniform vec3 gloves : source_color = vec3(0.8);
 uniform vec3 palms : source_color = vec3(0.72);
 uniform vec3 strap : source_color = vec3(0.03);
+uniform vec4 band : source_color = vec4(0.0); // round both wrists; a = 0: none
 uniform int design = 0; // see design.gdshaderinc and Kit.DESIGNS
 uniform int font = 0; // of the numbers
 uniform bool own = false; // his club's own emblem and name, made by Emblem.cloth
@@ -91,6 +92,7 @@ void fragment() {
 			else if (zone > 0.5) d = mix(d, trim, step(0.427, place.y) * step(place.y, 0.445));
 			d = mix(d, trim, r.b);
 			float fold = pow(k.g / 0.40, street < 0 ? 1.45 : zone < 0.3 ? 1.15 : 0.95); vec3 cloth = mix(vec3(dot(d, vec3(0.3, 0.59, 0.11))), d, 0.80) * fold * mix(0.80, 1.0, smoothstep(0.72, 1.0, place.y)); ALBEDO = mix(cloth, k.rgb * tone, s); ROUGHNESS = mix(0.9, matt(k.rgb * tone), s); SPECULAR = mix(0.02, 0.18, s);
+			if (band.a > 0.5 && zone < 0.3) { float u = dot(vec2(abs(place.x) - 0.5876, place.y - 1.047), vec2(0.681, -0.732)); float on = smoothstep(-0.062, -0.060, u) * smoothstep(-0.012, -0.014, u) * step(0.5, abs(place.x)); float rib = 0.86 + 0.14 * sin(u * 2400.0) * (1.0 - smoothstep(0.0008, 0.0022, fwidth(u))); float rim = 0.72 + 0.28 * smoothstep(0.0, 0.004, min(u + 0.061, -0.013 - u)); ALBEDO = mix(ALBEDO, band.rgb * rib * rim, on); ROUGHNESS = mix(ROUGHNESS, 0.95, on); SPECULAR = mix(SPECULAR, 0.02, on); s *= 1.0 - on; }
 			if (!FRONT_FACING) ALBEDO *= 0.3; else ALBEDO *= 1.0 + lift;
 		}
 		if (zone < 0.7) ALBEDO = tame(ALBEDO, mix(street < 0 ? 0.84 : 0.76, 0.80, s));

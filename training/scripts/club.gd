@@ -14,8 +14,7 @@ const MEN := {
 	21: ["ROCKET", 3, [95, 80, 74, 80, 72]], 16: ["PHANTOM", 3, [93, 95, 88, 95, 80]], 20: ["COMET", 3, [96, 92, 86, 92, 86]],
 	11: ["", 0, []], 13: ["", 1, []], 15: ["", 2, []], 17: ["", 3, []]} ## the others' men
 const KITS := {"BLUE": [Color(0.048, 0.095, 0.225), Color(0.048, 0.095, 0.225), 0], "WHITE": [Color(0.74, 0.74, 0.73), Color(0.05, 0.05, 0.055), 3], "BLACK": [Color(0.045, 0.045, 0.05), Color(0.045, 0.045, 0.05), 4], "ORANGE": [Color(0.66, 0.23, 0.03), Color(0.05, 0.05, 0.055), 4], "GREEN": [Color(0.02, 0.24, 0.10), Color(0.74, 0.74, 0.73), 5], "SKY": [Color(0.20, 0.44, 0.66), Color(0.74, 0.74, 0.73), 5]}
-const BOOTS := {"OWN": [Color(0, 0, 0), 0], "WHITE": [Color(0.75, 0.75, 0.73), 2], "YELLOW": [Color(0.72, 0.62, 0.03), 2], "RED": [Color(0.6, 0.04, 0.04), 2], "MINT": [Color(0.15, 0.62, 0.45), 3]}
-const FEE := 2 ## for the scout
+const FEE := 100 ## for the scout
 const MOST := 8 ## men in the club
 var league: League
 var squad := START.duplicate()
@@ -26,8 +25,8 @@ var news := "" ## what he brought
 var design := Kit.START.duplicate() ## his shirt, as he designed it
 var emblem := Emblem.OWN.duplicate()
 var cuts := [] ## patterns he has bought
-var boots := ["OWN"]
-var boot := "OWN"
+var goods := {} ## sort -> what he has bought, see Goods
+var worn := {} ## sort -> what he has chosen
 
 func _init(l: League) -> void: league = l; fetch()
 static func called(k: int) -> String: return MEN[k][0]
@@ -43,7 +42,7 @@ func worth(k: int) -> int:
 # --- men grow by playing. What a man does in a match he gets better at; every point costs more than the one before, and nobody goes further than MORE above what he came with.
 const MORE := 10
 const BEST := 97
-const A_MATCH := 2 ## points in one thing from one match, at most
+const A_MATCH := 0.5 ## points in one thing from one match, at most
 var grown := {} ## man -> how much he has learnt of each thing, in points; the part behind the dot is the way to the next one
 var learnt := [] ## in the last match: [man, thing, points]
 func up_(k: int, i: int) -> int: return int(grown[k][i] + 0.0001) if grown.has(k) else 0
@@ -56,18 +55,18 @@ func learn(did: Dictionary, level: float) -> void:
 		if k not in squad: continue
 		if not grown.has(k): var o := []; o.resize(can(k).size()); o.fill(0.0); grown[k] = o
 		for i in mini(grown[k].size(), did[k].size()):
-			var was := up_(k, i); var a: float = grown[k][i]; a += minf(did[k][i] * (0.6 + 0.4 * level) / (1.0 + 0.35 * a), A_MATCH); grown[k][i] = minf(a, room(k, i))
+			var was := up_(k, i); var a: float = grown[k][i]; a += minf(did[k][i] * 0.22 * (0.6 + 0.4 * level) / (1.0 + 0.35 * a), A_MATCH); grown[k][i] = minf(a, room(k, i))
 			if up_(k, i) > was: learnt.append([k, i, up_(k, i) - was])
 	learnt.sort_custom(func(a, b): return a[2] > b[2]); store()
 static func thing(k: int, i: int) -> String: return TELLS[0 if spot(k) == 0 else 1][i]
 
-func price(k: int) -> int: var p := maxi(roundi((worth(k) - 76) * 1.3), 3); return maxi(roundi(p * 0.7), 3) if k in found else p
+func price(k: int) -> int: var p := maxi(roundi((worth(k) - 76) * 1.3), 3); return 50 * (maxi(roundi(p * 0.7), 3) if k in found else p)
 func back_for(k: int) -> int: return maxi(price(k) / 2, 1)
 ## The nearest thing to play for: the first man on the market who is better than the one in his place.
 func next_() -> String:
 	for k in market():
 		if worth(k) <= worth(plays[spot(k)]): continue
-		var more: int = price(k) - league.stars; return "%s (%d) can be yours: see the market." % [called(k), worth(k)] if more <= 0 else "%d star%s more and %s (%d) can be yours." % [more, "" if more == 1 else "s", called(k), worth(k)]
+		var more: int = price(k) - league.coins; return "%s (%d) can be yours: see the market." % [called(k), worth(k)] if more <= 0 else "%d coins more and %s (%d) can be yours." % [more, called(k), worth(k)]
 	return ""
 ## On the market: everybody who is free and known.
 func market() -> Array:
@@ -76,19 +75,19 @@ func market() -> Array:
 func buy(k: int) -> String:
 	if k in squad or k not in market(): return ""
 	if squad.size() >= MOST: return "YOUR SQUAD IS FULL"
-	if league.stars < price(k): return "NOT ENOUGH STARS"
-	league.stars -= price(k); squad.append(k); store(); return "%s IS YOURS" % called(k)
+	if league.coins < price(k): return "NOT ENOUGH COINS"
+	league.coins -= price(k); squad.append(k); store(); return "%s IS YOURS" % called(k)
 func sell(k: int) -> String:
 	if k not in squad: return ""
 	if k in plays: return "HE IS IN THE TEAM"
-	league.stars += back_for(k); squad.erase(k); grown.erase(k); store(); return "%s SOLD" % called(k)
+	league.coins += back_for(k); squad.erase(k); grown.erase(k); store(); return "%s SOLD" % called(k)
 func pick(k: int) -> void:
 	if k in squad: plays[spot(k)] = k; store()
 func send() -> String:
 	if away: return ""
 	if HIDDEN.all(func(k): return k in found): return "HE KNOWS EVERYBODY"
-	if league.stars < FEE: return "NOT ENOUGH STARS"
-	league.stars -= FEE; away = true; news = ""; store(); return "THE SCOUT IS ON HIS WAY"
+	if league.coins < FEE: return "NOT ENOUGH COINS"
+	league.coins -= FEE; away = true; news = ""; store(); return "THE SCOUT IS ON HIS WAY"
 ## After a match of the league.
 func home(dice: RandomNumberGenerator) -> void:
 	if not away: return
@@ -97,16 +96,19 @@ func home(dice: RandomNumberGenerator) -> void:
 ## A pattern for the shirt: bought once with stars, or free.
 func cut(i: int) -> String:
 	if i not in cuts and Kit.COST[i] > 0:
-		if league.stars < Kit.COST[i]: return "NOT ENOUGH STARS"
-		league.stars -= Kit.COST[i]; cuts.append(i)
+		if league.coins < Kit.COST[i]: return "NOT ENOUGH COINS"
+		league.coins -= Kit.COST[i]; cuts.append(i)
 	design.design = i; store(); return ""
 func has_cut(i: int) -> bool: return Kit.COST[i] == 0 or i in cuts
-func shoe(k: String) -> String: return _take(k, boots, BOOTS[k][1], "boot")
-func _take(k: String, own: Array, cost: int, what: String) -> String:
-	if k not in own:
-		if league.stars < cost: return "NOT ENOUGH STARS"
-		league.stars -= cost; own.append(k)
-	set(what, k); store(); return ""
+func has(sort: String, k: String) -> bool: return Goods.ALL[sort][1][k][1] == 0 or k in goods.get(sort, [])
+func wears(sort: String) -> String: return worn.get(sort, Goods.first(sort))
+func hue(sort: String) -> Color: return Goods.ALL[sort][1][wears(sort)][0]
+func get_(sort: String, k: String) -> String: ## bought with coins if it is not his yet, and put on
+	if not has(sort, k):
+		var cost: int = Goods.ALL[sort][1][k][1]; if league.coins < cost: return "%d COINS MORE" % (cost - league.coins)
+		league.coins -= cost; if not goods.has(sort): goods[sort] = []
+		goods[sort].append(k)
+	worn[sort] = k; store(); return ""
 
 ## How the colours look in a picture lit by the sun.
 static func bright(c: Color) -> Color: return Color.from_hsv(c.h, c.s * 0.92, clampf(0.12 + c.v * 1.55, 0.13, 0.96)) if c.s > 0.2 else Color.from_hsv(c.h, c.s, clampf(0.08 + c.v * 1.15, 0.13, 0.93))
@@ -125,12 +127,12 @@ func field(men: Array) -> void: for i in 4: wear(men[i], i, plays[i], can(plays[
 ## One man: his face, what he can do, his shirt.
 func wear(r: Runner, i: int, k: int, c: Array, k_: Dictionary, like := {}) -> void:
 	if r.face != k: r.recast(k)
-	r.mind.keen = 1.0; if like.is_empty(): like = Trait.of(k, c)
+	r.mind.keen = 1.0; r.able.mood = 1.0; if like.is_empty(): like = Trait.of(k, c)
 	if i == 0: r.able.can = {"reach": c[0] / 100.0, "reflexes": c[1] / 100.0, "handling": c[2] / 100.0, "distribution": c[3] / 100.0}; Trait.wear(r, like); Kit.keeper(r, k_); return
 	r.able.can = {"finishing": c[1] / 100.0, "power": c[1] / 100.0 - 0.07, "volleys": c[1] / 100.0 - 0.07, "passing": c[2] / 100.0, "control": c[3] / 100.0, "dribbling": c[3] / 100.0 - 0.07, "strength": c[4] / 100.0, "balance": c[4] / 100.0}; r.mind.best = Mover.TOP * (1.08 + (c[0] - 82) * 0.005); Trait.wear(r, like)
-	var shoe_: Color = Ground.KITS[r.looks].boots if boot == "OWN" else BOOTS[boot][0]; r.paint(Kit.paint(r, k_).merged({"boots": shoe_}))
+	var shoe_: Color = Ground.KITS[r.looks].boots if wears("boots") == "OWN" else hue("boots"); var b := hue("band"); r.paint(Kit.paint(r, k_).merged({"boots": shoe_, "band": Color(b, 0.0 if wears("band") == "NONE" else 1.0)}))
 
-const KEEPS := ["squad", "plays", "found", "away", "news", "design", "emblem", "cuts", "boots", "boot", "grown"]
+const KEEPS := ["squad", "plays", "found", "away", "news", "design", "emblem", "cuts", "goods", "worn", "grown"]
 func store() -> void: league.store()
 func write(c: ConfigFile) -> void:
 	for k in KEEPS: c.set_value("club", k, get(k))
@@ -151,11 +153,10 @@ func fetch() -> void:
 	var olds = c.get_value("club", "kits", 0)
 	if olds is Array and de is int: # from before he could design: the shirt he wore stays, the stars he paid for shirts come back
 		var was := str(c.get_value("club", "kit", "")); if KITS.has(was): var i := Kit.near(KITS[was][0]); var j := Kit.near(KITS[was][1]); design = {"design": 0, "shirt": i, "second": 16 if i != 16 else 0, "trim": 19 if i == 16 else 16, "shorts": j, "socks": i, "ink": 19 if i == 16 else 16, "font": 0}
-		for k in olds: if KITS.has(k): league.stars += KITS[k][2]
-	for q in [["boots", "boot", BOOTS]]:
-		var own = c.get_value("club", q[0], [])
-		if own is Array: for k in own: if q[2].has(k) and k not in get(q[0]): get(q[0]).append(k)
-		var now := str(c.get_value("club", q[1], "")); if now in get(q[0]): set(q[1], now)
+		for k in olds: if KITS.has(k): league.coins += 50 * KITS[k][2]
+	var go = c.get_value("club", "goods", {}); var wo = c.get_value("club", "worn", {}); var old = c.get_value("club", "boots", []); if old is Array and not go is Array and go.is_empty(): go = {"boots": old}; wo = {"boots": str(c.get_value("club", "boot", "OWN"))}
+	if go is Dictionary: for k in go: if Goods.ALL.has(k) and go[k] is Array: goods[k] = go[k].filter(func(q): return Goods.ALL[k][1].has(q))
+	if wo is Dictionary: for k in wo: if Goods.ALL.has(k) and Goods.ALL[k][1].has(wo[k]) and has(k, wo[k]): worn[k] = wo[k]
 ## A name for the club: capital letters, figures and spaces, twelve at most.
 static func tidy(n: String) -> String:
 	var o := ""; for ch in n.to_upper(): if ch in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 " and not (ch == " " and (o == "" or o.ends_with(" "))): o += ch

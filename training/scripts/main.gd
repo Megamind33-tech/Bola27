@@ -69,6 +69,7 @@ var tv := Tv.new()
 var entrance := Entrance.new()
 var kits := false ## the kit on the street courts too, not what they came in
 var short := false ## only the camera flying in before a match, not the whole entrance
+func law() -> String: return fives.contest.rules_() if fives.contest is Season else rules ## in a career and with a club the place decides it
 var rules := "street" ## "street": boards, no stops; "futsal": the laws of futsal
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
 var quiet := false

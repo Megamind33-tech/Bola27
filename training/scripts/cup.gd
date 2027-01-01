@@ -40,9 +40,9 @@ func finish(mine: int, theirs: int) -> void:
 	var now: Array = ties[-1]; var at := stage(); var beat := mine > theirs; now[0][2] = mine; now[0][3] = theirs
 	for t in now.slice(1): _lots(t)
 	var got := 0; if beat: got = CUPS[cup][2] if at == 2 else WINS[at]
-	main.league.stars += got; said = "%s\n%s %d - %d %s\n%s" % [("YOU HAVE WON THE CUP" if at == 2 else "YOU ARE THROUGH") if beat else "YOU ARE OUT", League.YOU, mine, theirs, name_of(now[0][1]), "+%d STARS" % got]; main.club.home(dice)
+	got *= 50; main.league.coins += got; said = "%s\n%s %d - %d %s\n%s" % [("YOU HAVE WON THE CUP" if at == 2 else "YOU ARE THROUGH") if beat else "YOU ARE OUT", League.YOU, mine, theirs, name_of(now[0][1]), "+%d COINS" % got]; main.club.home(dice)
 	if not beat: state = "out"; _rest()
-	elif at == 2: state = "won"; won[cup] += 1
+	elif at == 2: state = "won"; won[cup] += 1; main.league.cabinet_("cup%d" % cup, CUPS[cup][0], League.YOU)
 	else: ties.append(_draw(now.map(_through)))
 	main.league.store()
 ## He is out: the others play it to the end without him.

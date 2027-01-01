@@ -37,7 +37,8 @@ func start() -> void:
 	for i in 2:
 		var k := key(i)
 		for r: Runner in f.sides[i].men:
-			var q := of(k, r.face) if k else none(); var a := r.able; a.breath = 1.0; a.hurt = 0.0; a.wind = f.contest.of(r.face).get("fresh", 1.0) if k == "owner" else q.fresh; r.mind.legs = a.legs()
+			var q := of(k, r.face) if k else none(); var a := r.able; a.breath = 1.0; a.hurt = 0.0; if k == "me" and r.face == f.contest.face: a.brittle *= f.contest.brittle()
+			a.wind = f.contest.of(r.face).get("fresh", 1.0) if k == "owner" else q.fresh; r.mind.legs = a.legs()
 			if k and q.out > 0 and k != "me": another(r, i)
 
 ## In every beat of play.
