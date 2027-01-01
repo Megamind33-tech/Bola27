@@ -135,6 +135,7 @@ Career of one player (`scripts/career.gd`; tools/career.gd, tools/career_play.gd
 - Scripted thumb, 100 s games: EASY 20:7 (16 games), STRONG 6:11 (8 games).
 - Softer shadows on faces in close shots; the soft spots under the boots follow the boots as drawn.
 Open: a man who turns right round out of a full sprint still takes 1.35 s.
+Seen in the film (`tools/matchfilm.gd`), **next**: five of the six men crowd round the ball at times; mates should hold their distance.
 
 ### Asked for next, in this order
 1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).
