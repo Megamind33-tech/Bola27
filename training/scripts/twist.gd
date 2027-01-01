@@ -55,17 +55,24 @@ func _process_modification_with_delta(_dt: float) -> void:
 		_odd = not _odd
 		if _odd and not _kept.is_empty():
 			for k in _kept: sk.set_bone_pose_position(k[0], k[1]); sk.set_bone_pose_rotation(k[0], k[2])
-			return
+			_ground(sk); return
 	if _b.is_empty():
 		for s in ["L ", "R "]: var h := sk.find_bone("Bip01 " + s + "Hand"); var u := sk.find_bone("Bip01 " + s + "UpperArm"); _b.append([sk.find_bone("Bip01 " + s + "ForeTwist"), h, sk.get_bone_rest(h).basis.get_rotation_quaternion().inverse(), sk.find_bone("Bip01 " + s + "UpTwist"), u, sk.get_bone_rest(u).basis.get_rotation_quaternion().inverse()])
 	if _feet.is_empty():
-		for n in ["L ", "R "]: var i := sk.find_bone("Bip01 " + n + "Toe0"); var r := sk.get_bone_global_rest(i); var g0 := sk.global_transform; var o := g0 * r.origin; var a := o - g0 * sk.get_bone_global_rest(sk.get_bone_parent(i)).origin; a.y = 0.0; var tip := o + a.normalized() * 0.085; tip.y = o.y - 0.014; var up := sk.get_bone_parent(i); _feet.append([up, (g0 * sk.get_bone_global_rest(up)).affine_inverse() * o, 0.021]); _feet.append([i, (g0 * r).affine_inverse() * tip, 0.006])
+		for n in ["L ", "R "]: var i := sk.find_bone("Bip01 " + n + "Toe0"); var r := sk.get_bone_global_rest(i); var g0 := sk.global_transform; var o := g0 * r.origin; var a := o - g0 * sk.get_bone_global_rest(sk.get_bone_parent(i)).origin; a.y = 0.0; var tip := o + a.normalized() * 0.085; tip.y = o.y - 0.014; var up := sk.get_bone_parent(i); _feet.append([up, (g0 * sk.get_bone_global_rest(up)).affine_inverse() * o, 0.021]); _feet.append([i, (g0 * r).affine_inverse() * tip, 0.018])
 		for n in ["L ", "R "]: # a forearm, a hand and the fingers, the same way
 			var c: Array = ["Forearm", "Hand", "Finger2", "Finger22"].map(func(q): return sk.find_bone("Bip01 " + n + q)); var at := c.map(func(q): return sk.get_bone_global_rest(q).origin); var end: Vector3 = at[3] + (at[3] - at[2]).normalized() * 0.025 / sk.global_basis.get_scale().x
 			_feet.append([c[0], sk.get_bone_global_rest(c[0]).affine_inverse() * at[1], 0.034]); _feet.append([c[1], sk.get_bone_global_rest(c[1]).affine_inverse() * end, 0.014])
 	for i in 2:
 		var b: Array = _b[i]; var a := _roll(i * 2, sk.get_bone_pose_rotation(b[1]) * b[2]); sk.set_bone_pose_rotation(b[0], Quaternion(Vector3.RIGHT, a * 0.5))
 		a = _roll(i * 2 + 1, b[5] * sk.get_bone_pose_rotation(b[4])); sk.set_bone_pose_rotation(b[3], Quaternion(Vector3.RIGHT, _calm(i, -1.15 * sin(a))))
+	_ground(sk)
+	_halves(sk); _kept.clear()
+	if far:
+		for h in _half: _kept.append([h[0], sk.get_bone_pose_position(h[0]), sk.get_bone_pose_rotation(h[0])])
+		for b in _b: for i in [0, 3]: _kept.append([b[i], Vector3.ZERO, sk.get_bone_pose_rotation(b[i])])
+## He stands on the grass, not in it: in every picture, however far away he is.
+func _ground(sk: Skeleton3D) -> void:
 	var g := sk.global_transform; var hips := g * sk.get_bone_global_pose(0).origin
 	if hips.y < 0.45: # he lies on the grass, not in it
 		var up := 0.0
@@ -76,11 +83,12 @@ func _process_modification_with_delta(_dt: float) -> void:
 		if dip > 0.0: sk.set_bone_pose_position(0, sk.get_bone_pose_position(0) + g.basis.inverse() * Vector3(0, minf(dip, 0.1), 0))
 	for f in (_feet if hips.y < 0.75 else _feet.slice(0, 4)): # his toes bend up on the grass, they do not go into it
 		var t: Transform3D = g * sk.get_bone_global_pose(f[0]); var tip: Vector3 = t * (f[1] as Vector3); if tip.y > f[2]: continue
-		var way := tip - t.origin; var l := way.length(); var flat := Vector3(way.x, 0, way.z); if flat.length() < l * 0.25: continue
-		var to := flat.normalized() * sqrt(maxf(l * l - pow(minf(t.origin.y - f[2], l * 0.9), 2.0), 0.0)); to.y = f[2] - t.origin.y; var q := Quaternion(way.normalized(), to.normalized()); q = Quaternion.IDENTITY.slerp(q, minf(1.0, 0.95 / maxf(q.get_angle(), 0.001)) * (1.0 if f[2] != 0.021 else smoothstep(0.085, 0.115, t.origin.y)))
+		var way := tip - t.origin; var l := way.length(); var flat := Vector3(way.x, 0, way.z); if f == _feet[1] or f == _feet[3]: flat += t.basis.orthonormalized() * (sk.get_bone_global_rest(f[0]).basis.orthonormalized().inverse() * Vector3(0, l, 0)); flat.y = 0.0
+		if flat.length() < l * 0.25: continue
+		var to := flat.normalized() * sqrt(maxf(l * l - pow(minf(t.origin.y - f[2], l * 0.9), 2.0), 0.0)); to.y = f[2] - t.origin.y; var q := Quaternion(way.normalized(), to.normalized()); q = Quaternion.IDENTITY.slerp(q, minf(1.0, 1.25 / maxf(q.get_angle(), 0.001)) * (1.0 if f[2] != 0.021 else smoothstep(0.085, 0.115, t.origin.y)))
 		var par := (g * sk.get_bone_global_pose(sk.get_bone_parent(f[0]))).basis.orthonormalized(); sk.set_bone_pose_rotation(f[0], (par.transposed() * Basis(q) * t.basis.orthonormalized()).get_rotation_quaternion())
-	_halves(sk); _kept.clear()
-	if far:
-		for h in _half: _kept.append([h[0], sk.get_bone_pose_position(h[0]), sk.get_bone_pose_rotation(h[0])])
-		for b in _b: for i in [0, 3]: _kept.append([b[i], Vector3.ZERO, sk.get_bone_pose_rotation(b[i])])
-
+	if hips.y > 0.6: # a boot on the ground lies flat on it: it does not cut in with its edge
+		for k in [0, 2]:
+			var t: Transform3D = g * sk.get_bone_global_pose(_feet[k][0]); var way: Vector3 = (t * (_feet[k][1] as Vector3) - t.origin); var side: Vector3 = (t.basis.orthonormalized() * (sk.get_bone_global_rest(_feet[k][0]).basis.orthonormalized().inverse() * Vector3(0, 0, 1))); var may := clampf((t.origin.y + way.y - 0.018) / 0.09, 0.03, 1.0); if absf(side.y) <= may: continue
+			way = way.normalized(); var lift := way.cross(side).y; if absf(lift) < 0.3: continue
+			var q := Basis(way, clampf((clampf(side.y, -may, may) - side.y) / lift, -0.7, 0.7)); var par := (g * sk.get_bone_global_pose(sk.get_bone_parent(_feet[k][0]))).basis.orthonormalized(); sk.set_bone_pose_rotation(_feet[k][0], (par.transposed() * q * t.basis.orthonormalized()).get_rotation_quaternion())
