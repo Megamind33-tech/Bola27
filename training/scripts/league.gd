@@ -35,7 +35,7 @@ func pairs(r: int) -> Array:
 	var ring := [0]; for k in 5: ring.append((k + r) % 5 + 1)
 	return [[ring[0], ring[5]], [ring[1], ring[4]], [ring[2], ring[3]]]
 func rival() -> int: return pairs(round_)[0][1]
-func foe() -> Dictionary: var i := rival(); var c: Array = SHIRTS[i - 1]; return {"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}
+func foe() -> Dictionary: var i := rival(); var c: Array = SHIRTS[i - 1]; return Clubs.fill({"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}, main.club.plays)
 func title() -> String: return DIVISIONS[division]
 func when_() -> String: return "MATCH %d OF 5" % (round_ + 1)
 func order() -> Array:

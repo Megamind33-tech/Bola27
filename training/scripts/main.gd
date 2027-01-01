@@ -30,6 +30,8 @@ var drill := "pass" ## what he does by himself: "pass" with his team mate, "warm
 var bare := false ## the ball was taken away on purpose
 var _hold := ""
 var _charge := 0.0
+var _from := Vector2.ZERO ## where the thumb came down on SHOOT
+var blast := false ## and it has slid up from there: a power shot
 const OWNER := "user://player.cfg" ## what the owner of this player chose for him
 var _rush := false ## he was sprinting when PASS was pressed
 var _ran := 9.0 ## seconds since SPRINT was let go: one thumb does both
@@ -172,7 +174,7 @@ func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _ke
 func _hush() -> void: AudioServer.set_bus_mute(0, quiet or show_off)
 func _on_with_it() -> void: menu.close(); fives.stop(); fives.by_itself = false; show_off = false; get_viewport().disable_3d = false; _hush(); _let_go()
 func _let_go() -> void: # no finger counts any more
-	_stick = -1; _thumb = Vector2.ZERO; _hold = ""; _charge = 0.0; man.want = Vector2.ZERO; man.sprint = false; fives.pressing = false; fives.calling = false; for k in hud.keys: hud.keys[k].set_meta("by", -1)
+	_stick = -1; _thumb = Vector2.ZERO; _hold = ""; _charge = 0.0; blast = false; man.want = Vector2.ZERO; man.sprint = false; fives.pressing = false; fives.calling = false; for k in hud.keys: hud.keys[k].set_meta("by", -1)
 func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.rival = visitors(good); fives.name_ = Nations.name_of(land) if land else League.YOU; fives.start()
 ## The others in a friendly. A strong country is stronger than a weak one at the same level.
 func visitors(good: float) -> Dictionary:
@@ -215,7 +217,7 @@ func _input(e: InputEvent) -> void:
 					elif b == "SHOOT" and _in_air(): _kick("hard", 0.25); _hold = b; _charge = 0.0; _late = true; hud.keys[b].set_meta("by", e.index) # told now, struck when it comes down; how long he holds it still counts
 					elif b == "PASS" and man.ball and man.touch.high: _kick("side", 0.4) # and headed on
 					elif b in Hud.Key.WHICH:
-						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _rush = man.sprint or _ran < 0.5; hud.keys[b].set_meta("by", e.index)
+						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _from = e.position; blast = false; _rush = man.sprint or _ran < 0.5; hud.keys[b].set_meta("by", e.index)
 					elif b == "TRICK":
 						if man.ball: man.touch.trick()
 					return
@@ -226,6 +228,8 @@ func _input(e: InputEvent) -> void:
 			if hud.keys["PASS"].get_meta("by", -1) == e.index: fives.pressing = false
 			if hud.keys["SHOOT"].get_meta("by", -1) == e.index: fives.calling = false
 			if _hold != "" and hud.keys[_hold].get_meta("by", -1) == e.index: hud.keys[_hold].set_meta("by", -1); _hold = _release()
+	elif e is InputEventScreenDrag and _hold == "SHOOT" and not _late and e.index == int(hud.keys["SHOOT"].get_meta("by", -1)):
+		blast = _from.y - e.position.y > (26.0 if blast else 42.0) # back down takes it back
 	elif e is InputEventScreenDrag and e.index == _stick:
 		_steer(e.position)
 
@@ -316,17 +320,18 @@ func _view_turn() -> float: var f := -cam.global_basis.z; return atan2(f.x, -f.z
 
 var _near := Vector3.ZERO
 var _told_him := false
+var _blasts := false
 var _late := false ## SHOOT was pressed with the ball still in the air
 func _in_air() -> bool: return man.touch.high if man.ball else high or not ball.held and (ball.spot.y > 0.6 or ball._hop > 2.0) and ball.position.distance_to(man.position) < 30.0 and (mate == null or mate.ball != ball or mate.touch.passed == man)
 func _release() -> String:
-	if not _late: _kick({"SHOOT": "hard", "LOB": "lob", "THROUGH": "through"}.get(_hold, "side"), _charge)
+	if not _late: _blasts = blast and _hold == "SHOOT"; _kick({"SHOOT": "hard", "LOB": "lob", "THROUGH": "through"}.get(_hold, "side"), _charge)
 	elif not man.touch._then.is_empty(): man.touch._then[1] = maxf(_charge, 0.25)
 	elif not man.touch.early.is_empty(): man.touch.early[1] = maxf(_charge, 0.25)
-	_late = false; return ""
+	_late = false; blast = false; _blasts = false; return ""
 
 ## Kicks where the stick points. A shot that would only just miss is brought inside the post.
 func _kick(kind: String, p: float) -> void:
-	if fives.on: fives.kick(kind, p, _rush); return
+	if fives.on: fives.kick(kind, p, _rush, _blasts); return
 	if kind != "hard" and mate and not keeping:
 		var d := mate.position - man.position; if man.want.length() < 0.12 or absf(wrapf(atan2(man.want.x, man.want.y) - atan2(d.x, d.z), -PI, PI)) < 0.8: man.touch.ask(kind, p, mate, _rush); return # PASS is always along the ground, LOB is high
 	if kind == "hard" and _in_air():
@@ -334,7 +339,8 @@ func _kick(kind: String, p: float) -> void:
 		if man.ball == null: man.touch.early = [kind, p, null, false, w]
 		else: man.touch.ask(kind, p, null, false, w)
 		return
-	man.touch.ask(kind, p, null, _rush); if kind != "hard" or man.touch.asked == "": return
+	man.touch.ask(kind, p, null, _rush); if _blasts: man.touch.drive()
+	if kind != "hard" or man.touch.asked == "": return
 	var d := Vector2(goal.position.x - man.position.x, 0); if d.x < 3.0: return
 	var low := atan2(d.x, -Goal.W + 0.5 - man.position.z); var high := atan2(d.x, Goal.W - 0.5 - man.position.z); var w: float = man.touch.way; var c := clampf(w, minf(low, high), maxf(low, high)); if absf(w - c) < 0.3: man.touch.way = c
 
@@ -465,7 +471,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.46.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.47.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

@@ -42,15 +42,19 @@ class Key extends Control:
 	var charge := 0.0:
 		set(v):
 			if v != charge: charge = v; queue_redraw()
+	var hot := false: ## SHOOT with the thumb slid up: a power shot
+		set(v):
+			if v != hot: hot = v; queue_redraw()
 	static var _art := {} ## rendered by art/keys.py
 	static func art(n: String) -> Texture2D:
 		if not _art.has(n): _art[n] = load("res://assets/ui/%s.png" % n)
 		return _art[n]
 	func _draw() -> void:
 		var c := size / 2.0; var r := size.x / 2.0 * (0.95 if down else 1.0); var f := Ui.font("Bold"); var signed := kind in WHICH
-		draw_texture_rect(art(kind if signed else "key"), Rect2(c.x - r, c.y - r, r * 2, r * 2), false, Color(1.35, 1.35, 1.35, 1.0) if down else Color(1, 1, 1, 0.84))
-		if charge > 0.0: draw_arc(c, r + 7.0, -PI / 2, -PI / 2 + TAU * charge, 56, Color(1.0, 0.80, 0.18) if charge < 0.85 else Color(1.0, 0.36, 0.25), 7.0, true)
-		var h := 20 if signed else 23; var w := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, h).x; draw_string(f, Vector2(c.x - w / 2.0, c.y + (r * 0.56 if signed else 8.0)), word, HORIZONTAL_ALIGNMENT_LEFT, -1, h, Color(0.94, 0.96, 1.0))
+		draw_texture_rect(art(kind if signed else "key"), Rect2(c.x - r, c.y - r, r * 2, r * 2), false, Color(1.9, 0.75, 0.55, 1.0) if hot else Color(1.35, 1.35, 1.35, 1.0) if down else Color(1, 1, 1, 0.84))
+		if charge > 0.0: draw_arc(c, r + 7.0, -PI / 2, -PI / 2 + TAU * charge, 56, Color(1.0, 0.36, 0.25) if hot or charge >= 0.85 else Color(1.0, 0.80, 0.18), 7.0, true)
+		if kind == "SHOOT" and word == "SHOOT" and not hot: for q in [-1.0, 1.0]: draw_line(Vector2(c.x + 9.0 * q, c.y - r * 0.63), Vector2(c.x, c.y - r * 0.63 - 8.0), Color(1, 1, 1, 0.9 if down else 0.45), 3.0, true) # slide up for more
+		var say := "POWER" if hot else word; var h := 20 if signed else 23; var w := f.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, h).x; draw_string(f, Vector2(c.x - w / 2.0, c.y + (r * 0.56 if signed else 8.0)), say, HORIZONTAL_ALIGNMENT_LEFT, -1, h, Color(0.94, 0.96, 1.0))
 
 ## The strip in the corner, as on television: clock, colours, names, goals.
 class Score extends Control:
@@ -117,7 +121,7 @@ func show_() -> void:
 	var f: Fives = main.fives; var play: bool = not main.menu.visible or main.menu.page == "ended"; visible = play; if not play: return
 	if bench.visible and Engine.get_process_frames() % 30 == 0: _tired()
 	stick.held = main._stick >= 0; stick.push = main._thumb if main._stick >= 0 else Vector2.ZERO; score.visible = f.on; chart.visible = f.on; if f.on: var w := get_viewport().get_visible_rect().size; chart.position = Vector2(w.x / 2.0 - 40.0, w.y - 62) if main.view == 2 else Vector2(w.x - 236, 72); chart.queue_redraw() # from close behind he stands where the map would be
-	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0
+	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0; keys[k].hot = k == "SHOOT" and main._hold == k and main.blast
 	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(f.shirt()), f.dot]; var fl := [f.land(), str(f.rival.get("nation", ""))]; var cr := [{} if fl[0] else f.kit().emblem, {} if fl[1] else Kit.side(f.rival).emblem]; var fo: Array = f.laws.fouls.duplicate() if f.laws else []; if fl != score.flags or fo != score.fouls or cr != score.crests: score.flags = fl; score.fouls = fo; score.crests = cr; score.wear(); score.queue_redraw()
 	var over: bool = f.on and f.phase in ["half", "over", "done"]
 	_toast = maxf(_toast - get_process_delta_time(), 0.0); if _toast <= 0.0 and main.daily.fresh and not again_(): var d: Array = main.daily.fresh.pop_front(); _toast = 3.6; _done(d)

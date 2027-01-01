@@ -1,0 +1,25 @@
+class_name Clubs extends RefCounted
+## The made-up clubs: where they come from, who plays for them, who is their best man and how they play. Nobody in here exists, and no name is a real player's with a letter changed.
+## name: [home, [keeper, defence, midfield, attack], the star (1 to 3), [style, press, ball] as in Manager.ORDERS]
+const ALL := {
+	"RED CLAY": ["the old brickfields", ["ZUBEKI", "HADLO", "MWENTA", "TARIBO"], 3, [1, 1, 2]], "TIN ROOF": ["the market sheds", ["OSMERI", "KELDO", "BANTRE", "LIWANU"], 2, [0, 0, 1]],
+	"BUS STOP BOYS": ["terminal nine", ["PRADIL", "NDOSSE", "CAVIRO", "JUMBARE"], 3, [2, 1, 1]], "CORNER SHOP": ["Bell Street", ["WENDRIK", "SAFARO", "OYEMBI", "DRAVEN"], 1, [0, 1, 0]], "DUST ROAD": ["the quarry side", ["MALUNGE", "ROKSAR", "TEVINHO", "ABEKWE"], 2, [2, 2, 2]],
+	"MARKET LANE": ["the fish market", ["SALDERO", "IMBUYA", "KORVANE", "FELIZO"], 2, [1, 0, 0]], "RAILSIDE": ["the goods yard", ["BRENKO", "OKUMBA", "STELLIN", "RAMIDE"], 1, [0, 1, 2]],
+	"NIGHT SHIFT": ["the bottling plant", ["GUNTARI", "MOSEBE", "VILCANO", "ZERROKI"], 3, [1, 2, 1]], "BRIDGE END": ["under the flyover", ["HOLVIK", "DIALARO", "PENGULA", "CASTRIN"], 2, [1, 1, 0]], "WATER TOWER": ["the north hill", ["TSHIMBE", "AUREDO", "LINDAKO", "BOUZARI"], 3, [2, 0, 2]],
+	"ROOFTOP KINGS": ["block seventeen", ["FARDEEL", "KUMBANI", "ESTRILO", "NAKOMBE"], 3, [2, 1, 0]], "FLOODLIGHT": ["the night courts", ["ORLANSK", "BISSAWO", "TEMBARI", "VELOSCO"], 2, [1, 2, 0]],
+	"COPPER LANE": ["the smelter gate", ["MUTOVA", "GRENDAL", "SIKAZWO", "ILUNDE"], 2, [1, 1, 1]], "SIXTH STREET": ["the tram depot", ["DELACRU", "WAMBOSI", "RUSTAMO", "PINHAR"], 3, [2, 2, 1]], "THE FOUNDRY": ["the iron works", ["HAMMERLO", "OTUNGE", "BALDRIK", "CHIKONDO"], 1, [0, 2, 2]],
+	"CAGE MASTERS": ["the cage", ["ISKANDRO", "MBELUZI", "ZANETTO", "KARUMA"], 2, [1, 2, 0]], "IRON CURB": ["the south docks", ["VOLGRIN", "ADJEMBA", "TORREBO", "SENKORU"], 1, [0, 2, 1]],
+	"GOLDEN HOUR": ["the sea wall", ["ROKANDEZ", "OMBAKU", "LUZARDE", "FANTINHO"], 3, [2, 1, 0]], "BLACK TARMAC": ["the ring road", ["DRAGOMI", "KABWITA", "NOSSERI", "JELLOVAR"], 3, [2, 2, 2]], "LAST BUS HOME": ["the end of the line", ["EKWUEZI", "SANDVARO", "MIRENGO", "AZARRI"], 2, [1, 1, 2]]}
+const WAYS := [["They hold back", "They play it evenly", "They attack"], ["wait for you", "stay with you", "press high"], ["pass short", "pass as it comes", "play it long"]]
+
+## What a club sends out: its men, always the same ones, none of whom looks like one of these (they play for the other side).
+static func fill(f: Dictionary, taken := []) -> Dictionary:
+	var c: Array = ALL.get(f.name, []); var names := ALL.keys(); var at := names.find(f.name); if c.is_empty(): at = absi(hash(f.name)) % 20
+	var fs := []; var d := RandomNumberGenerator.new(); d.seed = 77 + at
+	for i in 4:
+		var all: Array = Career.KEEPERS if i == 0 else Career.FACES; var k := (at + d.randi() % 3) % all.size() if i == 0 else d.randi() % all.size(); var free := range(all.size()).map(func(n): return all[(k + n) % all.size()]).filter(func(v): return v not in fs and v not in taken); fs.append(free[0] if free else all[k])
+	f.faces = fs; if c: f.names = c[1]; f.home = c[0]; f.star = c[2]; f.plan = {"style": c[3][0], "press": c[3][1], "ball": c[3][2]}
+	return f
+static func told(f: Dictionary) -> String: # one line for who is about to meet them
+	if not f.has("star"): return ""
+	return "%s, %s and %s. Watch %s." % [WAYS[0][f.plan.style], WAYS[1][f.plan.press], WAYS[2][f.plan.ball], str(f.names[f.star]).capitalize()]

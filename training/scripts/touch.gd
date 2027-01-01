@@ -38,8 +38,15 @@ var _asked_for := 0 ## ticks
 enum {SAFE = -1, MIXED = 0, FLAIR = 1}
 ## The moves he has. Every one stands beside the plain way of doing the same thing, which he always keeps: without the quick side-foot or the heel
 ## he turns and faces his pass, without the drag-back he takes the ball round with small touches. New moves are added here, none is taken away for another.
-const MOVES := {"quick": "Quick side-foot pass", "heel": "Heel pass", "drag": "Drag-back", "drag_sprint": "Drag-back at a sprint", "step": "Step-over", "double": "Double step-over", "roll": "Sole roll", "thigh": "Thigh control", "chest": "Chest control", "head": "Head control", "nod": "Headers", "volley": "Volley", "bike": "Bicycle kick"}
-var has := {"quick": true, "heel": true, "drag": true, "drag_sprint": true, "step": true, "double": true, "roll": true, "thigh": true, "chest": true, "head": true, "nod": true, "volley": true, "bike": true}
+const MOVES := {"quick": "Quick side-foot pass", "heel": "Heel pass", "drag": "Drag-back", "drag_sprint": "Drag-back at a sprint", "step": "Step-over", "double": "Double step-over", "roll": "Sole roll", "thigh": "Thigh control", "chest": "Chest control", "head": "Head control", "nod": "Headers", "volley": "Volley", "power": "Power shot", "bike": "Bicycle kick"}
+var has := {"quick": true, "heel": true, "drag": true, "drag_sprint": true, "step": true, "double": true, "roll": true, "thigh": true, "chest": true, "head": true, "nod": true, "volley": true, "bike": true, "power": true}
+var blast := false ## the kick he has been told to make is a power shot: a longer swing, low and as hard as he can, but less exact
+var blew := false ## his last kick was one: his body still shows it
+var _blast_then := false ## the same, for a ball he has not got under control yet
+func drive() -> void: # right after ask("hard")
+	if not has.power: return
+	if asked == "hard": blast = true
+	elif coming and not _then.is_empty() and _then[0] == "hard": _blast_then = true
 var _turns := false ## he has made up his mind to turn and face this pass
 var style := MIXED ## his habit: SAFE turns and faces his pass, FLAIR plays it as he runs, MIXED does what suits the moment
 var way := 0.0
@@ -157,9 +164,9 @@ func _tricking(m: Mover, b: Ball) -> void:
 
 ## Kick where the stick points, or straight on, or to a team mate.
 func ask(kind: String, p: float, mate = null, rush := false, at = null) -> void:
-	if coming: _then = [kind, p, mate, rush, at]; return # as soon as he has it under control
+	if coming: _then = [kind, p, mate, rush, at]; _blast_then = false; return # as soon as he has it under control
 	if away >= 0.0 or man.state == "kick" or _ease > 0: return
-	goal_at = null; into = at if mate and kind == "side" and at is Vector3 else null; rushed = rush; next = ""; asked = kind; power = clampf(p, 0.0, 1.0 if _plain() or kind == "hard" else 1.35); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; to = mate; _lead_at = 0; if to: way = _lead(man.ball)[0]
+	goal_at = null; into = at if mate and kind == "side" and at is Vector3 else null; rushed = rush; next = ""; asked = kind; blast = _blast_then and kind == "hard"; _blast_then = false; blew = false; power = clampf(p, 0.0, 1.0 if _plain() or kind == "hard" else 1.35); way = atan2(man.want.x, man.want.y) if man.want.length() > 0.12 else man.facing; to = mate; _lead_at = 0; if to: way = _lead(man.ball)[0]
 	elif at != null: way = at
 	_asked_for = 0; straight = Vector2(sin(man.mind.facing), cos(man.mind.facing)) if kind == "side" and absf(wrapf(way - man.mind.facing, -PI, PI)) > 1.1 and man.state in ["idle", "rest", "move", "run_start"] and on_the_run(wrapf(way - man.mind.facing, -PI, PI), rush) else Vector2.ZERO
 	_turns = kind == "side" and straight == Vector2.ZERO
@@ -178,7 +185,7 @@ func _hurry() -> void:
 
 func mine() -> bool: return away < 0.0 and not coming
 
-func reset() -> void: still = false; _runs = 0; _stride = false; next = ""; _ease = -1; man.plant.over = false; _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; straight = Vector2.ZERO; away = -1.0; coming = false; trap = -99; high = false; _then = []; to = null; into = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+func reset() -> void: blast = false; _blast_then = false; still = false; _runs = 0; _stride = false; next = ""; _ease = -1; man.plant.over = false; _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; straight = Vector2.ZERO; away = -1.0; coming = false; trap = -99; high = false; _then = []; to = null; into = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
 var foe := Vector2.ZERO ## in a match: from him to the opponent next to him, zero if there is none
 ## 0..1: how much he has to keep his body between that man and the ball.
@@ -423,6 +430,9 @@ func _shoot(m: Mover, b: Ball) -> void:
 	if lofted:
 		var hit := weight * lerpf(9.0, 21.0, power); var lift := deg_to_rad(lerpf(48.0, 38.0, power)); if not _plain(): hit = minf(hit, sqrt(maxf(_to_line(b.spot, way) * 0.62, 4.0) * 9.8)) # it comes down, and stops, on the pitch
 		b.kick(way + wide, hit, lift, 0.0); told = "%s foot high ball %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
+	if hard and blast: # everything he has: it leaves low, rises a little, hardly bends, and where it goes is less sure
+		blast = false; blew = true; var fast := weight * lerpf(29.0, 36.5, c.of("power")); b.kick(way + wide * 1.5 + randfn(0.0, 0.018), fast, _aim_high(b, fast, clampf(power, 0.1, 0.62), 0.75 * (1.0 - c.of(art)) + 0.6 * hurt) + up * 0.6, inward * 0.02)
+		graded = "POWER SHOT"; grades += 1; told = "%s foot POWER SHOT %d km/h" % ["left" if foot == 0 else "right", roundi(fast * 3.6)] + (", OFF BALANCE" if off_balance > 0.45 else ""); return
 	if hard: # full power, and as high as he was told
 		var fast := weight * lerpf(20.0, lerpf(27.0, 35.0, c.of("power")), power); b.kick(way + wide, fast, _aim_high(b, fast, power, 0.55 * (1.0 - c.of(art)) + 0.5 * hurt) + up * 0.5, inward * 0.06)
 		told = "%s foot shot %d km/h" % ["left" if foot == 0 else "right", roundi(fast * 3.6)] + (", OFF BALANCE" if off_balance > 0.45 else ""); return
@@ -457,12 +467,13 @@ func _best(m: Mover) -> Array:
 	var got := []; var least := 9.0
 	for clip: String in _ways(m):
 		var at := 0.0; var hit: float = Mover.clips[clip].hit
-		while at < hit - lerpf(0.36, 0.27, _urge()):
+		while at < hit - (WIND if blast else lerpf(0.36, 0.27, _urge())):
 			var e := _fit(m, clip, at) + (hit - at) * 1.2; if e < least: least = e; got = [clip, at, least]
 			at += 1.0 / 32.0
 	return got
 
-func _quick() -> float: return lerpf(1.08, 1.3, power) if _calmly() else 1.32
+const WIND := 0.36 ## how much of the recorded swing a power shot needs
+func _quick() -> float: return 1.16 if blast else lerpf(1.08, 1.3, power) if _calmly() else 1.32
 
 ## Runs a kick ahead: [ticks, where the ball has to be].
 func _rehearse(m: Mover, k: Array) -> Array:
@@ -962,4 +973,4 @@ func _face(m: Mover, b: Ball, rate: float) -> void:
 	var off := wrapf(to_ - m.facing, -PI, PI); m.facing = wrapf(m.facing + clampf(off * 0.12, -rate * Mover.TICK, rate * Mover.TICK), -PI, PI)
 
 func _done() -> void:
-	var t := _then; reset(); if not t.is_empty(): ask(t[0], t[1], t[2], t[3], t[4])
+	var t := _then; var hot := _blast_then; reset(); _blast_then = hot; if not t.is_empty(): ask(t[0], t[1], t[2], t[3], t[4])

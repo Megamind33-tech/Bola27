@@ -77,10 +77,7 @@ func team_skill() -> int: return roundi(strength())
 ## His four on the scale of the others: 0.95 in the street, 1.7 among the professionals.
 func as_level() -> float: return clampf(0.95 + (strength() - 75.0) / 6.0 * 0.25, 0.5, 2.0)
 func more() -> float: return clampf(as_level() - 1.0, 0.0, 1.0)
-func foe() -> Dictionary: # no two men on the court look the same
-	var f := super.foe(); var d := RandomNumberGenerator.new(); d.seed = hash(f.name) + season; var mine := squad.map(func(q): return q.face); var fs := []
-	for i in 4: var left := (Career.KEEPERS if i == 0 else Career.FACES).filter(func(k): return k not in mine and k not in fs); fs.append(left[d.randi() % left.size()] if left else Menu.RIVALS[i])
-	f.faces = fs; return f
+func foe() -> Dictionary: return Clubs.fill(super.foe(), squad.map(func(q): return q.face)) # no two men on the court look the same
 
 # --- the match
 func tick(dt: float) -> void: # those who play get tired: pressing high costs most

@@ -22,7 +22,7 @@ func name_of(i: int) -> String: return League.YOU if i == 0 else League.TEAMS[te
 func colours(i: int) -> Array: return League.SHIRTS[teams[i - 1][1]]
 func level(i: int) -> float: return clampf(CUPS[cup][1] + 0.09 * stage() + 0.03 * (teams[i - 1][1] - 2), 0.0, 2.0)
 func rival() -> int: return ties[-1][0][1]
-func foe() -> Dictionary: var i := rival(); var c := colours(i); return {"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}
+func foe() -> Dictionary: var i := rival(); var c := colours(i); return Clubs.fill({"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}, main.club.plays)
 func title() -> String: return CUPS[cup][0]
 func when_() -> String: return STAGES[stage()]
 func ground_() -> String: return Place.COURTS[(maxi(cup, 0) + stage() * 2) % Place.COURTS.size()]

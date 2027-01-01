@@ -156,6 +156,7 @@ func _lineups(s: Vector2) -> void:
 		for i in 4:
 			var k: int = u_.faces[i] if side == 0 else (r.get("faces", RIVALS) as Array)[i]; var q := Ui.shade(self, Rect2(x + (each + 8) * i, 256, each, 288), p.darkened(0.15), p.darkened(0.65)); q.clip_contents = true; _in(q, Vector2(0, 70), 0.35 + 0.13 * i + 0.06 * side); var high := 250.0; Ui.portrait(q, k, Vector2(each / 2.0 - high * 0.444, 2), high, wears); Ui.box(q, Rect2(0, 230, each, 58), Color.WHITE, 0)
 			Ui.text(q, str(Club.NUMBER[i]), Rect2(10, 230, 34, 58), 30, Color(0.80, 0.55, 0.0), "Bold"); Ui.text(q, str(u_.names[i]) if side == 0 else str(r.names[i]) if r.has("names") else Club.SPOTS[i], Rect2(44, 230, each - 48, 58), 25, Ui.NAVY, "Bold")
+	if r.has("star"): var b := Ui.box(self, Rect2(m + 28.0 + (each + 8) * r.star + each - 66, 264, 58, 28), Ui.GOLD, 2); Ui.text(b, "STAR", Rect2(0, 0, 58, 28), 19, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(self, Clubs.told(r), Rect2(m + 28.0, 550, w, 34), 22, Color.WHITE, "Medium", HORIZONTAL_ALIGNMENT_RIGHT)
 	Ui.text(self, "TOUCH TO KICK OFF", Rect2(0, 590, s.x, 44), 27, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER); var all := Control.new(); all.size = s; all.mouse_filter = MOUSE_FILTER_IGNORE; add_child(all); _hit("PLAY", all, _go)
 static func _mark(on: Control, u: Dictionary, r: Rect2) -> void: # a country's flag or a club's emblem, in the same place
 	if u.get("nation", ""): _flag(on, u.nation, r)
@@ -299,7 +300,7 @@ func _league(s: Vector2) -> void:
 	var x := 62.0 + w; var v := s.x - 48.0 - x; var c := Ui.box(self, Rect2(x, 104, v, 490), Color(Ui.NAVY, 0.95), 0); c.clip_contents = true; var y := 14.0
 	for q in l.words(): Ui.text(c, q[0], Rect2(24, y, v - 40, q[1] + 12), q[1], Color.WHITE if q[2] else Ui.DIM, "Bold" if q[2] else "Medium"); y += q[1] + 12.0
 	if l.ended == "": Emblem.put(c, Kit.side(l.foe()).emblem, Vector2(v - 150, 12), 130.0)
-	if l.ended == "" and y < 330: var hold := Ui.shade(c, Rect2(0, 330, v, 160), Color(Ui.NAVY, 0.0), Club.bright(League.SHIRTS[l.rival() - 1][0]).darkened(0.35)); hold.clip_contents = true; for i in 4: Ui.portrait(hold, RIVALS[i], Vector2(v * i / 4.0 + v / 8.0 - 84, 4), 190, Kit.side(l.foe()))
+	if l.ended == "" and y < 330: var hold := Ui.shade(c, Rect2(0, 330, v, 160), Color(Ui.NAVY, 0.0), Club.bright(League.SHIRTS[l.rival() - 1][0]).darkened(0.35)); hold.clip_contents = true; for i in 4: Ui.portrait(hold, l.foe().faces[i], Vector2(v * i / 4.0 + v / 8.0 - 84, 4), 190, Kit.side(l.foe()))
 	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): main.go_home()); _key("PLAY", Rect2(x, s.y - 104, v, 76), func(): l.go(), true, "NEXT MATCH" if l.ended == "" else "NEXT SEASON")
 
 ## The cups: four to choose from, or the tree of the one he is in.
@@ -334,7 +335,7 @@ func _cup(s: Vector2) -> void:
 	for q in words: Ui.text(c, q[0], Rect2(24, y, v - 40, q[1] + 12), q[1], Color.WHITE if q[2] else Ui.DIM, "Bold" if q[2] else "Medium"); y += q[1] + 12.0
 	if y < 330:
 		var shirt: Color = u.colours(u.rival())[0] if u.state == "on" else main.club.shirt(); var hold := Ui.shade(c, Rect2(0, 330, v, 160), Color(Ui.NAVY, 0.0), Club.bright(shirt).darkened(0.35)); hold.clip_contents = true
-		for i in 4: Ui.portrait(hold, RIVALS[i] if u.state == "on" else main.club.plays[i], Vector2(v * i / 4.0 + v / 8.0 - 84, 4), 190, Kit.side(u.foe()) if u.state == "on" else main.club.look())
+		for i in 4: Ui.portrait(hold, u.foe().faces[i] if u.state == "on" else main.club.plays[i], Vector2(v * i / 4.0 + v / 8.0 - 84, 4), 190, Kit.side(u.foe()) if u.state == "on" else main.club.look())
 	if u.state == "on": Emblem.put(c, Kit.side(u.foe()).emblem, Vector2(v - 118, 12), 100.0)
 	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): main.go_home())
 	_key("PLAY", Rect2(a, s.y - 104, v, 76), _tie, true, "NEXT MATCH" if u.state == "on" else "ALL CUPS")

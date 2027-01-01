@@ -202,7 +202,7 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 	if _low:
 		_low = false; if b.held or b.spot.distance_to(_plan[7]) > 0.75 and (not roams or b.spot.y > 0.6 or Vector2(b.spot.x - me.position.x, b.spot.z - me.position.z).length() > 1.0) or b.vel.length() > 12.0: told = "BEATEN"; return
 		saves += 1; var who: Runner = main.man; if who.ball == b: who.touch.reset(); who.ball = null
-		main._free = 0.0; if randf() < me.able.of("handling") + 0.1: caught += 1; told = "SMOTHERED"; _take(b); return
+		main._free = 0.0; if not barred and randf() < me.able.of("handling") + 0.1: caught += 1; told = "SMOTHERED"; _take(b); return
 		told = "SAVED"; var off := 1.0 if b.spot.z > me.position.z else -1.0; b.curl = 0.0; b._hop = 0.6; b.vel = Vector3(-randf_range(1.0, 4.0), 0, off * randf_range(4.0, 7.0)); b.skid = 1.0; return
 	var miss: float = _plan[6] + Geometry3D.get_closest_point_to_segment(_plan[7], b._was, b.spot + Vector3(b.vel.x, b._hop, b.vel.z) * Mover.TICK).distance_to(_plan[7]); var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); _saw = -1; if b.held or b.vel.x < 2.0 and not _up: return
 	if _up: _claim(b, miss); return
@@ -212,7 +212,7 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 	if not clean: told = "BEATEN"; return
 	saves += 1; var man: Runner = main.man; if man.ball == b: man.touch.reset(); man.ball = null
 	main._free = 0.0
-	if w == 0 and not foot and miss < 0.2 and randf() < lerpf(1.25, 0.35, smoothstep(13.0, 27.0, v)) * me.able.of("handling") + 0.1:
+	if not barred and w == 0 and not foot and miss < 0.2 and randf() < lerpf(1.25, 0.35, smoothstep(13.0, 27.0, v)) * me.able.of("handling") + 0.1:
 		caught += 1; told = "CAUGHT"; _take(b); return
 	told = "SAVED"; var side := signf(b.spot.z - me.position.z); if absf(b.spot.z - me.position.z) < 0.15: side = 1.0 if b.spot.z > 0.0 else -1.0
 	var keep := randf_range(0.18, 0.32); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = maxf(b._hop, 0.0) * 0.3 + randf_range(0.3, 1.8); b.vel = Vector3(-v * keep * randf_range(0.2, 0.9), 0, side * v * (keep + 0.12)); b.skid = 1.0

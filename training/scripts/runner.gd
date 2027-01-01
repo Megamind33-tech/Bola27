@@ -183,7 +183,7 @@ func step(dt: float, show := true) -> void:
 	plant.hard = state == "cut" and mind.match_
 	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
 	if state == "kick": # how hard he swings goes with the power; a side-foot is only leaned into
-		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = lerpf(0.5, 1.0, touch.power) if "hard" in mind.act else (0.0 if touch.to or touch.passed or "heel" in mind.act or "wide" in mind.act else 0.35 * touch.power)
+		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = (1.3 if touch.blast or touch.blew else lerpf(0.5, 1.0, touch.power)) if "hard" in mind.act else (0.0 if touch.to or touch.passed or "heel" in mind.act or "wide" in mind.act else 0.35 * touch.power)
 		swing.strain = mind.strain() if mind.run_up > 0 else swing.strain; swing.falls = 1.0 if mind.twist > 0.0 else -1.0
 		if mind.struck and swing.strain > 0.3: _fall += 0.9 * swing.strain
 	else: swing.over += dt

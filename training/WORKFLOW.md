@@ -149,6 +149,13 @@ Seen in the film (`tools/matchfilm.gd`), **next**: five of the six men crowd rou
 - Measured: ATTACK with PRESS HIGH against HOLD BACK with DROP OFF: his men stand 4 m further up, the nearest 2.7 instead of 3.3 m from their ball. SHORT against DIRECT: no clear difference yet.
 Open: LEGENDS is hardly harder than STRONG; passing orders are weak; orders and substitutions in futsal come with the next kick-off too, not at a ball that is out.
 
+### 0.47.0: the power shot, clubs with men of their own, and own goals
+- **Power shot** (`Touch.drive()`, `blast`): thumb slid up on SHOOT (the key turns red and says POWER; back down takes it back). About 120 km/h instead of 87, struck 0.43 s after the key instead of 0.34, half as much again off line. `tools/power.gd -- seed shots level`. With a longer swing (72 shots each, 0.85 s) from 11 m 33 went in, plain 6; from 15 m 4 and 0. A move that can be switched off (MY PLAYER). Rivals use it when they have room, and beyond 13 m only it.
+- **Clubs** (`scripts/clubs.gd`): the twenty made-up clubs each have four men with names and faces, a star who is better than the rest, and a way of playing (`plan`, read by the same code as the manager's orders). Before, all had the same four faces and no names. No real club or player, and no real name with a letter changed.
+- **Goals nobody shot:** at LEGENDS about ten of 26 goals against them rolled in: a goalkeeper let a back pass run past him, a defender who won the ball near his own goal ran it in, a pass across the goal counted as the receiver's and the goalkeeper did not move. `Fives._ends_in`, `_rolls_in`, and a sharp turn away from his own goal. `tools/owngoals.gd`, 30 games of 2 minutes: 8 late goals -> 4.
+- The levels (scripted thumb, games of a minute, several sets of seeds together): EASY 48:22 in 64, STRONG 30:25 in 64, LEGENDS 51:52 in 104. LEGENDS is still only a little harder than STRONG; single sets of 32 went from 12:23 to 27:17, so never judge by one.
+Open: about one shot in eight with the ball half a metre off takes over a second (KEYS seed 22, the same in 0.46.0); some balls still roll in late.
+
 ### Asked for next, in this order
 1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).
 No real money, no lucky boxes.

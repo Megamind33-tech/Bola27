@@ -21,7 +21,8 @@ func rival() -> int: return main.league.pairs(round_)[0][1]
 func foe() -> Dictionary:
 	var i := rival(); var c := colours(i); var f := {"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}
 	if _is(i) == 5: f.kit = Kit.club(f.name, c[0], c[1]).duplicate(); f.kit.emblem = main.club.emblem # the owner's own club wears its own emblem
-	return f
+	if _is(i) == 5: f.names = main.club.plays.map(func(k): return Club.called(k)) # and sends its own four
+	return Clubs.fill(f, four().map(func(q): return q[0]))
 func title() -> String: return League.DIVISIONS[division]
 func when_() -> String: return "MATCH %d OF 5" % (round_ + 1)
 func ground_() -> String: return Place.COURTS[(division + round_ + 1) % Place.COURTS.size()]

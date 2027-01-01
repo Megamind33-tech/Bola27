@@ -54,7 +54,7 @@ static func cloth(on: Node, d: Dictionary, chest: String, flag := "") -> Texture
 		Ui.text(root, chest, Rect2(0, 0, 512, 124), g, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER).clip_text = false
 	if flag: Ui.box(root, Rect2(18, 158, 220, 164), Color.WHITE, 8); var t := TextureRect.new(); t.texture = Nations.flag(flag); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.position = Vector2(24, 164); t.size = Vector2(208, 152); root.add_child(t)
 	elif d: put(root, d, Vector2(4, 132), 248.0)
-	var tex := ImageTexture.new(); _made[key] = tex; if _made.size() > 24: _made.erase(_made.keys()[0])
+	var tex := ImageTexture.create_from_image(Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)); _made[key] = tex; if _made.size() > 24: _made.erase(_made.keys()[0])
 	_take(v, tex); return tex
 static func _take(v: SubViewport, tex: ImageTexture) -> void:
 	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
