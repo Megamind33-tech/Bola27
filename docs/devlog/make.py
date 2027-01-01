@@ -79,7 +79,7 @@ for i in range(lo,hi):
     q=[round(n*z/len(pics)) for z in range(len(pics)+1)]
     for z,p in enumerate(pics):add(p,q[z+1]-q[z],sg if z==0 else '')
     if i==0:
-        m=re.match(r'(\w+)@([\d.]+)',pics[0]);f=C[m[1]];f=f if f[0]=='/' else W+'/'+f;run(['ffmpeg','-v','error','-y','-ss',m[2],'-i',f,'-frames:v','1',T+'/back.jpg']);card(T+'/title.jpg',f'DEVLOG {N} OF 7',e['title'],e['sub'],T+'/back.jpg');add('card:'+T+'/title.jpg',int(3.2*FPS));say.append(('whoosh',t/FPS-3.25))
+        m=re.match(r'(\w+)@([\d.]+)',next(p for l in e['lines'] for p in l[1] if p[:4]!='pic:'));f=C[m[1]];f=f if f[0]=='/' else W+'/'+f;run(['ffmpeg','-v','error','-y','-ss',m[2],'-i',f,'-frames:v','1',T+'/back.jpg']);card(T+'/title.jpg',f'DEVLOG {N} OF 7',e['title'],e['sub'],T+'/back.jpg');add('card:'+T+'/title.jpg',int(3.2*FPS));say.append(('whoosh',t/FPS-3.25))
 if hi==len(e['lines']):
     nx=E[N]['title'] if N<7 else 'Thank you for watching';card(T+'/end.jpg','NEXT FILM' if N<7 else 'BOLA27',nx,'Subscribe, and write what we should fix first',T+'/back.jpg');add('card:'+T+'/end.jpg',10*FPS)
 with cf.ThreadPoolExecutor(2) as x:fs=list(x.map(piece,jobs))
