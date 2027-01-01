@@ -137,6 +137,11 @@ Career of one player (`scripts/career.gd`; tools/career.gd, tools/career_play.gd
 Open: a man who turns right round out of a full sprint still takes 1.35 s.
 Seen in the film (`tools/matchfilm.gd`), **next**: five of the six men crowd round the ball at times; mates should hold their distance.
 
+### 0.45.1: the ball that disappeared
+- **Seen in the owner's film:** after a goal was shown again the ball was drawn up to 63 m from where it was. Under 60 pictures a second the game takes two steps in one picture; `Replay.begin()` came in the first, the kick-off in the second, and after the replay the drawn ball was put back in the goal. Now the steps stop when a replay begins, and `put()` and `stop()` draw the ball where it is.
+- The replay stands at the goal of the side that scored (`_won`), not of who touched it last.
+- `tools/lostball.gd -- 60 45 30 20`: run it at a slow phone's rates too. Every check at exactly 60 had missed this.
+
 ### Asked for next, in this order
 1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).
 No real money, no lucky boxes.

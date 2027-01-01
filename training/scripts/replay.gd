@@ -33,7 +33,7 @@ func _read(r: Runner) -> void: # his bones as they are drawn
 
 func begin() -> bool:
 	var f: Fives = main.fives; if tape.size() < f.men.size() or balls.size() < 40 or balls[-1][0] - balls[0][0] < 3.0: return false
-	on = true; var side: float = f.sides[f.last].dir; _goal = now - _gone; _at = maxf(balls[0][0] + 0.1, _goal - 1.5); for r in tape: _at = maxf(_at, tape[r][0][0])
+	on = true; var side: float = f.sides[f._won].dir; _goal = now - _gone; _at = maxf(balls[0][0] + 0.1, _goal - 1.5); for r in tape: _at = maxf(_at, tape[r][0][0])
 	_end = minf(_goal + 0.6, now); if _end - _at < 0.7: on = false; return false
 	for r: Runner in tape:
 		r.taped = true; _was[r] = [r.transform, []]; for c in r.skel.get_children(): if c is SkeletonModifier3D: _was[r][1].append([c, c.active]); c.active = false
@@ -58,4 +58,5 @@ func stop() -> void:
 	on = false
 	for r in _was:
 		if r is Runner: r.taped = false; r.transform = _was[r][0]; for c in _was[r][1]: c[0].active = c[1]
-	main.fives.ball._mesh.global_transform = _was.ball; _was = {}; wipe()
+	main.fives.ball._mesh.transform = Transform3D(_was.ball.basis, Vector3.ZERO) # it is drawn where it is, wherever that is by now
+	_was = {}; wipe()

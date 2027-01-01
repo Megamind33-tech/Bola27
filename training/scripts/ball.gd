@@ -20,6 +20,7 @@ func _ready() -> void:
 
 func put(p: Vector3) -> void:
 	spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
+	if _mesh: _mesh.position = Vector3.ZERO
 
 static var HOP := 0.55 ## what is left of its speed when it bounces
 ## On a hard court: the small, heavy ball of futsal (size 4, 62 to 64 cm round; dropped from 2 m it comes up 50 to 65 cm), which rolls much further. Or back to the big one on grass.

@@ -194,7 +194,9 @@ func kickoff(who: int) -> void:
 # --- a moment of play
 func tick(dt: float) -> void:
 	var n: int = main.beats; for r in men: r._left = main.part_was * Mover.TICK
-	for q in n: _beat(Mover.TICK, dt - (n - 1) * Mover.TICK if q == 0 else Mover.TICK, q == n - 1)
+	for q in n:
+		_beat(Mover.TICK, dt - (n - 1) * Mover.TICK if q == 0 else Mover.TICK, q == n - 1)
+		if main.replay.on: break # the goal is shown again from this very moment: on a slow phone a second step in the same picture already took the ball to the middle
 	if n == 0: for r in men: r.step(dt)
 	if holder == null and not ball.held: ball.show_at(main.part if main.part > 0.001 else 1.0)
 	for r in men: r.seen_from(main.cam)
@@ -653,13 +655,15 @@ func _play(r: Runner) -> void:
 		if far > 2.0:
 			wants = 0.0; r.touch.ask("lob" if far > 6.0 and clear < 0.3 and o.length() > 1.5 else "side", 0.35, m, o.length() < 2.2); return
 	if not called and (early or _held > (0.35 if hard else 1.0 if not opening else 0.9) * (1.0 - (0.55 * _more(r) if not opening else 0.0))):
-		var best: Runner = null; var most := 0.75 if hard or opening else 1.25 - 0.3 * _more(r); if gk: most = 1.1 # so near his own goal only what is safe
+		var best: Runner = null; var most := 0.75 if hard or opening else 1.25 - 0.3 * _more(r) + (0.2 if d < 20.0 else 0.0); if gk: most = 1.1 # so near his own goal only what is safe
 		for m in s.men:
 			if m == r or m == s.men[0] or m.state not in READY: continue
 			var e := flat(m.position - r.position); var l := e.length(); if l < (3.5 if hard else 4.5): continue # to a man beside him is no pass
 			var clear := _open(ball.spot, m.position + m.mind.velocity() * 0.4, them); if gk and clear < 0.6: continue # not through somebody, in front of his own goal
 			if _more(r) > 0.0 and clear < (0.8 if deep else 0.55) * _more(r): continue # only what is really open
 			var v: float = clear + 0.03 * e.x * s.dir + (0.14 if gk else 0.08) * minf(_nearest(m.position, 1 - team[r]).position.distance_to(m.position), 5.0) - 0.02 * absf(l - 8.0) - 0.12 * absf(wrapf(atan2(e.x, e.y) - r.facing, -PI, PI))
+			if not gk and not opening: # the goal is that way: back is only for a man in trouble, and not at once to him who gave it
+				var on := e.x * s.dir; v += 0.035 * clampf(on, 0.0, 8.0) - (0.02 if hard else 0.07) * clampf(-on, 0.0, 8.0) - (0.15 if m == _kicker else 0.0)
 			if v > most: most = v; best = m
 		if best: r.touch.ask("side", randf_range(0.2, 0.5), best, hard); return
 		if gk and _held > 0.8: r.touch.ask("lob", 0.7, _nearest(r.position + Vector3(15.0 * s.dir, 0, 0), team[r]), true); return # nobody free: long
