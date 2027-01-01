@@ -156,7 +156,7 @@ func start() -> void:
 	if contest is Manager: sides[0].plan = contest.plan
 	var toy: Ball = main.ball; toy.dye(main.club.hue("ball"), 0.75 if main.club.wears("ball") == "GOLD" else 0.0); toy.glow = main.club.hue("trail")
 	var g := front_goal; main.goal.visible = false; main.goal = g; turned = false; for i in 2: sides[i].dir = 1.0 if i == 0 else -1.0
-	main.place.go(main.ground(), Futsal.OUT if main.law() == "futsal" else 0.0); Ball.court(true, main.place.soft()); main.sounds.sea(main.place.soft()); main.sounds.crowd(main.place.fans != null); main.pitch.floor_.visible = false
+	main.place.go(main.ground(), Futsal.OUT if main.law() == "futsal" else 0.0); Ball.court(true, main.place.soft()); main.sounds.air.at(main.ground(), main.place.fans != null, main.place.closed()); main.pitch.floor_.visible = false
 	main.warm.visible = false; yard.visible = true; yard.process_mode = Node.PROCESS_MODE_INHERIT; main.pitch.lines.visible = false;
 	for r: Runner in [_was[0], _was[1]]:
 		if r: r.touch.reset(); r.ball = null; r.want = Vector2.ZERO; r.visible = false; r.process_mode = Node.PROCESS_MODE_DISABLED; r.position = Vector3(0, 0, -36)
@@ -216,7 +216,7 @@ func stop() -> void:
 	if laws: for i in 2: laws.back(i, true)
 	laws = null
 	on = false; _drop(); for s in sides: if s.keeper.me: s.keeper.stop()
-	main.warm.visible = true; yard.visible = false; yard.process_mode = Node.PROCESS_MODE_DISABLED; main.pitch.lines.visible = true; main.sounds.sea(false); main.sounds.crowd(false); ball.held = false; ball.box = Ball.BOX; ball.boards = false; ball.out = false; ball.tops = Vector3(INF, INF, INF); ball.gap = false; ball.ground = Callable(); Keeper.LINE = 52.5; main.goal = _was[2]; main.goal.visible = true; Goal.court(false); Ball.court(false); ball.size(); main.place.go("field"); main.pitch.floor_.visible = true; main.man = _was[0]; main.mate = _was[1]; main.view = _was[3]; ball.goal = main.goal
+	main.warm.visible = true; yard.visible = false; yard.process_mode = Node.PROCESS_MODE_DISABLED; main.pitch.lines.visible = true; main.sounds.air.at("", false, false); ball.held = false; ball.box = Ball.BOX; ball.boards = false; ball.out = false; ball.tops = Vector3(INF, INF, INF); ball.gap = false; ball.ground = Callable(); Keeper.LINE = 52.5; main.goal = _was[2]; main.goal.visible = true; Goal.court(false); Ball.court(false); ball.size(); main.place.go("field"); main.pitch.floor_.visible = true; main.man = _was[0]; main.mate = _was[1]; main.view = _was[3]; ball.goal = main.goal
 	for r in men: r.position = Vector3(0, 0, -36)
 	for r: Runner in [main.man, main.mate]: if r: r.visible = true; r.process_mode = Node.PROCESS_MODE_INHERIT; r.pace = 0.0; r.mind._go("idle", 0.2)
 	for i in main.balls.size(): main.balls[i].visible = true; main.balls[i].put(main.homes[i])
@@ -351,7 +351,7 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 			if more and i == 0 and gloved(): tally.saves += more
 			if more: for q in [[0, 0.3], [1, 0.5], [2, 0.6 if k.holds else 0.15]]: _did(sides[i].men[0], q[0], q[1] * more)
 	if phase == "play" and clock > HALF * half + ((INF if contest is Cup or contest is WorldCup else GOLD) if golden else 0.0) and (holder == null or absf(ball.spot.x) < 10.0) and not (laws and laws.shot()): # not in the middle of an attack
-		if half == 1: phase = "half"; _t = 0.0; main.say("HALF TIME"); main.sounds.whistle(2)
+		if half == 1: phase = "half"; _t = 0.0; main.say("HALF TIME"); main.sounds.whistle(2); main.sounds.air.half()
 		elif not golden and (contest == null or contest is Cup or contest is WorldCup and not contest.grouped()) and sides[0].score == sides[1].score: golden = true; phase = "golden"; _t = 0.0; main.say("GOLDEN GOAL\nTHE NEXT ONE WINS"); main.sounds.whistle(2)
 		else: _end()
 	cut_ += dt
@@ -433,7 +433,7 @@ func _end() -> void:
 	elif led() and not strange(): main.club.learn(did, level + edge)
 	did = {}
 	phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; if led() and not watched: main.daily.count(stats.good[0], stats.won[0]); main.daily.over(a, b, level + edge, main.ground(), one)
-	main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3)
+	main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3); main.sounds.air.over(a, b)
 func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else _seen() if watched else main.man # whom the thumb leads
 
 func _seen() -> Runner: return holder if holder else sides[last].men[0] if ball.held and sides[last].keeper.holds else _nearest(ball.spot, last) ## and whom the camera follows if it leads nobody
@@ -453,7 +453,7 @@ func _ball(dt: float) -> void:
 			if phase == "play" and laws and laws.bare and _kicker == laws.first: laws.call_("clear" if team[_kicker] == i else "corner", 1 - i if team[_kicker] == i else i, Vector3((L - 0.5) * signf(ball.spot.x), 0, 3.0)); return # straight from a kick-in it does not count
 			if phase == "play" and _kicker and team[_kicker] == i: _did(_kicker, 1, 0.8)
 			if phase == "play" and i == 0 and _kicker and team[_kicker] == 0: _tally(_kicker, "goals"); if _gave and _gave[1] == _kicker and _gave[0] != _kicker and clock - _gave[2] < 8.0: _tally(_gave[0], "assists")
-			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; _won = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.goal(ball.spot, i == 0 and led()); _cheer(i, 1.0); main.place.led.goal(i, Names.said(named(hero)) if hero and team[hero] == i else "", hero.face if hero and team[hero] == i else -1, sides[0].score, sides[1].score); _told(i); main.sounds.whistle(1);
+			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; _won = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.goal(ball.spot, i == 0 and led()); _cheer(i, 1.0); main.sounds.air.goal(i); main.place.led.goal(i, Names.said(named(hero)) if hero and team[hero] == i else "", hero.face if hero and team[hero] == i else -1, sides[0].score, sides[1].score); _told(i); main.sounds.whistle(1);
 	if laws == null and ball.out and phase == "play": laws = Futsal.new(self); laws.over(); overs += 1
 	if laws:
 		laws.after(); laws.watch()
@@ -482,7 +482,7 @@ func _ball(dt: float) -> void:
 		last = team[r]; if laws: laws.touched(r)
 	if last != kicked or has(holder) and holder != _kicker and holder != of(holder).men[0]: kicked = -1
 	if phase == "play": _legs()
-	main.sounds.watch([ball]); if phase != "play": return
+	main.sounds.watch([ball]); main.sounds.air.follow(self, dt); if phase != "play": return
 	if has(holder):
 		if _meant:
 			if team[holder] == _meant[0] and holder != _meant[1]: stats.good[_meant[0]] += 1; flair.passed(_meant[0]); _did(_meant[1], 3 if _meant[1] == of(holder).men[0] else 2, 0.16); _tally(_meant[1], "passes"); _gave = [_meant[1], holder, clock]
@@ -776,16 +776,13 @@ func _cheer(i: int, much: float) -> void:
 	var q: Folk = main.place.folk
 	if q: q.joy = maxf(q.joy, much) if i == 0 else maxf(q.joy, much * 0.5); q.woe = maxf(q.woe, much) if i == 1 else maxf(q.woe, much * 0.5)
 	var w: Fans = main.place.fans
-	if w == null and much > 0.9: main.sounds.roar(-7.0) # a few dozen, not a full house
 	if w == null: return
 	if i == 0: w.joy = maxf(w.joy, much)
 	else: w.woe = maxf(w.woe, much)
-	if much > 0.9: main.sounds.roar(0.0)
-	else: main.sounds.roar(-13.0)
 func _foul(by: int) -> void:
 	if laws and not laws.street: laws.foul(by); return
 	var he: Runner = sides[by].dc.man; _tally(he, "fouls"); fit.fouled(sides[by].dc.mate, he); fit.street(he)
-	var spot := ball.spot; spot.x = clampf(spot.x, -L + 6.0, L - 6.0); _drop(); ball.put(spot); opening = true; _from = ball.spot; _t = 0.0; main.say("FOUL"); main.sounds.whistle(1); last = 1 - by; _hold_on(); _seats = {}
+	var spot := ball.spot; spot.x = clampf(spot.x, -L + 6.0, L - 6.0); _drop(); ball.put(spot); opening = true; _from = ball.spot; _t = 0.0; main.say("FOUL"); main.sounds.whistle(1); main.sounds.air.foul(by); last = 1 - by; _hold_on(); _seats = {}
 	var r := _nearest(spot, 1 - by); for q in sides[1 - by].men: if q != sides[1 - by].men[0] and q.state in READY and (r.state not in READY or q.position.distance_to(spot) < r.position.distance_to(spot)): r = q
 	_own(r, false)
 

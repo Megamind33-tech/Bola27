@@ -29,7 +29,7 @@ func build(on: Node3D, p: Dictionary) -> Array:
 	var black := StandardMaterial3D.new(); black.albedo_color = Color(0.03, 0.03, 0.035); black.roughness = 0.6; place.led.screen(on, Vector3(q.wall, 2.62, z - 0.55), 0.0, Vector2(4.9, 2.76), black); return who
 
 func _tri(a: Vector3, b: Vector3, c: Vector3, ink: Color, p: Dictionary, soft := 0.0) -> void: # cloth: some light comes through it from the other side
-	var n := (b - a).cross(c - a).normalized(); var l := place._light(p, n); var m := place._light(p, -n); var k := l if l.get_luminance() > m.get_luminance() else m; k = l.lerp(k, soft); var t := Color(ink.r * k.r, ink.g * k.g, ink.b * k.b); for v in [a, b, c]: _st.set_color(t); _st.add_vertex(v)
+	var n := (b - a).cross(c - a).normalized(); var l := place._light(p, n); var m := place._light(p, -n); var k := l if l.get_luminance() > m.get_luminance() else m; k = l.lerp(k, soft); var t := Color(ink.r * k.r, ink.g * k.g, ink.b * k.b); for v in [a, b, c]: _st.set_color(t); _st.set_uv(Vector2.ZERO); _st.add_vertex(v)
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ink: Color, p: Dictionary, soft := 0.0) -> void: _tri(a, b, c, ink, p, soft); _tri(a, c, d, ink, p, soft)
 ## An advert on a plane: its lower left corner, to the right, up; u0..u1 = how much of its length is shown.
 func _sign(row: int, a: Vector3, right: Vector3, up: Vector3, p: Dictionary, u0 := 0.0, u1 := 1.0, k := 1.0) -> void:

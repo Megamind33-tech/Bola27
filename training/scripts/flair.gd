@@ -44,4 +44,4 @@ func tick(dt: float) -> void:
 		elif on < -0.35 and _front.has(r) and d.length() < 3.0: _front.erase(r); beaten[i] += 1; add(i, BEAT)
 ## It has been struck.
 func used(i: int, name_: String) -> void:
-	has[i] = 0.0; shots[i] += 1; last = name_; f.main.say(name_); f._cheer(i, 0.7); if i == 0: lit = -1.0
+	has[i] = 0.0; shots[i] += 1; last = name_; f.main.say(name_); f._cheer(i, 0.7); f.main.sounds.air.wow(i); if i == 0: lit = -1.0

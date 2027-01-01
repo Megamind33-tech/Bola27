@@ -41,7 +41,7 @@ func call_(u: Dictionary, r: Dictionary, line: String) -> void:
 	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true); if main.place.fans: main.sounds.roar(-4.0)
 func e0(a: int, c: int) -> int: return 6 - a - c # the third of us
 func leave() -> void:
-	on = false; _dark(1.0, -1.0); if main.place.tunnel: main.place.tunnel.open = false
+	on = false; _dark(1.0, -1.0); main.sounds.air.behind(0.0); if main.place.tunnel: main.place.tunnel.open = false
 	for m in main.fives.men: m.visible = true; if m.mood: m.mood.mirror = null; m.mood.set_ = null
 	main.cam.fov = 34.0; _bang = -9.0
 	_i = -1; tilt = 0.0; main.fives.ball.visible = true; main.sounds.drums(false); _wipe(); queue_redraw()
@@ -69,7 +69,8 @@ func _next(i: int) -> void:
 				var m := _man(s, 3 - k); _put(m, Vector3((-0.78 if s == 0 else 0.78) + 0.07 * sin(k * 2.3 + s), 0, z - 1.25 * k), 0.0)
 				if q[0] != "tunnel": _walks.append(m)
 				m.mood.mirror = Vector3(0, 1.62, 3.0) if q[0] == "tunnel" else null; if q[0] == "tunnel": m.mind.t = 0.1 * k; m.mood.set_ = Vector4(0.35 * float(k % 2), 0, 0, 0.9)
-			main.sounds.roar(-8.0 if q[0] == "tunnel" else 0.0)
+			main.sounds.air.behind({"tunnel": 1.0, "out": 0.72, "walk": 0.0}[q[0]])
+			if q[0] == "walk": main.sounds.roar(2.0)
 		"dribble":
 			_put(r, Vector3(0, 0, -6.0), 0.0); b.visible = true; b.put(Vector3(0.1, 0, -5.4)); r.ball = b; r.want = Vector2(0, 0.62); for k in 50: r._left = 0.0; r.step(Mover.TICK, false)
 			_cues[1] = (func(): _over(r, b, q[1]))

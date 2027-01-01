@@ -251,6 +251,7 @@ func _grains(d: CPUParticles3D, p: Dictionary) -> void:
 	var fade := Gradient.new(); fade.colors = [Color(1, 1, 1, 0.75), Color(1, 1, 1, 0.0)]; d.color_ramp = fade
 	var q := QuadMesh.new(); q.size = Vector2(0.075, 0.075); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.vertex_color_use_as_albedo = true; m.albedo_texture = _puff(); m.albedo_color = Color(0.80, 0.66, 0.47); q.material = m; d.mesh = q; d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func soft() -> bool: return LIST.has(here) and LIST[here].has("sand")
+func closed() -> bool: return LIST.has(here) and (LIST[here].get("hall", "") == "closed" or here == "school") ## under a roof: what is heard there rings
 ## A boot has come down in it, or a man has slid.
 func kick_up(at: Vector3, on: Vector3, hard: float) -> void:
 	if _dust.is_empty() or hard < 0.25: return

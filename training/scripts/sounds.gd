@@ -1,24 +1,15 @@
 class_name Sounds extends Node
-## The ball when it is struck, the net, the whistle, the place. No footsteps: the owner did not want them. All made by art (assets/sound), none recorded.
+## The ball when it is struck, the net, the whistle, the place. No footsteps: the owner did not want them. What is around a match: Air.
 var _strikes: Array = []; var _out: Array = []; var _next := 0; var _luck := RandomNumberGenerator.new(); var _was := {}
 func _ready() -> void:
 	for i in 2: _strikes.append(load("res://assets/sound/strike%d.wav" % i))
-	for i in 8: var p := AudioStreamPlayer.new(); add_child(p); _out.append(p)
+	add_child(air); for i in 8: var p := AudioStreamPlayer.new(); p.bus = "Ball"; add_child(p); _out.append(p)
 ## A match: the referee.
+var air := Air.new()
 var _voices := {}
 func _voice(n: String, loud: float) -> AudioStreamPlayer:
-	if not _voices.has(n): var p := AudioStreamPlayer.new(); p.stream = load("res://assets/sound/%s.ogg" % n); add_child(p); _voices[n] = p
+	if not _voices.has(n): var p := AudioStreamPlayer.new(); p.stream = load("res://assets/sound/%s.ogg" % n); p.bus = "Ball" if n == "whistle" else "Air" if n == "roar" else "Master"; add_child(p); _voices[n] = p
 	_voices[n].volume_db = loud; return _voices[n]
-## The sea, while they play beside it.
-func sea(on: bool) -> void:
-	var v := _voice("sea", -19.0); (v.stream as AudioStreamOggVorbis).loop = true
-	if on and not v.playing: v.play()
-	elif not on: v.stop()
-## The people, where there are any: a murmur all the time, a roar when something happens.
-func crowd(on: bool) -> void:
-	var v := _voice("crowd", -17.0); (v.stream as AudioStreamOggVorbis).loop = true
-	if on and not v.playing: v.play()
-	elif not on: v.stop()
 func drums(on: bool) -> void:
 	var v := _voice("drums", -9.0)
 	if on: v.play()
