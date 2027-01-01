@@ -46,6 +46,9 @@ dm dm 1 60 r 0.88
 ankles ankles
 inball inball play 2 45
 show show 2 3
+start_a start roof beach
+start_b start estate school
+start_c start stadium arena
 L
 python3 -I - "$O" <<'P'
 import glob,re,sys

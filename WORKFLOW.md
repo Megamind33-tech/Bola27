@@ -155,6 +155,8 @@ The signing key is not in this repository. A machine without it makes an app the
 
 - [x] Street challenges: 26 instead of 16, never one that came up in the last days, and one of the three out of his own history (his records, who beat him last, the court he is never on, a run of wins or defeats). Checked over a month of made-up matches: none came back within three days
 - [x] The street courts have their own weather, other for every match: clear, late sun, cloud, rain with wet ground and its sound, night under lamps with lit windows (`scripts/weather.gd`)
+- [x] After the studio the screen stayed empty for 7 s: the intro began at nought of its clock instead of its own first second. `tools/start.gd` walks the way into a match in all six places
+- [x] The last marks of a maker are off the street clothes (track top, trainers, neck of the T-shirt: `art/plain.py`)
 - [ ] Rivals who each play in their own way; scenes for the club owner; cost of the weather on the phone not measured
 
 ## Asked for (newest first; goes before the stages)

@@ -60,7 +60,10 @@ func before() -> void:
 	var all := Tale.before(f); if all.is_empty(): return
 	if all[0][1] < 60.0 and Told.ago("studio_pre") < 3: return
 	Told.when_.studio_pre = Told.n; var b := [_line("pre", "wide", {"kind": "versus"})]; for i in mini(all.size(), 2): b.append(_line(all[i][0], "", all[i][2]))
-	_begin([_studio.bind(b)], func(): f._t = 0.0; main.tv.cut(Club.bright(f.shirt())))
+	_begin([_studio.bind(b)], _to_the_court)
+func _to_the_court() -> void:
+	if main.entrance.on: main.fives._t = main.entrance._from(0) # the intro's clock begins as much before its end as it is long, not at nought
+	main.tv.cut(Club.bright(main.fives.shirt()))
 ## After it. The result has been booked already: whoever goes away now loses nothing.
 func after(then: Callable) -> void:
 	var f: Fives = main.fives; var c = f.contest; var t: Tale = f.tale; Told.result(t.was.get("title", ""), f.sides[0].score, f.sides[1].score); if wants == 0 or not f.led(): Told.store(); then.call(); return
