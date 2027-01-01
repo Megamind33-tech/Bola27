@@ -1,5 +1,6 @@
 # -- seconds seed [auto|list [folder for pictures, 30 a second]] : five a side, played as somebody who has just picked the phone up: points roughly, holds the keys any length of time, passes, lobs and shoots. "auto" = both sides led by the game.
 extends SceneTree
+var way_ := []
 func _init() -> void: _go()
 static func flat(v: Vector3) -> Vector2: return Vector2(v.x, v.z)
 func _go() -> void:
@@ -57,4 +58,16 @@ func _go() -> void:
 			if end >= 0: given = []
 		if says and f.stats.shots != s0: print("%.1f SHOT %s from %.0f at %.0f m/s" % [t / 60.0, f.stats.shots, flat(f.sides[0].goal.position - b.spot).length(), b.vel.length()])
 		if f.phase == "goal" and f._t == 0.0: print("GOAL %d %.1f %d" % [sd, t / 60.0, f.last])
+		if says and f.phase == "goal" and f._t == 0.0:
+			var i: int = 0 if f.ball.spot.x * f.sides[0].dir > 0.0 else 1; var k: Keeper = f.sides[1 - i].keeper; var gk: Runner = f.sides[1 - i].men[0]; var w: Vector3 = way_[-1][0] if way_ else Vector3.ZERO; var j := way_.size() - 1
+			while j > 0 and way_[j][1] > 5.0 and (way_[j - 1][0] as Vector3).distance_to(way_[j][0]) < 1.0 and way_[j - 1][1] < way_[j][1] + 1.5: j -= 1
+			var q: Array = way_[mini(j + 1, way_.size() - 1)]; var sw := -1; var pl := -1
+			for c in range(j + 1, way_.size()): if sw < 0 and way_[c][5] >= 0: sw = c - j
+			for c in range(j + 1, way_.size()): if pl < 0 and way_[c][6]: pl = c - j
+			print("SEEN from %.1f after %d, went after %d (slow %d) of %d, states %s" % [flat(Vector3(f.sides[i].goal.position.x, 0, 0) - q[0]).length(), sw, pl, way_[-1][7], way_.size() - j, str(way_.slice(j, j + 30).map(func(c): return "%s/%d/%s" % [c[2], c[5], c[8]])).left(500)]); print("HOW by %d from %.1f m, %.1f m/s, in at %.1f m/s z %.1f y %.2f after %.2f s | keeper when struck: %s %.1f out z %.1f ball z %.1f saw %d; at the end %s %.1f out z %.1f told %s plan %s by %s own %s" % [i, flat(Vector3(f.sides[i].goal.position.x, 0, 0) - q[0]).length(), q[1], f.ball.vel.length(), f.ball.spot.z * f.sides[i].dir, f.ball.spot.y, (way_.size() - j) / 60.0, q[2], q[3], q[4], q[0].z * f.sides[i].dir, q[5], gk.state, Fives.L - absf(gk.position.x), gk.position.z * f.sides[i].dir, k.told, str(k.log).left(60), f._kicker.state if f._kicker else "-", f._kicker and f.team[f._kicker] != i])
+		if says:
+			var i: int = 0 if f.ball.spot.x * f.sides[0].dir > 0.0 else 1; var k: Keeper = f.sides[1 - i].keeper; var gk: Runner = f.sides[1 - i].men[0]
+			way_.append([f.ball.spot, f.ball.vel.length(), gk.state, Fives.L - absf(gk.position.x), gk.position.z * f.sides[i].dir, k._saw, k._plan.size() > 0, k._slow, has_(f)]); if way_.size() > 120: way_.pop_front()
 	print("FIVES ", JSON.stringify({"seed": sd, "play": play, "mine": mine, "box": box, "side": out.side, "lob": out.lob, "asked": asked, "stats": f.stats, "saves": [f.sides[0].keeper.saves, f.sides[1].keeper.saves], "score": [f.sides[0].goal.hit, f.sides[1].goal.hit], "longest": longest, "waits": waits, "stuck": ends.stuck, "kept": kept, "fired": fired, "lost": lost})); print("DID ", m.fives.did); quit()
+
+func has_(f: Fives) -> String: return ("H" if f.has(f.holder) else "h") if f.holder else "-"

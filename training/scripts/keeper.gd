@@ -12,6 +12,7 @@ var beaten := 0
 var shots := 0
 var told := ""
 var log := []
+var loose := false ## in a match: nobody has it, whoever may be running after it
 var _saw := -1 ## ticks since the shot left the boot
 var _slow := 9 ## his reaction to this one, in ticks
 var _plan := [] ## the save he is making: [miss, clip, moment, ticks, on, hand]
@@ -50,7 +51,16 @@ static func _cross(way: PackedVector3Array, x: float) -> int: # the first moment
 	for i in way.size(): if way[i].x >= x: return i
 	return -1
 
+## Square to the way he faces, not to the goal line: a shot from the side goes by him where he stands, not where it crosses a line over the pitch.
+var _ahead := Vector3(-1, 0, 0)
+var _beside := Vector3(0, 0, 1)
+func _squares() -> void: var f := me.mind.facing if roams else -PI / 2.0; _ahead = Vector3(sin(f), 0, cos(f)); _beside = Vector3(_ahead.z, 0, -_ahead.x)
+func _passes(way: PackedVector3Array, p: Vector3) -> int:
+	if not roams: return _cross(way, p.x)
+	for i in way.size(): if (way[i] - p).dot(_ahead) <= 0.0: return i
+	return -1
 func _choose(way: PackedVector3Array) -> Array:
+	_squares()
 	var best := []; var m := me.mind; var face := Basis(Vector3.UP, m.facing); var spring: float = me.able.of("reach"); var sharp := sharp; if led and leap > 0.0: sharp += 0.7; spring += 0.5 # his owner has seen it too: what the thumb loses in time he gets back
 	for base: String in SAVES:
 		if led and leap <= 0.0 and base == "gk_dive": continue
@@ -62,12 +72,13 @@ func _choose(way: PackedVector3Array) -> Array:
 				for w in (3 if c[3] == "hands" else 1): # both hands, the left, the right
 					var h := m.hand_at(clip, w - 1, k) if c[3] == "hands" else m.foot_at(clip, 0 if mir else 1, k)
 					var p: Vector3 = m.pos + face * (h[0] + Vector3(Mover._at(clip, "side", k), 0, Mover._at(clip, "road", k))); if w == 0 and h[1] > 0.5: continue
-					var i := _cross(way, p.x); if i < 1: continue
+					var i := _passes(way, p); if i < 1: continue
 					var t := i * Mover.TICK; var quick := k / t; if quick > 2.0 + 0.7 * sharp: continue # no longer to be done in time
-					var need: Vector3 = way[i] - p; var far := absf(need.z); if led and leap > 0.0 and guess != 0.0 and (way[i].z - m.pos.z) * guess < -0.3: continue
-					var can: float = c[2] * lerpf(0.75, 1.1, spring) * clampf(t / 0.55 + 0.25 * sharp, 0.35, 1.45 if base == "gk_dive" else 1.0) * (1.25 if led and leap > 0.0 else 1.0); var high := clampf(need.y, 0.0, 0.5 * lerpf(0.7, 1.1, spring) * smoothstep(0.3, 0.55, t)) if base == "gk_dive" and k < 0.55 else 0.0; need.y -= high; var wide := absf(way[i].z - m.pos.z)
+					if roams and base == "gk_catch" and way[i].y < 0.55: continue # a low ball is not taken standing up: he goes down to it
+					var need: Vector3 = way[i] - p; need = Vector3(0, need.y, need.dot(_beside)); var off := absf((way[i] - m.pos).dot(_beside)); var far := absf(need.z); if led and leap > 0.0 and guess != 0.0 and (way[i].z - m.pos.z) * guess < -0.3: continue
+					var can: float = c[2] * (1.3 if roams and base in ["gk_dive", "gk_low"] else 1.0) * lerpf(0.75, 1.1, spring) * clampf(t / 0.55 + 0.25 * sharp, 0.35, 1.45 if base == "gk_dive" else 1.0) * (1.25 if led and leap > 0.0 else 1.0); var high := clampf(need.y, 0.0, 0.5 * lerpf(0.7, 1.1, spring) * smoothstep(0.3, 0.55, t)) if base == "gk_dive" and k < 0.55 else 0.0; need.y -= high; var wide := off
 					var give := 0.32 if base == "gk_catch" else 0.0 # standing, his arms reach up or down for it
-					var miss := Vector2(maxf(far - can, 0.0), maxf(absf(need.y) - give, 0.0)).length(); var cost := miss + 0.2 * minf(absf(need.y), give) + (0.12 if base == "gk_jump" else 0.0) + 0.1 * far + 0.12 * maxf(quick - 1.15, 0.0) + 0.6 * maxf(quick - 1.5 - 0.5 * sharp, 0.0) + (0.0 if w == 0 else 0.05) + (0.4 * smoothstep(0.75, 0.35, absf(way[i].z - m.pos.z)) if base in ["gk_dive", "gk_leap"] else 0.0) + (0.35 * smoothstep(0.9, 1.3, wide) if base == "gk_low" else 0.0) + (0.45 * smoothstep(1.0, 1.6, wide) if base in ["gk_leap", "gk_jump", "gk_catch"] else 0.0) # what is wide of him he goes for at full stretch
+					var miss := Vector2(maxf(far - can, 0.0), maxf(absf(need.y) - give, 0.0)).length(); var cost := miss + 0.2 * minf(absf(need.y), give) + (0.12 if base == "gk_jump" else 0.0) + 0.1 * far + 0.12 * maxf(quick - 1.15, 0.0) + 0.6 * maxf(quick - 1.5 - 0.5 * sharp, 0.0) + (0.0 if w == 0 else 0.05) + (0.4 * smoothstep(0.75, 0.35, off) if base in ["gk_dive", "gk_leap"] else 0.0) + (0.35 * smoothstep(0.9, 1.3, wide) if base == "gk_low" else 0.0) + (0.45 * smoothstep(1.0, 1.6, wide) if base in ["gk_leap", "gk_jump", "gk_catch"] else 0.0) # what is wide of him he goes for at full stretch
 					if best.is_empty() or cost < best[0]: best = [cost, clip, k, i, signf(need.z) * minf(far, can), w, miss, way[i], quick, high]
 				k += 0.04
 	return best
@@ -105,11 +116,11 @@ func _tick(dt: float) -> void:
 		_task = ""; _dull = 0.0
 	_dull = _dull + dt if _mine(b) and _hands(b) and _plan.is_empty() else 0.0
 	if _dull > (0.0 if roams and claims else 0.45) and (not me.state.begins_with("gk") or me.state in ["gk_ready", "gk_side"]): _task = "fetch"; _fetch(b); return
-	var on: bool = b.vel.x > (2.5 if roams else 5.0) and b.spot.x < LINE and not b.held and _since > 0.4 and (main.man.ball != b or main.man.touch.away >= 0.0)
+	var on: bool = b.vel.x > (2.5 if roams else 5.0) and b.spot.x < LINE and not b.held and _since > 0.4 and (loose or main.man.ball != b or main.man.touch.away >= 0.0)
 	if not on:
 		if _plan.is_empty(): _saw = -1
 	elif _saw < 0 and _plan.is_empty():
-		var w := b.flight(150); var i := _cross(w, LINE); if i > 0 and absf(w[i].z) < Goal.W + 0.35 and w[i].y < Goal.H + 0.3: _saw = 0; shots += 1; _pass = false; _slow = roundi(lerpf(17.0, 7.0, me.able.of("reflexes")) + randf_range(-1.5, 2.5) + 6.0 * mild); told = ""
+		var w := b.flight(150); var i := _cross(w, LINE); if i > 0 and absf(w[i].z) < Goal.W + 0.35 and w[i].y < Goal.H + 0.3: _saw = 0; shots += 1; _pass = false; _slow = roundi((lerpf(14.0, 5.0, me.able.of("reflexes")) if roams and me.state in ["gk_ready", "gk_side"] else lerpf(17.0, 7.0, me.able.of("reflexes"))) + randf_range(-1.5, 2.5) + 6.0 * mild); told = ""
 		elif roams and not barred and b.spot.x < m.pos.x - 0.5:
 			var n := _cross(w, m.pos.x - 0.3); if n > 12 and n < 70 and absf(w[n].z - m.pos.z) < 2.0 and w[n].y < 2.3: _saw = 0; _pass = true; _slow = 6; told = "" # not at the goal, but past him: it is his
 	if not _plan.is_empty(): _saving(b); return
@@ -119,7 +130,7 @@ func _tick(dt: float) -> void:
 	if bold > 0.5 and _saw < 0 and (_spread_out(b) or _hands(b) and _smother(b)): return
 	if _saw < 0 and _sets(b): return
 	if not me.state.begins_with("gk"):
-		if _saw >= 0 and _faces(b) < 1.1 and me.state in ["idle", "rest", "move", "turn", "run_start", "run_stop"]: _saw += 1; _halt(0.16); return # caught on the way back: he sets himself
+		if _saw >= 0 and _faces(b) < (2.4 if roams else 1.1) and me.state in ["idle", "rest", "move", "turn", "run_start", "run_stop"] + (["cut"] if roams else []): _saw += 1; _halt(0.16 if _faces(b) < 1.1 else 0.1); m.facing += clampf(wrapf(_toward(b) - m.facing, -PI, PI), -0.16, 0.16) if roams else 0.0; return # caught on the way back: he sets himself
 		if (me.state in ["idle", "rest"] or me.state == "move" and me.pace < 1.4) and _home(b).length() < 0.8 and _faces(b) < 0.6: m.keep("gk_ready", 0.0, 0.35)
 		elif bold > 0.4 and me.pace < 3.2 and me.state in ["move", "run_stop", "idle", "rest", "cut"] and _home(b).length() < 1.6 and _faces(b) < 0.9: m.keep("gk_ready", 0.0, 0.3)
 		else: _walk_home(b); return
@@ -134,8 +145,9 @@ func _tick(dt: float) -> void:
 			else: _late(w)
 			return
 		if led and leap <= 0.0 and not _pass and (p[6] > 0.25 or absf(p[7].z - me.position.z) > (0.5 if b.vel.length() > 9.0 else 1.1)): _shuffle(); return # he cannot reach it standing: the key has to be pressed
+		if roams and not _pass and p[1].begins_with("gk_dive") and p[6] > 0.4 and p[7].y < 0.6: _late(w); return # too near and too low for a dive: down with him, all of him in its way
 		if p[8] >= 0.97 or p[3] <= 4 or led and leap > 0.0 and p[1].begins_with("gk_dive") and p[8] > 0.8: _go(p); return # now, or it will be too late
-		_step(clampf(p[7].z - me.position.z, -1.5, 1.5), 0.45); return # there is time: a quick step to the side first
+		_step(clampf((p[7] - me.position).dot(_beside) if roams else p[7].z - me.position.z, -1.5, 1.5), 0.45); return # there is time: a quick step to the side first
 	var h := _home(b)
 	if hunts and h.length() > 0.6: # out at him, now
 		if me.state in ["gk_ready", "gk_side"]: _off(0.2)
@@ -176,7 +188,10 @@ func _step(z: float, least: float) -> void:
 	if absf(z) > least: m.keep("gk_side" if left > 0.0 else "gk_side_m", 0.0, 0.12, clampf(0.75 + absf(z) * 0.4, 0.8, 1.35)); m.until = 1.0
 
 func _go(p: Array) -> void:
-	_plan = p; _left = p[3]; me.mind.save(p[1], p[2], p[3], Vector3(0, 0, p[4])); log = p; me.mind.lift = p[9] if p.size() > 9 else 0.0
+	if roams and not _pass and _saw >= 0 and p[6] < 9.0: # nobody reaches every ball: the further he has to stretch and the harder it is struck, the more often he comes up short
+		var side_: float = (p[7] - me.mind.pos).dot(_beside); var far := absf(side_); var s := (0.03 + 0.34 * smoothstep(0.35, 1.5, far)) * lerpf(0.6, 1.25, smoothstep(11.0, 23.0, main.ball.vel.length())) * lerpf(1.7, 0.75, clampf((me.able.of("reflexes") - 0.55) / 0.75, 0.0, 1.0)) * (0.5 if led and leap > 0.0 else 1.0)
+		p[7] = p[7] + Vector3(0, randfn(0.0, s * 0.35), 0) - _beside * signf(side_) * absf(randfn(0.0, s))
+	_plan = p; _left = p[3]; me.mind.save(p[1], p[2], p[3], _beside * float(p[4])); log = p; me.mind.lift = p[9] if p.size() > 9 else 0.0
 
 func _saving(b: Ball) -> void:
 	if _left > 0:
@@ -197,7 +212,7 @@ var _spread := false
 ## The man in front of him swings his leg: there is no time to see where it goes. He makes himself as big as he can, to the side he thinks it will be.
 func _spread_out(b: Ball) -> bool:
 	var m := me.mind; var man: Runner = main.man; var up: int = man.mind.run_up; if man.state != "kick" or man.touch.power < 0.05 or up > 13 or up < 1 or me.state not in ["idle", "rest", "move", "run_start", "run_stop", "gk_ready", "gk_side"]: return false
-	var gap := Vector2(b.spot.x - m.pos.x, b.spot.z - m.pos.z).length(); if gap > 6.0 or b.spot.x > m.pos.x: return false
+	var gap := Vector2(b.spot.x - m.pos.x, b.spot.z - m.pos.z).length(); if gap > (3.0 if roams else 6.0) or b.spot.x > m.pos.x: return false # further off he keeps on his feet: who lies down too early leaves the top of the goal open
 	var way: float = man.touch.way + (PI if side < 0.0 else 0.0); var on := Vector3(sin(way), 0, cos(way)); if on.x < 0.3: return false
 	var at := b.spot + on * ((m.pos.x - 0.35 - b.spot.x) / on.x); var off := at.z - m.pos.z
 	if randf() > 0.3 + 0.4 * me.able.of("reflexes"): off = -off * randf_range(0.2, 1.0) # he reads it wrong
@@ -244,6 +259,8 @@ func solid(b: Ball) -> void:
 	if hit: Flesh.stop(me, b, false) # off one part on to another
 	if _left <= 0: Flesh.clear(me, b)
 	if not hit: return
+	if roams and shot and b.vel.x * side > 0.0 and randf() < 0.45 + 0.5 * me.able.of("reflexes"): # his leg is not a post: he holds it against the ball and turns it away from his goal
+		var v := b.vel.length(); var off := signf(b.spot.z - me.position.z); b.vel = Vector3(-side * v * randf_range(0.05, 0.35), 0, off * v * randf_range(0.55, 0.8)); b._hop = maxf(b._hop, 0.3)
 	_left = 0; _saw = -1; blocks += 1; if not shot or told == "SAVED": return
 	saves += 1; told = "SAVED"; var man: Runner = main.man; main._free = 0.0
 	if man.ball == b: man.touch.reset(); man.ball = null
@@ -253,7 +270,7 @@ const TIPS := 0.52 ## as far as his fingertips get beyond a safe pair of hands, 
 ## He only gets his fingers to it: it goes on, but further out and up, more so the better he reached it.
 func _tip(b: Ball, v: float) -> void:
 	saves += 1; tips += 1; told = "FINGERTIPS"; if main.man.ball == b: main.man.touch.reset(); main.man.ball = null
-	main._free = 0.0; var side := signf(b.spot.z - me.position.z); var out := randf_range(0.5, 1.0); var keep := randf_range(0.35, 0.6); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = randf_range(0.5, 2.5) + (2.0 if b.spot.y > 1.5 else 0.0); b.vel = Vector3(v * keep * cos(out), 0, side * v * keep * sin(out)); b.skid = 1.0
+	main._free = 0.0; var side := signf(b.spot.z - me.position.z); var out := randf_range(0.5, 1.0) + (0.55 * me.able.of("handling") if roams else 0.0); var keep := randf_range(0.35, 0.6); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = randf_range(0.5, 2.5) + (2.0 if b.spot.y > 1.5 else 0.0); b.vel = Vector3(v * keep * cos(out), 0, side * v * keep * sin(out)); b.skid = 1.0
 
 ## A ball he has, or goes to get: he stands up with it, comes forward if there is room, looks for his man and plays it out to him: thrown, or out of his hands with the boot.
 func _hold(dt: float) -> void:
@@ -377,10 +394,11 @@ func _wrong() -> void:
 	var at := me.position + Vector3(0, 1.0, guess * 1.6); _go([9.0, clip, 0.5, 15, guess * 0.45, 0, 9.0, at, 1.0])
 ## Too late to get there: he throws himself after it all the same.
 func _late(w: PackedVector3Array) -> void:
-	_saw = -1; var i := maxi(_cross(w, LINE), 0); if w.is_empty(): return
-	var z := clampf(w[i].z, -Goal.W, Goal.W) - me.position.z; var face := Basis(Vector3.UP, me.mind.facing); var clip := ("gk_low" if roams else "gk_kick") if absf(z) < 0.45 else ("gk_low" if w[i].y < 0.5 else "gk_dive"); var k: float = SAVES[clip][0] + 0.1
-	var h: Vector3 = face * (me.mind.foot_at(clip, 1, k) if clip == "gk_kick" else me.mind.hand_at(clip, -1, k))[0]; if h.z * z < 0.0: clip += "_m"
-	_go([9.0, clip, k, 15, clampf(z, -0.45, 0.45), 0, 9.0, w[i], 1.0])
+	_saw = -1; _squares(); var i := maxi(_passes(w, me.mind.pos + _ahead * 0.1) if roams else _cross(w, LINE), 0); if w.is_empty(): return # where it goes by him, not where it goes in
+	var far := 0.45 + (0.35 * me.able.of("reach") if roams else 0.0)
+	var z: float = (w[i] - me.mind.pos).dot(_beside) if roams else clampf(w[i].z, -Goal.W, Goal.W) - me.position.z; var face := Basis(Vector3.UP, me.mind.facing); var clip := ("gk_low" if roams else "gk_kick") if absf(z) < 0.45 else ("gk_low" if w[i].y < 0.5 else "gk_dive"); var k: float = SAVES[clip][0] + 0.1
+	var h: Vector3 = face * (me.mind.foot_at(clip, 1, k) if clip == "gk_kick" else me.mind.hand_at(clip, -1, k))[0]; if h.dot(_beside) * z < 0.0: clip += "_m"
+	_go([9.0, clip, k, clampi(i, 7, 15) if roams else 15, clampf(z, -far, far), 0, 9.0, w[i], 1.0]) # from close by he throws himself down as fast as it comes
 
 ## A high ball in front of his goal: can he be under it before it comes down to anybody else? Then he goes, and takes it at the top of his jump.
 var _up := false
