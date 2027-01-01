@@ -141,7 +141,7 @@ func place_() -> void:
 	for k: String in keys: keys[k].position = s + (keys[k].get_meta("at") as Vector2) + Vector2(-20, -12)
 
 func show_() -> void:
-	var f: Fives = main.fives; var play: bool = not main.menu.visible or main.menu.page == "ended"; visible = play; if not play: return
+	var f: Fives = main.fives; var play: bool = (not main.menu.visible or main.menu.page == "ended") and not main.show_.on; visible = play; if not play: return # the television has its own letters
 	if bench.visible and Engine.get_process_frames() % 30 == 0: _tired()
 	stick.held = main._stick >= 0; stick.push = main._thumb if main._stick >= 0 else Vector2.ZERO; score.visible = f.on; chart.visible = f.on; if f.on: var w := get_viewport().get_visible_rect().size; chart.position = Vector2(w.x / 2.0 - 40.0, w.y - 62) if main.view == 2 else Vector2(w.x - 236, 72); chart.queue_redraw() # from close behind he stands where the map would be
 	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0; keys[k].hot = k == "SHOOT" and main._hold == k and main.blast
