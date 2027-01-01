@@ -176,10 +176,11 @@ func step(dt: float, show := true) -> void:
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
 	if not show: _fair += dt; return
-	mind.match_ = (playing and not Touch.training or brisk and ball != null) and not mind.gloves
+	mind.match_ = (playing and not Touch.training or brisk) and not mind.gloves # brisk: every man of a match, with the ball or without
 	if thrift and easy and mind.serial == _posed and _fair < 0.05: _off_beat = not _off_beat; if _off_beat: _fair += dt; return # far from the ball, on a slow phone: a new pose every other picture
 	dt += _fair; _fair = 0.0
 	plant.ball = ball if ball and touch.mine() else null
+	plant.hard = state == "cut" and mind.match_
 	plant.strike = state == "kick"; plant.swing = mind.run_up < 14; if state == "kick": plant.kick = Mover.clips[mind.act].foot
 	if state == "kick": # how hard he swings goes with the power; a side-foot is only leaned into
 		var c: Dictionary = Mover.clips[mind.act]; swing.foot = c.foot; swing.over = (mind.t - (1.0 - k) * Mover.TICK * mind.fast - c.hit) / mind.fast; swing.force = lerpf(0.5, 1.0, touch.power) if "hard" in mind.act else (0.0 if touch.to or touch.passed or "heel" in mind.act or "wide" in mind.act else 0.35 * touch.power)

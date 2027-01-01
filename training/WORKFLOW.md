@@ -127,7 +127,14 @@ Career of one player (`scripts/career.gd`; tools/career.gd, tools/career_play.gd
 - `man.gdshader`: light from the sky comes from above (AO by the way the skin or cloth looks), strong colours are held back (`tame`), so pale skin is no longer burnt yellow. `contact.gd`: soft darkness under boots, bodies and ball, one drawing. Rooftop a little lighter.
 - The portraits were old renders with a grey, waxy scalp. `tools/photo.gd -- folder`, then `art/photos.py folder`, takes them from the men of the game. `hero.gd`: the big man of the first page and of MY PLAYER is the owner's own defender in the club's kit, drawn once.
 - `tools/look.gd -- folder place seed`: the match as the player sees it. Runs looked at in 12 strips of 14 pictures: no fault found.
-Open: hard-edged shadow patches on a face seen from very near (celebration, replay).
+
+### 0.45.0: quick turns without the ball
+- **Fault found:** the quick reactions of a match hung on `Runner.playing`, which nothing had set since the eleven a side was removed. Every man without the ball, the one under the thumb too, moved as on the training ground. Now `brisk` is enough (`mind.match_`).
+- `Mover.keen` (1 for the owner's men; rivals 0.2 on EASY to 1 from 1.75 up): brakes harder, starts his cut sooner, plays it up to 1.65 times as fast. `tools/about.gd`, until he runs the new way: 90 degrees at 4.2 m/s 0.98 -> 0.63 s, 180 degrees 1.42 -> 1.08; at 6.4 m/s 1.33 -> 0.90 and 1.78 -> 1.35.
+- `tools/slip.gd -- seed seconds`: how far a planted boot drifts, as drawn: 3 cm in the middle in cuts, the same as in running (`Plant.hard`, in script and in `native/body.cpp`).
+- Scripted thumb, 100 s games: EASY 20:7 (16 games), STRONG 6:11 (8 games).
+- Softer shadows on faces in close shots; the soft spots under the boots follow the boots as drawn.
+Open: a man who turns right round out of a full sprint still takes 1.35 s.
 
 ### Asked for next, in this order
 1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).

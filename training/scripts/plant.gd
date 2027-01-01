@@ -37,6 +37,7 @@ var _top := [0.0, 0.0]
 var _lift := [0.0, 0.0]
 var _aside := Vector3.ZERO ## to his standing side as he began to brake
 var brace := false ## he turns on that foot: it stays where it is, however far he turns
+var hard := false ## he throws himself round on a running foot: it bites, and the leg gives more before it lets go
 var lead := Vector3.ZERO ## while he brakes for that: how far ahead the other foot has to reach
 var _on := 0.0
 var alert := 0.0 ## on his toes, feet apart, knees soft: 0..1
@@ -68,12 +69,12 @@ func _process_modification_with_delta(dt: float) -> void:
 	follow_for -= dt
 	for i in 2:
 		var id: Array = _ids[i]; var toe := to_world * sk.get_bone_global_pose(id[3]).origin; var far := lead.limit_length(0.36) if i != sole_foot else Vector3.ZERO; far.y += low; toe += far; var v: Vector3 = Vector3.ZERO if _new else (toe - _raw[i]) / dt; _raw[i] = toe
-		var flat := Vector2(v.x, v.z).length(); var on: bool = toe.y < (0.055 if down[i] else 0.03) and flat < (9.0 if brace and down[i] else 3.2 if down[i] else 2.0) and v.y < 0.7
+		var flat := Vector2(v.x, v.z).length(); var on: bool = toe.y < (0.055 if down[i] else 0.03) and flat < (9.0 if brace and down[i] else (5.5 if hard else 3.2) if down[i] else 3.0 if hard else 2.0) and v.y < 0.7
 		if i == kick and kick_in < 0.2 and kick_in > -0.04: on = false
 		if on and not down[i]: _hold[i] = toe + _off[i]
 		if on:
 			var o: Vector3 = _hold[i] - toe; o.y = 0.0
-			if o.length() > (0.42 if brace else REACH): on = false
+			if o.length() > (0.42 if brace else 0.30 if hard else REACH): on = false
 			else: _off[i] = _off[i].lerp(o, 1.0 - exp(-45.0 * dt))
 		if not on:
 			if i == kick and kick_in < 0.2 and kick_in > -0.04:

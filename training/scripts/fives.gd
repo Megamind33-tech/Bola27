@@ -133,7 +133,7 @@ func _dress() -> void:
 	for i in 4: var fc: int = rival.faces[i] if rival.has("faces") else Menu.RIVALS[i]; if sides[1].men[i].face != fc: sides[1].men[i].recast(fc)
 	Kit.keeper(sides[1].men[0], Kit.side(rival))
 	for r in sides[1].men:
-		r.mind.best = Mover.TOP * (lerpf(0.92, 1.12, level) + 0.18 * edge); r.mind.skill = lerpf(0.4, 0.8, level) + 0.2 * edge
+		r.mind.best = Mover.TOP * (lerpf(0.92, 1.12, level) + 0.18 * edge); r.mind.skill = lerpf(0.4, 0.8, level) + 0.2 * edge; r.mind.keen = clampf(0.2 * level + 1.3 * edge, 0.0, 1.0) # how sharply they turn grows with how good they are
 		if r == sides[1].men[0]:
 			for k in ["reach", "reflexes", "handling"]: r.able.can[k] = lerpf(0.55, 0.95, level) + 0.35 * edge
 			continue

@@ -10,7 +10,7 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "early", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back", "match_", "mass"]
+const KEEP := ["want", "keen", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "early", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back", "match_", "mass"]
 var back := false ## he walks backwards, his eyes on the ball
 var gloves := false ## he keeps goal: between two saves he stands ready
 var want := Vector2.ZERO
@@ -20,6 +20,7 @@ var pace := 0.0
 var facing := 0.0
 var phase := 0.0
 var state := "idle"
+var keen := 1.0 ## how sharply he turns without the ball, 0 = as on the training ground
 var match_ := false ## in a match and not near the ball: he strolls off when he only wants to stroll, and turns as he goes
 var act := "idle"
 var t := 0.0
@@ -251,6 +252,7 @@ func tick() -> void:
 			elif t > clips[act].length - 0.25: _go("idle", 0.4)
 		"cut":
 			if match_ and ball: fast = move_toward(fast, 1.5 + 0.7 * nimble(), dt * (9.0 + 6.0 * nimble())) # with the ball at his feet it is over in 0.35 to 0.5 s, as measured in PES 2021: the clumsy man takes longest
+			elif match_ and t > 0.08: fast = move_toward(fast, 1.0 + 0.65 * keen, dt * 9.0) # without the ball he is no slower about it than with it
 			elif pace < 3.4: fast = maxf(fast, move_toward(fast, 1.0 + 0.9 * nimble(), dt * 4.0 * nimble()))
 			elif t > 0.1: fast = maxf(fast - dt * 1.5, 1.0) # a nimble man comes round quicker, but he brakes first like any other
 			_follow(dt); var left: float = clips[act].face[-1] - _at(act, "face", t)
@@ -327,13 +329,13 @@ func tick() -> void:
 				if goal == 0.0 and pace < 0.35: back = false; pace = 0.0; _go("idle", 0.35)
 			elif brake: goal = 2.6; steer = 0.0; wait = 0.0
 			elif sharp: # brake into the turn, and take it on the foot that can push him round
-				wait += dt; goal = 2.7 if not (match_ and ball) else lerpf(2.7, 1.5, smoothstep(1.4, 2.6, absf(off))); steer = 0.0 if rest > 0.3 else 3.0 # right round with the ball he all but stops first
-				if pace < (lerpf(4.3, 5.0, nimble()) if match_ and ball else lerpf(3.9, 4.4, nimble())) and rest > (0.12 if match_ and ball else 0.3):
-					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / (0.1 if match_ and ball else lerpf(0.5, 0.2, nimble())), 0.0, 1.0)))
+				wait += dt; goal = 2.7 if not (match_ and ball) else lerpf(2.7, 1.5, smoothstep(1.4, 2.6, absf(off))); steer = 0.0 if rest > (0.15 if match_ else 0.3) else 3.0 # right round with the ball he all but stops first
+				if pace < (lerpf(4.3, 5.0, nimble()) if match_ and ball else 4.6 if match_ else lerpf(3.9, 4.4, nimble())) and rest > (0.12 if match_ and ball else 0.16 if match_ else 0.3):
+					var c := _catch((["cut", "cut_b"] if off > 0.0 else ["cut_m", "cut_b_m"]).filter(func(n): return n != cut or rest > 0.8), 0.4, lerpf(0.12, 0.3, clampf(wait / (0.1 if match_ and ball else 0.2 if match_ else lerpf(0.5, 0.2, nimble())), 0.0, 1.0)))
 					if not c.is_empty(): cut = c[0]; rest = 0.0; _enter(c[0], c[1], 0.3, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3), clampf(absf(off) / absf(clips[c[0]].face[-1]), 0.65, 2.0 if match_ and ball else 1.5))
 			else: wait = 0.0
 			if state == "move" and not back:
-				var up := lerpf(4.5, 1.3, clampf(pace / best, 0.0, 1.0)) * burst * light(0.7) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else light(0.7) * (7.0 + 4.0 * nimble() if brake else ((6.0 + 3.0 * nimble()) * (1.6 if match_ and ball else 1.0) if sharp else (5.0 if pace > 3.3 else 3.0)))))
+				var up := lerpf(4.5, 1.3, clampf(pace / best, 0.0, 1.0)) * burst * light(0.7) * (1.0 + (0.6 * nimble() if rest < 0.9 else 0.0)); pace = move_toward(pace, goal, dt * (up if goal > pace else light(0.7) * (7.0 + 4.0 * nimble() if brake else ((6.0 + 3.0 * nimble()) * (1.6 if match_ and ball else 1.0 + 0.45 * keen if match_ else 1.0) if sharp else (5.0 if pace > 3.3 else 3.0)))))
 				if goal == 0.0 and before > 1.9 and pace < 4.4: # out of a sprint he first takes some braking steps
 					var c := _catch(["run_stop", "run_stop_m"], 0.45, 0.14)
 					if not c.is_empty(): _enter(c[0], c[1], 0.28, clampf(pace / maxf(_at(c[0], "pace", c[1]), 0.5), 1.0, 1.3))
