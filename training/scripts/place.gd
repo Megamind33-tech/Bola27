@@ -10,6 +10,9 @@ const LIST := {
 	"arena": {"name": "NATIONAL ARENA", "town": "Under the lights, sold out", "fans": {"rows": 17, "light": 0.72, "seat": Color(0.16, 0.02, 0.02)}, "lift": 1.1, "mid": 0.52, "eye": Vector3(0, 4.0, 0), "room": Vector3(60, 45, 48), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "planks", "tile": 3.4, "tint": Color(1.5, 1.25, 0.95), "inside": Color(0.07, 0.30, 0.55, 0.97), "marked": Color(0.04, 0.20, 0.42, 0.97), "round": Color(0.58, 0.10, 0.12, 0.97), "ink": Vector3(0.85, 0.85, 0.85), "sun": Vector2(0.60, 72), "sunlight": Color(1.0, 0.96, 0.92), "power": 0.66, "sky": Color(0.90, 0.88, 0.95), "fill": 0.60, "dark": 0.24, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
 	"field": {"name": "TRAINING FIELD", "town": "Grass", "lift": 0.72, "mid": 0.27, "eye": Vector3(30, 1.7, 0), "room": Vector3(110, 45, 90), "low": -0.2, "sun": Vector2(0.55, 48), "sunlight": Color(1, 0.96, 0.90), "power": 0.62, "sky": Color(0.80, 0.84, 0.92), "fill": 0.55, "dark": 0.30},
 }
+## Where people only pass by: from, to, how many. And who watches from the roof next door.
+const ROADS := {"estate": [[Vector3(-85, 0, -34.0), Vector3(85, 0, -34.0), 17], [Vector3(-44, 0, -22.1), Vector3(60, 0, -22.1), 7], [Vector3(-60, 0, 36.0), Vector3(60, 0, 36.0), 8]], "beach": [[Vector3(-70, 0, -33.2), Vector3(70, 0, -33.2), 10], [Vector3(-60, 0, -25.5), Vector3(36, 0, -25.5), 4], [Vector3(-80, 1.1, 49.2), Vector3(80, 1.1, 49.2), 12]], "school": [[Vector3(-30, 0, -19.6), Vector3(30, 0, -19.6), 4]]}
+const BALCONY := {"roof": [[Vector3(-3.5, -1.2, -22.6), 0.2, 3, 0], [Vector3(-2.7, -1.2, -22.7), 0.0, 14, 3], [Vector3(6.0, -1.2, -22.5), -0.2, 5, 2], [Vector3(11.5, -1.2, -22.6), -0.3, 18, 0], [Vector3(12.2, -1.2, -22.7), -0.4, 8, 3]]}
 const COURTS := ["roof", "beach", "estate", "school"]
 const VENUES := ["stadium", "arena"] ## where countries meet: these have stands full of people
 var fans: Fans ## only there
@@ -92,13 +95,14 @@ func _board(st: SurfaceTool, a: Vector2, b: Vector2, high: float, off: float) ->
 
 ## Those who watch: in twos, threes and fours right behind the boards, some on a few rows of planks; a big match has a close line of them.
 func _people(p: Dictionary) -> void:
-	var L := Fives.L + out; var B := Fives.B + out; var who := []; var d := RandomNumberGenerator.new(); d.seed = hash(here); var big := p.has("fans"); var last := [-1, -1, -1]; var pool := [0, 4, 5, 6, 7, 8, 9, 10, 12] if p.has("sand") else [0, 1, 4, 5, 6, 7, 0, 4, 5, 6, 7, 2, 3, 8, 9, 10, 11, 12, 14, 15, 13] ## the lightly dressed on the beach
+	var L := Fives.L + out; var B := Fives.B + out; var who := []; var d := RandomNumberGenerator.new(); d.seed = hash(here); var big := p.has("fans"); var last := [-1, -1, -1, -1, -1]; var pool := [3, 5, 4, 1, 10, 11, 12, 13, 14, 19, 23, 21, 9] if p.has("sand") else [0, 1, 2, 3, 4, 5, 6, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 9, 10, 11, 3, 5, 6, 0, 4] ## the lightly dressed on the beach
 	var add := func(at: Vector3, way: float, sits: bool) -> void:
 		var k: int = pool[d.randi() % pool.size()]; while k in last: k = pool[d.randi() % pool.size()]
+		var luck := d.randf(); var does: int = Folk.SITS if sits else Folk.FILMS if luck < 0.13 else Folk.TALKS if luck < 0.24 and not big else Folk.STANDS
 		last.pop_front(); last.append(k); var whose := 0.0
 		if big: whose = (0.5 if at.x + d.randfn(0.0, 3.0) < 0.0 else 1.0) if d.randf() < 0.72 else 0.0
 		elif d.randf() < 0.22: whose = 0.5 if d.randf() < 0.6 else 1.0
-		who.append([at, way, k, whose, sits])
+		who.append([at, way, k, whose, does])
 	var seats := [] if big or p.has("sand") else [[-17.0, -8.0], [3.0, 12.0]]
 	if not seats.is_empty():
 		var st := _new(); var wood := Color(0.56, 0.44, 0.31); var steel := Color(0.40, 0.42, 0.45)
@@ -122,7 +126,9 @@ func _people(p: Dictionary) -> void:
 				if on > half_ - 0.4 or side % 2 == 1 and out == 0.0 and absf(on) < Goal.W + 0.9 or side == 0 and seats.any(func(q): return at.x > q[0] - 0.3 and at.x < q[1] + 0.3): continue
 				add.call(Vector3(at.x, 0, at.y), way + d.randf_range(-0.35, 0.35), false)
 			s += n * 0.63 + (d.randf_range(0.5, 1.4) if big else d.randf_range(1.3, 4.0) * (2.0 if side == 2 else 1.0))
-	folk = Folk.new(who, Vector2(L, B), p, toward); rim.add_child(folk)
+	for q in BALCONY.get(here, []): who.append([q[0], q[1], q[2], 0.0, q[3]])
+	var roads := []; for q in ROADS.get(here, []): roads.append([q[0], q[1], range(q[2]).map(func(i): return (i * 7 + int(q[0].z) + 48) % 24)]) # everybody once, as long as they last
+	folk = Folk.new(who, Vector2(L, B), p, toward, roads, Town.LIST.get(here, {})); rim.add_child(folk)
 
 ## Lit boards on the lines, or beside them; over them, when the ball stays in, clear panes; behind them the stands.
 func _venue(p: Dictionary) -> void:

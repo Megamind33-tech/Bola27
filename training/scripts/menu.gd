@@ -378,9 +378,9 @@ func _again() -> void: # touched twice: he begins anew
 	else: _sure = true; open("career")
 func _made(s: Vector2) -> void:
 	_tag("NEW CAREER"); var p := Ui.shade(self, Rect2(48, 104, 400, 490), Club.bright(Club.KITS.BLUE[0]).darkened(0.1), Ui.NAVY); p.clip_contents = true; Ui.portrait(p, _new.face, Vector2(200 - 430 * 0.444, 14), 430, Club.KITS.BLUE[0]); Ui.box(p, Rect2(0, 400, 400, 90), Ui.NAVY, 0); Ui.text(p, Career.CALLED[_new.name], Rect2(20, 402, 360, 54), 44, Color.WHITE, "Bold"); Ui.text(p, Career.PLACES[_new.place], Rect2(20, 452, 360, 30), 22, Ui.DIM)
-	var x := 470.0; var w := s.x - 48.0 - x; var g := 8.0; var each := (w - g * 6) / 7.0; Ui.text(self, "HIS FACE", Rect2(x, 92, 300, 28), 20, Ui.DIM, "SemiBold")
+	var x := 470.0; var w := s.x - 48.0 - x; var g := 8.0; var each := (w - g * 8) / 9.0; Ui.text(self, "HIS FACE", Rect2(x, 92, 300, 28), 20, Ui.DIM, "SemiBold")
 	for i in Career.FACES.size():
-		var k: int = Career.FACES[i]; var q := Ui.shade(self, Rect2(x + (each + g) * (i % 7), 124 + 140 * (i / 7), each, 132), Color(0.35, 0.42, 0.55), Ui.NAVY); q.clip_contents = true; Ui.portrait(q, k, Vector2(each / 2.0 - 170 * 0.444, 2), 170, Club.KITS.BLUE[0]); if k == _new.face: Ui.box(q, Rect2(0, 122, each, 10), Ui.GOLD, 0)
+		var k: int = Career.FACES[i]; var q := Ui.shade(self, Rect2(x + (each + g) * (i % 9), 122 + 95 * (i / 9), each, 89), Color(0.35, 0.42, 0.55), Ui.NAVY); q.clip_contents = true; Ui.portrait(q, k, Vector2(each / 2.0 - 150 * 0.444, 0), 150, Club.KITS.BLUE[0]); if k == _new.face: Ui.box(q, Rect2(0, 80, each, 9), Ui.GOLD, 0)
 		_hit("face %d" % k, q, func(): _new.face = k; open("career"))
 	_pick("WHERE HE PLAYS", Career.PLACES, _new.place, Rect2(x, 412, w * 0.55, 88), func(i): _new.place = i; open("career")); var n: int = Career.CALLED.size()
 	Ui.text(self, "HIS NAME", Rect2(x + w * 0.57, 412, 200, 28), 20, Ui.DIM, "SemiBold"); _key("NEXT NAME", Rect2(x + w * 0.57, 443, w * 0.43, 57), func(): _new.name = (_new.name + 1) % n; open("career"), false, "%s     NEXT >" % Career.CALLED[_new.name]); Ui.text(self, "He begins at a small street club. Play well, and better ones will want him.", Rect2(x, 516, w, 40), 25, Color.WHITE, "Medium")

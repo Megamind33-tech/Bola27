@@ -25,8 +25,8 @@ const ALL := {
 	"kr": ["SOUTH KOREA", "KOR", 1.36, _RED, _BLACK, "k", ["MINJUN", "JIHO", "HYUN", "SEOJUN"]], "sa": ["SAUDI ARABIA", "KSA", 1.30, _GREEN, _GREEN, "s", ["FAISAL", "NASSER", "SAAD", "TURKI"]],
 	"us": ["UNITED STATES", "USA", 1.40, _WHITE, _NAVY, "m", ["TYLER", "MASON", "DIEGO", "JORDAN"]], "mx": ["MEXICO", "MEX", 1.42, _GREEN, _WHITE, "s", ["MEMO", "BETO", "PACO", "CHUY"]],
 	"co": ["COLOMBIA", "COL", 1.66, _GOLD, _NAVY, "s", ["ANDRES", "YEISON", "CAMILO", "JHON"]], "py": ["PARAGUAY", "PAR", 1.68, _RED, _BLUE, "s", ["RODRIGO", "ARIEL", "DERLIS", "BLAS"]]}
-const KEEPERS := {"a": [5, 0, 11], "m": [0, 11, 5], "s": [11, 0, 5], "e": [11, 0, 5], "k": [19, 8]}
-const FIELD := {"a": [1, 16, 9, 6, 2], "m": [14, 16, 7, 6, 3, 9, 12, 2], "s": [9, 18, 2, 21, 10, 13, 20, 4], "e": [12, 7, 17, 14, 20, 3, 13, 21], "k": [15, 10, 18, 2]}
+const KEEPERS := {"a": [5, 0, 36], "m": [0, 11, 24, 36], "s": [36, 11, 5], "e": [24, 11], "k": [19, 8]}
+const FIELD := {"a": [1, 28, 16, 34, 9, 38, 6, 2], "m": [14, 28, 26, 7, 30, 16, 39, 6, 3, 9, 25, 12, 34, 2], "s": [9, 30, 18, 33, 2, 32, 21, 35, 10, 26, 13, 20, 4], "e": [12, 27, 7, 25, 17, 39, 14, 29, 20, 3, 13, 21], "k": [15, 37, 10, 18, 2]}
 static func list() -> Array: var a := ALL.keys(); a.sort_custom(func(x, y): return ALL[x][0] < ALL[y][0]); return a
 static func name_of(k: String) -> String: return ALL[k][0]
 static func good(k: String) -> int: return League.skill(ALL[k][2])

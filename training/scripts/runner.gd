@@ -165,7 +165,8 @@ func sway(dt: float) -> void: # the wind of his own running in loose clothes
 func shine(v: float) -> void: # how much of the sun reaches him where he runs
 	if absf(v - _sun) < 0.02: return
 	_sun = move_toward(_sun, v, 0.14); paint({"sunlit": _sun})
-	for i in 3: for h in (_parts[i] as Node).get_children(): ((h as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("sunlit", _sun)
+	for i in 3:
+		for h in (_parts[i] as Node).get_children(): var q: ShaderMaterial = (h as MeshInstance3D).get_surface_override_material(0); q.set_shader_parameter("sunlit", _sun); if q.next_pass: (q.next_pass as ShaderMaterial).set_shader_parameter("sunlit", _sun)
 func paint(what: Dictionary) -> void:
 	for m: MeshInstance3D in _parts:
 		var c: ShaderMaterial = null if m.name == "Shade" else m.get_surface_override_material(0) as ShaderMaterial

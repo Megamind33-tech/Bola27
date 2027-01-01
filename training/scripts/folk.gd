@@ -1,7 +1,6 @@
 class_name Folk extends Node3D
-## People who have come to watch, standing close round the court or sitting on a few boards: real ones in everyday clothes (art/folk.py), all of one side in a single mesh. They follow the ball, clap and cheer.
+## People who have come to watch, standing close round the court or sitting on a few boards: real ones in everyday clothes (art/folk.py), all of one side in a single mesh. They follow the ball, clap and cheer, chat, and some film it with a telephone. Others only pass by in the street.
 static var _all := [] ## of every person: [uv, dye, triangles]
-static var _wide := 0
 static var _moves: ImageTexture
 var joy := 0.0
 var woe := 0.0
@@ -9,30 +8,62 @@ var skin := ShaderMaterial.new()
 var _sides := [] ## [mesh, which way out, how far]
 var _t := 0.0
 var _dark: MeshInstance3D
+static var _wide := 0
+static var _rows := 0
 static func _read() -> void:
 	if _moves: return
-	var f := FileAccess.open("res://assets/folk/folk.bin", FileAccess.READ); var many := f.get_32(); _wide = f.get_32(); var kinds := f.get_32(); var pics := f.get_32(); var sizes := []
-	for k in many: var n := f.get_32(); var t := f.get_32(); sizes.append([n, t, f.get_float()])
-	for q in sizes: _all.append([f.get_buffer(q[0] * 12).to_float32_array(), f.get_buffer(q[1] * 12).to_int32_array(), q[0]])
-	var raw := FileAccess.get_file_as_bytes("res://assets/folk/folk_moves.bin"); _moves = ImageTexture.create_from_image(Image.create_from_data(_wide * 4, kinds * pics * 4, false, Image.FORMAT_RGBAH, raw))
+	var f := FileAccess.open("res://assets/folk/folk.bin", FileAccess.READ); var many := f.get_32(); _wide = f.get_32(); _rows = f.get_32(); var kinds := f.get_32(); var sizes := []
+	for k in kinds: f.get_32()
+	for k in many: sizes.append([f.get_32(), f.get_32(), f.get_32(), f.get_32(), f.get_float(), f.get_float(), f.get_float()])
+	for q in sizes: _all.append([f.get_buffer(q[0] * 36).to_float32_array(), f.get_buffer(q[2] * 12).to_int32_array(), f.get_buffer(q[3] * 12).to_int32_array(), q[0], q[1], q[5], q[6]])
+	var raw := FileAccess.get_file_as_bytes("res://assets/folk/folk_moves.bin"); _moves = ImageTexture.create_from_image(Image.create_from_data(_wide * 4, ceili(many / 4.0) * _rows, false, Image.FORMAT_RGBAH, raw))
+enum {STANDS, SITS, FILMS, TALKS, WALKS}
+const NEAR := 0.009 ## metres: when a thing this big is smaller than a dot of the screen, fewer corners will do
+var _walkers := [] ## [people, their shadows]
+var _dusk := ShaderMaterial.new()
 
-## who: [Vector3 where, which way he looks, which person 0..15, whose (0, 0.5, 1), sits], put on the side of the court he is nearest to.
-func _init(who: Array, half: Vector2, p: Dictionary, toward: Vector3) -> void:
-	_read(); skin.shader = load("res://folk.gdshader"); skin.set_shader_parameter("atlas", load("res://assets/folk/folk.png")); skin.set_shader_parameter("moves", _moves); skin.set_shader_parameter("sun", toward)
+## who: [Vector3 where, which way he looks, which person 0..23, whose (0, 0.5, 1), what he does], put on the side of the court he is nearest to. roads: [from, to, which persons], who walk there and back.
+func _init(who: Array, half: Vector2, p: Dictionary, toward: Vector3, roads := [], air := {}) -> void:
+	_read(); skin.shader = load("res://folk.gdshader"); skin.set_shader_parameter("atlas", load("res://assets/folk/folk.png")); skin.set_shader_parameter("faces", load("res://assets/folk/folk_heads.jpg")); skin.set_shader_parameter("moves", _moves); skin.set_shader_parameter("wide", _wide); skin.set_shader_parameter("sun", toward)
+	if air: skin.set_shader_parameter("haze", air.haze); skin.set_shader_parameter("thick", air.thick)
 	var s: Color = p.sunlight.srgb_to_linear() * p.power; var g: float = p.sky.get_luminance(); var k: Color = p.sky.lerp(Color(g, g, g), 0.7).srgb_to_linear() * p.fill; skin.set_shader_parameter("bright", Vector3(s.r, s.g, s.b)); skin.set_shader_parameter("sky", Vector3(k.r, k.g, k.b)); var lots := [[], [], [], []]; var ground := SurfaceTool.new(); ground.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for w in who:
 		var at: Vector3 = w[0]; var far := [-at.z - half.y, at.x - half.x, at.z - half.y, -at.x - half.x]; lots[far.find(far.max())].append(w)
-		if not w[4] and far.find(far.max()) != 2: _blot(ground, at, toward)
+		if w[4] != SITS and far.find(far.max()) != 2: _blot(ground, at, toward)
 	for i in 4:
 		if lots[i].is_empty(): continue
-		var v := PackedVector3Array(); var uv := PackedVector2Array(); var u2 := PackedVector2Array(); var c := PackedColorArray(); var cu := PackedFloat32Array(); var ix := PackedInt32Array()
-		for w in lots[i]:
-			var q: Array = _all[w[2]]; var a: PackedFloat32Array = q[0]; var at: Vector3 = w[0]; var o := v.size(); var x: int = (w[2] % 4) * _wide; var y: int = (w[2] / 4) * 160; var own := fposmod(at.x * 0.371 + at.z * 0.593 + w[2] * 0.137, 1.0)
-			for n in q[2]: v.append(at + Vector3(0, 0.9, 0)); uv.append(Vector2(a[n * 3], a[n * 3 + 1])); u2.append(Vector2(x + n, y)); c.append(Color(own, w[3], a[n * 3 + 2], 1.0 if w[4] else 0.0)); cu.append_array([at.x, at.y, at.z, w[1]])
-			for t: int in q[1]: ix.append(o + t)
-		var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = v; r[Mesh.ARRAY_TEX_UV] = uv; r[Mesh.ARRAY_TEX_UV2] = u2; r[Mesh.ARRAY_COLOR] = c; r[Mesh.ARRAY_CUSTOM0] = cu; r[Mesh.ARRAY_INDEX] = ix
-		var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); mesh.custom_aabb = mesh.get_aabb().grow(1.6); var out := Vector2(0, -1).rotated(PI / 2 * i); _sides.append([_put(mesh, skin), out, half.y if i % 2 == 0 else half.x])
+		var mesh := _crowd(lots[i]); mesh.custom_aabb = _round(lots[i].map(func(w): return w[0])); var out := Vector2(0, -1).rotated(PI / 2 * i); _sides.append([_put(mesh, skin), out, half.y if i % 2 == 0 else half.x])
 	var shade := StandardMaterial3D.new(); shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; shade.vertex_color_use_as_albedo = true; shade.cull_mode = BaseMaterial3D.CULL_DISABLED; shade.no_depth_test = false; _put(ground.commit(), shade)
+	_dusk.shader = load("res://folk_shadow.gdshader")
+	for r in roads: _road(r, toward)
+func _round(at: Array) -> AABB:
+	var b := AABB(at[0], Vector3.ZERO); for v in at: b = b.expand(v + Vector3(0, 1.9, 0)).expand(v)
+	return b.grow(0.7)
+## All these in one mesh, with a second list of triangles for when they are far away.
+func _crowd(who: Array) -> ArrayMesh:
+	var v := PackedVector3Array(); var nn := PackedVector3Array(); var uv := PackedVector2Array(); var u2 := PackedVector2Array(); var c := PackedColorArray(); var cu := PackedFloat32Array(); var c1 := PackedFloat32Array(); var ix := PackedInt32Array(); var less := PackedInt32Array()
+	for w in who:
+		var q: Array = _all[w[2]]; var a: PackedFloat32Array = q[0]; var at: Vector3 = w[0]; var o := v.size(); var x: int = (w[2] % 4) * _wide; var y: int = (w[2] / 4) * _rows; var own := fposmod(at.x * 0.371 + at.z * 0.593 + w[2] * 0.137, 1.0); var road: Array = w[5] if w.size() > 5 else []; if road: own = w[6]
+		for n: int in q[3]:
+			var e := n * 9; var stiff: bool = n >= q[4]; v.append(Vector3(a[e + 3], a[e + 4], a[e + 5])); nn.append(Vector3(a[e + 6], a[e + 7], a[e + 8])); uv.append(Vector2(a[e], a[e + 1])); u2.append(Vector2(x + _wide - 2, -y - 1) if stiff else Vector2(x + n, y)); c.append(Color(own, w[3], a[e + 2] / 3.0, w[4] / 8.0)); cu.append_array([at.x, at.y, at.z, w[1]])
+			if road: c1.append_array(road)
+		for t: int in q[1]: ix.append(o + t)
+		for t: int in q[2]: less.append(o + t)
+	var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = v; r[Mesh.ARRAY_NORMAL] = nn; r[Mesh.ARRAY_TEX_UV] = uv; r[Mesh.ARRAY_TEX_UV2] = u2; r[Mesh.ARRAY_COLOR] = c; r[Mesh.ARRAY_CUSTOM0] = cu; r[Mesh.ARRAY_INDEX] = ix; var kind := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if not c1.is_empty(): r[Mesh.ARRAY_CUSTOM1] = c1; kind |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], {NEAR: less}, kind); return mesh
+## Those who only pass by. Two who go together keep step with each other.
+func _road(r: Array, toward: Vector3) -> void:
+	var from: Vector3 = r[0]; var d: Vector3 = r[1] - from; var l := d.length(); d /= l; var side := Vector3(-d.z, 0, d.x); var dice := RandomNumberGenerator.new(); dice.seed = int(from.z * 7.0) + r[2].size(); var who := []; var i := 0; var s := dice.randf() * 9.0; var n: int = r[2].size()
+	while i < n:
+		var two := i + 1 < n and dice.randf() < 0.45; var fast: float = INF
+		for j in (2 if two else 1): var q: Array = _all[r[2][i + j]]; fast = minf(fast, q[5] / q[6] * dice.randf_range(0.94, 1.08))
+		var off := dice.randf_range(-0.5, 0.5)
+		for j in (2 if two else 1): var q: Array = _all[r[2][i + j]]; who.append([from + side * (off + (j - 0.5) * 0.72 * (1.0 if two else 0.0)), atan2(d.x, d.z), r[2][i + j], 0.0, WALKS, [l, q[5], fast, s + dice.randf_range(0.0, 0.2)], dice.randf()])
+		s += 2.0 * l / n * (2.0 if two else 1.0) * dice.randf_range(0.75, 1.25); i += 2 if two else 1
+	var mesh := _crowd(who); mesh.custom_aabb = _round([from, r[1]]); _walkers.append(_put(mesh, skin)); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT); st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	for w in who: st.set_custom(0, Color(w[0].x, w[0].y, w[0].z, w[1])); st.set_custom(1, Color(w[5][0], w[5][1], w[5][2], w[5][3])); _blot(st, Vector3.ZERO, toward)
+	var dark := st.commit(); dark.custom_aabb = mesh.custom_aabb; _put(dark, _dusk)
 func _put(m: Mesh, mt: Material) -> MeshInstance3D: var q := MeshInstance3D.new(); q.mesh = m; q.material_override = mt; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(q); return q
 func _blot(st: SurfaceTool, at: Vector3, toward: Vector3) -> void: # his shadow: dark under the feet, long and soft away from the light
 	var go := Vector3(-toward.x, 0, -toward.z); var l := clampf(go.length() / maxf(toward.y, 0.2), 0.25, 2.2) * 1.5; go = go.normalized(); var side := go.cross(Vector3.UP) * 0.24; var o := at + Vector3(0, 0.02, 0)
@@ -44,5 +75,5 @@ func _blot(st: SurfaceTool, at: Vector3, toward: Vector3) -> void: # his shadow:
 func dress(a: Color, b: Color) -> void: skin.set_shader_parameter("team", a); skin.set_shader_parameter("other", b)
 func look(at: Vector3) -> void: skin.set_shader_parameter("ball", at)
 func _process(dt: float) -> void:
-	_t += dt; joy = maxf(joy - dt * 0.16, 0.0); woe = maxf(woe - dt * 0.16, 0.0); skin.set_shader_parameter("clock", _t); skin.set_shader_parameter("joy", minf(joy, 1.0)); skin.set_shader_parameter("woe", minf(woe, 1.0)); var cam := get_viewport().get_camera_3d()
+	_t += dt; joy = maxf(joy - dt * 0.16, 0.0); woe = maxf(woe - dt * 0.16, 0.0); skin.set_shader_parameter("clock", _t); _dusk.set_shader_parameter("clock", _t); skin.set_shader_parameter("joy", minf(joy, 1.0)); skin.set_shader_parameter("woe", minf(woe, 1.0)); var cam := get_viewport().get_camera_3d()
 	if cam: for s in _sides: (s[0] as Node3D).visible = Vector2(cam.global_position.x, cam.global_position.z).dot(s[1]) < s[2] - 0.5

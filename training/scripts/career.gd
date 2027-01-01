@@ -1,7 +1,7 @@
 class_name Career extends Season
 ## The career of one man: he is made by his owner, begins at a small street club and is one player in every match. He learns what he does, the coach trusts him or leaves him on the bench, and at the end of a season better clubs may ask for him. In the last division he is a professional. All names are made up.
-const FACES := [1, 2, 3, 4, 6, 7, 9, 10, 12, 14, 16, 18, 20, 21]
-const KEEPERS := [0, 5, 8, 19]
+const FACES := [1, 2, 3, 4, 6, 7, 9, 10, 12, 14, 16, 18, 20, 21, 25, 26, 27, 28, 29, 30, 32, 33, 34, 35, 37, 38, 39]
+const KEEPERS := [0, 5, 8, 19, 24, 36]
 const PLACES := ["IN GOAL", "DEFENCE", "MIDFIELD", "ATTACK"]
 const CALLED := ["ZIGGY", "TANGO", "PEPPER", "NOVA", "BISCUIT", "TURBO", "MANGO", "SHADOW", "KITE", "DYNAMO", "COCOA", "FALCON", "JAZZ", "PIXEL", "RIO GRANDE", "THUNDER"]
 const MATES := ["ABARO", "BENTU", "CORVIN", "DALEKO", "EMBAR", "FENNICK", "GORUBA", "HALVEN", "IKANDO", "JORVIK", "KASEMBE", "LUNARDO", "MOTTAR", "NYLAND", "OSUNDE", "PELLARO", "QUARSH", "RENDELO", "SITALI", "TORVALE", "UMBEKI", "VANTOR"]
@@ -50,7 +50,7 @@ func four() -> Array:
 	var d := RandomNumberGenerator.new(); d.seed = hash(League.TEAMS[division][club]); var left := FACES.filter(func(k): return k != face); var names := MATES.duplicate(); var o := []; var good := 75 + division * 6
 	for i in 4:
 		if i == place: o.append([face, name_, able()]); continue
-		var k: int = KEEPERS[d.randi() % 4] if i == 0 else left.pop_at(d.randi() % left.size()); var n: String = names.pop_at(d.randi() % names.size()); var c := []; for q in (4 if i == 0 else 5): c.append(clampi(good + d.randi_range(-4, 4), 60, 97))
+		var k: int = KEEPERS[d.randi() % KEEPERS.size()] if i == 0 else left.pop_at(d.randi() % left.size()); var n: String = names.pop_at(d.randi() % names.size()); var c := []; for q in (4 if i == 0 else 5): c.append(clampi(good + d.randi_range(-4, 4), 60, 97))
 		o.append([k, n, c])
 	return o
 func field(men: Array) -> void:
