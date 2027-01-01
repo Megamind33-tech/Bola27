@@ -254,7 +254,11 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 ## Whatever he did with his hands, the ball does not go through him: legs, body, arms, it comes off them.
 func solid(b: Ball) -> void:
 	if holds or _since < 0.35 and _plan.is_empty() or me.state in ARMS + ["volley"] or _plan.is_empty() and b.vel.length() < 3.0: return
-	if _low and _left > 0 and roams and b.vel.length() < 9.0 and b.spot.y < 0.6 and Vector2(b.spot.x - me.position.x, b.spot.z - me.position.z).length() < 0.6: _left = 0; _meet(b, 0, false); return # he is on it already
+	if _low and _left > 0 and roams and b.vel.length() < 9.0 and b.spot.y < 0.6 and Vector2(b.spot.x - me.position.x, b.spot.z - me.position.z).length() < 0.6: # he is on it already
+		_left = 0; if side < 0.0: _about() # worked out, like all he does, as if his end were the one above x = 0: else the ball is at the other end for him, and jumps
+		_meet(b, 0, false)
+		if side < 0.0: _about()
+		return
 	var shot := b.vel.x * side > 4.0; var hit := Flesh.stop(me, b, _left <= 0 or _spread)
 	if hit: Flesh.stop(me, b, false) # off one part on to another
 	if _left <= 0: Flesh.clear(me, b)
@@ -273,6 +277,8 @@ func _tip(b: Ball, v: float) -> void:
 	main._free = 0.0; var side := signf(b.spot.z - me.position.z); var out := randf_range(0.5, 1.0) + (0.55 * me.able.of("handling") if roams else 0.0); var keep := randf_range(0.35, 0.6); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = randf_range(0.5, 2.5) + (2.0 if b.spot.y > 1.5 else 0.0); b.vel = Vector3(v * keep * cos(out), 0, side * v * keep * sin(out)); b.skid = 1.0
 
 ## A ball he has, or goes to get: he stands up with it, comes forward if there is room, looks for his man and plays it out to him: thrown, or out of his hands with the boot.
+const HANDS := 5.0
+var _had := Vector3.ZERO ## where he had it a tick ago
 const PULL := 3.0 ## m/s: so fast he draws it to him; his hands stay on it and the ball never jumps into them
 func _hold(dt: float) -> void:
 	var b := _has; var m := me.mind; var face := Basis(Vector3.UP, m.facing); var clip: Dictionary = Mover.clips[m.act] if Mover.clips.has(m.act) else {}
@@ -282,7 +288,8 @@ func _hold(dt: float) -> void:
 	if m.state == "gk_pick": mid = mid.lerp(m.pos + face * chest, smoothstep(1.3, 2.0, m.t))
 	me.grab.hug = 0.0 if low and not (m.state == "gk_pick" and m.t > 1.3) else 1.0
 	mid.y = maxf(mid.y, Ball.R); if _mid != Vector3.ZERO and _mid.distance_to(mid) < 0.3: _at += mid - _mid # it goes where his hands go
-	_mid = mid; var near := _at.lerp(mid, 1.0 - exp(-(30.0 if arm else 16.0 if _send else 11.0) * dt)); _at = near if arm or _send else _at.move_toward(near, PULL * dt);  b._was = b.spot; b.spot = _at; b.vel = Vector3.ZERO; b._hop = 0.0; me.grab.at = b.spot; me.grab.hands = [0.0 if arm else 1.0, 1.0]
+	_mid = mid; var near := _at.lerp(mid, 1.0 - exp(-(30.0 if arm else 16.0 if _send else 11.0) * dt)); _at = near if arm or _send else _at.move_toward(near, PULL * dt); if not arm and _had.distance_to(_at) < 1.0: _at = _had.move_toward(_at, HANDS * dt) # however he turns or gets up, it goes no faster than hands go
+	_had = _at; b._was = b.spot; b.spot = _at; b.vel = Vector3.ZERO; b._hop = 0.0; me.grab.at = b.spot; me.grab.hands = [0.0 if arm else 1.0, 1.0]
 	if _send == "volley": # out of his hands: he lets it drop and strikes it before it lands
 		var hit: float = clip.get("hit", 0.0); if m.state != "volley" or m.struck: _let_go(b); return
 		var a: Array = Mover.clips[m.act].spot; var end := m.pos + face * Vector3(a[0], a[1], a[2]); var u := clampf((m.t - 0.14) / maxf(hit - 0.14, 0.05), 0.0, 1.0); if u == 0.0: _drop = _at; return
@@ -338,7 +345,7 @@ var _dull := 0.0 ## how long the ball has been lying about
 
 var tips := 0
 var _mid := Vector3.ZERO
-func _take(b: Ball) -> void: _mid = Vector3.ZERO; _has = b; b.held = true; holds = true; order = ""; ahead = Vector3.INF; _task = "hold"; _since = 0.0; _at = b.spot; _send = ""; _look = randf_range(0.6, 1.3); b.curl = 0.0
+func _take(b: Ball) -> void: _mid = Vector3.ZERO; _has = b; b.held = true; holds = true; order = ""; ahead = Vector3.INF; _task = "hold"; _since = 0.0; _at = b.spot; _had = _at; _send = ""; _look = randf_range(0.6, 1.3); b.curl = 0.0
 
 func _let_go(b: Ball) -> void:
 	var man: Runner = main.man; var how := _send; b.held = false; holds = false; _has = null; _send = ""; _task = ""; _since = 0.0; _plan = []; _dull = -1.0; me.grab.hands = [0.0, 0.0]; b._was = b.spot

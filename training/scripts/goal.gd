@@ -53,7 +53,7 @@ func _poke(p: Vector3, v: float) -> void: net.set_shader_parameter("at", p); _sp
 
 static func _bounce(b: Ball, n: Vector3, gap: float, keep: float) -> void:
 	var v := Vector3(b.vel.x, b._hop, b.vel.z); var into := v.dot(n); b.spot += n * gap
-	if into < 0.0: v -= n * into * (1.0 + keep); b.vel = Vector3(v.x, 0, v.z); b._hop = v.y; b.curl = 0.0
+	if into < 0.0: v -= n * into * (1.0 + keep); b.vel = Vector3(v.x, 0, v.z); b._hop = v.y; b.curl *= -0.3; b.sway = 0.0; b.skid = clampf(b.skid * 0.4, -b.vel.length(), b.vel.length()) # the iron takes most of its spin and turns the rest round
 
 const BODY := 0.27 ## a man's half width
 ## A man goes round the net, not through it: posts, sides and back keep him on the side he came from.
@@ -72,6 +72,23 @@ func _block(was: Vector3, now: Vector3) -> Vector3:
 			if p.distance_to(c) < BODY - 0.001: p = p.move_toward(c + ((p - c).normalized() if p.distance_to(c) > 0.001 else n * s) * BODY, 0.06); moved = true
 	return Vector3(p.x + o.x, now.y, p.y + o.z) if moved else now
 
+## Where a ball going from a to b first touches the frame: [how far along, the way off it, how deep it is in already]; empty = it does not.
+static func _frame(a: Vector3, b: Vector3) -> Array:
+	var r := Ball.R + POST; var z := W + POST; var y := H + POST; var first := []
+	for k in 3: # two posts that stand, a bar that lies
+		var bar := k == 2; var m := Vector2(0.0, y) if bar else Vector2(0.0, z if k else -z); var q := (Vector2(a.x, a.y) if bar else Vector2(a.x, a.z)) - m; var w := (Vector2(b.x, b.y) if bar else Vector2(b.x, b.z)) - m - q
+		var s := 0.0; var deep := 0.0
+		if q.length() < r: # it lies against it: only what still goes in comes back
+			if q.dot(w) >= 0.0: continue
+			deep = r - q.length()
+		else:
+			var l := w.length_squared(); var h := q.dot(w); var e := h * h - l * (q.length_squared() - r * r); if l < 0.0000001 or h >= 0.0 or e < 0.0: continue
+			s = (-h - sqrt(e)) / l; if s > 1.0: continue
+		var at := a.lerp(b, s); if (absf(at.z) > z + POST) if bar else (at.y > y + POST): continue
+		var n := q + w * s; n = n.normalized() if n.length() > 0.001 else Vector2.LEFT
+		if first.is_empty() or s < first[0]: first = [s, Vector3(n.x, n.y, 0) if bar else Vector3(n.x, 0, n.y), deep]
+	return first
+
 ## Called by a ball in every tick after it has moved.
 func meet(b: Ball) -> void:
 	if side < 0.0: b.about()
@@ -79,13 +96,10 @@ func meet(b: Ball) -> void:
 func _meet(b: Ball) -> void:
 	var o := _place(); var p := b.spot - o; var was := b._was - o; var id := b.get_instance_id()
 	if maxf(p.x, was.x) < -0.3 or p.x > DEEP + 1.0 and was.x > DEEP + 0.3 or absf(p.z) > W + 1.5: _in.erase(id); return
-	var near := clampf(-was.x / maxf(p.x - was.x, 0.001), 0.0, 1.0) if p.x > was.x else 1.0; var c := was.lerp(p, near); var r := Ball.R + POST
+	var near := clampf(-was.x / maxf(p.x - was.x, 0.001), 0.0, 1.0) if p.x > was.x else 1.0; var c := was.lerp(p, near)
 	if not _in.has(id):
-		for s in [-1.0, 1.0]: # posts
-			var d := Vector3(c.x, 0, c.z - s * (W + POST))
-			if d.length() < r and c.y < H + POST: b.spot = o + c; _bounce(b, d.normalized() if d.length() > 0.001 else Vector3.LEFT, r - d.length(), 0.6); return
-		var e := Vector3(c.x, c.y - H - POST, 0)
-		if e.length() < r and absf(c.z) < W + POST: b.spot = o + c; _bounce(b, e.normalized() if e.length() > 0.001 else Vector3.LEFT, r - e.length(), 0.6); return
+		var f := _frame(was, p) # the first place on its way where it touches a post or the bar, not where it crosses the line: there a post would only push it aside and let it by
+		if not f.is_empty(): b.spot = o + was.lerp(p, f[0]); _bounce(b, f[1], f[2], 0.6); return
 	if was.x <= 0.0 and p.x > 0.0 and absf(c.z) < W and c.y < H: _in[id] = true; hit += 1
 	if _in.has(id):
 		var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); var back := lerpf(DEEP, ROOF, clampf(p.y / H, 0.0, 1.0)) - Ball.R * 0.5

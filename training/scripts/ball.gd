@@ -3,6 +3,7 @@ class_name Ball extends Node3D
 static var R := 0.11
 static var ROLL := 1.2 ## m/s lost each second on short grass
 static var GRASS := 0.04 ## and this times the square of its speed: PES 2019's ball loses 7 to 10 m/s a second at 10 to 18 m/s (31 balls on its radar), the FIFA ramp test lets it roll 4 to 10 m from 3.7 m/s
+const LIFT := 0.0045 ## backspin holds it up in the air and topspin pulls it down: this times its speed and the speed of its skin
 const SLIDE := 4.4 ## while it still skids
 var spot := Vector3(0, R, 0)
 var vel := Vector3.ZERO
@@ -78,7 +79,7 @@ func _move() -> void:
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
 	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= (0.995 if trail > 0.0 else 0.985) if up else 0.93
 	if sway != 0.0: vel = vel.rotated(Vector3.UP, sway * sin(_sways * 0.16) * Mover.TICK); _sways += 1; if not up: sway = 0.0
-	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop) * Mover.TICK; spot.y += _hop * Mover.TICK
+	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop - (LIFT * v * clampf(skid - v, -0.6 * v, 0.6 * v) if up else 0.0)) * Mover.TICK; spot.y += _hop * Mover.TICK
 	if spot.y <= deep:
 		if deep > R + 0.3 and _was.y > deep - 0.3: vel *= 0.3 # into the people
 		elif spot.y < deep - 0.3: vel *= -0.2 # against the wall of a stand

@@ -46,6 +46,10 @@ dm dm 1 60 r 0.88
 ankles ankles
 inball inball play 2 45
 show show 2 3
+frame frame
+jumps jumps 80 2
+boots boots 75 3
+lazy lazy 40 2
 start_a start roof beach
 start_b start estate school
 start_c start stadium arena
@@ -73,6 +77,14 @@ if not m or int(m[1])>1:bad.append('ankles beyond what an ankle can do: '+(m[1] 
 m=re.search(r'IN THE BALL: .*\(([\d.]+) %',t.get('inball',''))
 if not m or float(m[1])>1.5:bad.append('shoes in the ball: '+(m[1] if m else 'no answer'))
 if not re.search(r'^show seed.*\nok',t.get('show',''),re.M):bad.append('the television round a match: '+(re.findall(r'^show seed.*',t.get('show',''),re.M) or ['no answer'])[0])
+m=re.search(r'FRAME: (\d+) went',t.get('frame',''))
+if not m or int(m[1]):bad.append('balls through the posts or the bar: '+(m[1] if m else 'no answer'))
+w=[l for l in re.findall(r'^  seed .*in a tick, (.*)',t.get('jumps',''),re.M) if not re.search('gk_hurl|volley|gk_bowl',l)]
+if 'JUMPS:' not in t.get('jumps','') or w:bad.append(f'the ball jumps: {w[:3] or "no answer"}')
+m=re.search(r'BOOTS: (\d+) stops.*?, (\d+) without a boot.*frozen cuts (\d+) of',t.get('boots',''))
+if not m or int(m[2]) or int(m[3]):bad.append('balls stopped without a boot, or cuts that freeze: '+(m[0] if m else 'no answer'))
+m=re.findall(r'^LAZY .*running for it\s+(\d+) %',t.get('lazy',''),re.M)
+if len(m)<3 or sum(map(int,m))/3>18:bad.append(f'nobody runs for the ball: {m}')
 if moves<94:bad.append(f'only {moves} recordings were checked')
 for k in('in the grass, cm','in the grass in play, cm','stretched, cm','joint jump, degrees','squeezed to, %'):
     if k not in top:bad.append(k+': not measured')
