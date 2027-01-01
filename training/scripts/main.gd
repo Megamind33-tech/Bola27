@@ -199,9 +199,9 @@ func visitors(good: float) -> Dictionary:
 	var r := Nations.side(guest, Nations.ALL[land][3] if land else club.shirt(), Nations.faces(land) if land else club.plays); r.level = clampf(good + (Nations.ALL[guest][2] - 1.6) * 0.4, 0.0, 2.0); r.set("asked", good); return r
 ## The goalkeeper sees the game from behind his own back unless he chooses otherwise; the others keep what they chose for themselves.
 var eye_gk := 7
-func eye_for(c) -> int: return eye_gk if (c.place == 0 if c is Career else c == null and fives.one and fives.goalie) else eye
+func eye_for(c) -> int: return eye_gk if (c.place == 0 if c is Career or c is Duty else c == null and fives.one and fives.goalie) else eye
 func look_from(v: int, c = null, all := false) -> void:
-	if not all and eye_for(c) == eye_gk and (c is Career and c.place == 0 or c == null and fives.one and fives.goalie): eye_gk = v
+	if not all and eye_for(c) == eye_gk and ((c is Career or c is Duty) and c.place == 0 or c == null and fives.one and fives.goalie): eye_gk = v
 	else: eye = v
 	_save(); if fives.on and not show_off: view = v
 func play_by(k: String) -> void: rules = k; _save()

@@ -1,10 +1,10 @@
 # The trophies of art/cups.py as models for the game, to stand in the ground before a match. python -I ar.py OUT_DIR
-# Each: one mesh, the colour of its metal in the vertex colours, alpha = how rough it is (dark wood: blue above red).
+# (Only some: python ar.py OUT_DIR name...) Each: one mesh, the colour of its metal in the vertex colours, alpha = how rough it is (dark wood: blue above red).
 import bpy,sys,os
 out=sys.argv[1];here=os.path.dirname(os.path.abspath(__file__));src=open(here+'/cups.py').read()
 i=src.index('for n in names:');g={'__name__':'cups'};tmp=out+'/_grey.hdr'
 im=bpy.data.images.new('g',4,4,float_buffer=True);im.filepath_raw=tmp;im.file_format='HDR';im.save()
-argv=sys.argv;sys.argv=['cups.py',tmp,out];exec(compile(src[:i],'cups.py','exec'),g);sys.argv=argv
+argv=sys.argv;only=argv[2:];sys.argv=['cups.py',tmp,out];exec(compile(src[:i],'cups.py','exec'),g);sys.argv=argv
 MOST=3600
 def done(s,name):
     dg=bpy.context.evaluated_depsgraph_get();V=[];F=[];C=[]
@@ -34,5 +34,6 @@ def done(s,name):
     bpy.ops.export_scene.gltf(filepath=f'{out}/{name}.glb',export_format='GLB',use_selection=True,export_materials='NONE',export_vertex_color='ACTIVE',export_all_vertex_colors=True,export_animations=False)
     print(name,n,len(o.data.polygons),[round(v,2) for v in o.dimensions],flush=True)
 g['done']=done
-for n,a in g['ALL'].items():g['cup'](n,*a)
+for n,a in g['ALL'].items():
+    if not only or n in only:g['cup'](n,*a)
 os.remove(tmp)

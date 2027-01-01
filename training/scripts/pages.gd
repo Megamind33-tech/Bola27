@@ -84,19 +84,41 @@ func of_owner(q: Dictionary) -> Dictionary: var u: Manager = m.main.manager; var
 func _say(a: String) -> void: tell = a; m.open("career")
 func career(s: Vector2) -> void:
 	var u: Career = m.main.career; if not u.on: make(s); return
-	m._ground(s, u.ground_(), 0.62); m._tag("PLAYER CAREER", "SEASON %d" % u.season); m._stars(s); tabs(["NEXT", "PLAYER", "LIFE", "OFFERS", "TABLE"], tab, 48, s.x - 96.0, func(k): tab = k; tell = ""; m.open("career")); var news: int = u.offers.size() + int(not u.pitch.is_empty())
-	if news and tab != "OFFERS": var b := Ui.box(m.hits.OFFERS[0], Rect2((s.x - 96.0) / 5.0 - 46, 10, 32, 32), Ui.RED, 16); t(b, str(news), Rect2(0, 0, 32, 32), 21, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
+	m._ground(s, u.ground_(), 0.62); m._tag("PLAYER CAREER", "SEASON %d" % u.season); m._stars(s); tabs(["NEXT", "PLAYER", "LIFE", "OFFERS", "TABLE", "COUNTRY"], tab, 48, s.x - 96.0, func(k): tab = k; tell = ""; m.open("career")); var news: int = u.offers.size() + int(not u.pitch.is_empty())
+	if news and tab != "OFFERS": var b := Ui.box(m.hits.OFFERS[0], Rect2((s.x - 96.0) / 6.0 - 46, 10, 32, 32), Ui.RED, 16); t(b, str(news), Rect2(0, 0, 32, 32), 21, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 	match tab:
 		"NEXT": _next(s, u)
 		"PLAYER": sheet(s, him(u))
 		"LIFE": _life(s, u)
 		"OFFERS": _offers(s, u)
 		"TABLE": _standing(s, u)
+		"COUNTRY": _country(s, u); return
+	if u.duty.due and tab != "COUNTRY": var b := Ui.box(m.hits.COUNTRY[0], Rect2((s.x - 96.0) / 6.0 - 46, 10, 32, 32), Ui.RED, 16); t(b, "1", Rect2(0, 0, 32, 32), 21, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 	back_(s, func(): m.main.go_home()); var r := Rect2(s.x - 448, s.y - 100, 400, 72)
+	if u.duty.due: _calls(u, Rect2(s.x - 862, s.y - 100, 400, 72))
 	if u.ended: m._key("PLAY", r, func(): u.stay(); tab = "NEXT"; m.open("career"), true, "NEXT SEASON")
 	elif u.plays_(): m._key("PLAY", r, func(): m.contest = u; m.open("match"), true, "NEXT MATCH")
 	else: m._key("PLAY", r, func(): var w := Tale.stand(u); u.sit_out(); tab = "NEXT"; m.main.show_.scene(u, w, func(): m.open("career")), true, "LET IT GO BY")
 	if tell: t(m, tell, Rect2(240, s.y - 84, s.x - 710, 56), 25, Ui.GOLD)
+func _calls(u: Career, r: Rect2) -> void: m._key("COUNTRY_", r, func(): m.contest = u.duty; m.open("match"), false, "PLAY FOR " + Nations.name_of(u.duty.me))
+## The country he plays for: chosen once, and from then on it is the coach of the country who chooses.
+func _country(s: Vector2, u: Career) -> void:
+	var d := u.duty; back_(s, func(): m.main.go_home())
+	if d.me == "":
+		m._countries(s, m._asked, "", func(k): m._asked = k; m.open("career"), 156.0); if m._asked: m._key("PLAY", Rect2(s.x - 548, s.y - 92, 500, 70), func(): d.choose(m._asked); m._asked = ""; m.open("career"), true, "I AM FROM " + Nations.name_of(m._asked))
+		else: t(m, "Where is %s from? It cannot be changed later. Small countries call sooner." % u.name_.capitalize(), Rect2(240, s.y - 84, s.x - 300, 56), 25, Color.WHITE, "Medium")
+		return
+	d.news = ""; var w := (s.x - 110.0) * 0.62; var high := s.y - 176.0 - 112.0; t(m, d.title() + "  ·  " + m._when(d), Rect2(48, 146, w, 30), 23, Ui.GOLD) if d.grouped() else null; m.land_(d, w, 180.0, high); var x := 62.0 + w; var v := s.x - 48.0 - x; var c := glass(Rect2(x, 156, v, s.y - 156.0 - 112.0)); var y := 12.0
+	m._flag(c, d.me, Rect2(22, 18, 76, 56)); y = words(c, [[Nations.name_of(d.me), 38, Color.WHITE], ["%d caps, %d goals" % [d.caps, d.goals], 22, Ui.DIM]], 114, 8, v - 120) + 6.0
+	var go := "YOU ARE CALLED UP" if d.due else "INJURED OR BANNED" if not d.fit_() else "ONE FOR THE NEXT SQUAD" if d.wanted() else "NOT IN THE SQUAD"; var z := Ui.bar(c, Rect2(0, y, v, 46), LIT.darkened(0.35) if d.due or d.wanted() else Color(0.60, 0.12, 0.14), Color(Ui.NAVY, 0.3)); t(z, go, Rect2(22, 0, v - 30, 46), 27); y += 56.0
+	t(c, "WHAT THE COUNTRY ASKS", Rect2(22, y, v - 120, 26), 19, Ui.DIM, "SemiBold"); right(c, "%.0f / %.0f" % [d.worth(), d.asks_for()], Rect2(v - 162, y - 4, 140, 32), 25, LIT if d.wanted() else Ui.GOLD); y += 30.0; meter(c, Rect2(22, y, v - 44, 12), (d.worth() - 45.0) / maxf(d.asks_for() - 45.0, 1.0), LIT if d.wanted() else Ui.GOLD); y += 24.0
+	for q in (d.said.split("\n") if d.said else []):
+		if q != "+0 COINS": t(c, q, Rect2(22, y, v - 40, 30), 23 if q.length() * 11.0 < v - 40.0 else 18, Color.WHITE, "Medium"); y += 28.0
+	y += 6.0
+	if d.state == "on" and y < high - 60.0: var i := d.rival(); t(c, "NEXT: " + d.when_(), Rect2(22, y, v - 40, 26), 20, Ui.DIM, "SemiBold"); m._flag(c, d.teams[i], Rect2(22, y + 32, 54, 40)); t(c, d.name_of(i), Rect2(90, y + 28, v - 180, 48), 32); right(c, str(League.skill(d.against())), Rect2(v - 90, y + 28, 68, 48), 32, Ui.GOLD)
+	var r := Rect2(s.x - 548, s.y - 100, 500, 72)
+	if d.due: m._key("PLAY", r, func(): m.contest = d; m.open("match"), true, "PLAY FOR " + Nations.name_of(d.me))
+	else: t(m, "Play well for %s and the country will look at you." % u.own().capitalize() if not d.wanted() else "The next match for your country comes after your next league match.", Rect2(240, s.y - 84, s.x - 300, 56), 25, Color.WHITE, "Medium")
 func him(u: Career) -> Dictionary: return {"name": u.name_, "face": u.face, "place": u.place, "can": u.can, "trait": u.traits(), "kit": u.kit(), "whose": u.own(), "fresh": u.energy(), "out": m.main.fives.fit.says("me", u.face), "marks": u.marks, "way": true, "rows": [["KIND OF PLAYER", u.kind_()], ["MATCHES, GOALS", "%d, %d" % [u.all.matches, u.all.goals]]]}
 func words(on: Control, list: Array, x: float, y: float, w: float) -> float:
 	for q in list: t(on, q[0], Rect2(x, y, w, q[1] + 10), q[1], q[2], "Bold" if q[2] != Ui.DIM else "Medium"); y += q[1] + 10.0
@@ -209,11 +231,11 @@ func _ware(p: Control, q: Array, w: float, h: float, c: Club) -> void:
 	var pic: String = ["joy_own", "joy_up", "joy_pump", "joy_wide", "joy_leap"][Goods.ALL.joy[1].keys().find(q[0])] if shelf == "joy" else "ball_CLASSIC" if shelf == "trail" else "%s_%s" % [shelf, str(q[0]).replace(" ", "_")]
 	if shelf == "trail": Ui.shade(p, Rect2(0, h * 0.5 - h * 0.15, w * 0.62, h * 0.30), Color(q[1], 0.0), Color(q[1], 0.95), true)
 	var f := Ui.figure(p, "wares/" + pic, Vector2.ZERO, h * (0.55 if shelf == "trail" else 0.86)); f.position = Vector2((w - f.size.x) * (0.84 if shelf == "trail" else 0.5), (h - f.size.y) * 0.5)
-const CASE := [["league0", "BACKYARD"], ["league1", "STREET"], ["league2", "DISTRICT"], ["league3", "CITY"], ["league4", "NATIONAL"], ["league5", "CROWN LEAGUE"], ["world", "WORLD CUP"], ["cup0", "BACKYARD CUP"], ["cup1", "DISTRICT CUP"], ["cup2", "CITY CUP"], ["cup3", "CUP OF THE LAND"], ["street", "STREET LEAGUE"], ["player", "PLAYER OF THE SEASON"], ["boot", "GOLDEN BOOT"]]
+const CASE := [["league0", "BACKYARD"], ["league1", "STREET"], ["league2", "DISTRICT"], ["league3", "CITY"], ["league4", "NATIONAL"], ["league5", "CROWN LEAGUE"], ["world", "WORLD CUP"], ["cont", "CONTINENT"], ["champ", "CUP OF CHAMPIONS"], ["cup0", "BACKYARD CUP"], ["cup1", "DISTRICT CUP"], ["cup2", "CITY CUP"], ["cup3", "CUP OF THE LAND"], ["street", "STREET LEAGUE"], ["player", "PLAYER OF THE SEASON"], ["boot", "GOLDEN BOOT"]]
 ## Everything there is to win; what has not been won yet stands in the dark.
 func trophies(s: Vector2) -> void:
 	m._ground(s, "arena", 0.74); var l: League = m.main.league; var won := {}; for q in l.cups: var k: String = str(q[0]).replace("owner", "league"); won[k] = won.get(k, 0) + int(q[3])
-	m._tag("TROPHIES", "%d WON" % won.values().reduce(func(a, b): return a + b, 0)); m._stars(s); var n := 7; var g := 12.0; var w := (s.x - 96.0 - g * (n - 1)) / n; var h := (s.y - 96.0 - 104.0 - g) / 2.0
+	m._tag("TROPHIES", "%d WON" % won.values().reduce(func(a, b): return a + b, 0)); m._stars(s); var n := 8; var g := 12.0; var w := (s.x - 96.0 - g * (n - 1)) / n; var h := (s.y - 96.0 - 104.0 - g) / 2.0
 	for i in CASE.size():
 		var q: Array = CASE[i]; var has: int = won.get(q[0], 0); var p := Ui.shade(m, Rect2(48 + (w + g) * (i % n), 96 + (h + g) * (i / n), w, h), Color(0.34, 0.40, 0.52) if has else Color(0.08, 0.10, 0.16), Color(0.06, 0.09, 0.18)); p.clip_contents = true; var big := minf(h - 50.0, w * 1.15); cup(p, q[0], Vector2(w / 2.0 - big * 5.0 / 12.0, 4), big, 1.0 if has else 0.16); Ui.box(p, Rect2(0, h - 50, w, 50), Color(Ui.NAVY, 0.98), 0); t(p, q[1], Rect2(4, h - 50, w - 8, 50), 19 if str(q[1]).length() < 14 else 16, Ui.GOLD if has else Ui.DIM, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 		if has > 1: var b := Ui.box(p, Rect2(w - 50, 8, 42, 32), Ui.GOLD, 4); t(b, "x%d" % has, Rect2(0, 0, 42, 32), 22, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER)

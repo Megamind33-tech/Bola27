@@ -102,7 +102,7 @@ func led() -> bool: return not by_itself
 ## He is the goalkeeper himself: in his career, or chosen for a friendly.
 var goalie := false
 var alone := false ## only for the checks: his goalkeeper looks after himself
-func gloved() -> bool: return one and led() and not watched and (contest.place == 0 if contest is Career else goalie if contest == null else false)
+func gloved() -> bool: return one and led() and not watched and (contest.place == 0 if solo() else goalie if contest == null else false)
 func throws() -> bool: return led() and (not one or gloved()) ## his goalkeeper's hands obey his thumb
 
 ## Who plays which way. At half time they change over: turned = his side plays toward x < 0.
@@ -176,12 +176,13 @@ func start() -> void:
 	if main.place.folk: main.place.folk.skin.set_shader_parameter("tan", Vector3(Nations.tan(land()), Nations.tan(from), 0.35))
 	for q in men: if q.has_meta("sub"): q.remove_meta("sub")
 	if main.place.blaze: main.place.blaze.rest(); main.place.blaze.dress(shirt(), rival.shirt)
-	_dress(); main.club.against = rival.shirt; _line_up(); main.sounds.calls.meet(self); fit.start(); flair.start(); _clothes(); for k in range(1, N + 1): sides[0].men[k].touch.has = Trait.moves(sides[0].men[k].able, him.touch.has)
+	_dress(); main.club.against = rival.shirt; _line_up(); for r in sides[1].men: r.able.mood = rival.get("mood", 1.0)
+	main.sounds.calls.meet(self); fit.start(); flair.start(); _clothes(); for k in range(1, N + 1): sides[0].men[k].touch.has = Trait.moves(sides[0].men[k].able, him.touch.has)
 	main.club.learnt = []; tally = NONE.duplicate(); off = false; _part = 1.0; _comes = -1.0; _gave = []; tale.wipe(); clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; ends(true); kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
 	late = half == 2
 
-func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 1 else (contest.more() if contest is Manager else 0.85 * edge) if watched else edge if gloved() and r != main.man else 0.85 * edge if contest is Career and r != main.man else 0.7 * contest.more() if contest is Manager and r != main.man else 0.0 # in his career his mates are as good as the division he plays in
+func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 1 else (contest.more() if contest is Manager else 0.85 * edge) if watched else edge if gloved() and r != main.man else 0.85 * edge if solo() and r != main.man else 0.7 * contest.more() if contest is Manager and r != main.man else 0.0 # in his career his mates are as good as the division he plays in
 
 ## On the street they play in what they came in, in the colours of their side; for the laws of futsal, a cup of nations or a stand full of people they put the kit on.
 const GUARD := [Color(0.75, 0.68, 0.05), Color(0.06, 0.50, 0.14), Color(0.78, 0.26, 0.03), Color(0.10, 0.42, 0.66), Color(0.62, 0.08, 0.34), Color(0.10, 0.10, 0.115)] ## what keepers wear
@@ -292,7 +293,7 @@ func kickoff(who: int) -> void:
 		if s.keeper.me: s.keeper.stop()
 		s.keeper._goals = s.own.hit; s.hits = s.own.hit; s.kc.man = s.men[-1]; s.keeper.start(s.men[0]); s.keeper.roams = true; s.keeper.area = AREA; s.keeper.hunts = false; s.duel.told = ""; s.press = null; s.dc.man = null
 	if contest is Manager: contest.waits = false; _comes = -1.0; contest.field(all_(0)) # who has been sent on comes on now
-	_own(sides[who].men[-1], false); var mine_: Runner = all_(0)[contest.place] if contest is Career else sides[0].men[0] if gloved() else sides[0].men[-1]; main.man = mine_ if mine_ in sides[0].men else sides[0].men[-1]; main._look = main.man.position + Vector3.UP; main._hold = ""
+	_own(sides[who].men[-1], false); var mine_: Runner = all_(0)[contest.place] if solo() else sides[0].men[0] if gloved() else sides[0].men[-1]; main.man = mine_ if mine_ in sides[0].men else sides[0].men[-1]; main._look = main.man.position + Vector3.UP; main._hold = ""
 
 ## Everybody of a side by his place in it, also he who has been sent off.
 func all_(i: int) -> Array:
@@ -346,7 +347,7 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	if phase == "goal" and _t > SHOW + 1.0 and golden: _end()
 	elif phase == "goal" and _t > (SHOW + 1.0 if led() else 5.0): kickoff(1 - _won)
 	elif phase == "golden" and _t > 2.6: kickoff(0)
-	elif phase == "over" and _t > (4.0 if main.club.learnt.is_empty() and not contest is Career else 6.0) and contest: phase = "done"; contest.finish(sides[0].score, sides[1].score); main.show_.after(contest.open)
+	elif phase == "over" and _t > (4.0 if main.club.learnt.is_empty() and not solo() else 6.0) and contest: phase = "done"; contest.finish(sides[0].score, sides[1].score); main.show_.after(contest.open)
 	elif phase == "over" and led() and not contest: # a friendly: he chooses what comes next
 		if _t > 4.0: phase = "done"; main.show_.after(func(): main._let_go(); main.menu.open("ended"))
 	elif phase == "over" and _t > 6.0:
@@ -413,19 +414,20 @@ func land() -> String: return contest.me if contest is WorldCup else main.land i
 func strange() -> bool: return contest is Season or land() != "" ## not his club's men
 func kit() -> Dictionary: return contest.kit() if contest is Season else Kit.nation(land(), Nations.ALL[land()][3], Nations.ALL[land()][4]) if land() else main.club.look()
 func shirt() -> Color: return contest.shirt() if contest is Season else Nations.ALL[land()][3] if land() else main.club.shirt()
+func solo() -> bool: return contest is Career or contest is Duty ## he is one man in it, for his club or for his country
 func _line_up() -> void:
-	var k := land(); if contest is Season: contest.field(sides[0].men)
+	var k := land(); if contest is Season or contest is WorldCup: contest.field(sides[0].men)
 	elif k: var fs := Nations.faces(k); for i in 4: main.club.wear(sides[0].men[i], i, fs[i], Nations.can(k, i), kit())
 	else: main.club.field(sides[0].men)
 func named(r: Runner) -> String:
 	if r.has_meta("sub"): return r.get_meta("sub")
 	if team[r] == 1: return str(rival.names[r.get_meta("seat")]) if rival.has("names") else str(rival.name)
-	if land(): return Nations.ALL[land()][6][r.get_meta("seat")]
+	if land(): return (contest.names() if contest is WorldCup else Nations.ALL[land()][6])[r.get_meta("seat")]
 	return contest.called(r.face) if contest is Season else Club.called(r.face)
 ## What the full-time card says of who has got better.
 func better() -> Array:
 	if watched: return []
-	if contest is Career: return ["YOUR MARK  %.1f" % contest.mark] + contest.learnt.slice(0, 3).map(func(q): return "%s %+d" % [Club.TELLS[0 if contest.place == 0 else 1][q[0]], q[1]])
+	if solo(): return ["YOUR MARK  %.1f" % contest.mark] + contest.learnt.slice(0, 3).map(func(q): return "%s %+d" % [Club.TELLS[0 if contest.place == 0 else 1][q[0]], q[1]])
 	return [] if contest is Manager else main.club.learnt.slice(0, 3).map(func(q): return "%s  %s +%d" % [Club.called(q[0]), Club.thing(q[0], q[1]), q[2]])
 func _did(r: Runner, i: int, much: float) -> void:
 	if not led() or r == null or team[r] != 0 or much <= 0.0 or i > 3 and r == sides[0].men[0]: return
@@ -448,7 +450,7 @@ var _comes := -1.0 ## the picture is changing: then the substitute stands there
 func _end() -> void:
 	fit.over()
 	if contest is Manager: contest.played(did, sides[0].score, sides[1].score)
-	elif contest is Career: contest.played(tally, did.get(main.man.face, []), sides[0].score, sides[1].score, (0.5 if late else 1.0) * _part, level + edge); _part = 1.0
+	elif solo(): (contest.rated if contest is Duty else contest.played).call(tally, did.get(main.man.face, []), sides[0].score, sides[1].score, (0.5 if late else 1.0) * _part, level + edge); _part = 1.0
 	elif led() and not strange(): main.club.learn(did, level + edge)
 	did = {}
 	phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; if led() and not watched: main.daily.count(stats.good[0], stats.won[0]); main.daily.over(a, b, level + edge, main.ground(), one, str(rival.name))

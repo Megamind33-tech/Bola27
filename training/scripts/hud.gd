@@ -245,7 +245,7 @@ static func _wide(t: String, high: int) -> float: return Ui.font("Bold").get_str
 func _had(f: Fives, g: Dictionary) -> String:
 	if g.own or g.side != 0: return ""
 	var n := 0
-	if f.contest is Career and g.face == f.contest.face: n = f.contest.now.goals + g.nth
+	if f.solo() and g.face == f.contest.face: n = f.contest.now.goals + g.nth
 	elif f.contest is Manager: var q: Dictionary = f.contest.of(g.face); n = q.goals + g.nth if q else 0
 	return "%d THIS SEASON" % n if n > g.nth else ""
 

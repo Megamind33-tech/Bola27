@@ -21,7 +21,7 @@ static func none() -> Dictionary: return {"fresh": 1.0, "out": 0, "why": "", "ca
 func key(i: int) -> String:
 	var c = f.contest; if c == null: return ""
 	if i == 1: return "them " + str(f.rival.name)
-	return "owner" if c is Manager else "me" if c is Career else "land " + str(c.me) if c is WorldCup else "club"
+	return "owner" if c is Manager else "me" if f.solo() else "land " + str(c.me) if c is WorldCup else "club"
 func of(k: String, face: int) -> Dictionary: return (book.get(k, {}) as Dictionary).get(face, none())
 func _rec(k: String, face: int) -> Dictionary:
 	if not book.has(k): book[k] = {}
@@ -90,7 +90,7 @@ func change() -> void:
 	for q in wait:
 		var r: Runner = q[0]; if r == f.holder: still.append(q); continue
 		var i: int = f.team[r]; if q[1] == "INJURED": _hurt_out(i, r)
-		if f.contest is Career and i == 0 and r.get_meta("seat") == f.contest.place: f.off = true; f.why_off = q[1]; if q[1] == "SENT OFF": f.tally.reds = 1
+		if f.solo() and i == 0 and r.get_meta("seat") == f.contest.place: f.off = true; f.why_off = q[1]; if q[1] == "SENT OFF": f.tally.reds = 1
 		else: another(r, i); f.main.say("%s COMES ON" % f.named(r)); changes += 1
 	wait = still
 func _hurt_out(i: int, r: Runner) -> void:

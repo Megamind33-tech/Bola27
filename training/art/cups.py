@@ -57,6 +57,17 @@ def cup(name,kind,metal):
             for t in range(9):u=t/8;q=a+u*1.9;R=.30*(1-u)**1.2+.10+.24*u**2.4;P.append((R*math.cos(q),R*math.sin(q),.31+u*1.12,1.5-.7*abs(u-.4)))
             tube(P,.048,m)
         spin([(0,.31),(.40,.31),(.38,.36),(.15,.42),(.06,.60),(.05,.95),(.10,1.10),(0,1.16)],rough);cam(.98,6.3)
+    elif kind=='urn': # a wide bowl on a tall foot, a ring of small handles, a ball resting in it
+        base(.30,.40,dark,m,plate);spin([(0,.33),(.29,.33),(.27,.38),(.10,.45),(.06,.58),(.06,.72),(.11,.79),(.07,.84),(.12,.92),(.34,1.00),(.52,1.14),(.60,1.34),(.61,1.48),(.64,1.53),(.62,1.55),(.57,1.48),(.52,1.28),(.30,1.10),(0,1.06)],m,128,20,.06,9,11);ball(1.52,.40,rough,dark)
+        for i in range(4):
+            a=math.pi/4+math.pi*i/2;q=lambda r_,z,w:(r_*math.cos(a),r_*math.sin(a),z,w);tube([q(.60,1.42,.8),q(.76,1.46,1),q(.80,1.30,1),q(.70,1.16,1),q(.50,1.13,.8)],.026,m)
+        cam(.98,6.4)
+    elif kind=='wings': # two wings that close round a ball
+        base(.26,.36,dark,m,plate);spin([(0,.29),(.24,.29),(.22,.34),(.09,.40),(.06,.52),(.10,.62),(0,.66)],m);ball(1.34,.27,rough,dark)
+        for x in(-1,1):
+            for j in range(4):
+                u=j*.085;tube([(x*.04,0,.56,1.3),(x*(.34-u*.3),.02*j,.78,1.2),(x*(.60-u),.03*j,1.14,1.1),(x*(.56-u),.03*j,1.60-u*.6,.8),(x*(.34-u*.7),.02*j,2.02-u*1.2,.25)],.046,m if j%2==0 else rough)
+        cam(1.02,7.0)
     elif kind=='ball': # the best of them: a ball on a stand
         base(.42,.34,dark,m,plate);spin([(0,.45),(.25,.45),(.20,.52),(.06,.62),(.05,.82),(.12,.94),(.20,1.0),(.17,1.0),(0,.95)],m);ball(1.30,.38,m,rough);cam(.86,5.9)
     elif kind=='shield':
@@ -73,7 +84,7 @@ def coin():
     for o in bpy.data.objects:
         if o.type=='MESH':o.location=(0,0,0) if len(o.data.materials)==1 else (0,-.08,0)
     cam(0,6.2,85,0.0);done(s,'coin')
-ALL={'league0':('ears','bronze'),'league1':('ears','silver'),'league2':('ears','gold'),'league3':('tall','silver'),'league4':('tall','gold'),'league5':('globe','gold'),'street':('shield','silver'),'cup0':('shield','bronze'),'cup1':('shield','gold'),'cup2':('tall','bronze'),'cup3':('globe','silver'),'world':('globe','gold'),'player':('ball','gold'),'boot':('ball','silver')}
+ALL={'league0':('ears','bronze'),'league1':('ears','silver'),'league2':('ears','gold'),'league3':('tall','silver'),'league4':('tall','gold'),'league5':('globe','gold'),'street':('shield','silver'),'cup0':('shield','bronze'),'cup1':('shield','gold'),'cup2':('tall','bronze'),'cup3':('globe','silver'),'world':('globe','gold'),'cont':('urn','silver'),'champ':('wings','gold'),'player':('ball','gold'),'boot':('ball','silver')}
 for n in names:
     if n=='coin':coin()
     else:cup(n,*ALL[n])

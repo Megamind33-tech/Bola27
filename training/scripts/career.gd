@@ -44,12 +44,13 @@ var parts := {} ## the same in four: attack, team play, defence, discipline
 var learnt := []
 var lost := [] ## what he has got worse at
 var one := true
+var duty: Duty ## his country
 
-func _init(m) -> void: main = m; dice.randomize(); fetch()
+func _init(m) -> void: main = m; dice.randomize(); fetch(); duty = Duty.new(m, self); if not on: duty.leave_()
 static func none() -> Dictionary: return {"matches": 0, "goals": 0, "assists": 0, "marks": 0.0, "titles": 0, "awards": 0}
 func begin(who: String, f: int, p: int, left := false) -> void:
 	on = true; name_ = who; face = f; place = clampi(p, 0, 3); foot = 0 if left else 1; can = BEGIN[p].map(func(v): return float(v)); peak = can.duplicate(); world = Pyramid.fresh(); division = 0; me = world[0][1 + dice.randi() % 5]; season = 1; all = none(); now = none(); past = []; offers = []; marks = []; team = 6.3; mood = 60.0; fans = 120; deals = []; pitch = []; own_ = {"home": 0, "table": 0, "body": 0, "ride": 0}; week = ""; mark = 0.0; parts = {}; learnt = []; lost = []; since = 5; task = "won"
-	main.fives.fit.book.erase("me"); _rows(); _mate(-1.0); wage = _wage(); _ask(); said = "Welcome to %s. Show what you can do." % own().capitalize(); main.league.store()
+	main.fives.fit.book.erase("me"); duty.leave_(); _rows(); _mate(-1.0); wage = _wage(); _ask(); said = "Welcome to %s. Show what you can do." % own().capitalize(); main.league.store()
 func quit() -> void: on = false; main.league.store()
 
 static func total(c: Array) -> int:
@@ -146,7 +147,7 @@ func mean(q: Dictionary) -> float: return q.marks / maxf(q.matches, 1.0)
 func _after() -> void: # between two matches
 	since += 1; week = ""
 	if since % 5 == 0 and _wage() > wage: wage = _wage(); said += "\nA new contract: %d coins a match" % wage # he has become more than they pay him for
-	mate.form = clampf(lerpf(mate.form, dice.randfn(6.35, 0.6), 0.5), 5.0, 8.0); mate.skill = lerpf(mate.skill, Pyramid.good_(level(0)), 0.06); mood = lerpf(mood, 50.0 + 8.0 * own_.home, 0.12); var e: Dictionary = main.fives.fit._rec("me", face); e.fresh = lerpf(e.fresh, 1.0, [0.0, 0.25, 0.5][own_.table]); _ask(); _calls()
+	mate.form = clampf(lerpf(mate.form, dice.randfn(6.35, 0.6), 0.5), 5.0, 8.0); mate.skill = lerpf(mate.skill, Pyramid.good_(level(0)), 0.06); mood = lerpf(mood, 50.0 + 8.0 * own_.home, 0.12); var e: Dictionary = main.fives.fit._rec("me", face); e.fresh = lerpf(e.fresh, 1.0, [0.0, 0.25, 0.5][own_.table]); _ask(); _calls(); duty.after_club()
 
 # --- who wants him
 static func asks_(tier_: int) -> float: return Pyramid.good_(Pyramid.LEVEL[tier_]) - 2.5 ## how good he has to be for a club there to ring: good enough to play for it
@@ -212,10 +213,12 @@ func _over() -> void:
 	if now.goals >= 15: all.awards += 1; main.league.cabinet_("boot", "GOLDEN BOOT", "%d goals in the %s" % [now.goals, what])
 	past.append([season, own(), at, now.goals, now.assists, snappedf(m, 0.1)]); if past.size() > 12: past.pop_front()
 	main.league.coins += [0, 400, 250, 150, 0, 0, 0][at] * (division + 1); offers = offers.slice(0, 1); for n in 2: _offer(mini(_best(), division + 1))
+	duty.summer()
 ## The next one: at his club, which has gone up or down or stayed.
 func stay() -> void:
 	if not ended: return
 	var was := division; _turn(); _rows(); now = none(); wage = maxi(_wage(), wage if division >= was else 0); mate.skill = maxf(mate.skill, float(Pyramid.good(level(0))) - 1.5); said = "Season %d in the %s with %s." % [season, title().capitalize(), own().capitalize()]; if division > was: said = "You went up! " + said
+	duty.turn()
 	main.league.store()
 
 func open() -> void: main.menu.open("career")
@@ -224,6 +227,7 @@ func line() -> String: return "Make your player" if not on else "%s  ·  skill %
 const KEEPS := ["waits", "on", "name_", "face", "place", "foot", "can", "peak", "marks", "team", "mate", "world", "me", "division", "season", "round_", "rows", "task", "now", "all", "past", "ended", "offers", "wage", "since", "mood", "fans", "deals", "pitch", "own_", "week", "said", "mark", "parts"]
 func write(c: ConfigFile) -> void:
 	for k in KEEPS: c.set_value("career", k, get(k))
+	if duty: duty.write(c)
 func fetch() -> void:
 	var c := ConfigFile.new(); var f: String = main.league.file; if f == "" or c.load(f) != OK or not c.has_section("career"): return
 	if not c.has_section_key("career", "world"): _older(c); return

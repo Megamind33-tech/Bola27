@@ -123,12 +123,13 @@ func _daily(s: Vector2) -> void:
 	Ui.text(self, "All three today: 100 coins more. They count in every match, league or friendly." if d.done.size() < 3 else "All three done. New ones tomorrow.", Rect2(48, 548, w, 40), 25, Color.WHITE, "Medium"); _back_key(s, "home"); _key("PLAY NOW", Rect2(s.x - 398, s.y - 104, 350, 76), func(): contest = null; open("match"), true)
 
 # --- before a match: face to face
+func _alone() -> bool: return contest is Career or contest is Duty
 func _them() -> Dictionary: return contest.foe() if contest else main.visitors(LEVELS[strong][1])
 ## His own side: name, shirt, the four faces and names, how good.
 func _us() -> Dictionary:
 	var c: Club = main.club; if contest is Season: var t: Array = contest.four(); return {"name": contest.name_of(0), "shirt": contest.shirt(), "kit": contest.kit(), "faces": t.map(func(q): return q[0]), "names": t.map(func(q): return q[1]), "skill": contest.team_skill()}
 	var n: String = contest.me if contest is WorldCup else main.land if contest == null else ""
-	if n: return {"name": Nations.name_of(n), "shirt": Nations.ALL[n][3], "shorts": Nations.ALL[n][4], "faces": Nations.faces(n), "names": Nations.ALL[n][6], "skill": Nations.good(n), "nation": n}
+	if n: var w: bool = contest is WorldCup; return {"name": Nations.name_of(n), "shirt": Nations.ALL[n][3], "shorts": Nations.ALL[n][4], "faces": contest.men() if w else Nations.faces(n), "names": contest.names() if w else Nations.ALL[n][6], "skill": Nations.good(n), "nation": n}
 	var sum := 0; for k in c.plays: sum += c.worth(k)
 	return {"name": League.YOU, "shirt": c.shirt(), "kit": c.look(), "faces": c.plays, "names": c.plays.map(func(k): return Club.called(k)), "skill": roundi(sum / 4.0)}
 func _where() -> String: return contest.ground_() if contest else main.big if main.international() else main.where
@@ -137,14 +138,14 @@ func _match(s: Vector2) -> void:
 	var u_ := _us(); var r := _them(); var a: Color = u_.shirt; var b: Color = r.shirt; var pa := Club.bright(a); var pb := Club.bright(b); var m := s.x / 2.0; var low := s.y - 238.0
 	_ground(s, _where()); Ui.shade(self, Rect2(0, 0, m, s.y), Color(pa.darkened(0.3), 0.86), Color(pa.darkened(0.3), 0.05), true); Ui.shade(self, Rect2(m, 0, m, s.y), Color(pb.darkened(0.3), 0.05), Color(pb.darkened(0.3), 0.86), true)
 	var u := s.x / 1600.0
-	for q in [[u_.faces[2] if not contest is Career or contest.place != 2 else u_.faces[3], -30.0, 90.0, 430.0, 0.70], [u_.faces[3] if not contest is Career else contest.face, 165.0, 50.0, 510.0, 1.0]]: Ui.portrait(self, q[0], Vector2(q[1] * u, q[2]), q[3], Kit.side(u_), q[4])
+	for q in [[u_.faces[2] if not _alone() or contest.place != 2 else u_.faces[3], -30.0, 90.0, 430.0, 0.70], [u_.faces[3] if not _alone() else contest.face, 165.0, 50.0, 510.0, 1.0]]: Ui.portrait(self, q[0], Vector2(q[1] * u, q[2]), q[3], Kit.side(u_), q[4])
 	var rf: Array = r.get("faces", RIVALS); for q in [[rf[1], -30.0, 90.0, 430.0, 0.70], [rf[3], 165.0, 50.0, 510.0, 1.0]]: Ui.portrait(self, q[0], Vector2(s.x - q[1] * u - q[3] * 320.0 / 360.0, q[2]), q[3], Kit.side(r), q[4])
 	Ui.shade(self, Rect2(0, s.y - 330, s.x, 130), Color(Ui.NIGHT, 0.0), Color(Ui.NIGHT, 0.97)); Ui.box(self, Rect2(0, s.y - 200, s.x, 200), Color(Ui.NIGHT, 0.97), 0)
 	Ui.text(self, "%s   ·   %s" % [contest.title(), contest.when_()] if contest else "FRIENDLY MATCH", Rect2(0, 30, s.x, 40), 27, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(self, "VS", Rect2(m - 150, 120, 300, 150), 140, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(self, "%s   ·   %s" % [Place.LIST[_where()].name, str(Place.LIST[_where()].town).to_upper()], Rect2(m - 300, 272, 600, 36), 27, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
 	_key("KICK OFF", Rect2(m - 160, 322, 320, 86), func(): open("lineups"), true)
 	Ui.shade(self, Rect2(48, low - 34, m - 110, 58), pa.darkened(0.15), Color(pa.darkened(0.15), 0.0), true); Ui.text(self, "%s   %d" % [u_.name, u_.skill], Rect2(70, low - 34, 500, 58), 44, Color.WHITE, "Bold"); Ui.shade(self, Rect2(m + 62, low - 34, m - 110, 58), Color(pb.darkened(0.15), 0.0), pb.darkened(0.15), true); var good := _four(r); Ui.text(self, "%d   %s" % [good, r.name], Rect2(s.x - 570, low - 34, 500, 58), 44, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var w := s.x - 96.0; var y := s.y - 198.0
-	if contest is Career: _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2, contest); open("match")); Ui.text(self, "The coach asks: %s.%s" % [contest.asks(), "" if contest.starts() else " You come on at half time."], Rect2(48 + w * 0.51, y + 31, w * 0.49, 57), 27, Color.WHITE, "SemiBold")
+	if _alone(): _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2, contest); open("match")); Ui.text(self, "The coach asks: %s.%s" % [contest.asks(), "" if contest.starts() else " You come on at half time."], Rect2(48 + w * 0.51, y + 31, w * 0.49, 57), 27, Color.WHITE, "SemiBold")
 	elif contest is Manager: _pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER", "WATCH"], 2 if contest.watch else int(contest.one), Rect2(48, y, w * 0.60, 88), func(i): contest.one = i == 1; contest.watch = i == 2; main.league.store(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48 + w * 0.62, y, w * 0.38, 88), func(i): main.look_from(7 if i else 2, contest); open("match"))
 	elif contest: _pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER"], int(main.league.one), Rect2(48, y, w * 0.49, 88), func(i): main.league.one = i == 1; main.league.store(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye_for(contest) == 7), Rect2(48 + w * 0.51, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2, contest); open("match"))
 	else:
@@ -179,51 +180,66 @@ static func _flag(on: Control, k: String, r: Rect2) -> void:
 var _whose := "land"
 var _asked := "" ## the country touched, not yet entered with
 ## Every country, eight in a row.
-func _countries(s: Vector2, taken: String, not_: String, do: Callable) -> void:
-	var g := 8.0; var w := (s.x - 96.0 - g * 7) / 8.0; var h := (s.y - 104.0 - 112.0 - g * 3) / 4.0; var i := 0
+func _countries(s: Vector2, taken: String, not_: String, do: Callable, top := 100.0) -> void:
+	var g := 8.0; var w := (s.x - 96.0 - g * 7) / 8.0; var h := (s.y - 4.0 - top - 112.0 - g * 3) / 4.0; var i := 0
 	for k: String in Nations.list():
-		var p := Ui.box(self, Rect2(48 + (w + g) * (i % 8), 100 + (h + g) * (i / 8), w, h), Ui.GOLD if k == taken else Color(Ui.NAVY, 0.45 if k == not_ else 0.94), 3); i += 1; _flag(p, k, Rect2(12, 12, h * 0.46 * 4 / 3, h * 0.46)); var ink := Ui.NAVY if k == taken else Ui.DIM if k == not_ else Color.WHITE
+		var p := Ui.box(self, Rect2(48 + (w + g) * (i % 8), top + (h + g) * (i / 8), w, h), Ui.GOLD if k == taken else Color(Ui.NAVY, 0.45 if k == not_ else 0.94), 3); i += 1; _flag(p, k, Rect2(12, 12, h * 0.46 * 4 / 3, h * 0.46)); var ink := Ui.NAVY if k == taken else Ui.DIM if k == not_ else Color.WHITE
 		Ui.text(p, str(Nations.good(k)), Rect2(w - 66, 8, 54, h * 0.5), 34, ink, "Bold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(p, Nations.name_of(k), Rect2(12, h * 0.56, w - 16, h * 0.42), 24 if w > 170 or Nations.name_of(k).length() < 11 else 19, ink, "Bold"); if k != not_: _hit(k, p, do.bind(k))
 func _lands(s: Vector2) -> void:
 	_ground(s, main.where, 0.55); _tag("WHO YOU ARE" if _whose == "land" else "WHO YOU PLAY"); var now: String = main.get(_whose); var other: String = main.get("guest" if _whose == "land" else "land")
 	_countries(s, now, other, func(k): main.set(_whose, k); main._save(); open("match")); _key("BACK", Rect2(48, s.y - 84, 170, 56), func(): open("match")); _key("CLUB", Rect2(s.x - 448, s.y - 84, 400, 56), func(): main.set(_whose, ""); main._save(); open("match"), true, "YOUR OWN CLUB" if _whose == "land" else "THE RED STREET SIDE")
 
-## The world's cup: a country is chosen; then the groups, then the tree.
+## The countries: one is chosen, and a road; then the groups, then the tree.
 func _world(s: Vector2) -> void:
 	var u: WorldCup = main.world; if u.state == "":
-		_ground(s, "beach", 0.45); _tag(WorldCup.NAME, "PICK YOUR COUNTRY"); _countries(s, _asked, "", func(k): _asked = k; open("world")); _key("BACK", Rect2(48, s.y - 84, 170, 56), func(): _asked = ""; main.go_home())
-		if _asked: _key("PLAY", Rect2(s.x - 548, s.y - 92, 500, 70), func(): u.enter(_asked); _asked = ""; open("world"), true, "PLAY FOR " + Nations.name_of(_asked))
-		else: Ui.text(self, "The number is how good they are. A small country is a harder road.", Rect2(260, s.y - 84, s.x - 300, 56), 26, Color.WHITE, "Medium")
+		_ground(s, "beach", 0.45); _tag("COUNTRIES", "PICK YOUR COUNTRY"); _countries(s, _asked, "", func(k): _asked = k; open("world")); _key("BACK", Rect2(48, s.y - 84, 170, 56), func(): _asked = ""; main.go_home())
+		if _asked:
+			var e := (s.x - 48.0 - 236.0 - 14.0) / 2.0; _key("CONTINENT", Rect2(236, s.y - 92, e, 70), func(): u.enter(_asked, "cq"); _asked = ""; open("world"), false, "CUP OF %s" % WorldCup.home_of(_asked)); _key("PLAY", Rect2(250 + e, s.y - 92, e, 70), func(): u.enter(_asked, "wq"); _asked = ""; open("world"), true, "ROAD TO THE WORLD CUP")
+		else: Ui.text(self, "The number is how good they are. Every cup begins with its qualifiers.", Rect2(260, s.y - 84, s.x - 300, 56), 26, Color.WHITE, "Medium")
 		return
-	_ground(s, u.ground_(), 0.45); _tag(WorldCup.NAME, u.when_() if u.state == "on" else "CHAMPIONS" if u.state == "won" else "OUT"); _stars(s); var w := (s.x - 110.0) * 0.66
-	if u.grouped() or u.ties.size() == 1 and u.state == "out" and u.ties[0][0][2] < 0: _groups(u, w)
-	else: _tree(u, w)
-	var a := 62.0 + w; var v := s.x - 48.0 - a; var c := Ui.box(self, Rect2(a, 104, v, 490), Color(Ui.NAVY, 0.95), 0); c.clip_contents = true; var y := 14.0; var words := []
-	if u.said: var q := u.said.split("\n"); words += [[q[0], 30, true], [q[1], 23, false]]; if q[2] != "+0 COINS": words += [[q[2], 28, true]]
-	if u.state == "on": words += [["", 4, false], ["NEXT: " + u.when_(), 22, false]] + main.fives.fit.lines("land " + u.me, Nations.faces(u.me), Nations.ALL[u.me][6])
-	elif u.state == "out": words += [["", 4, false], ["%s won it." % u.name_of(u.champion()).capitalize(), 24, false], ["The next one can begin at once.", 23, false]]
-	else: words += [["", 4, false], ["Nobody on earth plays it better.", 24, false]]
-	for q in words: Ui.text(c, q[0], Rect2(24, y, v - 40, q[1] + 12), q[1], Color.WHITE if q[2] else Ui.DIM, "Bold" if q[2] else "Medium"); y += q[1] + 12.0
-	if u.state == "on": var i := u.rival(); _flag(c, u.teams[i], Rect2(24, y + 8, 60, 44)); Ui.text(c, u.name_of(i), Rect2(98, y, v - 110, 60), 38, Color.WHITE, "Bold"); y += 64.0; Ui.text(c, "Skill %d, at the %s" % [League.skill(u.level(i)), str(Place.LIST[u.ground_()].name).to_lower()], Rect2(24, y, v - 40, 32), 23, Ui.DIM, "Medium")
-	var him := u.foe() if u.state == "on" else {"faces": Nations.faces(u.me), "shirt": u.shirt()}; var hold := Ui.shade(c, Rect2(0, 330, v, 160), Color(Ui.NAVY, 0.0), Club.bright(him.shirt).darkened(0.35)); hold.clip_contents = true
-	for i in 4: Ui.portrait(hold, him.faces[i], Vector2(v * i / 4.0 + v / 8.0 - 84, 4), 190, Kit.side(him) if him.has("name") else Kit.nation(u.me, u.shirt(), Nations.ALL[u.me][4]))
-	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): main.go_home()); if u.state == "on": _key("LEAVE", Rect2(232, s.y - 84, 260, 56), func(): if _sure: _sure = false; u.leave(); open("world")
-	else: _sure = true; open("world"), false, "REALLY LEAVE?" if _sure else "LEAVE THE CUP")
+	_ground(s, u.ground_(), 0.45); _tag(u.title(), _when(u)); _stars(s); var w := (s.x - 110.0) * 0.66; land_(u, w, 104.0); var a := 62.0 + w; var v := s.x - 48.0 - a; told_(u, Rect2(a, 104, v, 490))
+	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): main.go_home()); if u.state in ["on", "in"]: _key("LEAVE", Rect2(232, s.y - 84, 260, 56), func(): if _sure: _sure = false; u.leave(); open("world")
+	else: _sure = true; open("world"), false, "REALLY LEAVE?" if _sure else "LEAVE")
+	elif u.next_(): _key("LEAVE", Rect2(232, s.y - 84, 300, 56), func(): _again(u), false, "NEW TOURNAMENT")
 	_key("PLAY", Rect2(a, s.y - 104, v, 76), func(): if u.state == "on": contest = u; open("match")
-	else: u.leave(); open("world"), true, "NEXT MATCH" if u.state == "on" else "NEW WORLD CUP")
-func _groups(u: WorldCup, w: float) -> void:
-	var g := 12.0; var each := (w - g) / 2.0; var h := (490.0 - g) / 2.0
-	for n in 4:
-		var p := Ui.box(self, Rect2(48 + (each + g) * (n % 2), 104 + (h + g) * (n / 2), each, h), Color(Ui.NAVY, 0.95), 0); Ui.text(p, "GROUP " + "ABCD"[n], Rect2(16, 2, 200, 38), 25, Ui.GOLD, "Bold"); Ui.text(p, "+/-", Rect2(each - 130, 2, 56, 38), 20, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(p, "PTS", Rect2(each - 66, 2, 52, 38), 20, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT); var k := 0
+	elif u.next_(): u.go_on(); open("world")
+	else: _again(u), true, "NEXT MATCH" if u.state == "on" else {"world": "TO THE WORLD CUP", "cont": "TO THE CUP", "champ": "CUP OF CHAMPIONS"}[u.next_()] if u.next_() else "NEW TOURNAMENT")
+func _again(u: WorldCup) -> void: var k := u.me; u.leave(); _asked = k; open("world")
+func _when(u: WorldCup) -> String: return u.when_() if u.state == "on" else {"in": "QUALIFIED", "won": "CHAMPIONS", "out": "OUT"}[u.state]
+## Where they stand: the groups, or the tree once it has begun.
+func land_(u: WorldCup, w: float, top: float, high := 490.0) -> void:
+	if u.grouped() or u.ties.size() == 1 and u.state == "out" and u.groups_() and u.ties[0][0][2] < 0: _groups(u, w, top, high)
+	else: _tree(u, w, top, high)
+func told_(u: WorldCup, r: Rect2) -> void:
+	var v := r.size.x; var c := Ui.box(self, r, Color(Ui.NAVY, 0.95), 0); c.clip_contents = true; var y := 14.0; var words := []
+	if u.said: var q := u.said.split("\n"); words += [[q[0], 30 if q[0].length() < 24 else 23, true]]; for i in range(1, q.size()): if q[i] != "+0 COINS": words += [[q[i], 23 if i == 1 else 28, i > 1]]
+	if u.state == "on": words += [["", 4, false], ["NEXT: " + u.when_(), 22, false]] + main.fives.fit.lines("land " + u.me, u.men(), u.names())
+	elif u.state == "in": words += [["", 4, false], ["The qualifiers are behind you.", 24, false], ["Now it gets harder.", 23, false]]
+	elif u.state == "out" and u.road(): words += [["", 4, false], ["%s and %s go." % [u.name_of(u.table(0)[0][0]).capitalize(), u.name_of(u.table(0)[1][0]).capitalize()], 24, false], ["The first two of the group.", 23, false]]
+	elif u.state == "out": words += [["", 4, false], ["%s won it." % u.name_of(u.champion()).capitalize(), 24, false], ["The next road can begin at once.", 23, false]]
+	else: words += [["", 4, false], [{"world": "Nobody on earth plays it better.", "cont": "Nobody near you plays it better.", "champ": "The best of the best."}.get(u.kind, ""), 24, false]]
+	for q in words: Ui.text(c, q[0], Rect2(24, y, v - 40, q[1] + 12), q[1], Color.WHITE if q[2] else Ui.DIM, "Bold" if q[2] else "Medium"); y += q[1] + 12.0
+	if u.state == "on": var i := u.rival(); _flag(c, u.teams[i], Rect2(24, y + 8, 60, 44)); Ui.text(c, u.name_of(i), Rect2(98, y, v - 110, 60), 38, Color.WHITE, "Bold"); y += 64.0; Ui.text(c, "Skill %d, at the %s" % [League.skill(u.against()), str(Place.LIST[u.ground_()].name).to_lower()], Rect2(24, y, v - 40, 32), 23, Ui.DIM, "Medium")
+	var him := u.foe() if u.state == "on" else {"faces": u.men(), "shirt": u.shirt()}; var hold := Ui.shade(c, Rect2(0, r.size.y - 160, v, 160), Color(Ui.NAVY, 0.0), Club.bright(him.shirt).darkened(0.35)); hold.clip_contents = true
+	for i in 4: Ui.portrait(hold, him.faces[i], Vector2(v * i / 4.0 + v / 8.0 - 84, 4), 190, Kit.side(him) if him.has("name") else Kit.nation(u.me, u.shirt(), Nations.ALL[u.me][4]))
+func _groups(u: WorldCup, w: float, top := 104.0, high := 490.0) -> void:
+	var g := 12.0; var many := u.groups_(); var each := (w - g) / 2.0 if many > 1 else w; var h := (high - g) / 2.0 if many > 2 else minf(high - 152.0, 330.0) if many == 1 else minf(high, 330.0)
+	for n in many:
+		var p := Ui.box(self, Rect2(48 + (each + g) * (n % 2), top + (h + g) * (n / 2), each, h), Color(Ui.NAVY, 0.95), 0); var row := (h - 41.0) / 4.0; Ui.text(p, "GROUP " + "ABCD"[n] if many > 1 else "THE FIRST TWO GO THROUGH", Rect2(16, 2, 400, 38), 25, Ui.GOLD, "Bold"); Ui.text(p, "+/-", Rect2(each - 130, 2, 56, 38), 20, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(p, "PTS", Rect2(each - 66, 2, 52, 38), 20, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT); var k := 0
 		for t in u.table(n):
-			var me: bool = t[0] == 0; var b := Ui.box(p, Rect2(0, 41 + 49 * k, each, 46), Ui.GOLD if me else Color(1, 1, 1, 0.11 if k < 2 else 0.045), 0); var ink := Ui.NAVY if me else Color.WHITE; _flag(b, u.teams[t[0]], Rect2(16, 9, 38, 28)); Ui.text(b, u.name_of(t[0]), Rect2(68, 0, each - 210, 46), 25, ink, "Bold"); Ui.text(b, "%+d" % (t[2] - t[3]), Rect2(each - 130, 0, 56, 46), 24, ink, "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(b, str(t[1]), Rect2(each - 66, 0, 52, 46), 26, ink, "Bold", HORIZONTAL_ALIGNMENT_RIGHT); k += 1
-func _tree(u: WorldCup, w: float) -> void:
-	var each := (w - 60.0) / 3.0
-	for n in 3:
-		var many: int = [4, 2, 1][n]; var x := 48.0 + (each + 30.0) * n; var mid := 490.0 / many; Ui.text(self, WorldCup.STAGES[n + 1], Rect2(x, 84, each, 26), 20, Color.WHITE, "SemiBold")
+			var me: bool = t[0] == 0; var b := Ui.box(p, Rect2(0, 41 + row * k, each, row - 3), Ui.GOLD if me else Color(1, 1, 1, 0.11 if k < 2 else 0.045), 0); var ink := Ui.NAVY if me else Color.WHITE; var m := (row - 3) / 2.0; _flag(b, u.teams[t[0]], Rect2(16, m - 14, 38, 28)); Ui.text(b, u.name_of(t[0]), Rect2(68, 0, each - 210, row - 3), 25, ink, "Bold"); Ui.text(b, "%+d" % (t[2] - t[3]), Rect2(each - 130, 0, 56, row - 3), 24, ink, "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(b, str(t[1]), Rect2(each - 66, 0, 52, row - 3), 26, ink, "Bold", HORIZONTAL_ALIGNMENT_RIGHT); k += 1
+	if many == 1: # his matches, those that were and those to come
+		var y := top + h + g; var e := (w - 5.0 * 8.0) / 6.0; var p := Ui.box(self, Rect2(48, y, w, high - h - g), Color(Ui.NAVY, 0.95), 0)
+		for d in u.days():
+			var q := u.played.filter(func(x): return x[0] == 0 and x[4] == d); var i: int = WorldCup.DAYS[d % 3][0][1]; var b := Ui.box(p, Rect2((e + 8.0) * d, 0, e, high - h - g), Color(1, 1, 1, 0.14 if d == u.day() and u.state == "on" else 0.05), 0); _flag(b, u.teams[i], Rect2(e / 2.0 - 30, 20, 60, 44)); Ui.text(b, "HOME" if d % 2 == 0 else "AWAY", Rect2(0, 68, e, 26), 18, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
+			Ui.text(b, "%d - %d" % [q[0][2], q[0][3]] if q else "-", Rect2(0, 92, e, 44), 32, Color.WHITE if not q else Ui.GOLD if q[0][2] > q[0][3] else Color.WHITE if q[0][2] == q[0][3] else Pages.LOW, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
+func _tree(u: WorldCup, w: float, top := 104.0, high := 490.0) -> void:
+	var first: int = WorldCup.KINDS[u.kind][2]; var cols := 3 if first == 4 else 2; var each := (w - 30.0 * (cols - 1)) / cols
+	for n in cols:
+		var many: int = first >> n; var x := 48.0 + (each + 30.0) * n; var mid := high / many; Ui.text(self, WorldCup.STAGES[n + 4 - cols], Rect2(x, top - 20, each, 26), 20, Color.WHITE, "SemiBold")
 		for i in many:
-			var y := 112.0 + mid * (i + 0.5) - 54.0; var t: Array = u.ties[n][i] if n < u.ties.size() else []
-			if n < 2:
+			var y := top + 8.0 + mid * (i + 0.5) - 54.0; var t: Array = u.ties[n][i] if n < u.ties.size() else []
+			if n < cols - 1:
 				Ui.box(self, Rect2(x + each, y + 53, 15, 3), Color(1, 1, 1, 0.55), 0)
 				if i % 2 == 0: Ui.box(self, Rect2(x + each + 14, y + 53, 3, mid + 3), Color(1, 1, 1, 0.55), 0); Ui.box(self, Rect2(x + each + 14, y + 53 + mid / 2.0, 16, 3), Color(1, 1, 1, 0.55), 0)
 			for k in 2:

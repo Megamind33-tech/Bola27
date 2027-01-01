@@ -45,7 +45,7 @@ func e0(a: int, c: int) -> int: return 6 - a - c # the third of us
 var ar := Ar.new() ## what television puts into the ground
 ## The cup this match is about, as art/ar.py calls it.
 func prize() -> String:
-	var c = main.menu.contest if main.menu.contest else main.fives.contest; return "cup%d" % c.cup if c is Cup else "world" if c is WorldCup else "league%d" % c.division if c is Season else "street" if c is League else ""
+	var c = main.menu.contest if main.menu.contest else main.fives.contest; return "cup%d" % c.cup if c is Cup else ({"world": "world", "cont": "cont", "champ": "champ"}.get(c.kind, "")) if c is WorldCup else "league%d" % c.division if c is Season else "street" if c is League else ""
 var _lit := 1.0
 func _lamps(yes: bool) -> void: # under the lamps of the tunnel light comes from everywhere
 	var k := 1.75 if yes else 1.0; main.place.env.ambient_light_energy *= k / _lit; _lit = k

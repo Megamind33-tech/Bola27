@@ -62,7 +62,7 @@ func _goes(r: Runner) -> void: # behind the change of the picture he is taken of
 	s.men.erase(r); f.men.erase(r); sent[i] = [r, k, SHORT, f.sides[1 - i].score]; s.spots = {}; s.marks = {}; if s.press == r: s.press = null
 	for q in f.sides: for c in [q.dc, q.kc]: if c.man == r: c.man = null if c == q.dc else q.men[1] if q != s else s.men[1]
 	r.visible = false; r.process_mode = Node.PROCESS_MODE_DISABLED; r.position = Vector3(0, 0, -36); if f.main.man == r: f._lead(f._nearest(f.ball.spot, i))
-	if f.contest is Career and i == 0 and k == f.contest.place: f.off = true; f.why_off = "SENT OFF"; f.tally.reds = 1; return # for him it is over
+	if f.solo() and i == 0 and k == f.contest.place: f.off = true; f.why_off = "SENT OFF"; f.tally.reds = 1; return # for him it is over
 	if f.one and i == 0: return # he himself comes back
 	f.fit.another(r, i)
 ## Another man comes on for him.
