@@ -20,3 +20,8 @@ textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=1
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=1024
+[shader_globals]
+day={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

@@ -14,6 +14,7 @@ uniform vec4 stir = vec4(0.0, 9.0, 0.0, 9.0); // how glad they were before the l
 float raised(float glad, float b) { return smoothstep(0.0, 0.045, glad - 0.75 * b) * step(0.02, glad); }
 uniform vec3 ball = vec3(0.0);
 uniform vec3 sun = vec3(0.3, 0.8, 0.3); uniform vec3 bright = vec3(0.6); uniform vec3 sky = vec3(0.6);
+global uniform vec4 day;
 uniform float stands = 0.0; // 1 = a block of a big stand, put there many times: whose people they are goes by where it is
 uniform float dim = 1.0;
 uniform vec3 haze : source_color = vec3(0.7); uniform float thick = 0.0;
@@ -34,12 +35,12 @@ void vertex() {
 	float tall = 0.96 + 0.07 * b; p.y *= tall; float high = p.y; p = vec3(p.x * k + p.z * s, p.y, p.z * k - p.x * s) + here; look_ = vec3(n.x * k + n.z * s, n.y, n.z * k - n.x * s); shade = vec2(0.62 + 0.38 * smoothstep(0.0, 1.1, high), 0.0);
 	float h = fract(a * 7.9) * 6.0; vec3 own = h < 1.0 ? vec3(0.62, 0.60, 0.55) : h < 2.0 ? vec3(0.05, 0.06, 0.08) : h < 3.0 ? vec3(0.24, 0.05, 0.05) : h < 4.0 ? vec3(0.10, 0.17, 0.11) : h < 5.0 ? vec3(0.50, 0.30, 0.06) : vec3(0.09, 0.15, 0.28); // what people wear of their own
 	tone = brown(whose > 0.75 ? tan.y : whose > 0.25 ? tan.x : stands > 0.5 ? (here.x < 0.0 ? tan.x : tan.y) : tan.z, a);
-	part = COLOR.b > 0.5 ? 2.0 : COLOR.b > 0.2 && (whose > 0.25 || b > 0.62) ? 1.0 : 0.0; shirt = whose > 0.75 ? other : whose > 0.25 ? team : own; if (whose > 0.25) { float old = fract(a * 23.9); shirt = mix(vec3(dot(shirt, vec3(0.3, 0.59, 0.11))), shirt, 0.86 + 0.14 * old) * (0.74 + 0.26 * fract(a * 61.3)); } VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz; NORMAL = vec3(0.0, 0.0, 1.0); far = thick > 0.0 ? 1.0 - exp(-length(VERTEX) * thick) : 0.0;
+	part = COLOR.b > 0.5 ? 2.0 : COLOR.b > 0.2 && (whose > 0.25 || b > 0.62) ? 1.0 : 0.0; shirt = whose > 0.75 ? other : whose > 0.25 ? team : own; if (whose > 0.25) { float old = fract(a * 23.9); shirt = mix(vec3(dot(shirt, vec3(0.3, 0.59, 0.11))), shirt, 0.86 + 0.14 * old) * (0.74 + 0.26 * fract(a * 61.3)); } VERTEX = (VIEW_MATRIX * vec4(p, 1.0)).xyz; NORMAL = vec3(0.0, 0.0, 1.0); shade.y = stands > 0.5 ? 1.0 : mix(1.0, 0.10 + 0.90 * exp(-max(length(p.xz) - 21.0, 0.0) * 0.10), day.z); far = thick > 0.0 ? 1.0 - exp(-length(VERTEX) * thick) : 0.0;
 }
 void fragment() {
 	vec4 t; if (part > 1.5) t = vec4(texture(faces, UV).rgb, 1.0); else t = texture(atlas, UV);
 	if (t.a < 0.45) discard; vec3 c = skinned(t.rgb, tone);
 	if (part > 1.5 && tone < 0.99) { vec2 q = fract(UV * vec2(4.0, 6.0)); vec2 e = (q - vec2(0.5, 0.43)) / vec2(0.25, 0.27); float hair = max(smoothstep(1.0, 1.35, length(e)) * smoothstep(0.52, 0.44, q.y), step(0.63, q.y) * step(0.45, q.x)); float g = dot(t.rgb, vec3(0.3, 0.59, 0.11)); c = mix(c, vec3(0.035, 0.028, 0.024) * (0.4 + 2.2 * g), hair); } // and his hair is black
 	 float l = dot(c, vec3(0.3, 0.59, 0.11)); if (part > 0.5 && part < 1.5) c = mix(c, shirt * clamp(0.22 + l * 2.0, 0.2, 1.25), 0.95);
-	vec3 n = normalize(look_); vec3 lit = (sky * (0.95 + 0.25 * n.y) + bright * (0.18 + max(dot(n, sun), 0.0))) * shade.x * 1.25; ALBEDO = mix(c * lit * dim, haze, far);
+	vec3 n = normalize(look_); vec3 lit = (sky * (0.95 + 0.25 * n.y) + bright * (0.18 + max(dot(n, sun), 0.0))) * shade.x * shade.y * 1.25; ALBEDO = mix(c * lit * dim, haze, far);
 }

@@ -151,6 +151,12 @@ The computer here has no phone graphics chip, so frame rate is only proven on th
 `training/tools/setup.sh` makes a new machine ready, `check.sh` runs every check (about 40 seconds), `apk.sh` builds the app, `film.gd` films it at true speed. New tools are added when a stage needs them: `game.gd` plays a match without pictures, by itself or with a wild thumb on the real buttons; `shots.gd` and `near.gd` take pictures of one. Still to come: a comparison with broadcast footage for stage 5, a cost table per picture for stage 6.
 The signing key is not in this repository. A machine without it makes an app the phone will not accept as an update, and the old one has to be removed first.
 
+## 0.60.0 (in work): no day like the last one
+
+- [x] Street challenges: 26 instead of 16, never one that came up in the last days, and one of the three out of his own history (his records, who beat him last, the court he is never on, a run of wins or defeats). Checked over a month of made-up matches: none came back within three days
+- [x] The street courts have their own weather, other for every match: clear, late sun, cloud, rain with wet ground and its sound, night under lamps with lit windows (`scripts/weather.gd`)
+- [ ] Rivals who each play in their own way; scenes for the club owner; cost of the weather on the phone not measured
+
 ## Asked for (newest first; goes before the stages)
 - [x] 0.59.0: cups, flags, names and players standing in the stadium as 3D signs; a television studio with three analysts before and after a match, with live graphics (`scripts/show.gd`, `board.gd`); the best of the match again from five camera places (`replay.gd`); a press talk with three answers that change what people think of him; scenes of a career that only come when something has happened (`tale.gd`), nothing said twice before everything else was said (`told.gd`, `art/lines.py`: 361 spoken sentences); who set a goal up, second goal, hat-trick, scorers at half and full time
 - [ ] More that is different every day: challenges made from what he has done so far, weather and light by match, ways of playing that change with the rival

@@ -33,7 +33,11 @@ void fragment() {
 		if (slab > 0.0) { vec2 j = abs(fract(at / slab + 0.5 + 0.004 * (mid_ - 0.5)) - 0.5) * slab; float l = min(j.x, j.y); float thin = max(fwidth(at.x) + fwidth(at.y), 0.012); float crack = smoothstep(thin + 0.012, 0.0, l) * min(1.0, 0.035 / thin + 0.25); c *= 1.0 - 0.42 * crack * in_ * (0.35 + 0.65 * smoothstep(0.35, 0.6, mid_)); vec2 sq = floor(at / slab + 0.5); c *= 0.95 + 0.10 * fract(sin(dot(sq, vec2(12.9, 78.2))) * 43758.5); }
 		if (leaves > 0.0) { float s = texture(wear, at * 0.043 + vec2(0.13, 0.31)).r * 0.65 + texture(wear, at * 0.21).r * 0.35; c *= 1.0 - leaves * smoothstep(0.44, 0.56, s) * smoothstep(3.0, -9.0, at.y + at.x * 0.25); }
 		float foot = min(abs(a.x - half.x - 0.2) + step(half.y + 0.4, a.y) * 9.0, abs(a.y - half.y - 0.2) + step(half.x + 0.4, a.x) * 9.0); c *= 1.0 - 0.32 * exp(-foot * 3.2); // where a wall stands on it less light comes
-		if (lit > 0.0) c *= mix(vec3(1.0), texture(sunmap, at / sunroom * 0.5 + 0.5).rgb / 0.6, 0.72);
+		if (lit > 0.0) c *= mix(vec3(1.0), mix(texture(sunmap, at / sunroom * 0.5 + 0.5).rgb, vec3(0.50), max(day.x * 0.85, day.z)) / 0.6, 0.72);
+		if (day.x > 0.0) c *= mix(vec3(1.0), vec3(0.86, 0.89, 0.92), day.x);
+		if (day.y > 0.0) c *= mix(vec3(1.0), vec3(1.04, 0.90, 0.73), day.y);
+		if (day.z > 0.0) c *= mix(vec3(1.0), mix(vec3(0.16, 0.19, 0.27), vec3(1.26, 1.29, 1.34) - 0.16 * smoothstep(2.0, 10.0, length(at * vec2(0.5, 1.0))), exp(-out_ * 0.16)), day.z); // the lamps reach the court and not much further
+		if (day.w > 0.0) { vec3 v = CAMERA_POSITION_WORLD - all; float f = pow(1.0 - clamp(v.y / length(v), 0.0, 1.0), 3.0); float pool = smoothstep(0.50, 0.68, mid_ * 0.6 + big * 0.4); c = mix(c * mix(1.0, 0.70, day.w), vec3(0.62, 0.66, 0.70), day.w * (0.10 + 0.55 * pool) * (0.15 + f)); } // wet, with water standing where it is low
 		c = unfilm(c);
 	}
 	ALBEDO = far > 0.0 ? mix(c, around(all), far) : c;

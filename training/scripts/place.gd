@@ -38,7 +38,7 @@ var _floor := ShaderMaterial.new()
 var _sunny: Image ## how much of the sun falls on each spot of the court
 func sunlit(at: Vector3) -> float: # 1 in the sun, 0 in the shade of a house or a tree
 	if tunnel and at.z < tunnel.mouth + 0.6: return 0.55 if absf(at.x) < 3.0 else 1.0
-	if _sunny == null: return 1.0
+	if _sunny == null or _mood in ["grey", "rain", "night"]: return 1.0
 	var r: Vector2 = Town.LIST[here].floor; var w := _sunny.get_width(); var h := _sunny.get_height(); var c := _sunny.get_pixel(clampi(int((at.x / r.x * 0.5 + 0.5) * w), 0, w - 1), clampi(int((at.z / r.y * 0.5 + 0.5) * h), 0, h - 1))
 	return smoothstep(0.2, 0.6, c.g)
 func _init(e: Environment, s: DirectionalLight3D) -> void: env = e; sun = s
@@ -50,17 +50,20 @@ func _ready() -> void:
 	for m in [walls, ground]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	walls.material_override = _around; ground.material_override = _floor
 
+var mood := "clear" ## what the next place to go to is like (see Weather)
+var _mood := "clear"
 var out := 0.0 ## from the lines to the fence; 0 = the boards stand on them
 func go(where: String, wide := 0.0) -> void:
-	if where == here and wide == out: return
-	here = where; out = wide; var p: Dictionary = LIST[where]; var built := Town.LIST.has(where); var photo: Texture2D = null if built or p.has("hall") else load("res://assets/places/%s.jpg" % where)
+	if where == here and wide == out and mood == _mood: return
+	here = where; out = wide; _mood = mood if Weather.CHANCE.has(where) else "clear"; Weather.tell(_mood); var p: Dictionary = Weather.on(LIST[where], _mood); var built := Town.LIST.has(where); var photo: Texture2D = null if built or p.has("hall") else load("res://assets/places/%s.jpg" % where)
 	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift); m.set_shader_parameter("warm", p.get("warm", Color.WHITE))
 	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); if built: turn = Town.LIST[where].sun.x; up = deg_to_rad(Town.LIST[where].sun.y)
+	if _mood == "night": turn = 2.7; up = deg_to_rad(56.0) # from the lamps
 	toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
 	Pitch.shade.set_shader_parameter("sun", -toward); Pitch.shade.set_shader_parameter("dark", p.dark)
 	_sunny = null
 	if town: town.queue_free(); town = null
-	walls.visible = not built and not p.has("hall"); if built: town = Town.new(where); add_child(town); town.sun(turn)
+	walls.visible = not built and not p.has("hall"); if built: town = Town.new(where); add_child(town); town.sun(Town.LIST[where].sun.x)
 	if not built: walls.mesh = _shell(p)
 	ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; tunnel = null; blaze = null; led.screens = []; if rim: rim.queue_free(); rim = null
 	if not p.has("floor"): return
@@ -70,7 +73,7 @@ func go(where: String, wide := 0.0) -> void:
 	_floor.set_shader_parameter("lit", 1.0 if built else 0.0); _sunny = (load("res://assets/town/%s_court.png" % where) as Texture2D).get_image() if built else null
 	if built: _floor.set_shader_parameter("photo", Vector2(-1, 0)); _floor.set_shader_parameter("sunmap", load("res://assets/town/%s_court.png" % where)); _floor.set_shader_parameter("sunroom", Town.LIST[where].floor)
 	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink)
-	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p); if rim: _fire(p)
+	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p); if rim: _fire(p); if _mood != "clear": rim.add_child(Weather.new(_mood, self, Vector2(Fives.L + out + 1.0, Fives.B + out + 1.0)))
 
 ## A room with round corners, open at the top but for a lid far above.
 func _shell(p: Dictionary) -> ArrayMesh:
@@ -99,6 +102,10 @@ func _rim(p: Dictionary) -> void:
 
 ## How much light a wall takes that looks that way.
 func _light(p: Dictionary, n: Vector3) -> Color: var g: float = p.sky.get_luminance(); var k: Color = p.sky.lerp(Color(g, g, g), 0.7) * (p.fill * 1.05) + p.sunlight * (p.power * maxf(n.dot(toward), 0.0)); k.a = 1.0; return k
+## How the air colours what is far off.
+func _air() -> Dictionary:
+	var a: Dictionary = Town.LIST.get(here, {}).duplicate(); if a.has("haze"): a.haze = Weather.far(a.haze, _mood)
+	return a
 func _board(st: SurfaceTool, a: Vector2, b: Vector2, high: float, off: float) -> void:
 	var l := a.distance_to(b); var t := (b - a) / l; var n := Vector2(-t.y, t.x); var lit := _light(LIST[here], Vector3(n.x, 0, n.y)); a -= n * off; b -= n * off
 	for e in [[a, 0.0, 0.0], [b, 0.0, 1.0], [a, high, 0.0], [b, 0.0, 1.0], [b, high, 1.0], [a, high, 0.0]]: st.set_color(lit); st.set_uv(Vector2((a.x + a.y) * 0.13 + e[2] * l / 5.0, (high - e[1]) / 1.0)); st.add_vertex(Vector3(e[0].x, e[1], e[0].y))
@@ -139,7 +146,7 @@ func _people(p: Dictionary) -> void:
 			s += n * 0.63 + (d.randf_range(0.5, 1.4) if big else d.randf_range(1.3, 4.0) * (2.0 if side == 2 else 1.0))
 	for q in BALCONY.get(here, []): who.append([q[0], q[1], q[2], 0.0, q[3]])
 	var roads := []; for q in ROADS.get(here, []): roads.append([q[0], q[1], range(q[2]).map(func(i): return (i * 7 + int(q[0].z) + 48) % 24), q[3], q[4]]) # everybody once, as long as they last
-	folk = Folk.new(who, Vector2(L, B), p, toward, roads, Town.LIST.get(here, {})); rim.add_child(folk)
+	folk = Folk.new(who, Vector2(L, B), p, toward, roads, _air()); rim.add_child(folk)
 
 ## Lit boards on the lines, or beside them; over them, when the ball stays in, clear panes; behind them the stands.
 func _venue(p: Dictionary) -> void:

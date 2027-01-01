@@ -14,5 +14,5 @@ void fragment() {
 	vec3 above = mix(vec3(0.62, 0.72, 0.85), vec3(0.30, 0.45, 0.72), clamp(r.y, 0.0, 1.0)), c; above = mix(vec3(0.20, 0.19, 0.18), above, smoothstep(-0.05, 0.12, r.y)); // what it mirrors: the street below, the sky over it
 	vec3 lit = vec3(0.95, 0.90, 0.80) * max(dot(n, sun), 0.0) + vec3(0.36, 0.41, 0.48) * (0.65 + 0.35 * n.y);
 	if (kind > 3.5) c = tint; else if (kind > 1.5 && kind < 2.5) c = tint * 0.35 * lit + above * (f + 0.22); else if (kind > 0.5 && kind < 1.5) c = tint * lit + above * f * 0.8 + vec3(0.5) * pow(max(dot(r, sun), 0.0), 60.0); else c = tint * lit;
-	ALBEDO = seen(mix(haze, c, exp(-max(far - 30.0, 0.0) * thick)));
+	c = mix(haze, c, exp(-max(far - 30.0, 0.0) * thick)); ALBEDO = kind > 3.5 ? plain(c * (1.0 + day.z)) : seen(c);
 }

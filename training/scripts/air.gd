@@ -2,7 +2,7 @@ class_name Air extends Node
 ## What is heard around a match. Beside a street court people talk, a town goes by, children play; they fall quiet when something is on, and groan, shout and clap. In the big places the house follows the match: louder the nearer the ball is to a goal and the later and closer it is, singing when its side does well, quiet when it is beaten, whistling at the referee.
 ## It only looks at the match (`fives.stats`, where the ball is), so nothing in the match has to know of it.
 const TOWN := {"roof": {"city": -13.0, "talk": -13.0}, "beach": {"sea": -19.0, "talk": -16.0, "some": ["wave0", "wave1", "gull0", "gull1", "gull2", "wave0", "kids"]}, "estate": {"talk": -12.0, "city": -23.0, "birds": -25.0, "some": ["kids", "dog", "kids"]}, "school": {"talk": -12.0, "some": ["kids"]}, "field": {"birds": -20.0, "talk": -21.0, "city": -27.0}}
-const LOOPS := ["calm", "up", "song", "talk", "city", "birds", "sea"]
+const LOOPS := ["calm", "up", "song", "talk", "city", "birds", "sea", "rain"]
 const LOUD := {"kids": -15.0, "dog": -24.0, "wave0": -13.0, "wave1": -14.0, "gull0": -22.0, "gull1": -21.0, "gull2": -20.0}
 var heat := 0.0 ## how much is on, 0 .. 1
 var heard: Array = [] ## what was played last, for the checks
@@ -22,7 +22,7 @@ func _ready() -> void:
 	AudioServer.set_bus_effect_enabled(a, 0, false); AudioServer.set_bus_effect_enabled(b, 0, false)
 	for i in 6: var p := AudioStreamPlayer.new(); p.bus = "Air"; add_child(p); _shots.append(p)
 ## To a place, or away from it ("").
-func at(here: String, big: bool, closed: bool) -> void:
+func at(here: String, big: bool, closed: bool, wet := false) -> void:
 	_here = here; _big = big; heat = 0.0; _sing = 0.0; _rest = 9.0; _was = {}; _to = {}; _deaf_to = 0.0; _quiet = 0.0
 	var b := AudioServer.get_bus_index("Ball"); AudioServer.set_bus_effect_enabled(b, 0, closed); _room.room_size = 0.85 if big else 0.68; _room.damping = 0.55; _room.wet = 0.10 if big else 0.16; _room.dry = 1.0; _room.hipass = 0.15
 	if here == "":
@@ -30,6 +30,7 @@ func at(here: String, big: bool, closed: bool) -> void:
 		return
 	if big: _to = {"calm": -12.0}
 	else: for k in TOWN.get(here, {}): if k != "some": _to[k] = TOWN[here][k]
+	if wet and not closed: _to.rain = -15.0; _to.erase("birds")
 	for k in _to: _loop(k).volume_db = _to[k] - 12.0
 ## They wait under the stand: what is outside comes through the concrete.
 func behind(k: float) -> void: _deaf_to = k

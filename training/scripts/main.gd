@@ -69,6 +69,12 @@ var tv := Tv.new()
 var entrance := Entrance.new()
 var kits := false ## the kit on the street courts too, not what they came in
 var short := false ## only the camera flying in before a match, not the whole entrance
+## The sky over the next match: its own for every opponent, day and match.
+func weather() -> String:
+	if sky != "": return sky
+	var n := 0; for k in daily.been: n += int(daily.been[k])
+	return Weather.pick(ground(), "%s %s %d" % [Daily.date(), fives.rival.name, n])
+var sky := "" ## a check wants a certain one
 func law() -> String: return fives.contest.rules_() if fives.contest is Season else rules ## in a career and with a club the place decides it
 var rules := "street" ## "street": boards, no stops; "futsal": the laws of futsal
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
