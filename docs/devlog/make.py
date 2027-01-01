@@ -22,9 +22,9 @@ def sign(t,n): # the yellow sign of a shot
 def mark(n):
     f=font(38);g=font(26,'SemiBold');im=Image.new('RGBA',(330,60),(0,0,0,0));d=ImageDraw.Draw(im);d.polygon([(18,0),(330,0),(330,56),(0,56)],fill=NAVY+(205,));d.text((36,28),'BOLA27',font=f,fill=YEL,anchor='lm');d.text((154,29),f'DEVLOG  {N}/7',font=g,fill=(255,255,255),anchor='lm');im.save(n)
 def card(n,top,big,small,back): # the title, and the end
-    im=Image.open(back).convert('RGB').resize((1920,1080)).filter(ImageFilter.GaussianBlur(18)).point(lambda v:int(v*.34));d=ImageDraw.Draw(im);f=font(150);
+    im=Image.open(back).convert('RGB').resize((1920,1080)).filter(ImageFilter.GaussianBlur(18)).point(lambda v:int(v*.34));d=ImageDraw.Draw(im);f=font(150);big=big.upper()
     while f.getlength(big)>1680:f=font(f.size-6)
-    d.polygon([(120,360),(150,360),(110,700),(80,700)],fill=YEL);d.text((190,390),top,font=font(56,'SemiBold'),fill=YEL,anchor='lm');d.text((186,520),big.upper(),font=f,fill='white',anchor='lm');d.text((190,660),small,font=font(60,'Medium'),fill=(205,212,230),anchor='lm');im.save(n,quality=95)
+    d.polygon([(120,360),(150,360),(110,700),(80,700)],fill=YEL);d.text((190,390),top,font=font(56,'SemiBold'),fill=YEL,anchor='lm');d.text((186,520),big,font=f,fill='white',anchor='lm');d.text((190,660),small,font=font(60,'Medium'),fill=(205,212,230),anchor='lm');im.save(n,quality=95)
 def piece(job): # one shot, exactly so many pictures long
     k,src,frames,sg=job;o=f'{T}/{k}.mp4';dur=frames/FPS;a=['ffmpeg','-v','error','-y'];vf=''
     if src.startswith('pic:') or src.startswith('card:'):
