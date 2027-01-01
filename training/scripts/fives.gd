@@ -173,7 +173,7 @@ func start() -> void:
 	for q in men: if q.has_meta("sub"): q.remove_meta("sub")
 	if main.place.blaze: main.place.blaze.rest(); main.place.blaze.dress(shirt(), rival.shirt)
 	_dress(); main.club.against = rival.shirt; _line_up(); fit.start(); flair.start(); _clothes(); for k in range(1, N + 1): sides[0].men[k].touch.has = Trait.moves(sides[0].men[k].able, him.touch.has)
-	main.club.learnt = []; tally = NONE.duplicate(); off = false; _part = 1.0; _comes = -1.0; _gave = []; clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
+	main.club.learnt = []; tally = NONE.duplicate(); off = false; _part = 1.0; _comes = -1.0; _gave = []; tale.wipe(); clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; ends(true); kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
 	late = half == 2
 
@@ -347,7 +347,7 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 		if _t > 2.2 and not main.menu.visible: main._let_go(); main.menu.open("ended")
 	elif phase == "over" and _t > 6.0:
 		for s in sides: s.score = 0
-		clock = 0.0; half = 1; golden = false; if laws: laws.fouls = [0, 0]
+		tale.wipe(); clock = 0.0; half = 1; golden = false; if laws: laws.fouls = [0, 0]
 		stats = {"passes": [0, 0], "good": [0, 0], "shots": [0, 0], "won": [0, 0], "had": [0, 0], "saves": [0, 0]}; did = {}; main.club.learnt = []; main.daily.start(); kickoff(0)
 	elif phase == "half" and _t > 5.0:
 		half = 2; if laws: laws.fouls = [0, 0]
@@ -360,7 +360,7 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 		clock += dt; if laws: laws.short(dt)
 		stats.had[last] += 1; if _n % 30 == 0 and led() and not watched: main.daily.count(stats.good[0], stats.won[0])
 		for i in 2:
-			var k: Keeper = sides[i].keeper; var more := maxi(k.saves - _stops[i], 0); stats.saves[i] += more; _stops[i] = k.saves
+			var k: Keeper = sides[i].keeper; var more := maxi(k.saves - _stops[i], 0); stats.saves[i] += more; _stops[i] = k.saves; if more: tale.saved(i)
 			if more and i == 0 and gloved(): tally.saves += more
 			if more: for q in [[0, 0.3], [1, 0.5], [2, 0.6 if k.holds else 0.15]]: _did(sides[i].men[0], q[0], q[1] * more)
 	if phase == "play" and clock > HALF * half + ((INF if contest is Cup or contest is WorldCup else GOLD) if golden else 0.0) and (holder == null or absf(ball.spot.x) < 10.0) and not (laws and laws.shot()): # not in the middle of an attack
@@ -392,6 +392,7 @@ func _told(i: int) -> void:
 ## What each of the owner's men does in the match: that is what he gets better at (see Club.learn).
 var did := {}
 const NONE := {"goals": 0, "assists": 0, "passes": 0, "won": 0, "lost": 0, "shots": 0, "saves": 0, "fouls": 0}
+var tale := Tale.new(self)
 var tally := NONE.duplicate() ## and what the man under the thumb does: for his career
 var late := false ## he came on at half time
 var was_one := false
@@ -466,7 +467,7 @@ func _ball(dt: float) -> void:
 			if phase == "play" and laws and laws.bare and _kicker == laws.first: laws.call_("clear" if team[_kicker] == i else "corner", 1 - i if team[_kicker] == i else i, Vector3((L - 0.5) * signf(ball.spot.x), 0, 3.0)); return # straight from a kick-in it does not count
 			if phase == "play" and _kicker and team[_kicker] == i: _did(_kicker, 1, 0.8)
 			if phase == "play" and i == 0 and _kicker and team[_kicker] == 0: _tally(_kicker, "goals"); if _gave and _gave[1] == _kicker and _gave[0] != _kicker and clock - _gave[2] < 8.0: _tally(_gave[0], "assists")
-			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; _won = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); main.say("GOAL!"); main.sounds.goal(ball.spot, i == 0 and led()); _cheer(i, 1.0); main.sounds.air.goal(i); main.place.led.goal(i, Names.said(named(hero)) if hero and team[hero] == i else "", hero.face if hero and team[hero] == i else -1, sides[0].score, sides[1].score); _told(i); main.sounds.whistle(1);
+			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; _won = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); tale.goal(i, _kicker, _gave[0] if _gave and _kicker and _gave[1] == _kicker and _gave[0] != _kicker and clock - _gave[2] < 8.0 else null); main.say(Tale.title(tale.last())); main.sounds.goal(ball.spot, i == 0 and led()); _cheer(i, 1.0); main.sounds.air.goal(i); main.place.led.goal(i, Names.said(named(hero)) if hero and team[hero] == i else "", hero.face if hero and team[hero] == i else -1, sides[0].score, sides[1].score); _told(i); main.sounds.whistle(1);
 	if laws == null and ball.out and phase == "play": laws = Futsal.new(self); laws.over(); overs += 1
 	if laws:
 		laws.after(); laws.watch()
@@ -485,7 +486,7 @@ func _ball(dt: float) -> void:
 		if h.touch.away >= 0.0 and h.touch.away < 0.03 and not (_kicker == h and _since < 0.2):
 			fast = ball.vel.length(); _shot = ball.spot; how = h.touch.graded if h.touch.graded in ["HEADER", "VOLLEY", "BICYCLE KICK", "POWER SHOT"] or h.touch.graded in Flair.NAMES else ""; h.touch.graded = "" if how else h.touch.graded; _kicker = h; _since = 0.0; last = team[h]; kicked = last; _meant = []; if how in Flair.NAMES: flair.used(last, how)
 			if h.touch.passed: stats.passes[last] += 1; _meant = [last, h]
-			elif ball.vel.length() > 11.0 and ball.vel.x * of(h).dir > 5.0: stats.shots[last] += 1; _cheer(last, 0.45); _did(h, 1, 0.2); _tally(h, "shots")
+			elif ball.vel.length() > 11.0 and ball.vel.x * of(h).dir > 5.0: stats.shots[last] += 1; tale.shot(h); _cheer(last, 0.45); _did(h, 1, 0.2); _tally(h, "shots")
 		if h.touch.passed and h.touch.away > 0.08:
 			var to: Runner = h.touch.passed; h.touch.reset(); h.ball = null; holder = null; if phase == "play": _own(to, true)
 		elif h.touch.away > 0.22: h.touch.reset(); h.ball = null; holder = null

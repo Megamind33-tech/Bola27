@@ -232,12 +232,22 @@ func _card(f: Fives, q: Array) -> void:
 
 ## The strip at the bottom: his picture, his number, how hard he hit it.
 func _goal(f: Fives) -> void:
-	_wipe(strip); var s := get_viewport().get_visible_rect().size; var x := s.x / 2.0 - 370.0; var y := s.y - 200.0; var h: Runner = f.hero; var t: int = f.team[h]; var shirt: Color = f.shirt() if t == 0 else f.rival.shirt; var paint := Club.bright(shirt)
+	_wipe(strip); var s := get_viewport().get_visible_rect().size; var x := s.x / 2.0 - 370.0; var y := s.y - 200.0; var h: Dictionary = f.tale.last(); var t: int = 1 - h.side if h.own else h.side; var shirt: Color = f.shirt() if t == 0 else f.rival.shirt; var paint := Club.bright(shirt)
 	var tag := Control.new(); tag.name = "again"; tag.mouse_filter = MOUSE_FILTER_IGNORE; strip.add_child(tag); Ui.bar(tag, Rect2(44, 84, 118, 38), Ui.RED, Ui.RED); Ui.text(tag, "REPLAY", Rect2(44, 84, 118, 38), 25, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(tag, "TOUCH TO GO ON", Rect2(s.x - 344, 40, 300, 34), 22, Color(1, 1, 1, 0.8), "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var pic := Ui.bar(strip, Rect2(x, y - 34, 170, 184), paint.darkened(0.1), paint.darkened(0.55)); pic.clip_contents = true; Ui.portrait(pic, h.face, Vector2(-8, 4), 206, f.kit() if t == 0 else Kit.side(f.rival))
-	Ui.bar(strip, Rect2(x + 170, y, 570, 86), Ui.GOLD, Color(1.0, 0.68, 0.0), 0.0, 26.0); Ui.text(strip, "GOAL!", Rect2(x + 194, y, 190, 86), 62, Ui.NAVY, "Bold")
-	Ui.text(strip, "%d  %s" % [h.number, f.named(h)], Rect2(x + 372, y + 6, 330, 80), 36, Ui.NAVY, "Bold"); Ui.bar(strip, Rect2(x + 170, y + 86, 540, 64), Color(Ui.NAVY, 0.95), Color(Ui.NAVY, 0.95), 0.0, 20.0)
-	Ui.text(strip, "%d:%02d     %d - %d     SHOT %d KM/H" % [int(f.clock) / 60, int(f.clock) % 60, f.sides[0].score, f.sides[1].score, roundi(f.fast * 3.6)], Rect2(x + 194, y + 86, 500, 64), 29, Color.WHITE)
+	var g: Dictionary = f.tale.last(); var word := Tale.title(g); var who: String = "%d  %s" % [g.number, g.name]; var wide := _wide(word, 62) + 44.0; var long := maxf(570.0, 24 + wide + _wide(who, 38) + 60); var by: Dictionary = g.by
+	Ui.bar(strip, Rect2(x + 170, y, long, 86), Ui.GOLD, Color(1.0, 0.68, 0.0), 0.0, 26.0); Ui.text(strip, word, Rect2(x + 194, y, wide, 86), 62, Ui.NAVY, "Bold"); Ui.text(strip, who, Rect2(x + 194 + wide, y + 6, long, 80), 38, Ui.NAVY, "Bold")
+	var had := _had(f, g); var line := "     ".join([Tale.at_(g.clock), "%d - %d" % [g.a, g.b]] + ([] if g.own else ["%d KM/H" % g.kmh, "%d M" % roundi(g.far)]) + ([had] if had else [])); Ui.bar(strip, Rect2(x + 170, y + 86, maxf(long - 30, _wide(line, 29) + 60), 64), Color(Ui.NAVY, 0.95), Color(Ui.NAVY, 0.95), 0.0, 20.0); Ui.text(strip, line, Rect2(x + 194, y + 86, 900, 64), 29, Color.WHITE)
+	if by: # who set it up, in a strip of its own above
+		Ui.bar(strip, Rect2(x + 170, y - 50, _wide("%d  %s" % [by.number, by.name], 30) + 150.0, 50), Color.WHITE, Color(0.90, 0.92, 0.95), 0.0, 16.0); Ui.text(strip, "ASSIST", Rect2(x + 194, y - 50, 100, 50), 27, Ui.RED, "Bold"); Ui.text(strip, "%d  %s" % [by.number, by.name], Rect2(x + 288, y - 50, 400, 50), 30, Ui.NAVY, "Bold")
+static func _wide(t: String, high: int) -> float: return Ui.font("Bold").get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, high).x
+## How many he has in the whole season, if anybody counts them.
+func _had(f: Fives, g: Dictionary) -> String:
+	if g.own or g.side != 0: return ""
+	var n := 0
+	if f.contest is Career and g.face == f.contest.face: n = f.contest.now.goals + g.nth
+	elif f.contest is Manager: var q: Dictionary = f.contest.of(g.face); n = q.goals + g.nth if q else 0
+	return "%d THIS SEASON" % n if n > g.nth else ""
 
 func _sums(f: Fives) -> void:
 	_wipe(sums); var s := get_viewport().get_visible_rect().size; Ui.shade(sums, Rect2(Vector2.ZERO, s), Color(Ui.NAVY, 0.55), Color(Ui.NAVY, 0.65)); var x := s.x / 2.0 - 500.0; var y := 110.0; var a: Color = f.shirt(); var b: Color = f.rival.shirt; var pa := Club.bright(a); var pb := Club.bright(b)
@@ -249,10 +259,13 @@ func _sums(f: Fives) -> void:
 		else: Emblem.put(sums, q[0].emblem, Vector2(q[2], y + 4), 74.0)
 	Ui.text(sums, f.name_, Rect2(x + 186, y + 76, 220, 60), 38, Color.WHITE, "Bold"); Ui.text(sums, f.rival.name, Rect2(x + 594, y + 76, 220, 60), 38 if str(f.rival.name).length() < 12 else 30, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var had: Array = f.stats.had; var all := maxf(had[0] + had[1], 1.0); var mine := roundi(had[0] / all * 100.0); var rows := [["POSSESSION", mine, 100 - mine, "%"], ["SHOTS", f.stats.shots[0], f.stats.shots[1], ""], ["PASSES", f.stats.good[0], f.stats.good[1], ""], ["WON BACK", f.stats.won[0], f.stats.won[1], ""], ["SAVES", f.stats.saves[0], f.stats.saves[1], ""]]
-	y += 172
+	y += 172; var goals: Array = [f.tale.scorers(0), f.tale.scorers(1)]; var step_ := 62.0
+	if goals[0] or goals[1]: # who scored, and when
+		for k in 2: var t_: String = "   ".join(goals[k]); Ui.text(sums, t_, Rect2(x + (26 if k == 0 else 510), y - 20, 464, 34), clampi(int(23.0 * 455.0 / maxf(_wide(t_, 23), 455.0)), 11, 23), Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_LEFT if k == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
+		y += 24; step_ = 57.0
 	for q in rows:
 		var sum := maxf(q[1] + q[2], 1.0); Ui.text(sums, str(q[1]) + q[3], Rect2(x + 34, y, 90, 56), 34, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(sums, str(q[2]) + q[3], Rect2(x + 876, y, 90, 56), 34, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(sums, q[0], Rect2(x + 400, y, 200, 56), 26, Color(0.77, 0.82, 0.92), "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
 		for k in 2: var w: float = 260.0 * q[1 + k] / sum; Ui.box(sums, Rect2(x + (136 if k == 0 else 604), y + 22, 260, 12), Color(1, 1, 1, 0.11), 0); if w > 1.0: _bars.append([Ui.box(sums, Rect2(x + 396 - w if k == 0 else x + 604, y + 22, w, 12), (pa if k == 0 else pb).lightened(0.2), 0), w, k == 0, x + 396, 0.35 + 0.09 * (y - 282.0) / 62.0])
-		y += 62
+		y += step_
 	if f.phase != "half" and f.better(): # who has got better
 		Ui.bar(sums, Rect2(x, 610, 1000, 42), Ui.GOLD, Color(1.0, 0.68, 0.0)); Ui.text(sums, "      ".join(f.better()), Rect2(x + 20, 610, 960, 42), 28, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER)

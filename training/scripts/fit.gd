@@ -80,7 +80,7 @@ func street(by: Runner) -> void:
 	if by == null or by == f.of(by).men[0]: return
 	fouls[by] = fouls.get(by, 0) + 1; if fouls[by] < 3 and _dice.randf() > 0.10 * by.able.temper + (0.18 if by.state == "slide" else 0.0): return
 	fouls[by] = 0; card(by, "RED" if cards.get(by, 0) == 1 else "YELLOW"); shown = [by, "RED" if cards[by] == 2 else "YELLOW", 0.0]; if cards[by] == 2: wait.append([by, "SENT OFF", 0.0])
-func card(r: Runner, what: String) -> void: cards[r] = 2 if what == "RED" else 1; _note(r, what)
+func card(r: Runner, what: String) -> void: f.tale.cards.append({"clock": f.clock, "side": f.team[r], "name": f.named(r), "face": r.face, "red": what == "RED"}); cards[r] = 2 if what == "RED" else 1; _note(r, what)
 var _noted := [] ## [whose men, face, what]
 func _note(r: Runner, what: String) -> void: var k := key(f.team[r]); if k and (k != "me" or r.face == f.contest.face): _noted.append([k, r.face, what])
 
