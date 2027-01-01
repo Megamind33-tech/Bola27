@@ -575,7 +575,7 @@ func _defend(s: Five, dt: float) -> void:
 		if best == null: break
 		free.erase(best); s.marks[best] = q; var a := q.position + q.mind.velocity() * 0.3; var at := a + (g - a).normalized() * 1.8 + (b - a).limit_length(1.0); if opening: at = _back(at)
 		elif i == 1 and edge > 0.0 and not by_itself and h and has(h) and q == left[-1] and flat(b - g).length() < 17.0: at = at.lerp(b + (g - b) * 0.42, minf(0.35 + edge * 0.65, 1.0)) # the man furthest from the goal is left: his guard closes the way to it behind the one who goes to the ball
-		if p and not opening and flat(b - g).length() > 7.0 and flat(at - b).length() < COVER and p.position.distance_to(b) < 4.0: # one is at the ball already; he covers behind him and does not join in
+		if p and not opening and flat(b - g).length() > (10.0 if user else 7.0) and flat(at - b).length() < COVER and p.position.distance_to(b) < 4.0: # one is at the ball already; he covers behind him and does not join in
 			var back := flat(g - b).normalized(); var off := flat(at - b); var to := (back * 2.0 + (off.normalized() if off.length() > 0.5 else Vector2.ZERO)).normalized() * COVER; at = Vector3(b.x + to.x, 0, b.z + to.y)
 		_go(best, at, 0.8, true)
 	for r: Runner in free: _go(r, b + (g - b) * 0.45, 0.8, true)
@@ -635,15 +635,19 @@ func _out(s: Five, k: Keeper) -> void:
 	var p := r.position + Vector3(6.0 * s.dir, 0, 0); if absf(p.x) < L - 3.5 and _open(ball.spot, p, them) > 0.7 and _nearest(p, 1 - i).position.distance_to(p) > 6.5: k.ahead = p
 
 ## A man led by the game has the ball.
+func s_goal(r: Runner) -> Vector3: return of(r).goal.position
 func _play(r: Runner) -> void:
 	if laws and laws.takes(r): return
+	var first := false
 	var early: bool = r == of(r).men[0] and r.touch.coming and not r.touch.high and r.touch._then.is_empty() and flat(ball.spot - r.position).length() < 3.0 # a goalkeeper knows what he will do before it is there
+	if not early and r.touch.coming and not r.touch.high and r.touch._then.is_empty() and _more(r) > 0.0 and not opening and flat(ball.spot - r.position).length() < 4.0: # and a good striker that he will shoot first time
+		var to := flat(s_goal(r) - r.position); early = to.length() < 11.0 + 5.0 * _more(r) and absf(wrapf(atan2(to.x, to.y) - r.facing, -PI, PI)) < 1.3 and absf(r.position.z) < to.length() * 0.8 and randf() < 0.1 + 0.6 * _more(r); first = early
 	if not has(r) and not early or r.touch.asked != "" or r.state == "kick":
 		r.want = Vector2.ZERO; r.sprint = false; return
 	if _n % 4: return
 	var s := of(r); var them := foes(r); var g := flat(s.goal.position - r.position); var d := g.length(); var f := _nearest(r.position, 1 - team[r]); var o := flat(f.position + f.mind.velocity() * 0.2 - r.position); var hard := o.length() < 2.6; var turned := absf(wrapf(atan2(g.x, g.y) - r.facing, -PI, PI)); var gk := r == s.men[0]; if gk: hard = true
 	var deep: bool = _more(r) > 0.0 and not gk and r.position.x * s.dir < -5.0; if deep and o.length() < 2.6 + 1.6 * _more(r): hard = true # near his own goal a good man takes no risks
-	if not opening and not (wants > 0.0 and one and led() and team[r] == 0) and d < 13.0 + 3.0 * _more(r) and turned < 1.2 + 0.4 * _more(r) and _held > (0.2 if d < 7.0 else 0.4) * (1.0 - 0.6 * _more(r)) and absf(r.position.z) < d * 0.9:
+	if not opening and not (wants > 0.0 and one and led() and team[r] == 0) and d < 13.0 + 4.5 * _more(r) and turned < 1.2 + 0.5 * _more(r) and (first or _held > (0.2 if d < 7.0 else 0.4) * (1.0 - 0.6 * _more(r))) and absf(r.position.z) < d * 0.9:
 		var z := (Goal.W - 0.35) * (1.0 if randf() < 0.5 else -1.0); if randf() < _more(r): z = absf(z) * signf(-them.men[0].position.z + 0.001) # where the goalkeeper is not
 		if _open(ball.spot, Vector3(s.goal.position.x, 0, z), them) > 0.35 + 0.3 * _more(r) or d < 6.0:
 			var at := s.goal.position + Vector3(0, 0, z + randfn(0.0, (0.05 if by_itself or team[r] == 0 else lerpf(0.075, 0.025, level) - 0.015 * edge) * d)); r.touch.ask("hard", randf_range(0.2, 0.75) * (1.0 - 0.6 * _more(r)) + 0.68 * _more(r), null, false, atan2(at.x - ball.spot.x, at.z - ball.spot.z))
@@ -654,6 +658,7 @@ func _play(r: Runner) -> void:
 		var m: Runner = main.man; var far := flat(m.position - r.position).length(); var clear := _open(ball.spot, m.position + m.mind.velocity() * 0.4, them)
 		if far > 2.0:
 			wants = 0.0; r.touch.ask("lob" if far > 6.0 and clear < 0.3 and o.length() > 1.5 else "side", 0.35, m, o.length() < 2.2); return
+	if first: return
 	if not called and (early or _held > (0.35 if hard else 1.0 if not opening else 0.9) * (1.0 - (0.55 * _more(r) if not opening else 0.0))):
 		var best: Runner = null; var most := 0.75 if hard or opening else 1.25 - 0.3 * _more(r) + (0.2 if d < 20.0 else 0.0); if gk: most = 1.1 # so near his own goal only what is safe
 		for m in s.men:
