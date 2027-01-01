@@ -1,11 +1,11 @@
 class_name Place extends Node3D
-## Where they play: a real place, photographed all round and thrown on walls far enough away, with a court of its own ground in the middle of it. Nobody watches.
+## Where they play: a real place, photographed all round and thrown on walls far enough away, with a court of its own ground in the middle of it, and people who have come to watch.
 ## mid = the part of the photograph behind the far line; eye = where it was taken (its height sets how large everything in it looks); room = half its size and how high its walls go; low = how far they go down.
 const LIST := {
-	"roof": {"name": "ROOFTOP", "town": "City centre, sunset", "lift": 0.80, "mid": 0.43, "eye": Vector3(0, -0.6, 0), "room": Vector3(70, 45, 52), "low": -45.0, "floor": Vector2(30.5, 18.0), "photo": Vector2(-1, 0), "tex": "concrete", "tile": 4.0, "tint": Color(0.62, 0.63, 0.70), "inside": Color(0.17, 0.33, 0.40, 0.85), "marked": Color(0.62, 0.32, 0.20, 0.85), "round": Color(0, 0, 0, 0), "ink": Vector3(0.62, 0.62, 0.64), "sun": Vector2(0.60, 34), "sunlight": Color(1.0, 0.80, 0.66), "power": 0.5, "sky": Color(0.70, 0.74, 0.92), "fill": 0.66, "dark": 0.24, "wall": "concrete", "paint": Color(1.05, 1.0, 1.0), "cap": Color(1.2, 1.14, 1.12), "wire": Color(0.2, 0.2, 0.22)},
+	"roof": {"name": "ROOFTOP", "town": "City centre, sunset", "lift": 0.80, "mid": 0.43, "eye": Vector3(0, -0.6, 0), "room": Vector3(70, 45, 52), "low": -45.0, "floor": Vector2(30.5, 18.0), "photo": Vector2(-1, 0), "tex": "concrete", "tile": 4.0, "tint": Color(0.62, 0.63, 0.70), "inside": Color(0.17, 0.33, 0.40, 0.85), "marked": Color(0.62, 0.32, 0.20, 0.85), "round": Color(0, 0, 0, 0), "ink": Vector3(0.62, 0.62, 0.64), "sun": Vector2(0.60, 34), "sunlight": Color(1.0, 0.80, 0.66), "power": 0.5, "sky": Color(0.70, 0.74, 0.92), "fill": 0.66, "dark": 0.24, "wall": "concrete", "paint": Color(1.05, 1.0, 1.0), "cap": Color(1.2, 1.14, 1.12), "wire": Color(0.2, 0.2, 0.22), "mural": "mural_sun", "border": Color(0.50, 0.22, 0.15, 0.85), "slab": 4.2, "mark": 0.5},
 	"beach": {"name": "BEACH", "town": "By the sea, afternoon", "lift": 0.95, "mid": 0.17, "eye": Vector3(0, 1.7, 0), "room": Vector3(90, 45, 60), "low": -0.2, "floor": Vector2(90, 60), "photo": Vector2(6.0, 26.0), "tex": "sand", "tile": 3.2, "tint": Color(1.22, 1.11, 0.93), "warm": Color(1.15, 1.06, 0.91), "sand": true, "inside": Color(0, 0, 0, 0), "marked": Color(0, 0, 0, 0), "round": Color(0, 0, 0, 0), "ink": Vector3(0.03, 0.12, 0.34), "sun": Vector2(0.60, 40), "sunlight": Color(1.0, 0.95, 0.85), "power": 0.74, "sky": Color(0.80, 0.84, 0.95), "fill": 0.46, "dark": 0.42, "wall": "planks", "paint": Color(1.7, 1.62, 1.5), "cap": Color(1.9, 1.8, 1.6), "wire": Color(0.93, 0.93, 0.90)},
-	"estate": {"name": "ESTATE", "town": "Between the blocks", "lift": 0.74, "mid": 0.36, "eye": Vector3(0, 3.45, 0), "room": Vector3(28.2, 45, 17), "low": -0.2, "floor": Vector2(28.2, 17), "photo": Vector2(1.4, 3.6), "tex": "tar", "tile": 3.6, "tint": Color(1.35, 1.36, 1.38), "inside": Color(0, 0, 0, 0), "marked": Color(0.52, 0.17, 0.12, 0.6), "round": Color(0, 0, 0, 0), "ink": Vector3(0.72, 0.72, 0.68), "sun": Vector2(0.70, 62), "sunlight": Color(1.0, 0.98, 0.95), "power": 0.45, "sky": Color(0.86, 0.88, 0.92), "fill": 0.62, "dark": 0.26, "wall": "concrete", "paint": Color(0.95, 1.0, 0.96), "cap": Color(1.15, 1.15, 1.1), "wire": Color(0.24, 0.26, 0.25)},
-	"school": {"name": "SCHOOL HALL", "town": "Under the roof", "lift": 0.95, "mid": 0.27, "eye": Vector3(0, 2.45, 0), "room": Vector3(29.6, 45, 18.8), "low": -0.2, "floor": Vector2(29.6, 18.8), "photo": Vector2(1.0, 4.0), "tex": "concrete", "tile": 3.0, "tint": Color(0.86, 0.80, 0.70), "inside": Color(0.10, 0.36, 0.26, 0.9), "marked": Color(0.72, 0.50, 0.16, 0.9), "round": Color(0, 0, 0, 0), "ink": Vector3(0.75, 0.74, 0.70), "sun": Vector2(0.10, 70), "sunlight": Color(1.0, 0.94, 0.82), "power": 0.45, "sky": Color(0.95, 0.90, 0.80), "fill": 0.62, "dark": 0.22, "wall": "planks", "paint": Color(1.8, 1.55, 1.2), "cap": Color(1.9, 1.6, 1.25), "wire": Color(0.16, 0.24, 0.20)},
+	"estate": {"name": "ESTATE", "town": "Between the blocks", "lift": 0.74, "mid": 0.36, "eye": Vector3(0, 3.45, 0), "room": Vector3(28.2, 45, 17), "low": -0.2, "floor": Vector2(28.2, 17), "photo": Vector2(1.4, 3.6), "tex": "tar", "tile": 3.6, "tint": Color(1.35, 1.36, 1.38), "inside": Color(0.27, 0.41, 0.36, 0.86), "marked": Color(0.23, 0.36, 0.32, 0.86), "round": Color(0, 0, 0, 0), "ink": Vector3(0.72, 0.72, 0.68), "sun": Vector2(0.70, 62), "sunlight": Color(1.0, 0.98, 0.95), "power": 0.45, "sky": Color(0.86, 0.88, 0.92), "fill": 0.62, "dark": 0.26, "wall": "concrete", "paint": Color(0.95, 1.0, 0.96), "cap": Color(1.15, 1.15, 1.1), "wire": Color(0.24, 0.26, 0.25), "mural": "mural_sky", "border": Color(0.22, 0.30, 0.42, 0.86), "slab": 5.0, "mark": 0.6, "leaves": 0.34},
+	"school": {"name": "SCHOOL HALL", "town": "Under the roof", "lift": 0.95, "mid": 0.27, "eye": Vector3(0, 2.45, 0), "room": Vector3(29.6, 45, 18.8), "low": -0.2, "floor": Vector2(29.6, 18.8), "photo": Vector2(1.0, 4.0), "tex": "concrete", "tile": 3.0, "tint": Color(0.86, 0.80, 0.70), "inside": Color(0.10, 0.36, 0.26, 0.9), "marked": Color(0.72, 0.50, 0.16, 0.9), "round": Color(0, 0, 0, 0), "ink": Vector3(0.75, 0.74, 0.70), "sun": Vector2(0.10, 70), "sunlight": Color(1.0, 0.94, 0.82), "power": 0.45, "sky": Color(0.95, 0.90, 0.80), "fill": 0.62, "dark": 0.22, "wall": "planks", "paint": Color(1.8, 1.55, 1.2), "cap": Color(1.9, 1.6, 1.25), "wire": Color(0.16, 0.24, 0.20), "border": Color(0.66, 0.46, 0.15, 0.9), "slab": 5.0, "mark": 0.5},
 	"stadium": {"name": "GRAND STADIUM", "town": "Full house, afternoon", "fans": {"rows": 15, "light": 1.0, "seat": Color(0.62, 0.40, 0.02)}, "lift": 0.95, "mid": 0.12, "eye": Vector3(0, 1.7, 0), "room": Vector3(95, 60, 75), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "concrete", "tile": 3.0, "tint": Color(0.66, 0.67, 0.70), "inside": Color(0.12, 0.42, 0.20, 0.97), "marked": Color(0.08, 0.32, 0.15, 0.97), "round": Color(0.09, 0.20, 0.45, 0.97), "ink": Vector3(0.80, 0.80, 0.78), "sun": Vector2(0.62, 46), "sunlight": Color(1.0, 0.96, 0.88), "power": 0.66, "sky": Color(0.82, 0.87, 0.97), "fill": 0.56, "dark": 0.34, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
 	"arena": {"name": "NATIONAL ARENA", "town": "Under the lights, sold out", "fans": {"rows": 17, "light": 0.72, "seat": Color(0.16, 0.02, 0.02)}, "lift": 1.1, "mid": 0.52, "eye": Vector3(0, 4.0, 0), "room": Vector3(60, 45, 48), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "planks", "tile": 3.4, "tint": Color(1.5, 1.25, 0.95), "inside": Color(0.07, 0.30, 0.55, 0.97), "marked": Color(0.04, 0.20, 0.42, 0.97), "round": Color(0.58, 0.10, 0.12, 0.97), "ink": Vector3(0.85, 0.85, 0.85), "sun": Vector2(0.60, 72), "sunlight": Color(1.0, 0.96, 0.92), "power": 0.66, "sky": Color(0.90, 0.88, 0.95), "fill": 0.60, "dark": 0.24, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
 	"field": {"name": "TRAINING FIELD", "town": "Grass", "lift": 0.72, "mid": 0.27, "eye": Vector3(30, 1.7, 0), "room": Vector3(110, 45, 90), "low": -0.2, "sun": Vector2(0.55, 48), "sunlight": Color(1, 0.96, 0.90), "power": 0.62, "sky": Color(0.80, 0.84, 0.92), "fill": 0.55, "dark": 0.30},
@@ -13,6 +13,7 @@ const LIST := {
 const COURTS := ["roof", "beach", "estate", "school"]
 const VENUES := ["stadium", "arena"] ## where countries meet: these have stands full of people
 var fans: Fans ## only there
+var folk: Folk ## close round every court
 var here := ""
 var walls := MeshInstance3D.new()
 var ground := MeshInstance3D.new()
@@ -37,12 +38,13 @@ func go(where: String, wide := 0.0) -> void:
 	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift); m.set_shader_parameter("warm", p.get("warm", Color.WHITE))
 	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
 	Pitch.shade.set_shader_parameter("sun", -toward); Pitch.shade.set_shader_parameter("dark", p.dark)
-	walls.mesh = _shell(p); ground.visible = p.has("floor"); _dust.clear(); fans = null; if rim: rim.queue_free(); rim = null
+	walls.mesh = _shell(p); ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; if rim: rim.queue_free(); rim = null
 	if not p.has("floor"): return
 	var pl := PlaneMesh.new(); pl.size = p.floor * 2.0; if p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
 	ground.mesh = pl
 	for k in ["tile", "tint", "inside", "marked", "photo"]: _floor.set_shader_parameter(k, p[k])
-	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink); _rim(p)
+	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink)
+	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p)
 
 ## A room with round corners, open at the top but for a lid far above.
 func _shell(p: Dictionary) -> ArrayMesh:
@@ -57,11 +59,57 @@ func _rim(p: Dictionary) -> void:
 	if p.has("sand"): _beach(p); return
 	if p.has("fans"): _venue(p); return
 	rim = Node3D.new(); add_child(rim); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := Fives.L + out; var B := Fives.B + out; var e := 0.14; var end := B - (Goal.W + 0.2 if out == 0.0 else 0.0); var cap: Color = p.cap / p.paint
-	for q in [[Vector3(0, 0, -B - e), Vector3(L * 2 + 0.5, 1.0, 0.12)], [Vector3(0, 0, B + e), Vector3(L * 2 + 0.5, 0.35, 0.12)], [Vector3(L + e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(L + e, 0, -B + end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, -B + end / 2), Vector3(0.12, 1.0, end)]]: _box(st, q[0], q[1], Color.WHITE, cap)
+	var white := _new(); var back := _new(); var lanes := [[Vector2(-L, -B), Vector2(L, -B), 1.0], [Vector2(L, -B), Vector2(L, -B + end), 1.0], [Vector2(L, B - end), Vector2(L, B), 1.0], [Vector2(L, B), Vector2(-L, B), 0.35], [Vector2(-L, B), Vector2(-L, B - end), 1.0], [Vector2(-L, -B + end), Vector2(-L, -B), 1.0]]
+	for q in lanes: _board(white, q[0], q[1], q[2], 0.08); _board(back, q[1], q[0], q[2], -0.20)
+	var panel := StandardMaterial3D.new(); panel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; panel.vertex_color_use_as_albedo = true; panel.albedo_texture = load("res://assets/places/panel.jpg"); panel.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; panel.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, white, panel); _paint(rim, back, panel)
+	if p.has("mural"):
+		var high := 3.6; var x := -L - 1.95; var z := B + 0.6; var wall := _new(); var lit := _light(p, Vector3.RIGHT)
+		for q in [[z, 0.0, 0.0], [-z, 0.0, 1.0], [z, high, 0.0], [-z, 0.0, 1.0], [-z, high, 1.0], [z, high, 0.0]]: wall.set_color(lit); wall.set_uv(Vector2(q[2], 1.0 - q[1] / high)); wall.add_vertex(Vector3(x, q[1], q[0]))
+		var art := panel.duplicate(); art.albedo_texture = load("res://assets/places/%s.jpg" % p.mural); _paint(rim, wall, art); _box(st, Vector3(x - 0.12, 0, 0), Vector3(0.2, high + 0.08, z * 2), Color(0.62, 0.60, 0.58), Color(0.75, 0.74, 0.72))
 	if p.photo.x < 0.0:
 		var f: Vector2 = p.floor
 		for q in [[Vector3(0, 0, -f.y), Vector3(f.x * 2, 0.95, 0.3)], [Vector3(0, 0, f.y), Vector3(f.x * 2, 0.5, 0.3)], [Vector3(f.x, 0, 0), Vector3(0.3, 0.95, f.y * 2)], [Vector3(-f.x, 0, 0), Vector3(0.3, 0.95, f.y * 2)]]: _box(st, q[0], q[1], Color(0.92, 0.90, 0.90), Color(1.1, 1.08, 1.06))
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.vertex_color_use_as_albedo = true; mt.albedo_texture = load("res://assets/places/%s.jpg" % p.wall); mt.albedo_color = p.paint; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(m); _cage(p)
+
+## How much light a wall takes that looks that way.
+func _light(p: Dictionary, n: Vector3) -> Color: var g: float = p.sky.get_luminance(); var k: Color = p.sky.lerp(Color(g, g, g), 0.7) * (p.fill * 1.05) + p.sunlight * (p.power * maxf(n.dot(toward), 0.0)); k.a = 1.0; return k
+func _board(st: SurfaceTool, a: Vector2, b: Vector2, high: float, off: float) -> void:
+	var l := a.distance_to(b); var t := (b - a) / l; var n := Vector2(-t.y, t.x); var lit := _light(LIST[here], Vector3(n.x, 0, n.y)); a -= n * off; b -= n * off
+	for e in [[a, 0.0, 0.0], [b, 0.0, 1.0], [a, high, 0.0], [b, 0.0, 1.0], [b, high, 1.0], [a, high, 0.0]]: st.set_color(lit); st.set_uv(Vector2((a.x + a.y) * 0.13 + e[2] * l / 5.0, (high - e[1]) / 1.0)); st.add_vertex(Vector3(e[0].x, e[1], e[0].y))
+
+## Those who watch: in twos, threes and fours right behind the boards, some on a few rows of planks; a big match has a close line of them.
+func _people(p: Dictionary) -> void:
+	var L := Fives.L + out; var B := Fives.B + out; var who := []; var d := RandomNumberGenerator.new(); d.seed = hash(here); var big := p.has("fans"); var last := [-1, -1, -1]; var pool := [0, 4, 5, 6, 7, 8, 9, 10, 12] if p.has("sand") else [0, 1, 4, 5, 6, 7, 0, 4, 5, 6, 7, 2, 3, 8, 9, 10, 11, 12, 14, 15, 13] ## the lightly dressed on the beach
+	var add := func(at: Vector3, way: float, sits: bool) -> void:
+		var k: int = pool[d.randi() % pool.size()]; while k in last: k = pool[d.randi() % pool.size()]
+		last.pop_front(); last.append(k); var whose := 0.0
+		if big: whose = (0.5 if at.x + d.randfn(0.0, 3.0) < 0.0 else 1.0) if d.randf() < 0.72 else 0.0
+		elif d.randf() < 0.22: whose = 0.5 if d.randf() < 0.6 else 1.0
+		who.append([at, way, k, whose, sits])
+	var seats := [] if big or p.has("sand") else [[-17.0, -8.0], [3.0, 12.0]]
+	if not seats.is_empty():
+		var st := _new(); var wood := Color(0.56, 0.44, 0.31); var steel := Color(0.40, 0.42, 0.45)
+		for q in seats:
+			var mid: float = (q[0] + q[1]) / 2.0; var wide: float = q[1] - q[0]
+			for k in 3:
+				var z := -B - 1.75 - 0.68 * k; var y := 0.28 + 0.36 * k; _box(st, Vector3(mid, y + 0.40, z), Vector3(wide, 0.05, 0.30), wood, wood * 1.25); _box(st, Vector3(mid, y - 0.05, z + 0.36), Vector3(wide, 0.05, 0.30), wood * 0.8, wood)
+				for i in 4: _box(st, Vector3(q[0] + 0.3 + (wide - 0.6) * i / 3.0, 0, z), Vector3(0.05, y + 0.40, 0.05), steel, steel)
+				var x: float = q[0] + 0.4; 
+				while x < q[1] - 0.3:
+					if d.randf() < 0.55: add.call(Vector3(x, y, z), d.randf_range(-0.15, 0.15), true)
+					x += 0.62
+		var flat_ := StandardMaterial3D.new(); flat_.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; flat_.vertex_color_use_as_albedo = true; flat_.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, st, flat_)
+	for side in 4: # far, right, near, left
+		if side == 3 and p.has("mural"): continue
+		var dir := Vector2(0, -1).rotated(PI / 2 * side); var t := Vector2(-dir.y, dir.x); var far := B if side % 2 == 0 else L; var half_ := L if side % 2 == 0 else B; var way := atan2(-dir.x, -dir.y); var s := -half_ + 0.8
+		while s < half_ - 0.6:
+			var n := d.randi_range(2, 4) if not big else d.randi_range(3, 7)
+			for i in n:
+				var on := s + i * (0.66 if not big else 0.60) + d.randf_range(-0.08, 0.08); var back := 0.62 + (0.55 if i % 3 == 1 and not big else 0.0) + d.randf_range(0.0, 0.18); var at := dir * (far + back) + t * on
+				if on > half_ - 0.4 or side % 2 == 1 and out == 0.0 and absf(on) < Goal.W + 0.9 or side == 0 and seats.any(func(q): return at.x > q[0] - 0.3 and at.x < q[1] + 0.3): continue
+				add.call(Vector3(at.x, 0, at.y), way + d.randf_range(-0.35, 0.35), false)
+			s += n * 0.63 + (d.randf_range(0.5, 1.4) if big else d.randf_range(1.3, 4.0) * (2.0 if side == 2 else 1.0))
+	folk = Folk.new(who, Vector2(L, B), p, toward); rim.add_child(folk)
 
 ## Lit boards on the lines, or beside them; over them, when the ball stays in, clear panes; behind them the stands.
 func _venue(p: Dictionary) -> void:

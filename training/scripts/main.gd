@@ -481,6 +481,7 @@ func tick(dt: float) -> void:
 		if u <= 0.0: _look = l.spot + Vector3(0, 0.95, 0)
 		cam.position = from.lerp(cam.position, u); aim = at.lerp(aim, u)
 	cam.look_at(aim); if entrance.on and entrance.tilt: cam.rotate_object_local(Vector3.BACK, entrance.tilt)
+	if place.folk: place.folk.look(ball.position)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
 
 func _drill(dt: float) -> void:
@@ -489,7 +490,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.51.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.52.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

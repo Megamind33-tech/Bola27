@@ -218,3 +218,10 @@ Each order has its own shape, tempo and pass (`_attack`, `_play` in `scripts/fiv
 | SHORT | 11.9 | 8.0 m | 1.2 m | 0.7 | 11 : 5 |
 | MIXED | 8.8 | 8.7 m | 1.0 m | 0.5 | 11 : 10 |
 | DIRECT | 7.4 | 9.5 m | 2.9 m | 0.8 | 15 : 8 |
+
+## 0.52.0: people round the court, and courts that look used
+Asked: fans and grounds as in the newest three against three games, and realistic. Their pictures were only looked at; nothing of them is in here.
+- **People** (`scripts/folk.gd`, `folk.gdshader`, `art/folk.py`): sixteen Rocketbox people (MIT) in everyday clothes, 820 triangles each, five recorded movements each (stand, wait, clap, cheer, sit) as places of corners in a texture, 32 pictures a movement. One mesh for each side of the court, nothing worked out per person outside the shader. Head and shoulders follow the ball. `joy` / `woe` from `_cheer`, the two kinds of arms never half mixed for long (that shrinks the forearm). Loose groups right behind the boards, two small planks stands on the far side; a closed front line in the two big venues, before the seated crowd (`scripts/fans.gd`, as it was).
+- **Courts** (`_rim`, `_people` in `scripts/place.gd`, `court.gdshader`, `art/street.py`): worn white boards with steel posts, a mural behind the left goal (estate, roof), a painted border, old B27 paint in the middle, joints of the slabs, shade of trees on the estate.
+- Draw calls: street 79 -> 84, beach 84 -> 86, stadium 88 -> 90. Triangles in the match picture 27 000 -> about 85 000. Texture of the movements 19 MB.
+- Left: sixteen people only, so the same one is seen again; faces are coarse from nearer than about 3 m; nobody films with a phone yet.

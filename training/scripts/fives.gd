@@ -141,6 +141,7 @@ func start() -> void:
 		for c in [s.kc, s.dc]: c.ball = ball; c.balls = [ball]; c.goal = s.own; c.man = s.men[1]; c.mate = sides[1 - i].men[1] if sides.size() > 1 else s.men[2]
 		s.keeper.side = -s.dir; s.lost = 9.0; s.men[0].fence = s.own
 	for k in range(1, N + 1): var r := sides[0].men[k]; r.mind.skill = him.mind.skill; r.touch.style = him.touch.style; r.touch.has = him.touch.has; r.touch.prefer = him.touch.prefer # what the owner chose holds for his whole side
+	if main.place.folk: main.place.folk.dress(shirt(), rival.shirt)
 	if main.place.fans: main.place.fans.dress(shirt(), rival.shirt, land(), str(rival.get("nation", "")))
 	_dress(); main.club.against = rival.shirt; _line_up(); main.club.learnt = []; tally = NONE.duplicate(); _gave = []; clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
@@ -700,7 +701,11 @@ func _back(p: Vector3) -> Vector3: var d := p - _from; d.y = 0.0; var l := 5.2 i
 
 ## The people in the stands: glad, or up for a moment because something may happen.
 func _cheer(i: int, much: float) -> void:
-	var w: Fans = main.place.fans; if w == null: return
+	var q: Folk = main.place.folk
+	if q: q.joy = maxf(q.joy, much) if i == 0 else maxf(q.joy, much * 0.5); q.woe = maxf(q.woe, much) if i == 1 else maxf(q.woe, much * 0.5)
+	var w: Fans = main.place.fans
+	if w == null and much > 0.9: main.sounds.roar(-7.0) # a few dozen, not a full house
+	if w == null: return
 	if i == 0: w.joy = maxf(w.joy, much)
 	else: w.woe = maxf(w.woe, much)
 	if much > 0.9: main.sounds.roar(0.0)

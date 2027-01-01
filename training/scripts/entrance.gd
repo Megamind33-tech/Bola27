@@ -75,6 +75,7 @@ func _next(i: int) -> void:
 			for m in f.sides[q[1]].men: if m != r: _put(m, Vector3([-1.25, 1.25, -2.3][k], 0, -2.3 - 0.35 * k), [0.25, -0.25, 0.3][k]); k += 1
 			_cues[3] = (func(): r.mind._enter(["warm_joy_pump", "warm_joy_wide", "warm_joy_up"][(r.face + q[1]) % 3], 0.25, 0.25))
 			for m in f.sides[q[1]].men: if m != r and m != f.sides[q[1]].men[0]: _cues[20 + 9 * m.get_meta("seat")] = (func(): m.mind._enter("warm_joy_pump" if (m.face + q[1]) % 2 == 0 else "warm_joy_wide", 0.2, 0.3))
+			if main.place.folk: main.place.folk.joy = 1.0; main.place.folk.woe = 1.0
 			if main.place.fans: main.place.fans.joy = 0.8; main.place.fans.woe = 0.8
 		"duel":
 			_put(r, Vector3(-0.60, 0, 0.9), PI / 2); _put(_man(1, q[4]), Vector3(0.60, 0, 0.9), -PI / 2); b.visible = true; b.put(Vector3(0, 0, 0.9)); var z := 0
