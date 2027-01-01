@@ -41,8 +41,11 @@ func call_(u: Dictionary, r: Dictionary, line: String) -> void:
 	long = 0.0; for q in shots: long += q[3]
 	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true); if main.place.fans: main.sounds.roar(-4.0)
 func e0(a: int, c: int) -> int: return 6 - a - c # the third of us
+var _lit := 1.0
+func _lamps(yes: bool) -> void: # under the lamps of the tunnel light comes from everywhere
+	var k := 1.75 if yes else 1.0; main.place.env.ambient_light_energy *= k / _lit; _lit = k
 func leave() -> void:
-	on = false; _dark(1.0, -1.0); main.sounds.air.behind(0.0); if main.place.tunnel: main.place.tunnel.open = false
+	_lamps(false); on = false; _dark(1.0, -1.0); main.sounds.air.behind(0.0); if main.place.tunnel: main.place.tunnel.open = false
 	for m in main.fives.men: m.visible = true; if m.mood: m.mood.mirror = null; m.mood.set_ = null
 	main.cam.fov = 34.0; _bang = -9.0
 	_i = -1; tilt = 0.0; main.fives.ball.visible = true; main.sounds.drums(false); _wipe(); queue_redraw()
@@ -64,13 +67,16 @@ func _next(i: int) -> void:
 			_dark(0.0, 0.0)
 			if main.place.fans: main.place.fans.joy = 0.6
 		"screen": main.place.led.sides()
-		"sky": main.place.blaze.rest(); main.place.blaze.flares(0, 5, 20.0); main.place.blaze.flares(1, 5, 20.0); main.place.blaze.show_(2.2, -1, 0.24)
+		"sky":
+			main.place.blaze.rest(); main.place.blaze.flares(0, 5, 20.0); main.place.blaze.flares(1, 5, 20.0); main.place.blaze.show_(2.2, -1, 0.24)
+			for k in 4: main.place.blaze.shell(Vector3([-11.0, 9.0, -1.0, 17.0][k], [47.0, 52.0, 42.0, 45.0][k], -34.0), [3, 0, 1, 0][k], Blaze.HUES[[2, 0, 1, 4][k]], [15.0, 17.0, 12.0, 14.0][k], [1.75, 1.35, 1.0, 0.55][k])
 		"tunnel", "out", "walk":
 			var z: float = main.place.tunnel.mouth - {"tunnel": 4.6, "out": 5.4, "walk": 0.6}[q[0]]; main.place.tunnel.open = q[0] != "tunnel"; if q[0] == "walk": main.place.tunnel.now(true)
 			for s in 2: for k in 4:
 				var m := _man(s, 3 - k); _put(m, Vector3((-0.78 if s == 0 else 0.78) + 0.07 * sin(k * 2.3 + s), 0, z - 1.25 * k), 0.0)
 				if q[0] != "tunnel": _walks.append(m)
 				m.mood.mirror = Vector3(0, 1.62, 3.0) if q[0] == "tunnel" else null; if q[0] == "tunnel": m.mind.still = -6.0; m.mood.set_ = Vector4(0.35 * float(k % 2), 0, 0, 0.9)
+			_lamps(q[0] in ["tunnel", "out"])
 			main.sounds.air.behind({"tunnel": 1.0, "out": 0.72, "walk": 0.0}[q[0]])
 			if q[0] == "walk": main.sounds.roar(2.0); main.place.blaze.jets(q[3] + 0.8, false); if main.ground() == "arena": main.place.blaze.flares(0, 4, 14.0); main.place.blaze.flares(1, 4, 14.0)
 		"dribble":

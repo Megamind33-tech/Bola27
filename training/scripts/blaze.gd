@@ -36,9 +36,9 @@ var say := Callable() ## who plays the sounds
 func _say(n: String, loud: float, high := 1.0) -> void: if say.is_valid(): say.call(n, loud, high)
 
 ## A shell that climbs now and bursts there in a moment.
-func shell(at: Vector3, kind: int, hue: Color, far := 12.0) -> void:
-	_burn(0, at, hue, Color(clock + 1.25, kind, _luck.randf() * 9.0, far), clock + 8.5); _say("rise", -19.0); var loud := _luck.randf_range(-7.0, -3.5)
-	_plan.append([clock + 1.25, func(): _flash = 1.0]); _plan.append([clock + 1.36, func(): _say("boom%d" % (_luck.randi() % 3), loud)]); if kind == 2: _plan.append([clock + 2.35, func(): _say("crackle", -11.0)])
+func shell(at: Vector3, kind: int, hue: Color, far := 12.0, ago := 0.0) -> void: # ago: it has been in the air for so long already
+	var at_ := clock + 1.25 - ago; _burn(0, at, hue, Color(at_, kind, _luck.randf() * 9.0, far), at_ + 7.25); _say("rise", -19.0); var loud := _luck.randf_range(-7.0, -3.5)
+	_plan.append([at_, func(): _flash = 1.0]); _plan.append([at_ + 0.11, func(): _say("boom%d" % (_luck.randi() % 3), loud)]); if kind == 2: _plan.append([at_ + 1.1, func(): _say("crackle", -11.0)])
 ## Shells for so long, from behind the roofs.
 func show_(long: float, who := -1, every := 0.5) -> void:
 	if not open: return
