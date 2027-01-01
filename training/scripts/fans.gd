@@ -59,6 +59,16 @@ func _init(hx: float, hz: float, rows: int, light: float, seat: Color, room: Dic
 				for i in road.size() - 1:
 					for e in [[i, -0.4, 0.5], [i, 2.6, 1.0], [i + 1, -0.4, 0.5], [i + 1, -0.4, 0.5], [i, 2.6, 1.0], [i + 1, 2.6, 1.0]]: var w: Vector2 = road[e[0]]; stone.set_color(Color(0.075, 0.08, 0.10) * e[2] * light); stone.add_vertex(Vector3(w.x, high + e[1], w.y))
 				_out = high
+		if room.has("hall"):
+			var top := Vector2(rows * DEEP, _out); _upper(k, fx, fz, top, Hall.TIER[room.hall], light, v, uv, c, ix, floor_, out); var hall := Hall.new(room.hall)
+			var way_ := func(d: float) -> Array: return _road(k, fx, fz, d)
+			hall.side(way_, out, front, top, half_ + 1.0); _put(box, hall.solid(), _stone); if room.hall == "open": _put(box, hall.lamps(), _lamp)
+			var strip := _new(); var b := Hall.tier(top); var way: Array = way_.call(b.x - 1.33); var s := k * 31.0
+			for i in way.size() - 1:
+				var l: float = (way[i] as Vector2).distance_to(way[i + 1]) / 7.0
+				for e in [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]: var w: Vector2 = way[i + e[0]]; strip.set_uv(Vector2(s + l * e[0], 1.0 - e[1])); strip.add_vertex(Vector3(w.x, b.y - 0.95 + e[1] * 0.95, w.y))
+				s += l
+			_put(box, strip.commit(), lit)
 		var first := _road(k, fx, fz, 0.0)
 		for i in first.size() - 1: for e in [[i, 0.0], [i, 0.95], [i + 1, 0.0], [i + 1, 0.0], [i, 0.95], [i + 1, 0.95]]: var w: Vector2 = first[e[0]] - out * STEP * (1.0 if absf(first[e[0]].dot(out) - front) < 0.01 else 0.0); stone.set_color(Color(0.10, 0.11, 0.14) * light * (0.55 + 0.45 * e[1])); stone.add_vertex(Vector3(w.x, e[1], w.y))
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var people := ArrayMesh.new(); people.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); people.custom_aabb = people.get_aabb().grow(1.5)
@@ -71,6 +81,25 @@ var _rows := 0
 ## How high a ball comes to rest that falls among them: on the steps, a little above them, for it lands on people.
 func ground(at: Vector3) -> float:
 	var d := maxf(absf(at.x) - _edge.x, absf(at.z) - _edge.y) + STEP; return 0.0 if d < 0.0 else 0.9 + minf(floorf(d / DEEP), _rows) * RISE
+var _stone := Hall.stone()
+var _lamp := Hall.light()
+## The second tier: pictures of people on steeper steps.
+func _upper(k: int, fx: float, fz: float, top: Vector2, rows: int, light: float, v: PackedVector3Array, uv: PackedVector2Array, c: PackedColorArray, ix: PackedInt32Array, floor_: SurfaceTool, out: Vector2) -> void:
+	var base := Hall.tier(top)
+	for r in rows:
+		var back := base.x + r * DEEP; var road := _road(k, fx, fz, back); var next := _road(k, fx, fz, back + DEEP); var high := base.y + 0.45 + r * Hall.RISE; var shade := lerpf(0.86, 0.5, float(r) / rows); var s := SEAT * 0.5; var gone := 0.0; var n := r * 23 + k * 71 + 900
+		for i in road.size() - 1:
+			var a: Vector2 = road[i]; var b: Vector2 = road[i + 1]; var p: Vector2 = next[i]; var q: Vector2 = next[i + 1]; var l := a.distance_to(b); var way := (b - a) / l
+			for e in [[a, high - 0.45, 0], [p, high + Hall.RISE - 0.45, 1], [b, high - 0.45, 0], [b, high - 0.45, 0], [p, high + Hall.RISE - 0.45, 1], [q, high + Hall.RISE - 0.45, 1]]: floor_.set_uv(Vector2(0, r + e[2] * 0.999)); floor_.set_color(Color(light * shade * 0.8, 0, 0)); floor_.add_vertex(Vector3(e[0].x, e[1], e[0].y))
+			while s < l:
+				var at := a + way * s; var on := fposmod(at.dot(Vector2(-out.y, out.x)), AISLE); s += SEAT; n += 1
+				if on < 1.1:
+					if gone <= 0.0: gone = 1.0; _stair(floor_, at, out, high, light * shade, Hall.RISE)
+					continue
+				gone = 0.0; var o := v.size()
+				for e in [Vector2(-0.5, 0), Vector2(0.5, 0), Vector2(0.5, 1), Vector2(-0.5, 1)]: v.append(Vector3(at.x, high - 0.45, at.y)); uv.append(e); c.append(Color((n % 256) / 255.0, ((n / 256) * 7 + r * 11 + k * 53) % 256 / 255.0, 0, shade))
+				for e in [0, 1, 2, 0, 2, 3]: ix.append(o + e)
+			s -= l
 func look(at: Vector3) -> void: _skin.set_shader_parameter("ball", at)
 ## So many seats of every real row, with people on nearly all of them: made once, put there many times. They look along +z.
 func _block(seats: int) -> ArrayMesh:
@@ -98,8 +127,8 @@ func _road(k: int, fx: float, fz: float, back: float) -> Array:
 	for i in range(1, 8): o.append(out * far + t * lerpf(-l, l, i / 8.0))
 	for i in 7: o.append(out * (far - r) + t * l + out.rotated(PI / 4 * i / 6.0) * r)
 	return o
-func _stair(st: SurfaceTool, at: Vector2, out: Vector2, high: float, light: float) -> void:
-	var t := Vector2(-out.y, out.x); for e in [[0.0, 0], [0.0, 1], [1.1, 0], [1.1, 0], [0.0, 1], [1.1, 1]]: var p: Vector2 = at + t * e[0] + out * DEEP * e[1]; st.set_uv(Vector2(0, e[1] * 0.999)); st.set_color(Color(light, 1, 0)); st.add_vertex(Vector3(p.x, high - 0.42 + RISE * e[1], p.y))
+func _stair(st: SurfaceTool, at: Vector2, out: Vector2, high: float, light: float, rise := RISE) -> void:
+	var t := Vector2(-out.y, out.x); for e in [[0.0, 0], [0.0, 1], [1.1, 0], [1.1, 0], [0.0, 1], [1.1, 1]]: var p: Vector2 = at + t * e[0] + out * DEEP * e[1]; st.set_uv(Vector2(0, e[1] * 0.999)); st.set_color(Color(light, 1, 0)); st.add_vertex(Vector3(p.x, high - 0.42 + rise * e[1], p.y))
 func _put(on: Node3D, m: Mesh, mt: Material) -> MeshInstance3D: var q := MeshInstance3D.new(); q.mesh = m; q.material_override = mt; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; on.add_child(q); return q
 
 var _cloth: Node3D
