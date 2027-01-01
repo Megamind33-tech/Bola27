@@ -263,3 +263,13 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - MultiMesh in the compatibility renderer: with custom data but no instance colours COLOR arrives black. Ask for both.
 - Triangles in the match picture: stadium and arena 74 000 to 79 000, estate 91 000 (was 129 000); close camera towards a full stand 164 000. Places open in 0.3 to 0.4 s (computer, without drawing).
 - Left: rows behind the fourth are flat pictures; above the stands still a photograph; cars are simple shapes and drive straight on, without people in them; not measured on the phone.
+
+## 0.57.0: the ball at his feet, low shots, no wall in the sky, built roofs
+
+- **Ball at his feet** (`scripts/touch.gd`): his plan is checked against where his boot and the ball really will be (`_still_on`); a ball under or behind him is taken along at once (`_gather`); he does not run faster than the ball lets him (`_mind`). Ball behind a running man: 0.6 % of the time under the thumb, 2.0 % for the computer's men (`tools/drib.gd`).
+- **Goalkeepers** (`scripts/keeper.gd`): a shot in flight is always watched, whoever has been told to run after the ball (`loose`): that was the real fault, he often did not see it. Low balls near him are met with hands and legs, his reaction is quicker when he is set. Placed low shots that go in (`tools/shots.gd`), easy / strong / legends: 60 / 54 / 46 % before, 15 / 9 / 8 % now. In 16 whole matches: 39 % of the shots before, 27 % now.
+- **Over the boards** (`scripts/ball.gd` `tops`, `out`, `ground`): the boards only turn a ball that hits them. Above them it flies on, lands outside, and the referee gives a kick-in, a corner or the goalkeeper's ball (`scripts/futsal.gd` `over`). `tools/overs.gd` hits balls over on purpose in all six places.
+- **Roofs** (`scripts/hall.gd`): the stadium has a second tier, a ring of roof on girders and lights under an open sky; the arena a closed roof and a score cube. The photographs are gone (7 MB). 78 to 98 draws, 142 000 to 170 000 triangles in the widest views.
+- **People outside** (`scripts/folk.gd`) step aside for one another.
+- Cost of one tick of the game at level 1.5: middle 0.62 ms, one in a hundred 2.6 ms, as in 0.56.0; one in twenty 1.5 ms (was 1.2).
+- Left: the second tier and the rows behind the fourth are flat pictures of people; not measured on the phone.

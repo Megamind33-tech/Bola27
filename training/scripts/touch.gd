@@ -630,11 +630,14 @@ func _mind(m: Mover, p: Vector3, v: Vector3) -> void:
 
 ## Will the boot he has planned with really get there? He has turned since, somebody has leant on him, or the ball has come off a leg.
 var _asks := 0
+var _path := [] ## where he and the ball should be in every tick until then, as last worked out: while they are, nothing needs to be worked out again
+var _road_ := Vector2.INF
 func _still_on(m: Mover, b: Ball) -> bool:
 	_asks -= 1; if _asks > 0 or left < 4: return true
-	_asks = 4; var c := m.copy(); var p := b.spot; var v := b.vel
-	for i in left: _mind(c, p, v); c.tick(); v *= 1.0 - Ball._loses(v.length()) * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
-	var w := p - c.toe(foot); w.y = 0.0; if w.length() > 0.42 or (p - c.pos).dot(_front(c)) < -0.1: return false
+	_asks = 4; if _road_ == m.want and left < _path.size() and (_path[left][0] as Vector3).distance_squared_to(m.pos) < 0.0121 and (_path[left][1] as Vector3).distance_squared_to(Vector3(b.spot.x, 0, b.spot.z)) < 0.0121: return true
+	var c := m.copy(); var p := b.spot; var v := b.vel; _road_ = m.want; _path.resize(left + 1)
+	for i in left: _path[left - i] = [c.pos, Vector3(p.x, 0, p.z)]; _mind(c, p, v); c.tick(); v *= 1.0 - Ball._loses(v.length()) * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
+	_path[0] = [c.pos, Vector3(p.x, 0, p.z)]; var w := p - c.toe(foot); w.y = 0.0; if w.length() > 0.42 or (p - c.pos).dot(_front(c)) < -0.1: _road_ = Vector2.INF; return false
 	toe = c.toe(foot); spot = Vector3(p.x, Ball.R, p.z); return true
 
 ## The ball lies under him or just behind him. He does not run on, and he does not go round it: the nearer foot goes onto it and takes it with him, to where he will be half a second from now.

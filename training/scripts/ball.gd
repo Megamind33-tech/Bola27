@@ -59,7 +59,7 @@ func _move() -> void:
 		if ground.is_valid(): deep = R + ground.call(spot)
 		if absf(spot.x) > hall.x - R and spot.x * vel.x > 0.0: vel.x *= -0.5
 		if absf(spot.z) > hall.y - R and spot.z * vel.z > 0.0: vel.z *= -0.5
-	else:
+	elif absf(spot.z) > box.y - R or absf(spot.x) > box.x - R:
 		var in_goal := boards and absf(spot.z) < Goal.W + 0.12 and spot.y < Goal.H + 0.1
 		if absf(spot.z) > box.y - R and spot.z * vel.z > 0.0:
 			if spot.y > (tops.x if spot.z < 0.0 else tops.y): out = true
