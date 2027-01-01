@@ -8,6 +8,7 @@ const REAL := 4 ## so many rows from the front are real people (Folk), not pictu
 const STEP := 0.68 ## how far the front step reaches out before the first row, for their feet
 const HOLE := Tunnel.W + 0.2
 const MID := 10 ## the piece of the far side between the walls of the tunnel
+const LOTS := [14, 12, 9] ## so many seats in a row of a block of real people
 const ROUND := 3.0 ## the corners of the first row
 var joy := 0.0 ## how glad those on the left are, and those on the right
 var woe := 0.0
@@ -17,22 +18,22 @@ var _out := 0.0
 static func _new() -> SurfaceTool: var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); return st
 
 func _init(hx: float, hz: float, rows: int, light: float, seat: Color, room: Dictionary, toward: Vector3) -> void: # hx, hz: where the boards stand
-	Folk._read(); Folk.dye(_skin, room, toward); _skin.set_shader_parameter("stands", 1.0); _skin.set_shader_parameter("dim", 0.72); var lots := [_block(14), _block(9)]
+	Folk._read(); Folk.dye(_skin, room, toward); _skin.set_shader_parameter("stands", 1.0); _skin.set_shader_parameter("dim", 0.72); var lots := LOTS.map(func(n): return _block(n))
 	_who.shader = load("res://fans.gdshader"); _who.set_shader_parameter("atlas", load("res://assets/venue/crowd.png")); _who.set_shader_parameter("light", light)
 	var bare := ShaderMaterial.new(); bare.shader = load("res://stand.gdshader"); bare.set_shader_parameter("seat", seat); var wall := StandardMaterial3D.new(); wall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wall.vertex_color_use_as_albedo = true
 	var lit := Led.board(); var fx := hx + 1.5; var fz := hz + 1.5; var n := 0; _edge = Vector2(fx, fz); _rows = rows
 	for k in 4: # far, right, near, left
 		var out := Vector2(0, -1).rotated(PI / 2 * k); var box := Node3D.new(); add_child(box); _sides.append([box, out, fz if k % 2 == 0 else fx]); var v := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var floor_ := _new(); var stone := _new()
-		var half_ := (fx if k % 2 == 0 else fz) - ROUND; var t := Vector2(-out.y, out.x); var spans := []; var where_ := [[], []]; var front := fz if k % 2 == 0 else fx
+		var half_ := (fx if k % 2 == 0 else fz) - ROUND; var t := Vector2(-out.y, out.x); var spans := []; var where_ := [[], [], []]; var front := fz if k % 2 == 0 else fx
 		for q in range(-4, 4): # between two aisles; what is left of one at the ends of the long sides
 			var from := maxf(q * AISLE + 1.1, -half_); var to := minf((q + 1) * AISLE, half_)
 			if k == 0 and q == 0: from = HOLE + 0.15
 			elif k == 0 and q == -1: to = -HOLE - 0.15
-			var which := 0 if to - from > 8.3 else 1 if to - from > 5.3 else -1
+			var which := 0 if to - from > 8.3 else 1 if to - from > 6.9 else 2 if to - from > 5.3 else -1
 			if which < 0: continue
-			var mid := (from + to) / 2.0; var wide := (14 if which == 0 else 9) * SEAT / 2.0; spans.append([mid - wide, mid + wide]); var on := out * front + t * mid; where_[which].append(Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.y)), Vector3(on.x, 0.55, on.y)))
+			var mid := (from + to) / 2.0; var wide: float = LOTS[which] * SEAT / 2.0; spans.append([mid - wide, mid + wide]); var on := out * front + t * mid; where_[which].append(Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.y)), Vector3(on.x, 0.55, on.y)))
 		_steps(stone, spans, out, front, light, seat)
-		for i in 2:
+		for i in LOTS.size():
 			if where_[i].is_empty(): continue
 			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = lots[i]; mm.instance_count = where_[i].size()
 			for j in where_[i].size(): mm.set_instance_transform(j, where_[i][j])

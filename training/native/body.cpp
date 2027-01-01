@@ -93,12 +93,14 @@ struct Settle : Mod { bool far; D low; bool first, was_far, live; int stage; D r
 // ---- gaze
 struct Gaze : Mod { D yaw, down, lean, stoop, eyes, pitch, eyes_, by; V ahead, side; bool far;
 	void init() { ahead = {0, 0, 1}; side = {1, 0, 0}; }
-	void run(D dt) { eyes_ = toward(eyes_, eyes, dt * 4.0); bool rest = absd(yaw) < 0.01 && absd(lean) < 0.004 && absd(down) < 0.01 && stoop < 0.01; if ((eyes_ <= 0.0 && rest) || !look()) return; W.begin(sk, n, par);
+	void run(D dt) { eyes_ = toward(eyes_, eyes, dt * 4.0); bool rest = absd(yaw) < 0.01 && absd(lean) < 0.004 && absd(down) < 0.01 && stoop < 0.01; if ((eyes_ <= 0.0 && rest && far) || !look()) return; W.begin(sk, n, par);
 		if (eyes_ > 0.0) { V f = norm(at(Head).b * (inv(grest(Head).b) * ahead)), up = norm(inv(ask<T>(m_world, sk).b) * UP); by = lerpd(by, clampd(pitch - asin(clampd(dot(f, up), -1.0, 1.0)), -0.9, 0.9), 1.0 - exp(-14.0 * dt)); V ax = cross(f, up);
 			if (len(ax) >= 0.2) { ax = norm(ax); spin(Spine2, ba(ax, by * 0.12 * eyes_)); spin(Neck, ba(ax, by * 0.36 * eyes_)); spin(Head, ba(ax, by * 0.52 * eyes_)); } }
 		if (!rest) { static const int BO[5] = {Spine, Spine1, Spine2, Neck, Head}; static const D Y[5] = {0.0, 0.0, 0.22, 0.3, 0.4}, L[5] = {0.16, 0.16, 0.16, 0.15, 0.2};
 			for (int k = far ? 3 : 0; k < 5; k++) spin(BO[k], ba(UP, yaw * Y[k]) * ba(side, down * Y[k] + stoop * (Y[k] < 0.25 ? 0.1 : -0.07)) * ba(ahead, lean * L[k])); }
-		W.end(); }
+		if (!far) hold(); W.end(); }
+	void hold() { B chest = at(Spine2).b * inv(grest(Spine2).b), head = at(Head).b * inv(grest(Head).b); V u = norm(inv(chest) * (head * UP)); D x = dot(u, side), z = dot(u, ahead), l = __builtin_sqrt(x * x + z * z); if (l < 0.1) return; // a neck bends so far and no further
+		D a = x / l / 0.24, b = z / l / (z > 0.0 ? 0.72 : 0.62), d = atan2(l, (D)u.y) - 1.0 / __builtin_sqrt(a * a + b * b); if (d <= 0.0) return; V ax = norm(chest * cross(u, UP)); spin(Neck, ba(ax, d * 0.5)); spin(Head, ba(ax, d * 0.5)); }
 };
 
 // ---- swing
