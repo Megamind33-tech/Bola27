@@ -241,3 +241,14 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - QUIT in a match that counts asks once more and then the match is lost. A career player who is sent off sees no more of the match. The manager's substitutes come on when a goalkeeper has the ball or play stops.
 - LEAVE THE CUP in the world cup asked for ever and never left: fixed.
 - Left: foot 4.9 cm in the grass in fit_pass; few faces; spectators coarse from close by; nobody walks in the streets.
+
+## 0.55.0: more faces, soft short hair, people in the streets
+
+- **Foot in the ground:** the passing drill had a foot 5.2 to 5.7 cm deep; now 1.9 cm, 3.4 cm in the worst seed.
+- **Faces:** 40 heads instead of 24 (`art/more.py` -> `assets/men/more.*`; 16 new ones, Rocketbox). Who may be drawn: `Career.FACES`, `KEEPERS`, `Nations.FIELD`, `KEEPERS`. New portraits by `tools/photo.gd -- folder from to` (in parts) and `art/photos.py`.
+- **Short hair** grows as fine strands (`assets/men/locks.gdshader`), thinner and shorter towards the forehead; how much grows where is in the blue of `heads_normal.jpg`, the colour comes from `DYE` in `scripts/men.gd`. Some heads have no fur (0 in `SHORT`): theirs looked patchy.
+- **Spectators:** 24 people, 2100 triangles near and 620 far (the engine chooses, `NEAR` in `scripts/folk.gd`), eight movements: stand, wait, clap, cheer, sit, walk, film with a phone, talk. The head is one stiff piece, so that a face keeps its shape. `art/folk.py bake / pack`.
+- **Walkers:** `ROADS` in `scripts/place.gd`: both pavements on the estate, the shore of the beach, the corridor of the school; people on the next roof (`BALCONY`). They go to the end of their road and come back, worked out in the shader.
+- A substitute with a face that is in nobody's club had no name (error in `tools/laws.gd`): he now has one from `Career.MATES` that nobody beside him has.
+- Draw calls in the match picture 89 to 94, triangles 81 000 to 129 000 (estate most). `folk_moves.bin` 23.8 MB.
+- Left: people in the big stands are still flat pictures behind the first rows; no cars drive; two alike people can sit near each other.

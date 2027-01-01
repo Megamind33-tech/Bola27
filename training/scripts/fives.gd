@@ -370,7 +370,7 @@ func _line_up() -> void:
 	elif k: var fs := Nations.faces(k); for i in 4: main.club.wear(sides[0].men[i], i, fs[i], Nations.can(k, i), kit())
 	else: main.club.field(sides[0].men)
 func named(r: Runner) -> String:
-	if r.has_meta("sub"): return Club.called(r.face)
+	if r.has_meta("sub"): return r.get_meta("sub")
 	if team[r] == 1: return str(rival.names[r.get_meta("seat")]) if rival.has("names") else str(rival.name)
 	if land(): return Nations.ALL[land()][6][r.get_meta("seat")]
 	return contest.called(r.face) if contest is Season else Club.called(r.face)

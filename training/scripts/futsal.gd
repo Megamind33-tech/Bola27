@@ -55,7 +55,8 @@ func _goes(r: Runner) -> void: # behind the change of the picture he is taken of
 	if f.contest is Career and i == 0 and k == f.contest.place: f.off = true; f.tally.reds = 1; return # for him it is over
 	if f.one and i == 0: return # he himself comes back
 	var used := f.men.map(func(q): return q.face); var others := Career.FACES.filter(func(q): return q not in used and q != r.face); var n: int = others[(r.face + int(f.clock)) % others.size()]
-	r.recast(n); r.set_meta("sub", true); r.paint(Kit.paint(r, f.kit() if i == 0 else Kit.side(f.rival)))
+	var here := f.sides[i].men.map(func(q): return f.named(q)); var free := Career.MATES.filter(func(q): return q not in here)
+	r.recast(n); r.set_meta("sub", Club.called(n) if Club.MEN.has(n) and Club.called(n) != "" else free[n % free.size()]); r.paint(Kit.paint(r, f.kit() if i == 0 else Kit.side(f.rival)))
 ## Another man comes on for him.
 func back(i: int, over := false) -> void:
 	if sent[i].is_empty(): return
