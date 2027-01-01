@@ -184,9 +184,11 @@ const GUARD := [Color(0.75, 0.68, 0.05), Color(0.06, 0.50, 0.14), Color(0.78, 0.
 func _guards() -> void:
 	var worn := [shirt(), rival.shirt]
 	for i in 2:
-		var own: Color = Ground.KITS["keeper%d" % (i + 1)].shirt; var far := func(c: Color) -> float: return worn.map(func(o): return Club._off(c, o)).min(); var best := own
-		if far.call(own) < 0.5: for c in GUARD: if far.call(c) > far.call(best): best = c
-		sides[i].men[0].paint({"shirt": best, "second": best, "socks": best}); worn.append(best)
+		var best: Color = Ground.KITS["keeper%d" % (i + 1)].shirt; var most := _unlike(best, worn)
+		if most < 0.5:
+			for c: Color in GUARD: if _unlike(c, worn) > most: best = c; most = _unlike(c, worn)
+		sides[i].men[0].paint({"shirt": best, "second": best, "socks": best, "shorts": Color(0.04, 0.04, 0.05)}); worn.append(best)
+func _unlike(c: Color, worn: Array) -> float: return worn.map(func(o): return Club._off(c, o)).min()
 func _clothes() -> void:
 	_guards()
 	var out: bool = main.ground() in Place.COURTS and laws == null and land() == "" and not main.kits
