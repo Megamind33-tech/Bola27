@@ -18,7 +18,7 @@ var _mesh: Node3D
 
 func _ready() -> void:
 	_mesh = load("res://assets/ball.glb").instantiate(); add_child(_mesh); _was = spot
-	var mt := StandardMaterial3D.new(); _coat = mt; mt.albedo_texture = load("res://assets/ball_col.jpg"); mt.normal_enabled = true; mt.normal_texture = load("res://assets/ball_nor.jpg"); mt.roughness = 0.45
+	var mt := StandardMaterial3D.new(); _coat = mt; mt.albedo_texture = Pic.of("res://assets/ball_col.jpg"); mt.normal_enabled = true; mt.normal_texture = Pic.of("res://assets/ball_nor.jpg"); mt.roughness = 0.45
 	for m: MeshInstance3D in _mesh.find_children("*", "MeshInstance3D", true, false): m.material_override = mt; m.lod_bias = 2.0
 
 func put(p: Vector3) -> void:

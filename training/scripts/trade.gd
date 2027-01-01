@@ -23,7 +23,7 @@ func build(on: Node3D, p: Dictionary) -> Array:
 	for s in q.flags: _flag(p, Vector3(s[0], 0, z + 0.45), s[1])
 	if not p.has("sand"): _prints(p)
 	_tower(p, Vector3(q.wall, 0, z - 0.75))
-	var print_ := ShaderMaterial.new(); print_.shader = load("res://banner.gdshader"); print_.set_shader_parameter("ads", load("res://assets/venue/ads.png")); print_.set_shader_parameter("dirt", load("res://assets/places/panel.jpg")); place._paint(on, _ad, print_)
+	var print_ := ShaderMaterial.new(); print_.shader = load("res://banner.gdshader"); print_.set_shader_parameter("ads", Pic.of("res://assets/venue/ads.png")); print_.set_shader_parameter("dirt", Pic.of("res://assets/places/panel.jpg")); place._paint(on, _ad, print_)
 	var plain := StandardMaterial3D.new(); plain.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; plain.vertex_color_use_as_albedo = true; plain.cull_mode = BaseMaterial3D.CULL_DISABLED; place._paint(on, _st, plain)
 	var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.55, 0.57, 0.60); steel.metallic = 0.4; steel.roughness = 0.45; _pipe.generate_normals(); place._paint(on, _pipe, steel)
 	var black := StandardMaterial3D.new(); black.albedo_color = Color(0.03, 0.03, 0.035); black.roughness = 0.6; place.led.screen(on, Vector3(q.wall, 2.62, z - 0.55), 0.0, Vector2(4.9, 2.76), black); return who

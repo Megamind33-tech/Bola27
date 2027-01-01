@@ -36,7 +36,7 @@ static func name_of(k: String) -> String: return ALL[k][0]
 static func good(k: String) -> int: return League.skill(ALL[k][2])
 static var _flags := {} ## kept, or what is drawn with them loses them
 static func flag(k: String) -> Texture2D:
-	if not _flags.has(k): _flags[k] = load("res://assets/ui/flags/%s.png" % k)
+	if not _flags.has(k): _flags[k] = Pic.of("res://assets/ui/flags/%s.png" % k)
 	return _flags[k]
 ## Four faces of this side, none of those that the other side has already.
 static func faces(k: String, but := []) -> Array:

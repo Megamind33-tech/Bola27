@@ -157,6 +157,8 @@ The signing key is not in this repository. A machine without it makes an app the
 - [x] The street courts have their own weather, other for every match: clear, late sun, cloud, rain with wet ground and its sound, night under lamps with lit windows (`scripts/weather.gd`)
 - [x] After the studio the screen stayed empty for 7 s: the intro began at nought of its clock instead of its own first second. `tools/start.gd` walks the way into a match in all six places
 - [x] The last marks of a maker are off the street clothes (track top, trainers, neck of the T-shirt: `art/plain.py`)
+- [x] The app is a third smaller (188 -> 124 MB) and not a dot of it has changed: `tools/pack.py` packs pictures and movements (opened by `scripts/pic.gd`, compared byte for byte at every build), `tools/tight.py` the rest. Every picture has to be fetched with `Pic.of`, never with `load`. What is left: Godot itself 23 MB (only a Godot built by ourselves would be smaller), pictures 63, scenes 13, voices and sounds 9
+- [x] The movements of the people in the studio and the press room (`talk.bin`) were missing from the app; `tools/whole.py` now looks at every build whether all files the scripts read are in it
 - [ ] Rivals who each play in their own way; scenes for the club owner; cost of the weather on the phone not measured
 
 ## Asked for (newest first; goes before the stages)

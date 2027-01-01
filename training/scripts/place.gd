@@ -46,7 +46,7 @@ var led := Led.new()
 static func _black() -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = Color(0.03, 0.03, 0.035); m.roughness = 0.6; return m
 func _ready() -> void:
 	add_child(led)
-	_around.shader = load("res://around.gdshader"); _floor.shader = load("res://court.gdshader"); _floor.set_shader_parameter("wear", load("res://assets/places/wear.jpg")); lines = ShaderMaterial.new(); lines.shader = load("res://line.gdshader"); lines.set_shader_parameter("wear", load("res://assets/places/wear.jpg"))
+	_around.shader = load("res://around.gdshader"); _floor.shader = load("res://court.gdshader"); _floor.set_shader_parameter("wear", Pic.of("res://assets/places/wear.jpg")); lines = ShaderMaterial.new(); lines.shader = load("res://line.gdshader"); lines.set_shader_parameter("wear", Pic.of("res://assets/places/wear.jpg"))
 	for m in [walls, ground]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	walls.material_override = _around; ground.material_override = _floor
 
@@ -55,7 +55,7 @@ var _mood := "clear"
 var out := 0.0 ## from the lines to the fence; 0 = the boards stand on them
 func go(where: String, wide := 0.0) -> void:
 	if where == here and wide == out and mood == _mood: return
-	here = where; out = wide; _mood = mood if Weather.CHANCE.has(where) else "clear"; Weather.tell(_mood); var p: Dictionary = Weather.on(LIST[where], _mood); var built := Town.LIST.has(where); var photo: Texture2D = null if built or p.has("hall") else load("res://assets/places/%s.jpg" % where)
+	here = where; out = wide; _mood = mood if Weather.CHANCE.has(where) else "clear"; Weather.tell(_mood); var p: Dictionary = Weather.on(LIST[where], _mood); var built := Town.LIST.has(where); var photo: Texture2D = null if built or p.has("hall") else Pic.of("res://assets/places/%s.jpg" % where)
 	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift); m.set_shader_parameter("warm", p.get("warm", Color.WHITE))
 	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); if built: turn = Town.LIST[where].sun.x; up = deg_to_rad(Town.LIST[where].sun.y)
 	if _mood == "night": turn = 2.7; up = deg_to_rad(56.0) # from the lamps
@@ -70,10 +70,10 @@ func go(where: String, wide := 0.0) -> void:
 	var pl := PlaneMesh.new(); pl.size = (Town.LIST[where].floor if built else p.floor) * 2.0; if not built and p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
 	ground.mesh = pl
 	for k in ["tile", "tint", "inside", "marked", "photo"]: _floor.set_shader_parameter(k, p[k])
-	_floor.set_shader_parameter("lit", 1.0 if built else 0.0); _sunny = (load("res://assets/town/%s_court.png" % where) as Texture2D).get_image() if built else null
-	if built: _floor.set_shader_parameter("photo", Vector2(-1, 0)); _floor.set_shader_parameter("sunmap", load("res://assets/town/%s_court.png" % where)); _floor.set_shader_parameter("sunroom", Town.LIST[where].floor)
-	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink)
-	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p); if rim: _fire(p); if _mood != "clear": rim.add_child(Weather.new(_mood, self, Vector2(Fives.L + out + 1.0, Fives.B + out + 1.0)))
+	_floor.set_shader_parameter("lit", 1.0 if built else 0.0); _sunny = (Pic.of("res://assets/town/%s_court.png" % where) as Texture2D).get_image() if built else null
+	if built: _floor.set_shader_parameter("photo", Vector2(-1, 0)); _floor.set_shader_parameter("sunmap", Pic.of("res://assets/town/%s_court.png" % where)); _floor.set_shader_parameter("sunroom", Town.LIST[where].floor)
+	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", Pic.of("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink)
+	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", Pic.of("res://assets/places/mark.png")); _rim(p); _people(p); if rim: _fire(p); if _mood != "clear": rim.add_child(Weather.new(_mood, self, Vector2(Fives.L + out + 1.0, Fives.B + out + 1.0)))
 
 ## A room with round corners, open at the top but for a lid far above.
 func _shell(p: Dictionary) -> ArrayMesh:
@@ -90,15 +90,15 @@ func _rim(p: Dictionary) -> void:
 	rim = Node3D.new(); add_child(rim); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := Fives.L + out; var B := Fives.B + out; var e := 0.14; var end := B - (Goal.W + 0.2 if out == 0.0 else 0.0); var cap: Color = p.cap / p.paint
 	var white := _new(); var back := _new(); var lanes := [[Vector2(-L, -B), Vector2(L, -B), 1.0], [Vector2(L, -B), Vector2(L, -B + end), 1.0], [Vector2(L, B - end), Vector2(L, B), 1.0], [Vector2(L, B), Vector2(-L, B), 0.35], [Vector2(-L, B), Vector2(-L, B - end), 1.0], [Vector2(-L, -B + end), Vector2(-L, -B), 1.0]]
 	for q in lanes: _board(white, q[0], q[1], q[2], 0.08); _board(back, q[1], q[0], q[2], -0.20)
-	var panel := StandardMaterial3D.new(); panel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; panel.vertex_color_use_as_albedo = true; panel.albedo_texture = load("res://assets/places/panel.jpg"); panel.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; panel.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, white, panel); _paint(rim, back, panel)
+	var panel := StandardMaterial3D.new(); panel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; panel.vertex_color_use_as_albedo = true; panel.albedo_texture = Pic.of("res://assets/places/panel.jpg"); panel.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; panel.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, white, panel); _paint(rim, back, panel)
 	if p.has("mural"):
 		var high := 3.6; var x := -L - 1.95; var z := B + 0.6; var wall := _new(); var lit := _light(p, Vector3.RIGHT)
 		for q in [[z, 0.0, 0.0], [-z, 0.0, 1.0], [z, high, 0.0], [-z, 0.0, 1.0], [-z, high, 1.0], [z, high, 0.0]]: wall.set_color(lit); wall.set_uv(Vector2(q[2], 1.0 - q[1] / high)); wall.add_vertex(Vector3(x, q[1], q[0]))
-		var art := panel.duplicate(); art.albedo_texture = load("res://assets/places/%s.jpg" % p.mural); _paint(rim, wall, art); _box(st, Vector3(x - 0.12, 0, 0), Vector3(0.2, high + 0.08, z * 2), Color(0.62, 0.60, 0.58), Color(0.75, 0.74, 0.72))
+		var art := panel.duplicate(); art.albedo_texture = Pic.of("res://assets/places/%s.jpg" % p.mural); _paint(rim, wall, art); _box(st, Vector3(x - 0.12, 0, 0), Vector3(0.2, high + 0.08, z * 2), Color(0.62, 0.60, 0.58), Color(0.75, 0.74, 0.72))
 	if p.photo.x < 0.0:
 		var f: Vector2 = p.floor
 		for q in [[Vector3(0, 0, -f.y), Vector3(f.x * 2, 0.95, 0.3)], [Vector3(0, 0, f.y), Vector3(f.x * 2, 0.5, 0.3)], [Vector3(f.x, 0, 0), Vector3(0.3, 0.95, f.y * 2)], [Vector3(-f.x, 0, 0), Vector3(0.3, 0.95, f.y * 2)]]: _box(st, q[0], q[1], Color(0.92, 0.90, 0.90), Color(1.1, 1.08, 1.06))
-	var m := MeshInstance3D.new(); m.mesh = st.commit(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.vertex_color_use_as_albedo = true; mt.albedo_texture = load("res://assets/places/%s.jpg" % p.wall); mt.albedo_color = p.paint; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(m); _cage(p)
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.vertex_color_use_as_albedo = true; mt.albedo_texture = Pic.of("res://assets/places/%s.jpg" % p.wall); mt.albedo_color = p.paint; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(m); _cage(p)
 
 ## How much light a wall takes that looks that way.
 func _light(p: Dictionary, n: Vector3) -> Color: var g: float = p.sky.get_luminance(); var k: Color = p.sky.lerp(Color(g, g, g), 0.7) * (p.fill * 1.05) + p.sunlight * (p.power * maxf(n.dot(toward), 0.0)); k.a = 1.0; return k
@@ -167,7 +167,7 @@ func _venue(p: Dictionary) -> void:
 		var clear := StandardMaterial3D.new(); clear.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; clear.albedo_color = Color(0.85, 0.92, 1.0, 0.045); clear.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, glass, clear); var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.20, 0.21, 0.24); steel.roughness = 0.5; posts.generate_normals(); _paint(rim, posts, steel)
 	var f: Dictionary = p.fans; fans = Fans.new(maxf(L, Fives.L + 2.2), maxf(B, Fives.B + 2.2), f.rows, f.light, f.seat, p, toward); rim.add_child(fans); tunnel = Tunnel.new(maxf(B, Fives.B + 2.2) + 1.5, 1.0 if p.hall == "open" else 0.8, led.poster); rim.add_child(tunnel); for i in 2: var at: Vector2 = wings[i].get_meta("at"); tunnel.wing(i, Vector3(at.x, 0, at.y), wings[i])
 	if p.hall == "open": # the real sky over it
-		var ball_ := SphereMesh.new(); ball_.radius = 1500.0; ball_.height = 3000.0; ball_.radial_segments = 32; ball_.rings = 16; ball_.flip_faces = true; var air := ShaderMaterial.new(); air.shader = load("res://sky.gdshader"); air.set_shader_parameter("photo", load("res://assets/town/beach_sky.jpg")); air.set_shader_parameter("haze", Color(0.75, 0.82, 0.90)); air.set_shader_parameter("sun", atan2(toward.x, -toward.z)); air.set_shader_parameter("dusk", p.get("dusk", 0.0)); var sky := MeshInstance3D.new(); sky.mesh = ball_; sky.material_override = air; sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(sky)
+		var ball_ := SphereMesh.new(); ball_.radius = 1500.0; ball_.height = 3000.0; ball_.radial_segments = 32; ball_.rings = 16; ball_.flip_faces = true; var air := ShaderMaterial.new(); air.shader = load("res://sky.gdshader"); air.set_shader_parameter("photo", Pic.of("res://assets/town/beach_sky.jpg")); air.set_shader_parameter("haze", Color(0.75, 0.82, 0.90)); air.set_shader_parameter("sun", atan2(toward.x, -toward.z)); air.set_shader_parameter("dusk", p.get("dusk", 0.0)); var sky := MeshInstance3D.new(); sky.mesh = ball_; sky.material_override = air; sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(sky)
 		for i in 2: led.screen(rim, Vector3((Fives.L + 9.0) * (1.0 if i else -1.0), 20.6, 0), -PI / 2 if i else PI / 2, Vector2(10.5, 5.9), _black())
 	else:
 		for i in 4: led.screen(rim, Hall.CUBE + Vector3(sin(i * PI / 2), 0, cos(i * PI / 2)) * 2.73, i * PI / 2, Vector2(5.3, 2.98), null)

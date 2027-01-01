@@ -30,7 +30,7 @@ static func put(on: Control, d: Dictionary, at: Vector2, big: float, name_ := ""
 	var e := Emblem.new(); e.position = at; e.size = Vector2.ONE * big; e.mouse_filter = MOUSE_FILTER_IGNORE; on.add_child(e); e.show_(d, name_); return e
 func show_(d: Dictionary, name_ := "") -> void:
 	design = d
-	if _sheet == null: _sheet = load("res://assets/ui/emblems.png")
+	if _sheet == null: _sheet = Pic.of("res://assets/ui/emblems.png")
 	if _paper.get_parent() == null: add_child(_paper); _paper.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _paper.mouse_filter = MOUSE_FILTER_IGNORE; var n := ShaderMaterial.new(); n.shader = load("res://emblem.gdshader"); n.set_shader_parameter("signs", _sheet); _paper.material = n
 	var m := _paper.material as ShaderMaterial; for q in [["shape", "shape"], ["field", "field"], ["sign", "sign_"]]: m.set_shader_parameter(q[1], int(d[q[0]]))
 	for q in [["a", "a"], ["b", "b"], ["c", "c"], ["r", "rim"]]: var c := Kit.ink(d[q[0]]); m.set_shader_parameter(q[1], Vector3(c.r, c.g, c.b))

@@ -51,7 +51,7 @@ class Key extends Control:
 	var beat := 0.0 ## and then it glows
 	static var _art := {} ## rendered by art/keys.py
 	static func art(n: String) -> Texture2D:
-		if not _art.has(n): _art[n] = load("res://assets/ui/%s.png" % n)
+		if not _art.has(n): _art[n] = Pic.of("res://assets/ui/%s.png" % n)
 		return _art[n]
 	func _draw() -> void:
 		var c := size / 2.0; var r := size.x / 2.0 * (0.95 if down else 1.0); var f := Ui.font("Bold"); var signed := kind in WHICH

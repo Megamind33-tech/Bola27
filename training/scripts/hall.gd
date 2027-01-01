@@ -110,5 +110,5 @@ const CUBE := Vector3(0, 13.2, 0)
 func solid() -> ArrayMesh: _st.index(); return _st.commit()
 func lamps() -> ArrayMesh: return _shine.commit()
 static func stone() -> ShaderMaterial:
-	var m := ShaderMaterial.new(); m.shader = load("res://town.gdshader"); m.set_shader_parameter("surfaces", load("res://assets/town/surfaces.jpg")); return m
+	var m := ShaderMaterial.new(); m.shader = load("res://town.gdshader"); m.set_shader_parameter("surfaces", Pic.of("res://assets/town/surfaces.jpg")); return m
 static func light() -> ShaderMaterial: var m := ShaderMaterial.new(); m.shader = load("res://lamp.gdshader"); return m

@@ -15,7 +15,7 @@ var _luck := RandomNumberGenerator.new(); var _place: Place
 func _init(place: Place, open_: bool, dark_: float, day: float) -> void:
 	_place = place; open = open_; dark = dark_; _luck.seed = 31; var sh: Shader = load("res://blaze.gdshader")
 	for k in 3:
-		var mt := ShaderMaterial.new(); mt.shader = sh; mt.set_shader_parameter("what", k); mt.set_shader_parameter("day", day); mt.set_shader_parameter("puff", load("res://assets/venue/smoke.png")); mt.render_priority = 2
+		var mt := ShaderMaterial.new(); mt.shader = sh; mt.set_shader_parameter("what", k); mt.set_shader_parameter("day", day); mt.set_shader_parameter("puff", Pic.of("res://assets/venue/smoke.png")); mt.render_priority = 2
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.use_custom_data = true; mm.mesh = _quads([[190, 14, 1, 5, 0], [260, 0, 2, 6, 1], [7, 0, 2, 15, 0]][k]); mm.instance_count = [SHELLS, JETS, FLARES][k]; mm.custom_aabb = AABB(Vector3(-90, -5, -70), Vector3(180, 120, 140))
 		for i in mm.instance_count: mm.set_instance_transform(i, Transform3D()); mm.set_instance_custom_data(i, Color(-100, -99, 1, 0)); mm.set_instance_color(i, Color.WHITE)
 		var q := MultiMeshInstance3D.new(); q.multimesh = mm; q.material_override = mt; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visible = false; add_child(q); _sets.append([mm, mt, q])

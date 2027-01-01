@@ -22,7 +22,7 @@ func right(on: Control, s: String, r: Rect2, high: int, c := Color.WHITE, w := "
 func meter(on: Control, r: Rect2, v: float, c: Color) -> void: Ui.box(on, r, Color(1, 1, 1, 0.12), 2); if v > 0.0: Ui.box(on, Rect2(r.position, Vector2(maxf(r.size.x * clampf(v, 0.0, 1.0), 3.0), r.size.y)), c, 2)
 static func ink(v: float) -> Color: return LIT if v >= 80 else Color(0.62, 0.84, 0.30) if v >= 70 else Ui.GOLD if v >= 60 else Color(1.0, 0.56, 0.20)
 func money(on: Control, r: Rect2, n: int, high := 24, word := "") -> void: coin(on, r.position + Vector2(r.size.y * 0.5, r.size.y * 0.5), r.size.y * 0.72); t(on, "%s%s" % [figure(n), word], Rect2(r.position + Vector2(r.size.y * 1.0, 0), r.size - Vector2(r.size.y, 0)), high)
-static func coin(on: Control, at: Vector2, big: float) -> void: var q := TextureRect.new(); q.texture = load("res://assets/ui/coin.webp"); q.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; q.position = at - Vector2.ONE * big / 2.0; q.size = Vector2.ONE * big; q.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(q)
+static func coin(on: Control, at: Vector2, big: float) -> void: var q := TextureRect.new(); q.texture = Pic.of("res://assets/ui/coin.webp"); q.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; q.position = at - Vector2.ONE * big / 2.0; q.size = Vector2.ONE * big; q.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(q)
 static func figure(n: int) -> String: # 12 400
 	var s := str(n); return s if s.length() < 5 else s.substr(0, s.length() - 3) + " " + s.substr(s.length() - 3) if s.length() < 7 else "%.1f MILLION" % (n / 1000000.0)
 func cup(on: Control, k: String, at: Vector2, high: float, light := 1.0) -> void: Ui.figure(on, "cups/" + k, at, high, light)

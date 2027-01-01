@@ -19,7 +19,7 @@ static func _new() -> SurfaceTool: var st := SurfaceTool.new(); st.begin(Mesh.PR
 
 func _init(hx: float, hz: float, rows: int, light: float, seat: Color, room: Dictionary, toward: Vector3) -> void: # hx, hz: where the boards stand
 	Folk._read(); Folk.dye(_skin, room, toward); _skin.set_shader_parameter("stands", 1.0); _skin.set_shader_parameter("dim", 0.72); var lots := LOTS.map(func(n): return _block(n))
-	_who.shader = load("res://fans.gdshader"); _who.set_shader_parameter("atlas", load("res://assets/venue/crowd.png")); _who.set_shader_parameter("light", light)
+	_who.shader = load("res://fans.gdshader"); _who.set_shader_parameter("atlas", Pic.of("res://assets/venue/crowd.png")); _who.set_shader_parameter("light", light)
 	var bare := ShaderMaterial.new(); bare.shader = load("res://stand.gdshader"); bare.set_shader_parameter("seat", seat); var wall := StandardMaterial3D.new(); wall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wall.vertex_color_use_as_albedo = true
 	var lit := Led.board(); var fx := hx + 1.5; var fz := hz + 1.5; var n := 0; _edge = Vector2(fx, fz); _rows = rows
 	for k in 4: # far, right, near, left

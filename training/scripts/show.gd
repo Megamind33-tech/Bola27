@@ -106,7 +106,7 @@ func _line(k: String, cam_ := "", pic := {}, not_ := "") -> Dictionary:
 
 # --- what is seen
 func _hang(room: String, flip := false, zoom := 1.0, shift := 0.0) -> void: # the picture behind them, and its light
-	_room = room; var s := size; var k := s.y / 720.0 * zoom; back.texture = load("res://assets/rooms/%s.jpg" % room) if room != "press" else null; var h := 760.0 if not room.begins_with("studio") else 756.0; var w := 1680.0; if w * k < s.x: k = s.x / w
+	_room = room; var s := size; var k := s.y / 720.0 * zoom; back.texture = Pic.of("res://assets/rooms/%s.jpg" % room) if room != "press" else null; var h := 760.0 if not room.begins_with("studio") else 756.0; var w := 1680.0; if w * k < s.x: k = s.x / w
 	back.size = Vector2(w, h) * k; back.position = (s - back.size) / 2.0 + Vector2(shift * s.x, 0); back.position.x = clampf(back.position.x, s.x - back.size.x, 0.0); back.flip_h = flip; frame.size = s; frame.pivot_offset = s / 2.0; people.size = s; people.position = Vector2.ZERO; view.size = Vector2i((s * minf(float(DisplayServer.window_get_size().y) / s.y, 1.25)).max(Vector2(64, 64))); view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var l: Array = LIGHT["studio" if room.begins_with("studio") else room]; sun.rotation_degrees = l[0] * Vector3(1, -1.0 if flip else 1.0, 1); sun.light_color = l[1]; sun.light_energy = l[2]; air.ambient_light_color = l[3]; air.ambient_light_energy = l[4]; fill.rotation_degrees = Vector3(-18, 180.0 + l[0].y, 0); fill.light_color = l[3]; fill.light_energy = l[2] * 0.55; desk.visible = false; visible = true; main.get_viewport().disable_3d = true; _push = 0.0
 func _call(letter: String, k := -1) -> Cast:
@@ -121,7 +121,7 @@ func _in_studio(q: Dictionary) -> void:
 	var s := size; var k: float = s.y / 720.0; var who: String = q.who
 	for l in cast_: cast_[l].at_ = Vector3(0, 1.3, 7.0) if l == who else cast_[who].position + Vector3(0, 1.25, 0.1); cast_[l].visible = q.cam == "wide" or l == who; cast_[l].act(["says0", "says1", "says2", "says3"][(at + l.unicode_at(0)) % 4] if l == who else ["sit0", "sit1", "sit2"][(at + l.unicode_at(0)) % 3], 0.5)
 	if q.cam == "wide":
-		_hang("studio_wide"); _look(Vector3(0, 1.42, 6.4), Vector3(0, 1.16, 0), 22.0); desk.texture = load("res://assets/rooms/studio_desk.png"); desk.visible = true; desk.size = back.size; desk.position = back.position; board = Board.new(); wall.add_child(board); wall.position = back.position; var z := back.size.x / 1680.0; board.show_(main.fives, q.pic); board.scale = Vector2.ONE * (740.0 / Board.W * z); board.position = Vector2(470, 59) * z; wall.size = s
+		_hang("studio_wide"); _look(Vector3(0, 1.42, 6.4), Vector3(0, 1.16, 0), 22.0); desk.texture = Pic.of("res://assets/rooms/studio_desk.png"); desk.visible = true; desk.size = back.size; desk.position = back.position; board = Board.new(); wall.add_child(board); wall.position = back.position; var z := back.size.x / 1680.0; board.show_(main.fives, q.pic); board.scale = Vector2.ONE * (740.0 / Board.W * z); board.position = Vector2(470, 59) * z; wall.size = s
 	else:
 		var c: Cast = cast_[who]; _hang("studio_close", who == "B"); var wide: float = tan(deg_to_rad(7.5)) * s.x / s.y * 3.3; var head := c.position + Vector3(0, 1.20, 0); _look(head + Vector3(wide * 0.50, 0.03, 3.3), head + Vector3(wide * 0.50, -0.02, 0), 15.0)
 		if q.pic: board = Board.new(); card.add_child(board); board.show_(main.fives, q.pic); var z := minf(s.x * 0.50 / Board.W, 1.0) * k; board.scale = Vector2.ONE * z; board.position = Vector2(s.x - Board.W * z - 40.0, 96.0)

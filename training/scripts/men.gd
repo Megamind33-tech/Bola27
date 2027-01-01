@@ -114,7 +114,7 @@ static func fur(k: int) -> Mesh:
 static func down(k: int) -> ShaderMaterial:
 	var l := layer(k); var m := ShaderMaterial.new(); m.shader = load("res://assets/men/locks.gdshader"); var q := _pictures(of(l)); m.set_shader_parameter("heads", q[0]); m.set_shader_parameter("heads_relief", q[1]); m.set_shader_parameter("head", float(q[2])); var s: Array = SHORT.get(l, [5, 0]); m.set_shader_parameter("long_", s[0] * 0.001); m.set_shader_parameter("curl", float(s[1])); m.set_shader_parameter("dye", DYE[of(l)]); return m
 ## The photograph of his head, its relief, and which of the sheet it is.
-static func _pictures(l: int) -> Array: return [load("res://assets/men/heads_color.jpg"), load("res://assets/men/heads_normal.jpg"), l] if l < 24 else [load("res://assets/men/more_color.jpg"), load("res://assets/men/more_normal.jpg"), l - 24]
+static func _pictures(l: int) -> Array: return [Pic.of("res://assets/men/heads_color.jpg"), Pic.of("res://assets/men/heads_normal.jpg"), l] if l < 24 else [Pic.of("res://assets/men/more_color.jpg"), Pic.of("res://assets/men/more_normal.jpg"), l - 24]
 
 ## His build: every bone carries its part of the body a little wider or slimmer. It costs nothing while he moves.
 static func skin(kind: int) -> Skin:
@@ -137,11 +137,11 @@ static func skin(kind: int) -> Skin:
 
 static func coat(who: Dictionary, k: int, number: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://assets/men/man.gdshader"); var l := layer(k)
-	var deep: float = KIN[l][2] if KIN.has(l) else 1.0; l = of(l); var his := _pictures(l); m.set_shader_parameter("deep", Vector3(deep, deep * lerpf(1.0, deep, 0.12), deep * lerpf(1.0, deep, 0.22))); m.set_shader_parameter("heads", his[0]); m.set_shader_parameter("heads_relief", his[1]); for q in [["kit", "kit_color.png"], ["kit_relief", "kit_normal.png"], ["badge", "print.png"]]: m.set_shader_parameter(q[0], load("res://assets/men/" + q[1]))
-	m.set_shader_parameter("digits", load("res://assets/men/digits.png")); m.set_shader_parameter("head", float(his[2])); m.set_shader_parameter("number", number); m.set_shader_parameter("brown", 1.0 if l in BROWN else 0.0); m.set_shader_parameter("pores", load("res://assets/men/pores.png")); m.set_shader_parameter("step_", _faces(l > 23).step); m.set_shader_parameter("tone", (TONES[l] as Vector3).min(Vector3(1.3, 1.3, 1.3)) * 0.86 * deep)
+	var deep: float = KIN[l][2] if KIN.has(l) else 1.0; l = of(l); var his := _pictures(l); m.set_shader_parameter("deep", Vector3(deep, deep * lerpf(1.0, deep, 0.12), deep * lerpf(1.0, deep, 0.22))); m.set_shader_parameter("heads", his[0]); m.set_shader_parameter("heads_relief", his[1]); for q in [["kit", "kit_color.png"], ["kit_relief", "kit_normal.png"], ["badge", "print.png"]]: m.set_shader_parameter(q[0], Pic.of("res://assets/men/" + q[1]))
+	m.set_shader_parameter("digits", Pic.of("res://assets/men/digits.png")); m.set_shader_parameter("head", float(his[2])); m.set_shader_parameter("number", number); m.set_shader_parameter("brown", 1.0 if l in BROWN else 0.0); m.set_shader_parameter("pores", Pic.of("res://assets/men/pores.png")); m.set_shader_parameter("step_", _faces(l > 23).step); m.set_shader_parameter("tone", (TONES[l] as Vector3).min(Vector3(1.3, 1.3, 1.3)) * 0.86 * deep)
 	for q in ["shirt", "shorts", "socks", "boots"]: m.set_shader_parameter(q, who[q])
 	for q in ["gloves", "palms", "strap"]: if who.has(q): m.set_shader_parameter(q, who[q])
 	m.set_shader_parameter("second", who.get("second", who.shirt)); m.set_shader_parameter("trim", who.get("trim", who.get("print", Color(0.8, 0.8, 0.78)))); m.set_shader_parameter("print", who.get("print", Color(0.85, 0.85, 0.83))); m.set_shader_parameter("design", who.get("design", 0)); m.set_shader_parameter("worn", who.get("worn", 1.0)); return m
 static func lock(k: int) -> ShaderMaterial:
-	var out := []; for n in ["hair", "hair_soft"]: var m := ShaderMaterial.new(); m.shader = load("res://assets/men/%s.gdshader" % n); m.set_shader_parameter("locks", load("res://assets/men/heads_hair.png")); m.set_shader_parameter("head", float(_wig(k))); out.append(m)
+	var out := []; for n in ["hair", "hair_soft"]: var m := ShaderMaterial.new(); m.shader = load("res://assets/men/%s.gdshader" % n); m.set_shader_parameter("locks", Pic.of("res://assets/men/heads_hair.png")); m.set_shader_parameter("head", float(_wig(k))); out.append(m)
 	out[0].next_pass = out[1]; return out[0]

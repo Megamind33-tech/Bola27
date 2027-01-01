@@ -3,7 +3,7 @@ class_name Led extends Node3D
 const BIG := Vector2i(768, 432)
 static var _board: ShaderMaterial
 static func board() -> ShaderMaterial: # one for all boards: they change together
-	if _board == null: _board = ShaderMaterial.new(); _board.shader = load("res://board.gdshader"); _board.set_shader_parameter("ads", load("res://assets/venue/ads.png"))
+	if _board == null: _board = ShaderMaterial.new(); _board.shader = load("res://board.gdshader"); _board.set_shader_parameter("ads", Pic.of("res://assets/venue/ads.png"))
 	return _board
 var wall := ShaderMaterial.new() ## of every big screen
 var floor_ := MeshInstance3D.new()
@@ -89,7 +89,7 @@ func _draw_() -> void:
 		else: Emblem.put(on, Kit.side(o).emblem, Vector2(x + 22, 12), 190.0)
 		Ui.text(on, o.name, Rect2(x - 4, 206, 242, 60), 44, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 	Ui.text(on, "VS" if vs else "%d - %d" % [_said[2], _said[3]], Rect2(254, 30, 260, 180), 150, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(on, "TODAY" if vs else _said[4], Rect2(254, 206, 260, 80), 66, Ui.GOLD, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
-	var t := TextureRect.new(); var a := AtlasTexture.new(); a.atlas = load("res://assets/venue/ads.png"); a.region = Rect2(0, 128 * (_ad % 16), 1024, 128); t.texture = a; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.position = Vector2(0, 336); t.size = Vector2(768, 96); on.add_child(t)
+	var t := TextureRect.new(); var a := AtlasTexture.new(); a.atlas = Pic.of("res://assets/venue/ads.png"); a.region = Rect2(0, 128 * (_ad % 16), 1024, 128); t.texture = a; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.position = Vector2(0, 336); t.size = Vector2(768, 96); on.add_child(t)
 
 ## A screen there, looking that way, in a black frame.
 func screen(on: Node3D, at: Vector3, way: float, big: Vector2, paint: Material) -> void:

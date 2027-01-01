@@ -13,9 +13,9 @@ static func style(c: Color, r := 6) -> StyleBoxFlat: var s := StyleBoxFlat.new()
 static func box(on: Control, at: Rect2, c: Color, r := 6) -> Panel: var p := Panel.new(); p.position = at.position; p.size = at.size; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_theme_stylebox_override("panel", style(c, r)); on.add_child(p); return p
 static func text(on: Control, what: String, at: Rect2, high: int, c: Color, w := "SemiBold", side := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new(); l.position = at.position; l.add_theme_font_override("font", font(w)); l.add_theme_font_size_override("font_size", high); l.add_theme_color_override("font_color", c); l.horizontal_alignment = side; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.text = Names.said(what); l.clip_text = true; on.add_child(l); l.size = at.size; return l
-static func flag(k: String) -> Texture2D: return load("res://assets/ui/flags/%s.png" % k)
+static func flag(k: String) -> Texture2D: return Pic.of("res://assets/ui/flags/%s.png" % k)
 static func picture(on: Control, what: String, at: Rect2) -> TextureRect:
-	var t := TextureRect.new(); t.texture = load("res://assets/ui/%s.jpg" % what); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.position = at.position; t.size = at.size; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(t); return t
+	var t := TextureRect.new(); t.texture = Pic.of("res://assets/ui/%s.jpg" % what); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.position = at.position; t.size = at.size; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(t); return t
 const NAVY := Color(0.043, 0.078, 0.188)
 const GOLD := Color(1.0, 0.80, 0.17)
 const RED := Color(0.90, 0.125, 0.17)
@@ -40,7 +40,7 @@ static func shade(on: Control, at: Rect2, a: Color, b: Color, across := false) -
 	var s := Shade.new(); s.a = a; s.b = b; s.across = across; s.position = at.position; s.size = at.size; s.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(s); return s
 ## A figure cut out of its ground, as high as said.
 static func figure(on: Control, what: String, at: Vector2, high: float, light := 1.0) -> TextureRect:
-	var t := TextureRect.new(); t.texture = load("res://assets/ui/%s.webp" % what); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.position = at; t.size = Vector2(high * t.texture.get_width() / t.texture.get_height(), high); t.modulate = Color(light, light, light); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(t); return t
+	var t := TextureRect.new(); t.texture = Pic.of("res://assets/ui/%s.webp" % what); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.position = at; t.size = Vector2(high * t.texture.get_width() / t.texture.get_height(), high); t.modulate = Color(light, light, light); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(t); return t
 static var _dyes := {}
 ## The head and shoulders of one of the men, in the shirt of his team.
 static func portrait(on: Control, k: int, at: Vector2, high: float, shirt, light := 1.0) -> TextureRect: # shirt: a colour, or a whole kit

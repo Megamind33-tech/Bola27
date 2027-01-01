@@ -29,7 +29,7 @@ func cast(k: int) -> Cast:
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.custom_aabb = AABB(Vector3(-300, -300, -300), Vector3(600, 600, 600))
 		for i in m.mesh.get_surface_count():
-			var n := m.mesh.surface_get_material(i).resource_name.to_lower(); n = "hair" if "hair" in n else "head" if "head" in n else "body"; var q := StandardMaterial3D.new(); q.albedo_texture = load("res://assets/cast/p%d_%s.%s" % [k, n, "png" if n == "hair" else "jpg"]); q.roughness = 0.58 if n == "head" else 0.86 if n == "body" else 0.5; q.metallic_specular = 0.32 if n == "head" else 0.22; q.rim_enabled = n == "head"; q.rim = 0.25; q.rim_tint = 0.7
+			var n := m.mesh.surface_get_material(i).resource_name.to_lower(); n = "hair" if "hair" in n else "head" if "head" in n else "body"; var q := StandardMaterial3D.new(); q.albedo_texture = Pic.of("res://assets/cast/p%d_%s.%s" % [k, n, "png" if n == "hair" else "jpg"]); q.roughness = 0.58 if n == "head" else 0.86 if n == "body" else 0.5; q.metallic_specular = 0.32 if n == "head" else 0.22; q.rim_enabled = n == "head"; q.rim = 0.25; q.rim_tint = 0.7
 			if n == "hair": q.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS; q.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.set_surface_override_material(i, q)
 	_rig(); return self

@@ -16,7 +16,7 @@ static func _read() -> void:
 	for k in kinds: f.get_32()
 	for k in many: sizes.append([f.get_32(), f.get_32(), f.get_32(), f.get_32(), f.get_32(), f.get_float(), f.get_float(), f.get_float()])
 	for q in sizes: _all.append([f.get_buffer(q[0] * 36).to_float32_array(), f.get_buffer(q[2] * 12).to_int32_array(), f.get_buffer(q[3] * 12).to_int32_array(), q[0], q[1], q[6], q[7], f.get_buffer(q[4] * 12).to_int32_array()])
-	var raw := FileAccess.get_file_as_bytes("res://assets/folk/folk_moves.bin"); _moves = ImageTexture.create_from_image(Image.create_from_data(_wide * 4, ceili(many / 4.0) * _rows, false, Image.FORMAT_RGBAH, raw))
+	_moves = ImageTexture.create_from_image(Pic.moves("res://assets/folk/folk_moves.bin", _wide * 4, ceili(many / 4.0) * _rows))
 enum {STANDS, SITS, FILMS, TALKS, WALKS}
 const FAR := 0.021
 const NEAR := 0.009 ## metres: when a thing this big is smaller than a dot of the screen, fewer corners will do
@@ -25,7 +25,7 @@ var _dusk := ShaderMaterial.new()
 
 ## The cloth and skin of people, in the light of a place.
 static func dye(skin: ShaderMaterial, p: Dictionary, toward: Vector3) -> void:
-	skin.shader = load("res://folk.gdshader"); skin.set_shader_parameter("atlas", load("res://assets/folk/folk.png")); skin.set_shader_parameter("faces", load("res://assets/folk/folk_heads.jpg")); skin.set_shader_parameter("moves", _moves); skin.set_shader_parameter("wide", _wide); skin.set_shader_parameter("sun", toward)
+	skin.shader = load("res://folk.gdshader"); skin.set_shader_parameter("atlas", Pic.of("res://assets/folk/folk.png")); skin.set_shader_parameter("faces", Pic.of("res://assets/folk/folk_heads.jpg")); skin.set_shader_parameter("moves", _moves); skin.set_shader_parameter("wide", _wide); skin.set_shader_parameter("sun", toward)
 	var s: Color = p.sunlight.srgb_to_linear() * p.power; var g: float = p.sky.get_luminance(); var k: Color = p.sky.lerp(Color(g, g, g), 0.7).srgb_to_linear() * p.fill; skin.set_shader_parameter("bright", Vector3(s.r, s.g, s.b)); skin.set_shader_parameter("sky", Vector3(k.r, k.g, k.b))
 ## who: [Vector3 where, which way he looks, which person 0..23, whose (0, 0.5, 1), what he does], put on the side of the court he is nearest to. roads: [from, to, which persons], who walk there and back.
 func _init(who: Array, half: Vector2, p: Dictionary, toward: Vector3, roads := [], air := {}) -> void:
