@@ -45,6 +45,10 @@ class Key extends Control:
 	var hot := false: ## SHOOT with the thumb slid up: a power shot
 		set(v):
 			if v != hot: hot = v; queue_redraw()
+	var part := -1.0: ## how near he is to his special shot, 1 = it is his; -1 = nobody counts
+		set(v):
+			if v != part: part = v; queue_redraw()
+	var beat := 0.0 ## and then it glows
 	static var _art := {} ## rendered by art/keys.py
 	static func art(n: String) -> Texture2D:
 		if not _art.has(n): _art[n] = load("res://assets/ui/%s.png" % n)
@@ -52,6 +56,10 @@ class Key extends Control:
 	func _draw() -> void:
 		var c := size / 2.0; var r := size.x / 2.0 * (0.95 if down else 1.0); var f := Ui.font("Bold"); var signed := kind in WHICH
 		draw_texture_rect(art(kind if signed else "key"), Rect2(c.x - r, c.y - r, r * 2, r * 2), false, Color(1.9, 0.75, 0.55, 1.0) if hot else Color(1.35, 1.35, 1.35, 1.0) if down else Color(1, 1, 1, 0.84))
+		if part >= 0.0 and charge <= 0.0: # six pieces round the key, one for a pass that arrives, two for a man beaten
+			var gold := Color(1.0, 0.80, 0.18); var full := part >= 0.999
+			if full: draw_arc(c, r + 8.0, 0.0, TAU, 56, Color(gold, 0.55 + 0.45 * sin(beat * 7.0)), 8.0, true); draw_circle(c, r + 15.0, Color(gold, 0.10 + 0.07 * sin(beat * 7.0)))
+			else: for i in 6: var from := -PI / 2 + TAU * i / 6.0 + 0.05; var long := TAU / 6.0 - 0.10; draw_arc(c, r + 7.0, from, from + long, 10, Color(0.02, 0.03, 0.05, 0.45), 6.0, true); var in_ := clampf(part * 6.0 - i, 0.0, 1.0); if in_ > 0.02: draw_arc(c, r + 7.0, from, from + long * in_, 10, gold, 6.0, true)
 		if charge > 0.0: draw_arc(c, r + 7.0, -PI / 2, -PI / 2 + TAU * charge, 56, Color(1.0, 0.36, 0.25) if hot or charge >= 0.85 else Color(1.0, 0.80, 0.18), 7.0, true)
 		if kind == "SHOOT" and word == "SHOOT" and not hot: for q in [-1.0, 1.0]: draw_line(Vector2(c.x + 9.0 * q, c.y - r * 0.63), Vector2(c.x, c.y - r * 0.63 - 8.0), Color(1, 1, 1, 0.9 if down else 0.45), 3.0, true) # slide up for more
 		var say := "POWER" if hot else word; var h := 20 if signed else 23; var w := f.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, h).x; draw_string(f, Vector2(c.x - w / 2.0, c.y + (r * 0.56 if signed else 8.0)), say, HORIZONTAL_ALIGNMENT_LEFT, -1, h, Color(0.94, 0.96, 1.0))
@@ -103,18 +111,33 @@ class Chart extends Control:
 		if fives.men.is_empty(): return
 		for r in fives.men: var p := Vector2(r.position.x, r.position.z) * S; var me: bool = r == fives.who(); draw_circle(p, 5.5, Club.bright(fives.shirt()) if fives.team[r] == 0 and Club._off(fives.shirt(), Kit.INKS[0]) > 0.15 else ours if fives.team[r] == 0 else fives.dot, true, -1.0, true); if me: draw_arc(p, 8.0, 0.0, TAU, 20, Color(1, 0.88, 0.25), 2.0, true)
 		draw_circle(Vector2(fives.ball.spot.x, fives.ball.spot.z) * S, 3.4, Color.WHITE, true, -1.0, true)
+		var d: float = fives.sides[0].dir; var run := fmod(Time.get_ticks_msec() / 260.0, 4.0) # which way we play
+		for i in 3: var x := d * (h.x + 9.0 + 9.0 * i); draw_polyline([Vector2(x - d * 3.5, -7), Vector2(x + d * 3.5, 0), Vector2(x - d * 3.5, 7)], Color(Ui.GOLD, 1.0 if int(run) == i else 0.45), 3.0, true)
+
+## Who is under the thumb, and how much breath he has left.
+class Plate extends Control:
+	var what := []: ## number, name, breath 0..1, what is wrong with him
+		set(v):
+			if v != what: what = v; queue_redraw()
+	var ink := Color(0.25, 0.52, 1.0)
+	func _draw() -> void:
+		if what.is_empty(): return
+		var f := Ui.font("Bold"); var w := 232.0; draw_rect(Rect2(0, 0, w, 38), Color(Ui.NIGHT, 0.80)); draw_rect(Rect2(0, 0, 44, 38), ink.darkened(0.25)); var n := str(what[0]); draw_string(f, Vector2(22 - f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x / 2.0, 28), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
+		draw_string(f, Vector2(54, 23), what[1], HORIZONTAL_ALIGNMENT_LEFT, 120, 23, Color.WHITE); if what[3]: draw_string(f, Vector2(w - 62, 22), what[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1.0, 0.45, 0.35))
+		draw_rect(Rect2(54, 29, w - 64, 4), Color(1, 1, 1, 0.20)); var v: float = what[2]; draw_rect(Rect2(54, 29, (w - 64) * v, 4), Color(0.16, 0.80, 0.45) if v > 0.6 else Ui.GOLD if v > 0.35 else Color(1.0, 0.36, 0.25))
 
 func build(m) -> void:
-	main = m; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_child(stick); add_child(score); add_child(chart); chart.fives = m.fives
+	main = m; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_child(stick); add_child(score); add_child(chart); add_child(plate); plate.mouse_filter = MOUSE_FILTER_IGNORE; add_child(special); special.mouse_filter = MOUSE_FILTER_IGNORE; chart.fives = m.fives
 	for d: Array in [["SHOOT", Vector2(-462, -276), 128], ["PASS", Vector2(-319, -152), 128], ["LOB", Vector2(-176, -276), 128], ["THROUGH", Vector2(-319, -400), 128], ["SPRINT", Vector2(-160, -136), 112], ["TRICK", Vector2(-462, -136), 112]]:
 		var k := Key.new(); k.kind = d[0]; k.word = d[0]; k.size = Vector2(d[2], d[2]); k.set_meta("at", d[1]); k.mouse_filter = MOUSE_FILTER_IGNORE; add_child(k); keys[d[0]] = k; k.set_meta("by", -1)
 	pause = Ui.box(self, Rect2(0, 0, 64, 52), Color(0.02, 0.03, 0.05, 0.42), 8); for i in 2: Ui.box(pause, Rect2(22 + 13 * i, 14, 7, 24), Color.WHITE, 2)
 	add_child(rate); rate.add_theme_font_override("font", Ui.font()); rate.add_theme_font_size_override("font_size", 20); rate.modulate.a = 0.8; add_child(sums); sums.visible = false; add_child(strip); strip.visible = false; add_child(toast); toast.visible = false; for q: Control in [sums, strip, toast]: q.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(booked); booked.visible = false; booked.mouse_filter = MOUSE_FILTER_IGNORE; add_child(bench); bench.visible = false; bench.mouse_filter = MOUSE_FILTER_IGNORE
+	special.size = Vector2(268, 34); special.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; special.add_theme_font_override("font", Ui.font("Bold")); special.add_theme_font_size_override("font_size", 24); special.add_theme_color_override("font_color", Ui.GOLD); special.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.85)); special.add_theme_constant_override("outline_size", 8)
 	place_()
 
 func place_() -> void:
-	var s := get_viewport().get_visible_rect().size; stick.position = Vector2(206, s.y - 178); score.position = Vector2(44, 26); chart.position = Vector2(s.x / 2.0 - 40.0, s.y - 62); pause.position = Vector2(s.x - 108, 22); rate.position = Vector2(44, 76)
+	var s := get_viewport().get_visible_rect().size; stick.position = Vector2(206, s.y - 178); score.position = Vector2(44, 26); chart.position = Vector2(s.x / 2.0 - 40.0, s.y - 62); pause.position = Vector2(s.x - 108, 22); rate.position = Vector2(44, 76); plate.position = Vector2(44, s.y - 50); special.position = s + Vector2(-462 - 20 - 148, -276 - 12 - 44)
 	for k: String in keys: keys[k].position = s + (keys[k].get_meta("at") as Vector2) + Vector2(-20, -12)
 
 func show_() -> void:
@@ -135,8 +158,9 @@ func show_() -> void:
 	elif not goal: _shows = null
 	if strip.visible != goal: strip.visible = goal; _came = 0.0
 	if goal: _came += minf(get_process_delta_time(), 0.05); _slide(); strip.get_node("again").visible = again
+	_aids(f)
 	var bare: bool = over or again or f.on and (f.phase in ["goal", "intro"] or f.laws and f.laws.taker and f.cut_ < Fives.CUT) # the glass is cleared for the pictures
-	score.visible = f.on and f.phase != "intro"; stick.visible = not bare; pause.visible = not again and not over and not (f.on and f.phase == "intro"); chart.visible = f.on and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
+	score.visible = f.on and f.phase != "intro"; stick.visible = not bare; pause.visible = not again and not over and not (f.on and f.phase == "intro"); chart.visible = f.on and not bare; plate.visible = plate.visible and not bare; special.visible = special.visible and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
 	if f.on and f.watched:
 		stick.visible = false; for k: String in keys: keys[k].visible = false
 		chart.position = Vector2(get_viewport().get_visible_rect().size.x - 150.0, 150.0)
@@ -147,6 +171,15 @@ func show_() -> void:
 	booked.visible = see; if see: booked.position.x = -760.0 * (1.0 - Tv.ease_((bk[2] - 0.35) / 0.4)) - 760.0 * Tv.ease_((bk[2] - 3.0) / 0.4)
 	if over or goal or again: main.word.modulate.a = 0.0 # the picture says it
 
+## His name and his breath, and how near his special shot is.
+var plate := Plate.new()
+var special := Label.new()
+func _aids(f: Fives) -> void:
+	var k = keys["SHOOT"]; var r: Runner = main.man if f.on and f.led() and not f.watched and main.man in f.team and f.team[main.man] == 0 else null; plate.visible = r != null; special.visible = false; k.part = -1.0; if r == null: return
+	plate.ink = Club.bright(f.shirt()); plate.what = [r.number, Names.said(f.named(r)), snappedf(r.able.wind, 0.02), "HURT" if r.able.hurt > 0.0 else ""]
+	k.part = snappedf(f.flair.has[0] / Flair.NEED, 0.02); var ready: bool = f.flair.ready(0) and r.able.shot != "" and k.word == "SHOOT"
+	if f.flair.full(0): k.beat += get_process_delta_time(); k.queue_redraw()
+	if ready: special.visible = true; special.text = Trait.SHOTS[r.able.shot][0]
 ## What the man at the line can say, all in one row: a touch on one of them changes it at once.
 func _orders() -> void:
 	_wipe(bench); _bench = {}; var s := get_viewport().get_visible_rect().size; var u: Manager = main.manager; var w := (s.x - 88.0 - 5 * 8.0) / 6.0; var i := 0

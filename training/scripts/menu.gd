@@ -231,7 +231,8 @@ func _go() -> void:
 	var u := _us(); var r := _them(); var line := "%s  ·  %s" % ["%s  ·  %s" % [contest.title(), contest.when_()] if contest else "FRIENDLY MATCH", Place.LIST[_where()].name]; main.tv.cut(Club.bright(u.shirt))
 	if contest: close(); main.play_contest(contest)
 	else: main.play_friendly(LEVELS[strong][1])
-	if main.fives.half == 1: main.fives.phase = "intro"; main.fives._t = Entrance.CINEMA; main.tv.call_(u, r, line); if not main.short: main.entrance.call_(u, r, line)
+	main.place.led.call_(u, r, contest.deals[0].name if contest is Career and contest.deals else "")
+	if main.fives.half == 1: main.fives.phase = "intro"; main.fives._t = Entrance.CINEMA; main.place.led.sides(); main.tv.call_(u, r, line); if not main.short: main.entrance.call_(u, r, line)
 
 # --- the club: white tiles, his men in them
 func _club(s: Vector2) -> void:

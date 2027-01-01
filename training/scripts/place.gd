@@ -38,7 +38,10 @@ func sunlit(at: Vector3) -> float: # 1 in the sun, 0 in the shade of a house or 
 	var r: Vector2 = Town.LIST[here].floor; var w := _sunny.get_width(); var h := _sunny.get_height(); var c := _sunny.get_pixel(clampi(int((at.x / r.x * 0.5 + 0.5) * w), 0, w - 1), clampi(int((at.z / r.y * 0.5 + 0.5) * h), 0, h - 1))
 	return smoothstep(0.2, 0.6, c.g)
 func _init(e: Environment, s: DirectionalLight3D) -> void: env = e; sun = s
+var led := Led.new()
+static func _black() -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = Color(0.03, 0.03, 0.035); m.roughness = 0.6; return m
 func _ready() -> void:
+	add_child(led)
 	_around.shader = load("res://around.gdshader"); _floor.shader = load("res://court.gdshader"); _floor.set_shader_parameter("wear", load("res://assets/places/wear.jpg")); lines = ShaderMaterial.new(); lines.shader = load("res://line.gdshader"); lines.set_shader_parameter("wear", load("res://assets/places/wear.jpg"))
 	for m in [walls, ground]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	walls.material_override = _around; ground.material_override = _floor
@@ -55,7 +58,7 @@ func go(where: String, wide := 0.0) -> void:
 	if town: town.queue_free(); town = null
 	walls.visible = not built and not p.has("hall"); if built: town = Town.new(where); add_child(town); town.sun(turn)
 	if not built: walls.mesh = _shell(p)
-	ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; _told = []; if rim: rim.queue_free(); rim = null
+	ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; led.screens = []; if rim: rim.queue_free(); rim = null
 	if not p.has("floor"): return
 	var pl := PlaneMesh.new(); pl.size = (Town.LIST[where].floor if built else p.floor) * 2.0; if not built and p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
 	ground.mesh = pl
@@ -76,7 +79,7 @@ func _shell(p: Dictionary) -> ArrayMesh:
 ## The boards round the court and the wire over them; on a roof also the wall at its edge.
 func _rim(p: Dictionary) -> void:
 	if p.has("sand"): _beach(p); return
-	if p.has("fans"): _told = []; _venue(p); return
+	if p.has("fans"): _venue(p); return
 	rim = Node3D.new(); add_child(rim); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := Fives.L + out; var B := Fives.B + out; var e := 0.14; var end := B - (Goal.W + 0.2 if out == 0.0 else 0.0); var cap: Color = p.cap / p.paint
 	var white := _new(); var back := _new(); var lanes := [[Vector2(-L, -B), Vector2(L, -B), 1.0], [Vector2(L, -B), Vector2(L, -B + end), 1.0], [Vector2(L, B - end), Vector2(L, B), 1.0], [Vector2(L, B), Vector2(-L, B), 0.35], [Vector2(-L, B), Vector2(-L, B - end), 1.0], [Vector2(-L, -B + end), Vector2(-L, -B), 1.0]]
 	for q in lanes: _board(white, q[0], q[1], q[2], 0.08); _board(back, q[1], q[0], q[2], -0.20)
@@ -119,6 +122,7 @@ func _people(p: Dictionary) -> void:
 					if d.randf() < 0.55: add.call(Vector3(x, y, z), d.randf_range(-0.15, 0.15), true)
 					x += 0.62
 		var flat_ := StandardMaterial3D.new(); flat_.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; flat_.vertex_color_use_as_albedo = true; flat_.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, st, flat_)
+	if not big: who.append_array(Trade.new(self).build(rim, p))
 	for side in 4: # far, right, near, left
 		if side == 3 and p.has("mural"): continue
 		var dir := Vector2(0, -1).rotated(PI / 2 * side); var t := Vector2(-dir.y, dir.x); var far := B if side % 2 == 0 else L; var half_ := L if side % 2 == 0 else B; var way := atan2(-dir.x, -dir.y); var s := -half_ + 0.8
@@ -126,7 +130,7 @@ func _people(p: Dictionary) -> void:
 			var n := d.randi_range(2, 4) if not big else d.randi_range(3, 7)
 			for i in n:
 				var on := s + i * (0.66 if not big else 0.60) + d.randf_range(-0.08, 0.08); var back := 0.62 + (0.55 if i % 3 == 1 and not big else 0.0) + d.randf_range(0.0, 0.18 if not big else 0.06); var at := dir * (far + back) + t * on
-				if on > half_ - 0.4 or side % 2 == 1 and out == 0.0 and absf(on) < Goal.W + 0.9 or side == 0 and seats.any(func(q): return at.x > q[0] - 0.3 and at.x < q[1] + 0.3): continue
+				if on > half_ - 0.4 or side % 2 == 1 and out == 0.0 and absf(on) < Goal.W + 0.9 or side == 0 and (seats.any(func(q): return at.x > q[0] - 0.3 and at.x < q[1] + 0.3) or not big and Trade.taken(here, at.x)): continue
 				add.call(Vector3(at.x, 0, at.y), way + d.randf_range(-0.35, 0.35), false)
 			s += n * 0.63 + (d.randf_range(0.5, 1.4) if big else d.randf_range(1.3, 4.0) * (2.0 if side == 2 else 1.0))
 	for q in BALCONY.get(here, []): who.append([q[0], q[1], q[2], 0.0, q[3]])
@@ -143,28 +147,18 @@ func _venue(p: Dictionary) -> void:
 		far += l; if out > 0.0 or high < 0.5: continue
 		for e in [[a, high], [b, high], [a, 3.2], [b, high], [b, 3.2], [a, 3.2]]: glass.add_vertex(Vector3(e[0].x, e[1], e[0].y))
 		var many := maxi(roundi(l / 3.5), 1); for i in many + 1: var at := a.lerp(b, float(i) / many); _pole(posts, Vector3(at.x, 0, at.y), Vector3(0, 3.2, 0), 0.02)
-	var lit := ShaderMaterial.new(); lit.shader = load("res://board.gdshader"); lit.set_shader_parameter("ads", load("res://assets/venue/ads.png")); _paint(rim, st, lit)
+	_paint(rim, st, Led.board())
 	if out == 0.0:
 		var clear := StandardMaterial3D.new(); clear.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; clear.albedo_color = Color(0.85, 0.92, 1.0, 0.045); clear.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, glass, clear); var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.20, 0.21, 0.24); steel.roughness = 0.5; posts.generate_normals(); _paint(rim, posts, steel)
 	var f: Dictionary = p.fans; fans = Fans.new(maxf(L, Fives.L + 2.2), maxf(B, Fives.B + 2.2), f.rows, f.light, f.seat, p, toward); rim.add_child(fans)
 	if p.hall == "open": # the real sky over it
 		var ball_ := SphereMesh.new(); ball_.radius = 1500.0; ball_.height = 3000.0; ball_.radial_segments = 32; ball_.rings = 16; ball_.flip_faces = true; var air := ShaderMaterial.new(); air.shader = load("res://sky.gdshader"); air.set_shader_parameter("photo", load("res://assets/town/beach_sky.jpg")); air.set_shader_parameter("haze", Color(0.75, 0.82, 0.90)); air.set_shader_parameter("sun", atan2(toward.x, -toward.z)); var sky := MeshInstance3D.new(); sky.mesh = ball_; sky.material_override = air; sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(sky)
-		for i in 2: _screen(Vector3((Fives.L + 9.0) * (1.0 if i else -1.0), 20.6, 0), -PI / 2 if i else PI / 2, Vector2(10.5, 4.6))
+		for i in 2: led.screen(rim, Vector3((Fives.L + 9.0) * (1.0 if i else -1.0), 20.6, 0), -PI / 2 if i else PI / 2, Vector2(10.5, 5.9), _black())
 	else:
-		for i in 4: _screen(Hall.CUBE + Vector3(sin(i * PI / 2), 0, cos(i * PI / 2)) * 2.73, i * PI / 2, Vector2(5.1, 3.1))
+		for i in 4: led.screen(rim, Hall.CUBE + Vector3(sin(i * PI / 2), 0, cos(i * PI / 2)) * 2.73, i * PI / 2, Vector2(5.3, 2.98), null)
 		var hall := Hall.new("closed"); var far_: float = (f.rows + Hall.TIER.closed) * Fans.DEEP + 1.0; hall.ceiling(maxf(L, Fives.L + 2.2) + 1.5 + far_, maxf(B, Fives.B + 2.2) + 1.5 + far_); _paint(rim, hall._st, Hall.stone()); _paint(rim, hall._shine, Hall.light())
 
-## The screens that show the score: who, how many, how long.
-var _told := []
-func _screen(at: Vector3, way: float, big: Vector2) -> void:
-	var on := Node3D.new(); on.position = at; on.rotation.y = way; rim.add_child(on); var st := _new(); var w := big / 2.0
-	for q in [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]: st.set_color(Color(0.020, 0.032, 0.075).lerp(Color(0.05, 0.10, 0.22), q[1])); st.add_vertex(Vector3(lerpf(-w.x, w.x, q[0]), lerpf(w.y, -w.y, q[1]), 0))
-	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; _paint(on, st, m)
-	for i in 4: # the two names, the score, the clock
-		var l := Label3D.new(); l.font = Ui.font("Bold"); l.font_size = [56, 56, 150, 52][i]; l.pixel_size = big.x / 1000.0 * 1.25; l.outline_size = 0; l.position = Vector3([-big.x * 0.27, big.x * 0.27, 0.0, 0.0][i], [big.y * 0.32, big.y * 0.32, -big.y * 0.03, -big.y * 0.37][i], 0.02); l.modulate = [Color.WHITE, Color.WHITE, Color.WHITE, Color(1.0, 0.82, 0.25)][i]; l.double_sided = false; on.add_child(l); _told.append(l)
-func tell(a: String, b: String, x: int, y: int, clock: int) -> void:
-	var say := [a, b, "%d  -  %d" % [x, y], "%d:%02d" % [clock / 60, clock % 60]]
-	for i in _told.size(): if _told[i].text != say[i % 4]: _told[i].text = say[i % 4]
+func tell(a: String, b: String, x: int, y: int, clock: int) -> void: led.tell(a, b, x, y, clock)
 
 ## How high the ball has to be to get out: over what stands on the far side, before the camera, and at the ends.
 func tops() -> Vector3:

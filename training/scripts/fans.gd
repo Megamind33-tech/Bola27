@@ -18,7 +18,7 @@ func _init(hx: float, hz: float, rows: int, light: float, seat: Color, room: Dic
 	Folk._read(); Folk.dye(_skin, room, toward); _skin.set_shader_parameter("stands", 1.0); _skin.set_shader_parameter("dim", 0.72); var lots := [_block(14), _block(9)]
 	_who.shader = load("res://fans.gdshader"); _who.set_shader_parameter("atlas", load("res://assets/venue/crowd.png")); _who.set_shader_parameter("light", light)
 	var bare := ShaderMaterial.new(); bare.shader = load("res://stand.gdshader"); bare.set_shader_parameter("seat", seat); var wall := StandardMaterial3D.new(); wall.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; wall.vertex_color_use_as_albedo = true
-	var lit := ShaderMaterial.new(); lit.shader = load("res://board.gdshader"); lit.set_shader_parameter("ads", load("res://assets/venue/ads.png")); var fx := hx + 1.5; var fz := hz + 1.5; var n := 0; _edge = Vector2(fx, fz); _rows = rows
+	var lit := Led.board(); var fx := hx + 1.5; var fz := hz + 1.5; var n := 0; _edge = Vector2(fx, fz); _rows = rows
 	for k in 4: # far, right, near, left
 		var out := Vector2(0, -1).rotated(PI / 2 * k); var box := Node3D.new(); add_child(box); _sides.append([box, out, fz if k % 2 == 0 else fx]); var v := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var floor_ := _new(); var stone := _new()
 		var half_ := (fx if k % 2 == 0 else fz) - ROUND; var t := Vector2(-out.y, out.x); var spans := []; var where_ := [[], []]; var front := fz if k % 2 == 0 else fx
