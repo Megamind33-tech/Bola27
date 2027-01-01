@@ -12,6 +12,9 @@ var toast := Control.new() ## a challenge done
 var _toast := 0.0
 var _shows = null ## the goal that strip is about
 var rate := Label.new()
+var bench := Control.new() ## the manager's orders
+var quick := 1.0 ## he may let the match run faster
+var _bench := {} ## what -> [box, label]
 
 ## The stick stands where it stands. Only the knob moves, and not far.
 class Stick extends Control:
@@ -103,6 +106,7 @@ func build(m) -> void:
 		var k := Key.new(); k.kind = d[0]; k.word = d[0]; k.size = Vector2(d[2], d[2]); k.set_meta("at", d[1]); k.mouse_filter = MOUSE_FILTER_IGNORE; add_child(k); keys[d[0]] = k; k.set_meta("by", -1)
 	pause = Ui.box(self, Rect2(0, 0, 64, 52), Color(0.02, 0.03, 0.05, 0.42), 8); for i in 2: Ui.box(pause, Rect2(22 + 13 * i, 14, 7, 24), Color.WHITE, 2)
 	add_child(rate); rate.add_theme_font_override("font", Ui.font()); rate.add_theme_font_size_override("font_size", 20); rate.modulate.a = 0.8; add_child(sums); sums.visible = false; add_child(strip); strip.visible = false; add_child(toast); toast.visible = false; for q: Control in [sums, strip, toast]: q.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(bench); bench.visible = false; bench.mouse_filter = MOUSE_FILTER_IGNORE
 	place_()
 
 func place_() -> void:
@@ -111,6 +115,7 @@ func place_() -> void:
 
 func show_() -> void:
 	var f: Fives = main.fives; var play: bool = not main.menu.visible or main.menu.page == "ended"; visible = play; if not play: return
+	if bench.visible and Engine.get_process_frames() % 30 == 0: _tired()
 	stick.held = main._stick >= 0; stick.push = main._thumb if main._stick >= 0 else Vector2.ZERO; score.visible = f.on; chart.visible = f.on; if f.on: var w := get_viewport().get_visible_rect().size; chart.position = Vector2(w.x / 2.0 - 40.0, w.y - 62) if main.view == 2 else Vector2(w.x - 236, 72); chart.queue_redraw() # from close behind he stands where the map would be
 	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0
 	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(f.shirt()), f.dot]; var fl := [f.land(), str(f.rival.get("nation", ""))]; var cr := [{} if fl[0] else f.kit().emblem, {} if fl[1] else Kit.side(f.rival).emblem]; var fo: Array = f.laws.fouls.duplicate() if f.laws else []; if fl != score.flags or fo != score.fouls or cr != score.crests: score.flags = fl; score.fouls = fo; score.crests = cr; score.wear(); score.queue_redraw()
@@ -128,7 +133,34 @@ func show_() -> void:
 	if goal: _came += minf(get_process_delta_time(), 0.05); _slide(); strip.get_node("again").visible = again
 	var bare: bool = over or again or f.on and f.phase in ["goal", "intro"] # the glass is cleared for the pictures
 	score.visible = f.on and f.phase != "intro"; stick.visible = not bare; pause.visible = not again and not over; chart.visible = f.on and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
+	if f.on and f.watched:
+		stick.visible = false; for k: String in keys: keys[k].visible = false
+		chart.position = Vector2(get_viewport().get_visible_rect().size.x - 150.0, 150.0)
+	if bench.visible != (f.on and f.watched and not bare): bench.visible = f.on and f.watched and not bare; if bench.visible: _orders()
 	if over or goal or again: main.word.modulate.a = 0.0 # the picture says it
+
+## What the man at the line can say, all in one row: a touch on one of them changes it at once.
+func _orders() -> void:
+	_wipe(bench); _bench = {}; var s := get_viewport().get_visible_rect().size; var u: Manager = main.manager; var w := (s.x - 88.0 - 5 * 8.0) / 6.0; var i := 0
+	for q in [["style", "HOW WE PLAY"], ["press", "WITHOUT THE BALL"], ["ball", "PASSING"], ["men", "SUBSTITUTION"], ["eye", "CAMERA"], ["quick", "SPEED"]]:
+		var p := Ui.box(bench, Rect2(44 + (w + 8.0) * i, s.y - 96, w, 76), Color(Ui.NIGHT, 0.86), 3); Ui.box(p, Rect2(0, 0, 5, 76), Ui.GOLD if i < 3 else Color(1, 1, 1, 0.35), 0); Ui.text(p, q[1], Rect2(20, 6, w - 24, 26), 18, Ui.DIM, "SemiBold")
+		var t: String = Manager.ORDERS[q[0]][u.plan[q[0]]] if i < 3 else {"men": "CHANGE A MAN", "eye": "CLOSE" if main.eye == 7 else "SIDE", "quick": "X %d" % int(quick)}[q[0]]; Ui.text(p, t, Rect2(20, 30, w - 24, 40), 29, Color.WHITE, "Bold"); _bench[q[0]] = p; i += 1
+	for n in 4: # how fresh they are
+		var q := u.of(u.plays[n]); var p := Ui.box(bench, Rect2(44, 92 + 34 * n, 196, 30), Color(Ui.NIGHT, 0.72), 2); Ui.text(p, q.name, Rect2(10, 0, 120, 30), 19, Color.WHITE, "SemiBold"); Ui.box(p, Rect2(126, 12, 60, 6), Color(1, 1, 1, 0.16), 0); p.set_meta("bar", Ui.box(p, Rect2(126, 12, 60 * q.fresh, 6), Ui.GREEN, 0)); _bench["man%d" % n] = p
+	_tired()
+func _tired() -> void:
+	for n in 4: var v: float = main.manager.of(main.manager.plays[n]).fresh; var b: Panel = _bench["man%d" % n].get_meta("bar"); b.size.x = 60 * v; b.self_modulate = Color(1, 1, 1) if v > 0.6 else Color(2.2, 1.3, 0.4) if v > 0.35 else Color(2.6, 0.55, 0.5)
+func bench_touch(p: Vector2) -> bool:
+	if not bench.visible: return false
+	for k: String in _bench:
+		if k.begins_with("man") or not (_bench[k] as Control).get_global_rect().grow(4).has_point(p): continue
+		var u: Manager = main.manager
+		if k in Manager.ORDERS: u.plan[k] = (int(u.plan[k]) + 1) % 3; main.say("%s" % Manager.ORDERS[k][u.plan[k]])
+		elif k == "quick": quick = {1.0: 2.0, 2.0: 4.0, 4.0: 1.0}[quick]
+		elif k == "eye": main.look_from(2 if main.eye == 7 else 7)
+		_orders(); if k == "men": main.menu.open("bench")
+		return true
+	return false
 
 var _came := 0.0 ## how long the strip or the card has been there
 func _slide() -> void: # its pieces run in from the left, one behind the other

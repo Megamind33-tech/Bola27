@@ -13,6 +13,7 @@ const AREA := 6.0 ## inside this line a goalkeeper may use his hands
 const HANDS := 8.0 ## the laws: so long may a goalkeeper hold it
 const READY := ["idle", "rest", "move", "turn", "run_stop", "run_start", "cut"]
 class Five:
+	var plan := {"style": 1, "press": 1, "ball": 1} ## what their manager wants: see Manager.ORDERS
 	var men: Array[Runner] = []; var dir := 1.0; var score := 0; var goal: Goal; var own: Goal; var keeper: Keeper; var kc := Seen.new(); var duel: Duel; var dc := Seen.new(); var press: Runner; var side := 1.0; var spots := {}; var marks := {}; var look := 0; var bides := 1.0; var waits := 0.0; var sent: Runner; var hits := 0; var lost := 9.0
 var main
 var on := false
@@ -22,6 +23,7 @@ var name_ := "BLUE"
 var level := 0.5
 var edge := 0.0 ## beyond the best of the old ones: 0 to 1, quicker to think, to press and to shoot
 var one := false ## he is one man for the whole match; the game plays his mates and his goalkeeper
+var watched := false ## the manager at the line: the game plays both sides, nobody is under the thumb
 var laws: Futsal = null ## the laws of futsal, if he chose them: no boards at the lines
 var wants := 0.0 ## and he has called for the ball
 var front_goal: Goal
@@ -110,6 +112,8 @@ func start() -> void:
 	if on: return
 	on = true; _was = [main.man, main.mate, main.goal, main.view, main.ball]; Keeper.LINE = L; Goal.court(true); Ball.court(true)
 	if yard == null: _build()
+	watched = contest is Manager; for s in sides: s.plan = {"style": 1, "press": 1, "ball": 1}
+	if watched: sides[0].plan = contest.plan
 	var g := front_goal; main.goal.visible = false; main.goal = g; main.place.go(contest.ground_() if contest else main.where, Futsal.OUT if main.rules == "futsal" else 0.0); Ball.court(true, main.place.soft()); main.sounds.sea(main.place.soft()); main.pitch.floor_.visible = false
 	main.warm.visible = false; yard.visible = true; yard.process_mode = Node.PROCESS_MODE_INHERIT; main.pitch.lines.visible = false;
 	for r: Runner in [_was[0], _was[1]]:
@@ -125,7 +129,7 @@ func start() -> void:
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
 	late = half == 2
 
-func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 1 else 0.85 * edge if contest is Career and r != main.man else 0.0 # in his career his mates are as good as the division he plays in
+func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 1 else contest.more() if watched else 0.85 * edge if contest is Career and r != main.man else 0.0 # in his career his mates are as good as the division he plays in
 
 ## The others' shirts, and how good they are.
 func _dress() -> void:
@@ -189,6 +193,7 @@ func kickoff(who: int) -> void:
 			r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind.back = false; r.drops = false; r.want = Vector2.ZERO; r.sprint = false; r.watch = ball; r.position = Vector3(p.x * s.dir, 0, p.y * s.dir); r.facing = PI / 2 * s.dir; r.mind._go("idle", 0.2)
 		if s.keeper.me: s.keeper.stop()
 		s.keeper._goals = s.own.hit; s.hits = s.own.hit; s.kc.man = s.men[N]; s.keeper.start(s.men[0]); s.keeper.roams = true; s.keeper.area = AREA; s.keeper.hunts = false; s.duel.told = ""; s.press = null; s.dc.man = null
+	if watched: contest.field(sides[0].men) # who has been sent on comes on now
 	_own(sides[who].men[N], false); main.man = sides[0].men[contest.place if contest is Career else N]; main._look = main.man.position + Vector3.UP; main._hold = ""
 
 # --- a moment of play
@@ -226,7 +231,8 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	if phase == "play" and not opening:
 		if _n % 30 == 0 and led(): # half a second of running flat out, or with the ball at his feet
 			for r in sides[0].men.slice(1): var fast_: float = r.mind.velocity().length(); _did(r, 0, 0.012 if fast_ > 5.2 else 0.0); _did(r, 3, 0.02 if r == holder and fast_ > 1.5 else 0.0)
-		clock += dt; stats.had[last] += 1; if _n % 30 == 0 and led(): main.daily.count(stats.good[0], stats.won[0])
+		if watched: contest.tick(dt); _mind()
+		clock += dt; stats.had[last] += 1; if _n % 30 == 0 and led() and not watched: main.daily.count(stats.good[0], stats.won[0])
 		for i in 2:
 			var k: Keeper = sides[i].keeper; var more := maxi(k.saves - _stops[i], 0); stats.saves[i] += more; _stops[i] = k.saves
 			if more: for q in [[0, 0.3], [1, 0.5], [2, 0.6 if k.holds else 0.15]]: _did(sides[i].men[0], q[0], q[1] * more)
@@ -235,16 +241,17 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 		elif not golden and (contest == null or contest is Cup or contest is WorldCup and not contest.grouped()) and sides[0].score == sides[1].score: golden = true; phase = "golden"; _t = 0.0; main.say("GOLDEN GOAL\nTHE NEXT ONE WINS"); main.sounds.whistle(2)
 		else: _end()
 	if laws and laws.kind != "": pass
-	elif opening and (flat(ball.spot - _from).length() > 0.7 or _t > 9.0 and not (led() and holder == main.man)): opening = false
+	elif opening and (flat(ball.spot - _from).length() > 0.7 or _t > 9.0 and not (led() and not watched and holder == main.man)): opening = false
 	_think(dt)
 	for r in men: r.step(theirs, shown); var gk: bool = r == of(r).men[0]; var o := wide(); var xx := L + maxf(1.7 if gk else -0.25, o - 0.3); r.position.x = clampf(r.position.x, -xx, xx); r.position.z = clampf(r.position.z, -B - o + 0.3, B + o - 0.3); _within(r)
 	_apart(); _ball(dt)
 	if _n % 6 == 0: (mark.material_override as StandardMaterial3D).albedo_color = Color(0.25, 0.95, 0.35) if one and ours() and holder and holder != main.man and _open(ball.spot, main.man.position, sides[1]) > 0.6 else Color(1.0, 0.85, 0.15) # green: he is free, now is the time to call
-	mark.visible = led() and phase not in ["goal", "intro"]; mark.position = who().position + Vector3(0, 2.2, 0); mark.rotation = Vector3(0, main.cam.rotation.y, PI); board.text = "%s %d - %d %s   %s %d:%02d" % [name_, sides[0].score, sides[1].score, rival.name, "GOLD" if golden else ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
+	mark.visible = led() and not watched and phase not in ["goal", "intro"]; mark.position = who().position + Vector3(0, 2.2, 0); mark.rotation = Vector3(0, main.cam.rotation.y, PI); board.text = "%s %d - %d %s   %s %d:%02d" % [name_, sides[0].score, sides[1].score, rival.name, "GOLD" if golden else ["1ST", "2ND"][half - 1], int(clock) / 60, int(clock) % 60]
 	if phase in ["half", "over", "done"]: board.text += "\nSHOTS %d - %d    PASSES %d - %d    WON BACK %d - %d" % [stats.shots[0], stats.shots[1], stats.good[0], stats.good[1], stats.won[0], stats.won[1]]
 ## What the street challenges want to know of a goal.
 func _told(i: int) -> void:
-	if not led(): return
+	if watched and i == 0 and hero: contest.goal(hero.face)
+	if not led() or watched: return
 	if i == 1:
 		if sides[1].score > sides[0].score: main.daily.against()
 	else: var his: bool = _kicker != null and team[_kicker] == 0; main.daily.goal(_kicker if his else null, fast, flat(sides[0].goal.position - _shot).length(), how if his else "", clock)
@@ -257,25 +264,26 @@ var was_one := false
 var _gave := [] ## the last pass that arrived: from whom, to whom, when
 var _took := -9.0
 func _tally(r: Runner, k: String) -> void:
-	if r != main.man or not led(): return
+	if r != main.man or not led() or watched: return
 	if k == "won": if clock - _took < 1.5: return
 	if k == "won": _took = clock
 	tally[k] += 1
 ## Whose shirts, whose names.
 func land() -> String: return contest.me if contest is WorldCup else main.land if contest == null else "" ## the country they play for
-func strange() -> bool: return contest is Career or land() != "" ## not his club's men
-func kit() -> Dictionary: return contest.kit() if contest is Career else Kit.nation(land(), Nations.ALL[land()][3], Nations.ALL[land()][4]) if land() else main.club.look()
-func shirt() -> Color: return contest.shirt() if contest is Career else Nations.ALL[land()][3] if land() else main.club.shirt()
+func strange() -> bool: return contest is Season or land() != "" ## not his club's men
+func kit() -> Dictionary: return contest.kit() if contest is Season else Kit.nation(land(), Nations.ALL[land()][3], Nations.ALL[land()][4]) if land() else main.club.look()
+func shirt() -> Color: return contest.shirt() if contest is Season else Nations.ALL[land()][3] if land() else main.club.shirt()
 func _line_up() -> void:
-	var k := land(); if contest is Career: contest.field(sides[0].men)
+	var k := land(); if contest is Season: contest.field(sides[0].men)
 	elif k: var fs := Nations.faces(k); for i in 4: main.club.wear(sides[0].men[i], i, fs[i], Nations.can(k, i), kit())
 	else: main.club.field(sides[0].men)
 func named(r: Runner) -> String:
 	if team[r] == 1: return str(rival.names[sides[1].men.find(r)]) if rival.has("names") else str(rival.name)
 	if land(): return Nations.ALL[land()][6][sides[0].men.find(r)]
-	return contest.called(r.face) if contest is Career else Club.called(r.face)
+	return contest.called(r.face) if contest is Season else Club.called(r.face)
 ## What the full-time card says of who has got better.
 func better() -> Array:
+	if watched: return []
 	if contest is Career: return ["YOUR MARK  %.1f" % contest.mark] + contest.learnt.slice(0, 3).map(func(q): return "%s +%d" % [Club.TELLS[1][q[0]], q[1]])
 	return main.club.learnt.slice(0, 3).map(func(q): return "%s  %s +%d" % [Club.called(q[0]), Club.thing(q[0], q[1]), q[2]])
 func _did(r: Runner, i: int, much: float) -> void:
@@ -283,13 +291,15 @@ func _did(r: Runner, i: int, much: float) -> void:
 	if not did.has(r.face): did[r.face] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	did[r.face][i] += much
 func _end() -> void:
-	if contest is Career: contest.played(tally, did.get(main.man.face, []), sides[0].score, sides[1].score, 0.5 if late else 1.0, level + edge)
+	if watched: contest.played(did, sides[0].score, sides[1].score)
+	elif contest is Career: contest.played(tally, did.get(main.man.face, []), sides[0].score, sides[1].score, 0.5 if late else 1.0, level + edge)
 	elif led() and not strange(): main.club.learn(did, level + edge)
 	did = {}
-	phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; if led(): main.daily.count(stats.good[0], stats.won[0]); main.daily.over(a, b, level + edge, contest.ground_() if contest else main.where, one)
+	phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; if led() and not watched: main.daily.count(stats.good[0], stats.won[0]); main.daily.over(a, b, level + edge, contest.ground_() if contest else main.where, one)
 	main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3)
-func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else main.man # whom the thumb leads
+func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else _seen() if watched else main.man # whom the thumb leads
 
+func _seen() -> Runner: return holder if holder else sides[last].men[0] if ball.held and sides[last].keeper.holds else _nearest(ball.spot, last) ## and whom the camera follows if it leads nobody
 func _apart() -> void:
 	for i in men.size():
 		for k in range(i + 1, men.size()):
@@ -425,7 +435,7 @@ func _think(dt: float) -> void:
 	for i in 2:
 		var s := sides[i]
 		if s.dc.man: s.duel.meet()
-		if s.dc.man and not Duel.REACH.has(s.dc.man.state) and not (s.dc.man == main.man and led()): s.dc.man = null
+		if s.dc.man and not Duel.REACH.has(s.dc.man.state) and not (s.dc.man == main.man and led() and not watched): s.dc.man = null
 		if laws: laws.trips(i)
 		if s.duel.told == "FOUL": s.duel.told = ""; _foul(i); return
 		if phase == "goal" and _t > 0.5: _joy(s, i == _won)
@@ -435,8 +445,8 @@ func _think(dt: float) -> void:
 		else: _defend(s, dt)
 	if laws: laws.think(dt)
 	wants = maxf(wants - dt, 0.0) if holder and team[holder] == 0 and holder != main.man else 0.0
-	if holder and (team[holder] == 1 or not led() or one and holder != main.man): _play(holder) # the game never plays the ball for a man of his owner's
-	elif holder and main._stick < 0 and not main.driven: holder.want = Vector2.ZERO
+	if holder and (team[holder] == 1 or not led() or watched or one and holder != main.man): _play(holder) # the game never plays the ball for a man of his owner's
+	elif holder and not watched and main._stick < 0 and not main.driven: holder.want = Vector2.ZERO
 
 ## The boards are hard: a boot, a hand or a head that would go through one pushes the whole man back. (His bones of the picture before.)
 const ENDS := ["Bip01 L Toe0", "Bip01 R Toe0", "Bip01 L Foot", "Bip01 R Foot", "Bip01 Head", "Bip01 L Hand", "Bip01 R Hand", "Bip01 L Calf", "Bip01 R Calf"]
@@ -496,7 +506,7 @@ func _hug(r: Runner) -> void:
 var _glad := {} ## who has begun, and until when he is let be
 var _spot := Vector3.ZERO
 
-func _mine(r: Runner) -> bool: return phase != "goal" and r == main.man and led() and (main._stick >= 0 or main.driven) and hands() == null and (not pressing or mine()) ## the thumb leads him now
+func _mine(r: Runner) -> bool: return phase != "goal" and r == main.man and led() and not watched and (main._stick >= 0 or main.driven) and hands() == null and (not pressing or mine()) ## the thumb leads him now
 
 func _go(r: Runner, p: Vector3, near := 0.6, fast := false, quick := false) -> void: # quick: he is in the way there, and gets out of it
 	if r == holder or _mine(r) or r.state not in READY: return
@@ -515,7 +525,7 @@ func by_ball(r: Runner) -> bool: return holder == null and _when.has(r) and flat
 
 ## With the ball: one behind it, one on each side, one in front; each a step to where the pass to him is clear.
 func _attack(s: Five) -> void:
-	s.lost = 0.0; var b := ball.spot + ball.vel * 0.3; var i := sides.find(s); var them := sides[1 - i]; var free: Array[Runner] = []
+	s.lost = 0.0; var b := ball.spot + ball.vel * 0.3; var i := sides.find(s); var them := sides[1 - i]; var ed := _edge(i); var on := int(s.plan.style) - 1; var free: Array[Runner] = []
 	for r in s.men: if r != s.men[0] and r != holder: free.append(r)
 	if _n % 20 == i * 10 or s.spots.size() != free.size() or s.spots.has(holder):
 		var x := clampf(b.x * s.dir, -L + 5.0, L - 6.5); if absf(b.z) > (4.5 if s.spots.size() == free.size() else 1.0): s.side = signf(b.z) # the ball only just over the middle: nobody swaps sides for that
@@ -523,8 +533,10 @@ func _attack(s: Five) -> void:
 		var at := [Vector3((x + 7.5) * s.dir, 0, -side * 3.5), Vector3((x - 3.5) * s.dir, 0, -side * 5.0), Vector3((x + 2.5) * s.dir, 0, side * 7.5)] # one in front, one behind on the other side: a triangle
 		at[0].x = clampf(at[0].x * s.dir, -L, L - 3.5) * s.dir
 		if free.size() > 2: at[2] = Vector3((x + 2.0) * s.dir, 0, side * 7.5) if absf(b.z) < 2.5 else Vector3((x - 7.0) * s.dir, 0, side * 2.0) # nobody has it yet: one goes for it, the other two already make room
-		if i == 1 and edge > 0.0 and not by_itself: # a good side always has a last man at home, in the middle; if it is lost, somebody is there
-			at[1] = Vector3((x - 3.5 - 4.5 * edge) * s.dir, 0, -side * lerpf(5.0, 1.5, edge)); at[1].x = maxf(at[1].x * s.dir, -L + 5.0) * s.dir
+		at[0].x += 2.0 * on * s.dir; at[1].x += 2.5 * on * s.dir
+		at[0].x = clampf(at[0].x * s.dir, -L, L - 3.5) * s.dir
+		if (i == 1 or watched) and ed > 0.0 and not by_itself and on < 1: # a good side always has a last man at home, in the middle; if it is lost, somebody is there
+			at[1] = Vector3((x - 3.5 - 4.5 * ed) * s.dir, 0, -side * lerpf(5.0, 1.5, ed)); at[1].x = maxf(at[1].x * s.dir, -L + 5.0) * s.dir
 			if holder and holder.position.x * s.dir < -6.0: at[1] = Vector3((x + 3.0) * s.dir, 0, -side * 6.0) # he who has it is the last man himself
 		var used := {}; var old := s.spots; s.spots = {}
 		for p: Vector3 in at: # who has the shortest way to it
@@ -556,16 +568,23 @@ func _round_ball(r: Runner, to: Vector3, b: Vector3) -> Vector3:
 	if absf(q.z) > B - 1.0: q = b - out * ROOM # no room between the ball and the line: the other way round
 	return q
 
+func _edge(i: int) -> float: return contest.more() if watched and i == 0 else edge
+func _level(i: int) -> float: return minf(contest.as_level(), 1.0) if watched and i == 0 else level
+## The other manager is no fool either.
+func _mind() -> void:
+	if _n % 60: return
+	var by := sides[1].score - sides[0].score; var late_ := half == 2 and clock > HALF * 2.0 - 75.0; sides[1].plan = {"style": 2 if by < 0 and late_ else 0 if by > 0 and late_ else 1, "press": 2 if by < 0 and half == 2 else 1, "ball": 2 if by < 0 and late_ else 1}
+
 func _defend(s: Five, dt: float) -> void:
-	s.lost += dt; var i := sides.find(s); var user := i == 0 and led(); var push := user and pressing; var g := s.own.position; var b := ball.spot; var h := holder; var p: Runner = null; var l := 1e9
+	s.lost += dt; var i := sides.find(s); var user := i == 0 and led() and not watched; var him := i == 1 or watched; var ed := _edge(i); var lv := _level(i); var high := int(s.plan.press) - 1; var push := user and pressing; var g := s.own.position; var b := ball.spot; var h := holder; var p: Runner = null; var l := 1e9
 	for r in s.men: # who goes to the ball
 		if r == s.men[0] or r.state not in READY: continue
 		var d: float = r.position.distance_to(b) - (1.2 if r == s.press else 0.0) + (3.0 if (r.position.x - b.x) * s.dir > 1.0 else 0.0); if d < l: l = d; p = r
 	if push and main.man.state in READY: p = main.man
 	s.press = p; var left := []; for q in sides[1 - i].men: if q != sides[1 - i].men[0] and q != h: left.append(q)
 	left.sort_custom(func(x, y): return x.position.distance_squared_to(g) < y.position.distance_squared_to(g)); var free := s.men.filter(func(r): return r != s.men[0] and r != p)
-	var home: bool = i == 1 and edge > 0.0 and not by_itself and h != null and flat(b - g).length() < 6.0 + 6.0 * edge # in front of his own goal two of them go to him
-	if push or home or (by_itself or i == 1 and level > 0.6) and s.lost < (3.5 if by_itself else 9.0 * level * (1.0 - 0.7 * edge)) and b.x * s.dir > -4.0 + 4.0 * edge * float(not by_itself) and not opening and not ball.held: # one more goes with him, from the other side
+	var home: bool = him and ed > 0.0 and not by_itself and h != null and flat(b - g).length() < 6.0 + 6.0 * ed # in front of his own goal two of them go to him
+	if push or home or (by_itself or him and lv > 0.6) and s.lost < (3.5 if by_itself else 9.0 * lv * (1.0 - 0.7 * ed)) and high >= 0 and b.x * s.dir > (-4.0 + 4.0 * ed * float(not by_itself) if high == 0 else -19.0) and not opening and not ball.held: # one more goes with him, from the other side
 		var two: Runner = null; var m := 9.0 if push else 7.0
 		for r: Runner in free: var d: float = r.position.distance_to(b); if r.state in READY and d < m: m = d; two = r
 		if two and p: free.erase(two); var from := (p.position - b) * Vector3(1, 0, 1); _go(two, b + ((g - b).normalized() - from.normalized() * 0.6).normalized() * (1.1 if push or home else 3.2) + (h.mind.velocity() * 0.35 if h else Vector3.ZERO), 0.4, true)
@@ -574,7 +593,7 @@ func _defend(s: Five, dt: float) -> void:
 		for r: Runner in free: var d: float = r.position.distance_to(q.position) - (2.5 if s.marks.get(r) == q else 0.0); if d < m: m = d; best = r
 		if best == null: break
 		free.erase(best); s.marks[best] = q; var a := q.position + q.mind.velocity() * 0.3; var at := a + (g - a).normalized() * 1.8 + (b - a).limit_length(1.0); if opening: at = _back(at)
-		elif i == 1 and edge > 0.0 and not by_itself and h and has(h) and q == left[-1] and flat(b - g).length() < 17.0: at = at.lerp(b + (g - b) * 0.42, minf(0.35 + edge * 0.65, 1.0)) # the man furthest from the goal is left: his guard closes the way to it behind the one who goes to the ball
+		elif him and ed > 0.0 and not by_itself and h and has(h) and q == left[-1] and flat(b - g).length() < 17.0: at = at.lerp(b + (g - b) * 0.42, minf(0.35 + ed * 0.65, 1.0)) # the man furthest from the goal is left: his guard closes the way to it behind the one who goes to the ball
 		if p and not opening and flat(b - g).length() > (10.0 if user else 7.0) and flat(at - b).length() < COVER and p.position.distance_to(b) < 4.0: # one is at the ball already; he covers behind him and does not join in
 			var back := flat(g - b).normalized(); var off := flat(at - b); var to := (back * 2.0 + (off.normalized() if off.length() > 0.5 else Vector2.ZERO)).normalized() * COVER; at = Vector3(b.x + to.x, 0, b.z + to.y)
 		_go(best, at, 0.8, true)
@@ -583,13 +602,14 @@ func _defend(s: Five, dt: float) -> void:
 	if opening: _go(p, _back(b + (g - b).normalized() * 4.6)); return
 	if ball.held: _go(p, b + (g - b).normalized() * 7.0, 0.8); return # it is in the goalkeeper's hands: nobody stands on his toes
 	if h == null or not has(h): _go(p, _when[p][1] if _when.has(p) else b, 0.2, true); return
-	var gap := flat(b - p.position).length(); var v := h.mind.velocity(); s.waits = s.waits + dt if gap < 3.5 else 0.0; var goes := push or (b - g).length() < (9.0 if user or by_itself else lerpf(6.0, 14.0, level) + 3.0 * edge) or not user and s.waits > s.bides # his owner's men hold the other one up; they go in when PRESS is held
+	var gap := flat(b - p.position).length(); var v := h.mind.velocity(); s.waits = s.waits + dt if gap < 3.5 else 0.0; var goes := push or (b - g).length() < (9.0 if user or by_itself else lerpf(6.0, 14.0, lv) + 3.0 * ed) or high > 0 or not user and s.waits > s.bides # his owner's men hold the other one up; they go in when PRESS is held
+	if high < 0 and flat(b - g).length() > 17.0: _go(p, b + (g - b).normalized() * 6.0, 0.8); return # they wait for them in their own half
 	var at := b + (g - b).normalized() * (0.9 if goes else 2.2 - 0.8 * _more(p)) + v * clampf(gap / 7.0, 0.05, 0.8); _go(p, at, 0.35, true)
-	if edge > 0.0 and i == 1 and not by_itself and h.touch.asked == "hard" and gap < 2.3 and gap > 0.4 and s.duel._rest < 0.6 and Duel.ready(p) and not (s.dc.man and Duel.REACH.has(s.dc.man.state)) and randf() < 0.5 * edge: # he is about to shoot: a leg in the way
+	if ed > 0.0 and him and not by_itself and h.touch.asked == "hard" and gap < 2.3 and gap > 0.4 and s.duel._rest < 0.6 and Duel.ready(p) and not (s.dc.man and Duel.REACH.has(s.dc.man.state)) and randf() < 0.5 * ed: # he is about to shoot: a leg in the way
 		s.dc.man = p; s.dc.mate = h; var z := Duel.plan(p, b, v, h.position, "block"); if z[0] < 0.4: s.duel.go("block", z); s.duel._rest = 1.0; return
 	s.look -= 1; if s.look > 0 or not goes or s.duel._rest > 0.0 or gap > 2.0 + 0.4 * _more(p) or gap < 0.4 or not Duel.ready(p) or h.state == "kick" or s.dc.man and Duel.REACH.has(s.dc.man.state): return
 	s.look = 5 if push else roundi(9.0 - 5.0 * _more(p)); s.dc.man = p; s.dc.mate = h; var k: String = ["poke", "block", "hook"].pick_random(); var q := Duel.plan(p, b, v, h.position, k)
-	if q[0] < 0.2 - 0.06 * _more(p): s.duel.go(k, q); s.duel._rest = 1.0 if push else 1.8 if by_itself or i == 0 else (lerpf(2.8, 1.4, level) - 1.15 * edge); s.waits = 0.0; s.bides = randf_range(0.3, 1.1) * (1.0 if user or by_itself else lerpf(1.6, 0.4, level) - 0.3 * edge)
+	if q[0] < 0.2 - 0.06 * _more(p): s.duel.go(k, q); s.duel._rest = 1.0 if push else 1.8 if by_itself or i == 0 else (lerpf(2.8, 1.4, lv) - 1.15 * ed); s.waits = 0.0; s.bides = randf_range(0.3, 1.1) * (1.0 if user or by_itself else lerpf(1.6, 0.4, lv) - 0.3 * ed)
 
 func _back(p: Vector3) -> Vector3: var d := p - _from; d.y = 0.0; var l := 5.2 if laws else 4.2; return p if d.length() > l else _from + (d.normalized() if d.length() > 0.1 else Vector3.RIGHT) * (l + 0.1)
 
@@ -660,15 +680,15 @@ func _play(r: Runner) -> void:
 			wants = 0.0; r.touch.ask("lob" if far > 6.0 and clear < 0.3 and o.length() > 1.5 else "side", 0.35, m, o.length() < 2.2); return
 	if first: return
 	if not called and (early or _held > (0.35 if hard else 1.0 if not opening else 0.9) * (1.0 - (0.55 * _more(r) if not opening else 0.0))):
-		var best: Runner = null; var most := 0.75 if hard or opening else 1.25 - 0.3 * _more(r) + (0.2 if d < 20.0 else 0.0); if gk: most = 1.1 # so near his own goal only what is safe
+		var best: Runner = null; var most := 0.75 if hard or opening else 1.25 - 0.3 * _more(r) + (0.2 if d < 20.0 else 0.0) - (0.15 if s.plan.ball == 0 else 0.0); if gk: most = 1.1 # so near his own goal only what is safe
 		for m in s.men:
 			if m == r or m == s.men[0] or m.state not in READY: continue
 			var e := flat(m.position - r.position); var l := e.length(); if l < (3.5 if hard else 4.5): continue # to a man beside him is no pass
 			var clear := _open(ball.spot, m.position + m.mind.velocity() * 0.4, them); if gk and clear < 0.6: continue # not through somebody, in front of his own goal
 			if _more(r) > 0.0 and clear < (0.8 if deep else 0.55) * _more(r): continue # only what is really open
-			var v: float = clear + 0.03 * e.x * s.dir + (0.14 if gk else 0.08) * minf(_nearest(m.position, 1 - team[r]).position.distance_to(m.position), 5.0) - 0.02 * absf(l - 8.0) - 0.12 * absf(wrapf(atan2(e.x, e.y) - r.facing, -PI, PI))
+			var v: float = clear + 0.03 * e.x * s.dir + (0.14 if gk else 0.08) * minf(_nearest(m.position, 1 - team[r]).position.distance_to(m.position), 5.0) - 0.02 * absf(l - [5.5, 8.0, 11.0][s.plan.ball]) - (0.03 * maxf(l - 8.0, 0.0) if s.plan.ball == 0 else 0.0) - 0.12 * absf(wrapf(atan2(e.x, e.y) - r.facing, -PI, PI))
 			if not gk and not opening: # the goal is that way: back is only for a man in trouble, and not at once to him who gave it
-				var on := e.x * s.dir; v += 0.035 * clampf(on, 0.0, 8.0) - (0.02 if hard else 0.07) * clampf(-on, 0.0, 8.0) - (0.15 if m == _kicker else 0.0)
+				var on := e.x * s.dir; v += [0.02, 0.035, 0.06][s.plan.ball] * clampf(on, 0.0, 8.0) - (0.02 if hard else 0.07) * clampf(-on, 0.0, 8.0) - (0.15 if m == _kicker else 0.0)
 			if v > most: most = v; best = m
 		if best: r.touch.ask("side", randf_range(0.2, 0.5), best, hard); return
 		if gk and _held > 0.8: r.touch.ask("lob", 0.7, _nearest(r.position + Vector3(15.0 * s.dir, 0, 0), team[r]), true); return # nobody free: long
@@ -680,7 +700,7 @@ func _play(r: Runner) -> void:
 	var way := g.normalized()
 	var more := _more(r); if o.length() < 4.5 + 1.5 * more and o.dot(way) > -0.3: var side := way.orthogonal(); way += (-side if side.dot(o) > 0.0 else side) * smoothstep(4.5 + 1.5 * more, 1.2, o.length()) * (1.3 + 0.9 * more)
 	if absf(r.position.z) > B - 2.0 and way.y * r.position.z > 0.0: way.y = -way.y * 0.4
-	var mate: bool = one and led() and team[r] == 0; var now := atan2(r.want.x, r.want.y) if r.want.length() > 0.2 else r.facing # he bends his run, so that the ball stays with him
+	var mate: bool = one and led() and team[r] == 0 and not watched; var now := atan2(r.want.x, r.want.y) if r.want.length() > 0.2 else r.facing # he bends his run, so that the ball stays with him
 	var bend := clampf(wrapf(atan2(way.x, way.y) - now, -PI, PI), -0.22 - 0.16 * more, 0.22 + 0.16 * more); r.want = Vector2(sin(now + bend), cos(now + bend)) * (0.5 if called else 0.7 if mate and o.length() > 2.0 else 0.9); r.sprint = not mate and o.length() > 5.0 - 2.4 * _more(r) and d > 10.0 - 3.0 * _more(r) and turned < 0.5 + 0.3 * _more(r)
 
 # --- the thumb

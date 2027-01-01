@@ -52,6 +52,7 @@ var club := Club.new(league)
 var daily: Daily = Daily.new(self)
 var cup: Cup = Cup.new(self)
 var career: Career = Career.new(self)
+var manager: Manager = Manager.new(self)
 var world: WorldCup = WorldCup.new(self)
 var land := "" ## a friendly as this country; "" = with his own club
 var guest := "" ## and against this one
@@ -193,7 +194,9 @@ func _input(e: InputEvent) -> void:
 			if replay.on: replay.stop(); tv.wipe(); tv._t = Tv.LONG * Tv.HID; return
 			if fives.on and fives.phase == "intro": fives._t = maxf(fives._t, Fives.INTRO); if e.position.x > get_viewport().get_visible_rect().size.x * 0.4: return # the thumb on the stick counts at once
 			if fives.on and fives.phase == "goal" and fives._t > 1.0 and fives._t < Fives.SHOW and fives.led(): fives._t = Fives.SHOW; return # on to the replay
+			if fives.on and fives.watched and hud.bench_touch(e.position): return
 			if hud.pause.get_global_rect().grow(16).has_point(e.position): pause(); return
+			if fives.on and fives.watched: return # there is nobody under the thumb
 			for b: String in hud.keys:
 				var key: Hud.Key = hud.keys[b]
 				if key.visible and e.position.distance_to(key.get_global_rect().get_center()) < key.size.x / 2.0 + 14.0:
@@ -230,9 +233,10 @@ func _input(e: InputEvent) -> void:
 func _steer(p: Vector2) -> void:
 	var d := (p - hud.stick.position) / 88.0; var l := d.length(); _thumb = Vector2.ZERO if l < 0.16 else d / l * clampf((l - 0.16) / 0.72, 0.0, 1.0); man.want = _thumb.rotated(_view_turn()); _idle = 0.0
 
-const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE", "CUP", "CAREER", "WORLD CUP"]
-func _which() -> int: return (4 if fives.contest == null else 6 if fives.contest is Cup else 7 if fives.contest is Career else 8 if fives.contest is WorldCup else 5) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
+const DRILLS := ["PASSING", "HIGH BALLS", "TACKLES", "GOALKEEPER", "3 A SIDE", "LEAGUE", "CUP", "CAREER", "WORLD CUP", "MANAGER"]
+func _which() -> int: return (4 if fives.contest == null else 6 if fives.contest is Cup else 7 if fives.contest is Career else 8 if fives.contest is WorldCup else 9 if fives.contest is Manager else 5) if fives.on else 1 if high else 2 if duelling else 3 if keeping else 0
 func _start(i: int) -> void:
+	if i == 9: manager.open(); return
 	if i == 8: world.open(); return
 	if i == 7: career.open(); return
 	if i == 6: cup.open(); return
@@ -461,7 +465,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.45.1" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.46.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
@@ -481,7 +485,7 @@ func _process(dt: float) -> void:
 	elif _paused(): pass
 	elif replay.on: replay.tick(minf(dt, 0.125))
 	else:
-		var p: float = slow * (fives.pace_() if fives.on else 1.0); tick(minf(dt, 0.125) * p); if fives.on and fives.led() and not replay.on: replay.keep(minf(dt, 0.125) * p)
+		var p: float = slow * (fives.pace_() if fives.on else 1.0) * (hud.quick if fives.on and fives.watched and fives.phase == "play" else 1.0); tick(minf(dt, 0.125) * p); if fives.on and fives.led() and not replay.on: replay.keep(minf(dt, 0.125) * p)
 	_worst = maxf(_worst, dt); _since += dt
 	if _since > 0.5: hud.rate.text = "%d FPS   slowest %d ms   %d%%" % [Engine.get_frames_per_second(), int(_worst * 1000), int(get_viewport().scaling_3d_scale * 100)] + ("   last cut off at: " + _cut if _cut != "" and Time.get_ticks_msec() < 60000 else ""); hud.rate.visible = shows_rate; _since = 0.0; _worst = 0.0
 	hud.show_()

@@ -142,6 +142,13 @@ Seen in the film (`tools/matchfilm.gd`), **next**: five of the six men crowd rou
 - The replay stands at the goal of the side that scored (`_won`), not of who touched it last.
 - `tools/lostball.gd -- 60 45 30 20`: run it at a slow phone's rates too. Every check at exactly 60 had missed this.
 
+### 0.46.0: room round the ball, and the manager
+- **Crowding:** four or more of the six men within 4 m of the ball 12.8 % of the time -> 5.3 % (`tools/crowd.gd -- seed seconds level`, seeds 601-608). What did it was the pass: `_plain()` asked for a job that only the eleven a side gave out, so every pass in a match was a soft one of the training ground (5 to 7 m/s) and the receiver came back for it. Now it arrives with 5.4 to 8 m/s (`Touch.FIRM`); passes that arrive 76 -> about 85-90 %. Also: he who has passed walks out of it in a bend, mates do not swap sides each time the ball crosses the middle, no pass to a man beside him, a second defender covers 4.6 m off.
+- Firm passes made the rivals keep the ball and not shoot (STRONG: 1 to 5 shots in 8 minutes). Now: back only in trouble, first-time shots for good men. STRONG, scripted thumb, 16 games of a minute: goals 6:5, shots 31:21.
+- **Manager** (`scripts/manager.gd`; `scripts/season.gd` is what it shares with the career): eight to ten men with age, freshness and goals, a market in coins that are only earned by playing, training, a board, promotion, offers. In the match `Fives.watched`: the game plays both sides, `Five.plan` holds the orders (`_attack`, `_defend`, `_play` read it), the other manager changes his when he is behind. Men sent on come on at the next kick-off. Check: `tools/manager.gd`.
+- Measured: ATTACK with PRESS HIGH against HOLD BACK with DROP OFF: his men stand 4 m further up, the nearest 2.7 instead of 3.3 m from their ball. SHORT against DIRECT: no clear difference yet.
+Open: LEGENDS is hardly harder than STRONG; passing orders are weak; orders and substitutions in futsal come with the next kick-off too, not at a ball that is out.
+
 ### Asked for next, in this order
 1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).
 No real money, no lucky boxes.

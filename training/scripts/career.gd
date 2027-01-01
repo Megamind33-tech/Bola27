@@ -1,4 +1,4 @@
-class_name Career extends RefCounted
+class_name Career extends Season
 ## The career of one man: he is made by his owner, begins at a small street club and is one player in every match. He learns what he does, the coach trusts him or leaves him on the bench, and at the end of a season better clubs may ask for him. In the last division he is a professional. All names are made up.
 const FACES := [1, 2, 3, 4, 6, 7, 9, 10, 12, 14, 16, 18, 20, 21]
 const KEEPERS := [0, 5, 8, 19]
@@ -13,59 +13,30 @@ const NEED := [0.0, 75.0, 82.0, 88.0] ## how good he has to be for each division
 const PAY := [1, 2, 3, 5] ## stars for each match
 const BENCH := 40.0 ## trusted less than this he comes on at half time
 const TASKS := {"passes": ["Play %d good passes", [11, 12, 10]], "won": ["Win the ball %d times", [15, 13, 12]], "goals": ["Score %d goal", [1, 1, 1]], "assists": ["Set up %d goal", [1, 1, 1]], "shots": ["Shoot %d times", [3, 4, 4]]}
-var main
 var on := false
 var name_ := ""
 var face := 4
 var place := 2 ## 1 defence, 2 midfield, 3 attack
 var can := [] ## what he can do, the part behind the dot is the way to the next point
-var division := 0
-var club := 0 ## the place of his club in League.TEAMS[division]
 var trust := 45.0
-var season := 1
-var round_ := 0
-var rows := [] ## his club first: [won, drawn, lost, scored, let in]
 var task := "passes"
 var now := {} ## this season: matches, goals, assists, sum of the marks
 var all := {} ## and the whole career, with titles and awards
 var past := [] ## a line for each season
-var ended := false
 var offers := [] ## [division, club]
 var said := ""
 var mark := 0.0 ## for the last match
 var learnt := []
 var one := true
-var dice := RandomNumberGenerator.new()
 
 func _init(m) -> void: main = m; dice.randomize(); fetch()
 static func none() -> Dictionary: return {"matches": 0, "goals": 0, "assists": 0, "marks": 0.0, "titles": 0, "awards": 0}
 func begin(who: String, f: int, p: int) -> void:
 	on = true; name_ = who; face = f; place = p; can = BEGIN[p - 1].map(func(v): return float(v)); division = 0; club = dice.randi() % 5; trust = 45.0; season = 1; all = none(); past = []; offers = []; said = "Welcome to %s. Show what you can do." % League.TEAMS[0][club].capitalize(); mark = 0.0; learnt = []; _fresh(); main.league.store()
 func _fresh() -> void:
-	rows = []; round_ = 0; ended = false; now = none(); offers = []
-	for i in 6: rows.append([0, 0, 0, 0, 0])
-	_ask()
+	_rows(); now = none(); offers = []; _ask()
 func quit() -> void: on = false; main.league.store()
 
-# --- who plays whom. 0 = his club, 1 to 5 the others; the sixth team of each division is the owner's own
-func _is(i: int) -> int: return club if i == 0 else range(6).filter(func(k): return k != club)[i - 1]
-func name_of(i: int) -> String: var k := _is(i); return League.YOU if k == 5 else League.TEAMS[division][k]
-func colours(i: int) -> Array:
-	var k := _is(i); if k < 5: return League.SHIRTS[k]
-	var c: Array = Club.KITS.BLUE; return c if Club._off(c[0], shirt()) > 0.28 else Club.KITS.WHITE
-func level(i: int) -> float: return clampf(League.EASY[division] + 0.05 * (_is(i) % 5 - 2), 0.0, 2.0)
-func rival() -> int: return main.league.pairs(round_)[0][1]
-func foe() -> Dictionary: var i := rival(); var c := colours(i); return {"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}
-func title() -> String: return League.DIVISIONS[division]
-func when_() -> String: return "MATCH %d OF 5" % (round_ + 1)
-func ground_() -> String: return Place.COURTS[(division + round_ + 1) % Place.COURTS.size()]
-func shirt() -> Color: return League.SHIRTS[club][0]
-func kit() -> Dictionary: return Kit.club(name_of(0), League.SHIRTS[club][0], League.SHIRTS[club][1])
-func points(i: int) -> int: return rows[i][0] * 3 + rows[i][1]
-func order() -> Array:
-	var o := range(6); o.sort_custom(func(a, b):
-		var x := [points(a), rows[a][3] - rows[a][4], rows[a][3]]; var y := [points(b), rows[b][3] - rows[b][4], rows[b][3]]; return x > y if x != y else a < b)
-	return o
 func skill() -> int:
 	var s := 0.0; for v in can: s += int(v + 0.0001)
 	return roundi(s / 5.0)
@@ -85,10 +56,6 @@ func field(men: Array) -> void:
 func called(k: int) -> String:
 	for q in four(): if q[0] == k: return q[1]
 	return name_
-func team_skill() -> int:
-	var s := 0.0
-	for q in four(): for v in q[2]: s += v / float(q[2].size())
-	return roundi(s / 4.0)
 
 # --- the coach
 func starts() -> bool: return trust >= BENCH
@@ -112,12 +79,8 @@ func played(m: Dictionary, did: Array, mine: int, theirs: int, part: float, hard
 	said = "%s\nMark %.1f, %s\n+%d STAR%s" % ["The coach got what he asked for." if done else "The coach wanted more.", mark, "%d goal%s, %d set up" % [m.goals, "" if m.goals == 1 else "s", m.assists], got, "" if got == 1 else "S"]
 func finish(mine: int, theirs: int) -> void:
 	if ended or round_ > 4: return
-	_book(0, rival(), mine, theirs); var p: Array = main.league.pairs(round_)
-	for k in [1, 2]: var a: int = p[k][0]; var b: int = p[k][1]; _book(a, b, main.league._lot(level(a) - level(b)), main.league._lot(level(b) - level(a)))
-	round_ += 1; _ask(); if round_ == 5: _over()
+	_round(mine, theirs); _ask(); if round_ == 5: _over()
 	main.league.store()
-func _book(a: int, b: int, x: int, y: int) -> void:
-	for q in [[a, x, y], [b, y, x]]: var r: Array = rows[q[0]]; r[0 if q[1] > q[2] else 1 if q[1] == q[2] else 2] += 1; r[3] += q[1]; r[4] += q[2]
 func mean(q: Dictionary) -> float: return q.marks / maxf(q.matches, 1.0)
 
 ## The season is over: titles, and who wants him.
