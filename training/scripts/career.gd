@@ -80,17 +80,18 @@ func called(k: int) -> String:
 func _mate(by := 0.0) -> void:
 	var t := four().map(func(q): return q[0]); var fs := (KEEPERS if place == 0 else FACES).filter(func(k): return k not in t); var ns := MATES.filter(func(n): return n not in four().map(func(q): return q[1])); mate = {"face": fs[dice.randi() % fs.size()], "name": ns[dice.randi() % ns.size()], "skill": float(Pyramid.good(level(0))) + by + dice.randf_range(-1.5, 1.5), "form": 6.3}
 ## What he has been worth lately: the last match counts as much as the two before it.
+var waits := 0 ## matches outside the squad, one after the other
 func form() -> float:
 	var o := 0.0
 	for i in 3: o += [0.5, 0.3, 0.2][i] * (marks[-1 - i] if marks.size() > i else 6.3)
 	return o
 func liked() -> float: return clampf((team - 6.3) * 1.6, -2.0, 2.0) ## a coach likes a man who plays for the others
 func worth() -> float: return skill() + (form() - 6.3) * 3.0 + liked()
-func his_worth() -> float: return mate.skill + (mate.form - 6.3) * 3.0
+func his_worth() -> float: return clampf(mate.skill, skill() - 4.0, skill() + 2.5) + (mate.form - 6.3) * 3.0 ## nobody so much better that playing well would not help
 func ahead() -> float: return worth() - his_worth() ## of the other man
 func stands() -> String: ## START, BENCH, OUT; or INJURED, BANNED
 	var q: Dictionary = main.fives.fit.of("me", face); if q.out > 0: return q.why
-	return "START" if ahead() >= 0.0 else "BENCH" if ahead() > -6.0 else "OUT"
+	return "START" if ahead() >= 0.0 else "BENCH" if ahead() > -6.0 or waits >= 2 else "OUT" # nobody is forgotten: after two matches outside he gets his chance
 func starts() -> bool: return stands() == "START"
 func plays_() -> bool: return stands() in ["START", "BENCH"]
 func role() -> int: var d := ahead(); return 0 if d < -6.0 else 1 if d < 0.0 else 2 if d < 4.0 else 3 if d < 9.0 else 4
@@ -120,12 +121,12 @@ func _learns(hard: float) -> float: return (0.75 + 0.35 * hard) * lerpf(0.85, 1.
 ## The whistle: his mark, and what he has learnt. part: 1 = the whole match, less if he came on later.
 func played(m: Dictionary, did: Array, mine: int, theirs: int, part: float, hard: float) -> void:
 	if ended or round_ >= ROUNDS: return
-	learnt = []; lost = []; mark = snappedf(stops(m, mine, theirs, part) if place == 0 else rate(m, mine, theirs, place == 1, part), 0.1); parts = split(m, part, theirs); team = lerpf(team, parts["TEAM PLAY"], 0.3)
+	waits = 0; learnt = []; lost = []; mark = snappedf(stops(m, mine, theirs, part) if place == 0 else rate(m, mine, theirs, place == 1, part), 0.1); parts = split(m, part, theirs); team = lerpf(team, parts["TEAM PLAY"], 0.3)
 	var done: bool = theirs <= need() if task == "clean" else m.get(task, 0) >= need(); marks.append(minf(mark + (0.3 if done else 0.0), 10.0)); if marks.size() > 5: marks.pop_front()
-	var x := clampf((mark - 4.0) / 2.3, 0.1, 2.0); learnt = grow(can, did, x * lerpf(0.5, 1.0, part) * _learns(hard), TOP)
-	if form() < 5.6 and mark < 5.6: # badly, and not for the first time: what he has used least goes first, and never far
+	var x := clampf((mark - 4.0) / 2.3 if mark > 6.3 else (mark - 4.9) / 1.4, 0.0, 2.0); learnt = grow(can, did, x * lerpf(0.5, 1.0, part) * _learns(hard), TOP)
+	if form() < 5.9 and mark < 5.9: # badly, and not for the first time: what he has used least goes first, and never far
 		for i in can.size():
-			var was := int(can[i] + 0.0001); var less := 0.10 * (5.6 - form()) * (1.5 if i >= did.size() or did[i] < 0.2 else 0.7); can[i] = maxf(can[i] - less, maxf(peak[i] - 6.0, minf(BEGIN[place][i] - 3.0, can[i]))); if int(can[i] + 0.0001) < was: lost.append([i, was - int(can[i] + 0.0001)])
+			var was := int(can[i] + 0.0001); var less := 0.14 * (6.1 - form()) * (1.5 if i >= did.size() or did[i] < 0.2 else 0.7); can[i] = maxf(can[i] - less, maxf(peak[i] - 6.0, minf(BEGIN[place][i] - 3.0, can[i]))); if int(can[i] + 0.0001) < was: lost.append([i, was - int(can[i] + 0.0001)])
 	for i in can.size(): peak[i] = maxf(peak[i], can[i])
 	var got := wage + (wage / 2 if done else 0); var more := _sponsors(m); main.league.coins += got + more
 	var crowd: float = [40, 90, 250, 700, 2000, 6000][division]; fans += roundi(crowd * (0.2 + 0.8 * maxf(mark - 6.0, -0.2) + 0.35 * m.goals) * (1.0 + 0.12 * own_.ride)); mood = clampf(mood + (mark - 6.3) * 5.0 + (4.0 if mine > theirs else -4.0 if mine < theirs else 0.0), 0.0, 100.0)
@@ -138,21 +139,25 @@ func finish(mine: int, theirs: int) -> void:
 ## He does not play: the match goes by without him, he trains, and the coach looks at him with fresh eyes.
 func sit_out() -> void:
 	if ended or round_ >= ROUNDS or plays_(): return
+	if stands() == "OUT": waits += 1
 	var why := stands(); var by := level(0) - level(rival()); var who := name_of(rival()); var a: int = main.league._lot(by); var b: int = main.league._lot(-by); learnt = []; lost = []; mark = 0.0; parts = {}; main.fives.fit.rest("me"); marks.append(lerpf(form(), 6.6, 0.8)); if marks.size() > 5: marks.pop_front()
 	var got := roundi(wage * 0.5); main.league.coins += got; mood = maxf(mood - 3.0, 0.0); said = "%s: %s %d - %d %s without you.\nHalf your wage: +%d coins" % ["You were hurt" if why == "INJURED" else "You were banned" if why == "BANNED" else "You were not in the squad", own().capitalize(), a, b, who.capitalize(), got]; finish(a, b)
 func mean(q: Dictionary) -> float: return q.marks / maxf(q.matches, 1.0)
 func _after() -> void: # between two matches
-	since += 1; week = ""; mate.form = clampf(lerpf(mate.form, dice.randfn(6.35, 0.6), 0.5), 5.0, 8.0); mate.skill += 0.05; mood = lerpf(mood, 50.0 + 8.0 * own_.home, 0.12); var e: Dictionary = main.fives.fit._rec("me", face); e.fresh = lerpf(e.fresh, 1.0, [0.0, 0.25, 0.5][own_.table]); _ask(); _calls()
+	since += 1; week = ""
+	if since % 5 == 0 and _wage() > wage: wage = _wage(); said += "\nA new contract: %d coins a match" % wage # he has become more than they pay him for
+	mate.form = clampf(lerpf(mate.form, dice.randfn(6.35, 0.6), 0.5), 5.0, 8.0); mate.skill = lerpf(mate.skill, Pyramid.good_(level(0)), 0.06); mood = lerpf(mood, 50.0 + 8.0 * own_.home, 0.12); var e: Dictionary = main.fives.fit._rec("me", face); e.fresh = lerpf(e.fresh, 1.0, [0.0, 0.25, 0.5][own_.table]); _ask(); _calls()
 
 # --- who wants him
-static func asks_(tier_: int) -> float: return Pyramid.good_(Pyramid.LEVEL[tier_]) - 3.0 ## how good he has to be for a club there to ring
+static func asks_(tier_: int) -> float: return Pyramid.good_(Pyramid.LEVEL[tier_]) - 2.5 ## how good he has to be for a club there to ring: good enough to play for it
+func price() -> float: return skill() + clampf(form() - 6.3, -1.0, 1.5) * 1.6 + liked() * 0.5 ## what the others see in him
 func _best() -> int:
 	var o := 0
 	for t in 6: if worth() >= asks_(t): o = t
 	return o
 func _offer(t: int) -> void:
 	var not_ := offers.map(func(q): return q[0]) + [me]; var from: Array = world[t].filter(func(k): return k not in not_); if from.is_empty(): return
-	offers.append([from[dice.randi() % from.size()], roundi(WAGE[t] * clampf(1.0 + (worth() - asks_(t)) * 0.05, 0.8, 1.8) / 5.0) * 5, 3])
+	offers.append([from[dice.randi() % from.size()], roundi(WAGE[t] * clampf(1.0 + (price() - asks_(t)) * 0.05, 0.8, 1.8) / 5.0) * 5, 3])
 func _calls() -> void:
 	for q in offers: q[2] -= 1
 	offers = offers.filter(func(q): return q[2] > 0); var hot := 0.10 + 0.25 * (form() - 6.5) + (0.15 if _best() > division else 0.0); if since >= 4 and offers.size() < 2 and dice.randf() < clampf(hot, 0.03, 0.6): _offer(mini(_best(), division + 1) if dice.randf() < 0.7 else maxi(mini(_best(), division), 0))
@@ -168,7 +173,7 @@ func join(n: int) -> void:
 	var q: Array = offers[n]; var r := round_; var over := ended; me = q[0]; division = Pyramid.tier(world, me); _rows()
 	for i in r:
 		for p in pairs(i): _book(p[0], p[1], main.league._lot(level(p[0]) - level(p[1])), main.league._lot(level(p[1]) - level(p[0])))
-	round_ = r; ended = over; wage = q[1]; offers = []; since = 0; marks = [maxf(form(), 6.5)]; _mate(); mood = minf(mood + 10.0, 100.0); said = "Welcome to %s. They pay %d coins a match." % [own().capitalize(), wage]; if division == 5 and not all.get("pro", false): all.pro = true; said += " You have reached the top league."
+	round_ = r; ended = over; wage = q[1]; offers = []; since = 0; waits = 0; marks = [maxf(form(), 6.5)]; _mate(); mood = minf(mood + 10.0, 100.0); said = "Welcome to %s. They pay %d coins a match." % [own().capitalize(), wage]; if division == 5 and not all.get("pro", false): all.pro = true; said += " You have reached the top league."
 	main.league.store()
 
 # --- the firms
@@ -216,7 +221,7 @@ func stay() -> void:
 func open() -> void: main.menu.open("career")
 func line() -> String: return "Make your player" if not on else "%s  ·  skill %d" % [name_.capitalize(), skill()]
 
-const KEEPS := ["on", "name_", "face", "place", "foot", "can", "peak", "marks", "team", "mate", "world", "me", "division", "season", "round_", "rows", "task", "now", "all", "past", "ended", "offers", "wage", "since", "mood", "fans", "deals", "pitch", "own_", "week", "said", "mark", "parts"]
+const KEEPS := ["waits", "on", "name_", "face", "place", "foot", "can", "peak", "marks", "team", "mate", "world", "me", "division", "season", "round_", "rows", "task", "now", "all", "past", "ended", "offers", "wage", "since", "mood", "fans", "deals", "pitch", "own_", "week", "said", "mark", "parts"]
 func write(c: ConfigFile) -> void:
 	for k in KEEPS: c.set_value("career", k, get(k))
 func fetch() -> void:

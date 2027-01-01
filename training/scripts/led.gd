@@ -7,6 +7,7 @@ static func board() -> ShaderMaterial: # one for all boards: they change togethe
 	return _board
 var wall := ShaderMaterial.new() ## of every big screen
 var floor_ := MeshInstance3D.new()
+var poster := ShaderMaterial.new() ## the same words printed, on the walls of a tunnel
 var screens := [] ## where they stand: [middle, where it looks, how big]
 var mode := 0 ## 0 adverts, 1 the two sides, 2 a goal
 var age := 0.0
@@ -24,7 +25,7 @@ var _face := -1
 var _ad := 0
 
 func _ready() -> void:
-	wall.shader = load("res://screen.gdshader"); _light.shader = load("res://show.gdshader"); var m := _plane(Vector2(Fives.L + 2.0, Fives.B + 2.0)); floor_.mesh = m; floor_.material_override = _light; floor_.position.y = 0.02; floor_.visible = false; floor_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(floor_)
+	wall.shader = load("res://screen.gdshader"); poster.shader = load("res://poster.gdshader"); _light.shader = load("res://show.gdshader"); var m := _plane(Vector2(Fives.L + 2.0, Fives.B + 2.0)); floor_.mesh = m; floor_.material_override = _light; floor_.position.y = 0.02; floor_.visible = false; floor_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(floor_)
 	if DisplayServer.get_name() == "headless": return
 	_pages = _view(BIG); wall.set_shader_parameter("show", _pages.get_texture())
 static func _plane(h: Vector2) -> ArrayMesh:
@@ -40,19 +41,19 @@ func call_(u: Dictionary, r: Dictionary, firm := "") -> void:
 	for k in 4:
 		var o: Dictionary = [u, r][k % 2]; var c := _ink(o); var p := Ui.box(root, Rect2(0, 128 * k, 1024, 128), c.darkened(0.25), 0); Ui.bar(p, Rect2(-40, 0, 700, 128), c, c.darkened(0.35), 0.0, 60.0); p.clip_contents = true; var n: String = Names.said(o.name) if k < 2 else "GOAL!"
 		Menu._mark(p, o, Rect2(60, 29, 96, 70)); Ui.text(p, n, Rect2(200, -6, 800, 134), 104 if n.length() < 13 else 82, Kit.over(c), "Bold"); if k > 1: Menu._mark(p, o, Rect2(480, 29, 96, 70)); Ui.text(p, n, Rect2(620, -6, 400, 134), 104, Color.WHITE, "Bold")
-	_keep(v, "team", board())
+	_keep(v, "team", [board(), poster])
 	var w := _view(Vector2i(1024, 512)); var two := Control.new(); w.add_child(two)
 	for k in 2:
 		var o: Dictionary = [u, r][k]
 		if o.get("nation", ""): Menu._flag(two, o.nation, Rect2(512 * k + 30, 106, 452, 300))
 		else: Emblem.put(two, Kit.side(o).emblem, Vector2(512 * k + 6, 6), 500.0)
-	_keep(w, "crest", _light); _light.set_shader_parameter("one", _ink(u)); _light.set_shader_parameter("two", _ink(r))
+	_keep(w, "crest", [_light]); _light.set_shader_parameter("one", _ink(u)); _light.set_shader_parameter("two", _ink(r))
 static func _ink(o: Dictionary) -> Color: return Club.bright(o.shirt)
-func _keep(v: SubViewport, as_: String, on: ShaderMaterial) -> void:
+func _keep(v: SubViewport, as_: String, on: Array) -> void:
 	await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
 	if not is_instance_valid(v): return
 	var i := v.get_texture().get_image(); v.queue_free(); if i == null or i.is_empty(): return
-	i.convert(Image.FORMAT_RGBA8); i.fix_alpha_edges(); i.generate_mipmaps(); on.set_shader_parameter(as_, ImageTexture.create_from_image(i))
+	i.convert(Image.FORMAT_RGBA8); i.fix_alpha_edges(); i.generate_mipmaps(); var t := ImageTexture.create_from_image(i); for m: ShaderMaterial in on: m.set_shader_parameter(as_, t)
 
 func sides() -> void: _go(1)
 func goal(by: int, who: String, face: int, x := 0, y := 0) -> void: _said[2] = x; _said[3] = y; _by = by; _who = who; _face = face; board().set_shader_parameter("which", by); _go(2)

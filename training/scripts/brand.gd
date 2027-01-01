@@ -7,4 +7,4 @@ const ALL := {
 	"LUMO PHONES": ["Phones", "SEE MORE", Color(0.10, 0.16, 0.62), Color(0.75, 0.95, 1.0), 2000], "FENNEC BOOTS": ["Boots", "QUICKER THAN YOU", Color(0.96, 0.33, 0.04), Color.WHITE, 2000],
 	"NORDUK WATCHES": ["Watches", "EVERY SECOND", Color(0.03, 0.03, 0.04), Color(0.9, 0.78, 0.5), 7000], "SAVANNA AIR": ["Airline", "FIFTY CITIES", Color(0.90, 0.92, 0.95), Color(0.75, 0.10, 0.12), 7000],
 	"ORYX MOTORS": ["Cars", "BUILT FOR THE ROAD", Color(0.30, 0.33, 0.38), Color.WHITE, 25000], "HALO SPORT": ["Sportswear", "NOTHING IN THE WAY", Color(0.02, 0.02, 0.025), Color(0.5, 1.0, 0.35), 25000]}
-static func pay(fans: int) -> int: return roundi(pow(float(fans), 0.5) * 1.6 / 5.0) * 5
+static func pay(fans: int) -> int: return roundi(pow(float(fans), 0.36) * 2.6 / 5.0) * 5 ## a match

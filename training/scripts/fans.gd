@@ -6,6 +6,8 @@ const SEAT := 0.57
 const AISLE := 9.5
 const REAL := 4 ## so many rows from the front are real people (Folk), not pictures of them
 const STEP := 0.68 ## how far the front step reaches out before the first row, for their feet
+const HOLE := Tunnel.W + 0.2
+const MID := 10 ## the piece of the far side between the walls of the tunnel
 const ROUND := 3.0 ## the corners of the first row
 var joy := 0.0 ## how glad those on the left are, and those on the right
 var woe := 0.0
@@ -23,7 +25,10 @@ func _init(hx: float, hz: float, rows: int, light: float, seat: Color, room: Dic
 		var out := Vector2(0, -1).rotated(PI / 2 * k); var box := Node3D.new(); add_child(box); _sides.append([box, out, fz if k % 2 == 0 else fx]); var v := PackedVector3Array(); var uv := PackedVector2Array(); var c := PackedColorArray(); var ix := PackedInt32Array(); var floor_ := _new(); var stone := _new()
 		var half_ := (fx if k % 2 == 0 else fz) - ROUND; var t := Vector2(-out.y, out.x); var spans := []; var where_ := [[], []]; var front := fz if k % 2 == 0 else fx
 		for q in range(-4, 4): # between two aisles; what is left of one at the ends of the long sides
-			var from := maxf(q * AISLE + 1.1, -half_); var to := minf((q + 1) * AISLE, half_); var which := 0 if to - from > 8.3 else 1 if to - from > 5.3 else -1
+			var from := maxf(q * AISLE + 1.1, -half_); var to := minf((q + 1) * AISLE, half_)
+			if k == 0 and q == 0: from = HOLE + 0.15
+			elif k == 0 and q == -1: to = -HOLE - 0.15
+			var which := 0 if to - from > 8.3 else 1 if to - from > 5.3 else -1
 			if which < 0: continue
 			var mid := (from + to) / 2.0; var wide := (14 if which == 0 else 9) * SEAT / 2.0; spans.append([mid - wide, mid + wide]); var on := out * front + t * mid; where_[which].append(Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.y)), Vector3(on.x, 0.55, on.y)))
 		_steps(stone, spans, out, front, light, seat)
@@ -36,19 +41,22 @@ func _init(hx: float, hz: float, rows: int, light: float, seat: Color, room: Dic
 			var road := _road(k, fx, fz, r * DEEP); var high := 1.0 + r * RISE; var shade := lerpf(1.0, 0.72, float(r) / rows); var next := _road(k, fx, fz, (r + 1) * DEEP)
 			if r < rows:
 				for i in road.size() - 1: # the steps under them: along an aisle a stairway
+					if k == 0 and i == MID and r < Tunnel.CUT: continue
 					var a: Vector2 = road[i]; var b: Vector2 = road[i + 1]; var p: Vector2 = next[i]; var q: Vector2 = next[i + 1]
 					var d0 := 0.80 if r < REAL else 0.45; var d1 := 0.80 if r < REAL - 1 else 0.45
 					for e in [[a, high - d0, 0], [p, high + RISE - d1, 1], [b, high - d0, 0], [b, high - d0, 0], [p, high + RISE - d1, 1], [q, high + RISE - d1, 1]]: floor_.set_uv(Vector2(0, r + e[2] * 0.999)); floor_.set_color(Color(light * shade * 0.8, 0, 0)); floor_.add_vertex(Vector3(e[0].x, e[1], e[0].y))
 				var s := SEAT * 0.5; var gone := 0.0; n = r * 17 + k * 61
 				for i in road.size() - 1:
+					if k == 0 and i == MID and r < Tunnel.CUT: s = SEAT * 0.5; continue
 					var a: Vector2 = road[i]; var l := a.distance_to(road[i + 1]); var way: Vector2 = (road[i + 1] - a) / l
 					while s < l:
 						var at := a + way * s; var on := fposmod(at.dot(Vector2(-out.y, out.x)), AISLE); s += SEAT; n += 1
 						if r < REAL:
 							var x := at.dot(t); var near := absf(at.dot(out) - front - r * DEEP) < 0.01
+							if near and k == 0 and absf(x) < AISLE: gone = 0.0; continue
 							if near and spans.any(func(q): return x > q[0] - 0.2 and x < q[1] + 0.2):
 								gone = 0.0; continue
-						if on < 1.1:
+						if on < 1.1 and not (k == 0 and i == MID):
 							if gone <= 0.0: gone = 1.0; _stair(floor_, at, out, high, light * shade)
 							continue
 						gone = 0.0; var o := v.size()
@@ -70,7 +78,7 @@ func _init(hx: float, hz: float, rows: int, light: float, seat: Color, room: Dic
 				s += l
 			_put(box, strip.commit(), lit)
 		var first := _road(k, fx, fz, 0.0)
-		for i in first.size() - 1: for e in [[i, 0.0], [i, 0.95], [i + 1, 0.0], [i + 1, 0.0], [i, 0.95], [i + 1, 0.95]]: var w: Vector2 = first[e[0]] - out * STEP * (1.0 if absf(first[e[0]].dot(out) - front) < 0.01 else 0.0); stone.set_color(Color(0.10, 0.11, 0.14) * light * (0.55 + 0.45 * e[1])); stone.add_vertex(Vector3(w.x, e[1], w.y))
+		for i in first.size() - 1: if k != 0 or i != MID: for e in [[i, 0.0], [i, 0.95], [i + 1, 0.0], [i + 1, 0.0], [i, 0.95], [i + 1, 0.95]]: var w: Vector2 = first[e[0]] - out * STEP * (1.0 if absf(first[e[0]].dot(out) - front) < 0.01 else 0.0); stone.set_color(Color(0.10, 0.11, 0.14) * light * (0.55 + 0.45 * e[1])); stone.add_vertex(Vector3(w.x, e[1], w.y))
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = v; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_COLOR] = c; a[Mesh.ARRAY_INDEX] = ix; var people := ArrayMesh.new(); people.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); people.custom_aabb = people.get_aabb().grow(1.5)
 		wall.cull_mode = BaseMaterial3D.CULL_DISABLED; _put(box, people, _who); _put(box, floor_.commit(), bare); _put(box, stone.commit(), wall)
 
@@ -124,7 +132,9 @@ func _steps(st: SurfaceTool, spans: Array, out: Vector2, front: float, light: fl
 func _road(k: int, fx: float, fz: float, back: float) -> Array:
 	var out := Vector2(0, -1).rotated(PI / 2 * k); var t := Vector2(-out.y, out.x); var far := (fz if k % 2 == 0 else fx) + back; var l := (fx if k % 2 == 0 else fz) - ROUND; var r := ROUND + back; var o := []
 	for i in 7: o.append(out * (far - r) - t * l + out.rotated(-PI / 4 * (1.0 - i / 6.0)) * r)
-	for i in range(1, 8): o.append(out * far + t * lerpf(-l, l, i / 8.0))
+	for i in range(1, 8): # on the far side the tunnel has its own piece
+		if k == 0 and i == 4: for x in [-HOLE, HOLE]: o.append(out * far + t * x)
+		else: o.append(out * far + t * lerpf(-l, l, i / 8.0))
 	for i in 7: o.append(out * (far - r) + t * l + out.rotated(PI / 4 * i / 6.0) * r)
 	return o
 func _stair(st: SurfaceTool, at: Vector2, out: Vector2, high: float, light: float, rise := RISE) -> void:
