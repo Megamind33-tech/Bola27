@@ -139,7 +139,7 @@ func _life(s: Vector2, u: Career) -> void:
 func _offers(s: Vector2, u: Career) -> void:
 	var top := 156.0; var high := s.y - top - 104.0; var w := (s.x - 96.0 - 12.0) / 2.0; var a := glass(Rect2(48, top, w, high)); t(a, "CLUBS THAT WANT YOU", Rect2(20, 6, 400, 38), 24); var y := 50.0
 	for i in u.offers.size():
-		var o: Array = u.offers[i]; var ti := Pyramid.tier(u.world, o[0]); var col: Color = Pyramid.colours(o[0])[0]; var p := Ui.shade(a, Rect2(12, y, w - 24, 92), Club.bright(col).darkened(0.35), Ui.NAVY, true); Emblem.put(p, Emblem.of(o[0], col), Vector2(12, 10), 72.0); t(p, o[0], Rect2(98, 6, w - 320, 42), 32); t(p, "%s, skill %d" % [str(Pyramid.TIERS[ti]).capitalize(), Pyramid.good(Pyramid.level(o[0], ti))], Rect2(98, 48, w - 320, 30), 20, Color.WHITE, "Medium"); money(p, Rect2(w - 236, 8, 120, 30), o[1], 22); m._key("JOIN %d" % (i + 1), Rect2(48 + w - 210, top + y + 42, 184, 44), func(): u.join(i); tab = "NEXT"; m.open("career"), ti > u.division, "JOIN"); y += 100.0
+		var o: Array = u.offers[i]; var ti := Pyramid.tier(u.world, o[0]); var col: Color = Pyramid.colours(o[0])[0]; var p := Ui.shade(a, Rect2(12, y, w - 24, 92), Club.bright(col).darkened(0.35), Ui.NAVY, true); Emblem.put(p, m.main.club.emblem if o[0] == "@" else Emblem.of(o[0], col), Vector2(12, 10), 72.0); t(p, Season.called_(o[0]), Rect2(98, 6, w - 320, 42), 32); t(p, "%s, skill %d" % [str(Pyramid.TIERS[ti]).capitalize(), Pyramid.good(Pyramid.level(o[0], ti))], Rect2(98, 48, w - 320, 30), 20, Color.WHITE, "Medium"); money(p, Rect2(w - 236, 8, 120, 30), o[1], 22); (m._key.bind(true, "JOIN") if ti > u.division else m._soft.bind("JOIN")).call("JOIN %d" % (i + 1), Rect2(48 + w - 210, top + y + 42, 184, 44), func(): u.join(i); tab = "NEXT"; m.open("career")); y += 100.0
 	if u.offers.is_empty(): words(a, [["Nobody has asked for you.", 24, Color.WHITE], ["Clubs ring when your marks are good.", 21, Ui.DIM]], 20, y, w - 40)
 	m._soft("AGENT", Rect2(64, top + high - 70, w - 32, 56), func(): _say(u.agent()), "JOIN ANOTHER TEAM: ASK AROUND")
 	var b := glass(Rect2(60 + w, top, w, high)); t(b, "SPONSORS", Rect2(20, 6, 300, 38), 24); right(b, figure(u.fans) + " FOLLOWERS", Rect2(w - 320, 6, 300, 38), 21, Ui.DIM); y = 50.0
@@ -217,6 +217,29 @@ func trophies(s: Vector2) -> void:
 		var q: Array = CASE[i]; var has: int = won.get(q[0], 0); var p := Ui.shade(m, Rect2(48 + (w + g) * (i % n), 96 + (h + g) * (i / n), w, h), Color(0.34, 0.40, 0.52) if has else Color(0.08, 0.10, 0.16), Color(0.06, 0.09, 0.18)); p.clip_contents = true; var big := minf(h - 50.0, w * 1.15); cup(p, q[0], Vector2(w / 2.0 - big * 5.0 / 12.0, 4), big, 1.0 if has else 0.16); Ui.box(p, Rect2(0, h - 50, w, 50), Color(Ui.NAVY, 0.98), 0); t(p, q[1], Rect2(4, h - 50, w - 8, 50), 19 if str(q[1]).length() < 14 else 16, Ui.GOLD if has else Ui.DIM, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 		if has > 1: var b := Ui.box(p, Rect2(w - 50, 8, 42, 32), Ui.GOLD, 4); t(b, "x%d" % has, Rect2(0, 0, 42, 32), 22, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 	back_(s, func(): m.open("home")); t(m, "Last: %s, %s" % [str(l.cups[-1][1]).capitalize(), str(l.cups[-1][2]).capitalize()] if l.cups else "The cabinet is empty. Win something.", Rect2(244, s.y - 84, s.x - 300, 56), 24, Color.WHITE, "Medium")
+
+# --- something has been won
+class Shine extends Control: ## light behind the cup, and paper in its colours that comes down
+	var age := 0.0; var bits := []; var mid := Vector2.ZERO
+	func _ready() -> void:
+		var d := RandomNumberGenerator.new(); d.seed = 5; mouse_filter = MOUSE_FILTER_IGNORE
+		for i in 90: bits.append([d.randf() * size.x, -d.randf() * size.y * 1.3 - 20.0, d.randf_range(90, 210), d.randf() * TAU, d.randf_range(2, 6), [Ui.GOLD, Color(1.0, 0.95, 0.75), Color.WHITE, Color(0.95, 0.62, 0.05)][i % 4], d.randf_range(7, 15)])
+	func _process(dt: float) -> void: age += minf(dt, 0.05); queue_redraw()
+	func _draw() -> void:
+		var on := clampf(age / 0.7, 0.0, 1.0)
+		for i in 14:
+			var a := TAU * i / 14.0 + age * 0.10; var w := 0.10 + 0.05 * sin(i * 2.1); var r := size.y * 1.1; var c := Color(1.0, 0.86, 0.45, 0.13 * on)
+			draw_polygon([mid, mid + Vector2.from_angle(a - w) * r, mid + Vector2.from_angle(a + w) * r], [c, Color(c, 0.0), Color(c, 0.0)])
+		for b in bits:
+			var y: float = b[1] + b[2] * age; if y > size.y + 20.0: y = fposmod(y, size.y + 40.0) - 20.0
+			var x: float = b[0] + 26.0 * sin(age * 1.3 + b[3]); var t_: float = b[3] + age * b[4]; var u: Vector2 = Vector2.from_angle(t_ * 0.4) * float(b[6]); var v: Vector2 = u.orthogonal() * 0.55 * cos(t_); var p := Vector2(x, y)
+			if absf(v.length()) > 0.6 and y > -20.0: draw_colored_polygon([p - u - v, p + u - v, p + u + v, p - u + v], (b[5] as Color).darkened(0.25 * (1.0 - absf(cos(t_)))))
+func won(s: Vector2, q: Array, next: String) -> void:
+	m._ground(s, "arena", 0.62); var own := str(q[0]).replace("owner", "league"); var one: bool = own in ["player", "boot"]; var mid := Vector2(s.x * 0.32, s.y * 0.47); var z := Shine.new(); z.size = s; z.mid = mid; m.add_child(z)
+	var big := s.y * 0.80; var f := Ui.figure(m, "cups/" + own, mid - Vector2(big * 5.0 / 12.0, big * 0.5), big); m._in(f, Vector2(0, 120), 0.0); m.move_child(z, f.get_index())
+	var x := s.x * 0.54; var w := s.x - x - 48.0; var a := Ui.bar(m, Rect2(x, s.y * 0.27, w, 92), Ui.GOLD, Color(1.0, 0.68, 0.0)); t(a, "AWARD" if one else "CHAMPIONS", Rect2(28, 0, w - 40, 92), 74, Ui.NAVY); m._in(a, Vector2(160, 0), 0.25)
+	var b := Ui.bar(m, Rect2(x - 16, s.y * 0.27 + 98, w, 132), Color(Ui.NAVY, 0.94), Color(Ui.NAVY, 0.94)); t(b, str(q[1]), Rect2(34, 8, w - 60, 62), 46 if str(q[1]).length() < 20 else 36); t(b, str(q[2]), Rect2(34, 70, w - 60, 44), 27, Color(0.66, 0.74, 0.90), "Medium"); m._in(b, Vector2(200, 0), 0.38)
+	m._key("CONTINUE", Rect2(s.x - 48 - 340, s.y - 110, 340, 78), func(): m.open(next), true)
 
 # --- the owner's club: what is not the team or the market
 func club(s: Vector2, u: Manager) -> void:

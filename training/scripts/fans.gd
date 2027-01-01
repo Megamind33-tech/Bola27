@@ -144,6 +144,7 @@ func _put(on: Node3D, m: Mesh, mt: Material) -> MeshInstance3D: var q := MeshIns
 var _cloth: Node3D
 ## Whose people they are: two shirts, and the flags of two countries ("" = none).
 func dress(a: Color, b: Color, fa: String, fb: String) -> void:
+	for m in [_skin, _who]: m.set_shader_parameter("tan", Vector3(Nations.tan(fa), Nations.tan(fb), 0.35))
 	_skin.set_shader_parameter("team", a); _skin.set_shader_parameter("other", b); _who.set_shader_parameter("team", a); _who.set_shader_parameter("other", b); if _cloth: _cloth.queue_free()
 	_cloth = Node3D.new(); add_child(_cloth)
 	for s in _sides:

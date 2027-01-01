@@ -168,7 +168,8 @@ func start() -> void:
 		s.keeper.side = -s.dir; s.lost = 9.0; s.men[0].fence = s.own
 	for k in range(1, N + 1): var r := sides[0].men[k]; r.mind.skill = him.mind.skill; r.touch.style = him.touch.style; r.touch.prefer = him.touch.prefer # what the owner chose holds for his whole side
 	if main.place.folk: main.place.folk.dress(shirt(), rival.shirt)
-	if main.place.fans: main.place.fans.dress(shirt(), rival.shirt, land(), str(rival.get("nation", "")))
+	var from := str(rival.get("nation", "")); if main.place.fans: main.place.fans.dress(shirt(), rival.shirt, land(), from)
+	if main.place.folk: main.place.folk.skin.set_shader_parameter("tan", Vector3(Nations.tan(land()), Nations.tan(from), 0.35))
 	for q in men: if q.has_meta("sub"): q.remove_meta("sub")
 	_dress(); main.club.against = rival.shirt; _line_up(); fit.start(); flair.start(); _clothes(); for k in range(1, N + 1): sides[0].men[k].touch.has = Trait.moves(sides[0].men[k].able, him.touch.has)
 	main.club.learnt = []; tally = NONE.duplicate(); off = false; _part = 1.0; _comes = -1.0; _gave = []; clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
@@ -178,7 +179,16 @@ func start() -> void:
 func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 1 else contest.more() if watched else edge if gloved() and r != main.man else 0.85 * edge if contest is Career and r != main.man else 0.7 * contest.more() if contest is Manager and r != main.man else 0.0 # in his career his mates are as good as the division he plays in
 
 ## On the street they play in what they came in, in the colours of their side; for the laws of futsal, a cup of nations or a stand full of people they put the kit on.
+const GUARD := [Color(0.75, 0.68, 0.05), Color(0.06, 0.50, 0.14), Color(0.78, 0.26, 0.03), Color(0.10, 0.42, 0.66), Color(0.62, 0.08, 0.34), Color(0.10, 0.10, 0.115)] ## what keepers wear
+## A keeper looks like nobody else on the court: his own colour stays if it is far enough from both sides and from the other keeper, or he takes the one that is farthest.
+func _guards() -> void:
+	var worn := [shirt(), rival.shirt]
+	for i in 2:
+		var own: Color = Ground.KITS["keeper%d" % (i + 1)].shirt; var far := func(c: Color) -> float: return worn.map(func(o): return Club._off(c, o)).min(); var best := own
+		if far.call(own) < 0.5: for c in GUARD: if far.call(c) > far.call(best): best = c
+		sides[i].men[0].paint({"shirt": best, "second": best, "socks": best}); worn.append(best)
 func _clothes() -> void:
+	_guards()
 	var out: bool = main.ground() in Place.COURTS and laws == null and land() == "" and not main.kits
 	for s in sides:
 		for r in s.men: var i: int = r.get_meta("seat"); var o: int = [2, 0, 1][(i + int(s.dir < 0.0)) % 3] if out and i else -1; if i and r.outfit != o: r.clothe(o)

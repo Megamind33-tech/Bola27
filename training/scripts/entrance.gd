@@ -68,7 +68,7 @@ func _next(i: int) -> void:
 			for s in 2: for k in 4:
 				var m := _man(s, 3 - k); _put(m, Vector3((-0.78 if s == 0 else 0.78) + 0.07 * sin(k * 2.3 + s), 0, z - 1.25 * k), 0.0)
 				if q[0] != "tunnel": _walks.append(m)
-				m.mood.mirror = Vector3(0, 1.62, 3.0) if q[0] == "tunnel" else null; if q[0] == "tunnel": m.mind.t = 0.1 * k; m.mood.set_ = Vector4(0.35 * float(k % 2), 0, 0, 0.9)
+				m.mood.mirror = Vector3(0, 1.62, 3.0) if q[0] == "tunnel" else null; if q[0] == "tunnel": m.mind.still = -6.0; m.mood.set_ = Vector4(0.35 * float(k % 2), 0, 0, 0.9)
 			main.sounds.air.behind({"tunnel": 1.0, "out": 0.72, "walk": 0.0}[q[0]])
 			if q[0] == "walk": main.sounds.roar(2.0)
 		"dribble":

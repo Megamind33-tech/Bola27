@@ -41,6 +41,7 @@ func _move() -> void:
 func _in(c: Control, from: Vector2, when: float) -> void: if _new_page: _late.append([c, c.position, from, when])
 var _new_page := false
 func open(what: String) -> void:
+	if main.league.fresh_cup and what in ["career", "cup", "league", "manager", "world"]: _next_ = what; what = "won" # first what has been won
 	if what in ["home", "pause"]: _from = what
 	_late = []; _new_page = what != page or not visible; if _new_page: told = ""; _age = 0.0; _sure = false
 	studio.leave(); page = what; visible = true; hits = {}; _clear(); main.club.against = _them().shirt if what in ["match", "lineups"] else main.fives.rival.shirt if main.fives.on else Color(0, 0, 0, 0); call("_" + what, get_viewport().get_visible_rect().size); _move()
@@ -347,6 +348,8 @@ func _career(s: Vector2) -> void: pages.career(s)
 func _card(s: Vector2) -> void: pages.card(s)
 func _goods(s: Vector2) -> void: pages.goods(s)
 func _trophies(s: Vector2) -> void: pages.trophies(s)
+var _next_ := ""
+func _won(s: Vector2) -> void: var q: Array = main.league.fresh_cup; main.league.fresh_cup = []; main.sounds.roar(0.0); pages.won(s, q, _next_)
 func _pyramid(s: Vector2) -> void: pages.pyramid(s)
 
 # --- the owner of a club

@@ -10,6 +10,7 @@ uniform sampler2D digits : filter_linear_mipmap, repeat_disable;
 uniform sampler2D badge : filter_linear_mipmap, repeat_disable;
 uniform float head = 0.0;
 uniform sampler2D pores : filter_linear_mipmap, repeat_enable;
+uniform vec3 deep = vec3(1.0); // how deep the skin of his face is beside the photograph
 uniform float brown = 0.0; // his eyes
 uniform vec4 mood = vec4(0.0); // eyes shut, shouting for joy, a grin, fierce
 uniform mat3 turn = mat3(1.0); // how his head is held
@@ -61,7 +62,7 @@ void fragment() {
 			ALBEDO = c; vec2 g = (e - vec2(-0.0042, -0.0046)) / vec2(0.0021, 0.0024); EMISSION = vec3(0.34, 0.36, 0.38) * exp(-dot(g, g)) * lift_(open); ROUGHNESS = 0.25; SPECULAR = 0.3; }
 		else {
 			float near = 1.0 - smoothstep(0.0006, 0.0022, max(fwidth(UV.x), fwidth(UV.y))); vec2 p = (texture(pores, UV * 11.0).rg - 0.5) * near * (1.0 - grow); bool mouth = UV.x < 0.0967 && UV.y > 0.745 || UV.x < 0.155 && UV.y > 0.86;
-			if (mouth) c *= 0.62; // it is dark in there
+			c *= mouth ? vec3(0.62) : deep; // it is dark in there
 			ALBEDO = tame(c, 0.90) * vec3(1.0, 0.99, 0.90); NORMAL_MAP = vec3(r.rg + p * 0.40, 1.0); NORMAL_MAP_DEPTH = 1.25; float l = dot(c, vec3(0.3, 0.59, 0.11)); ROUGHNESS = mix(0.82, 0.88, grow) + (p.x + p.y) * 0.2; SPECULAR = mix(0.05, 0.02, grow); AO *= 1.0 - 0.15 * grow; } }
 	else if (zone > 0.9) { // back = 1 on the palm, 0 on the back of his hand; place.x 0..1 up a finger, over 1 on the cuff
 		vec3 c; float dent = 0.0;

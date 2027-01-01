@@ -2,6 +2,15 @@ class_name Men extends RefCounted
 ## The men of a match: one body in full kit, twenty-four heads (assets/men, made by art/rocket.py). Each man is put together once: his head on the kit, in three measures of detail, one draw each.
 const HEADS := ["m007", "m301", "m016", "m019", "m300", "m026", "m006", "m027", "m008", "m176", "m013", "m001", "m025", "m011", "m021", "m024", "m175", "m014", "m005", "m017", "m020", "m003", "m002", "m106",
 	"n24", "n25", "n26", "n27", "n28", "n29", "n30", "n31", "n32", "n33", "n34", "n35", "n36", "n37", "n38", "n39"] ## the last sixteen from art/more.py
+## Eight more out of six of those, black men all of them: whose face, whose locks (-1 his own), how deep his skin is beside his, and his shape: how wide, how strong the jaw, how long, how broad the nose.
+const KIN := {40: [4, -1, 0.46, [0.01, 0.04, 0.03, 0.24]], 41: [34, -1, 0.72, [0.05, 0.10, -0.02, 0.16]], 42: [0, -1, 0.74, [-0.05, -0.08, 0.06, 0.04]], 43: [28, -1, 0.66, [0.055, 0.07, -0.05, 0.10]], 44: [34, -1, 1.18, [-0.05, -0.03, 0.08, -0.08]], 45: [26, -1, 0.50, [0.02, 0.05, 0.03, 0.20]], 46: [0, -1, 0.78, [0.06, 0.09, 0.03, 0.10]], 47: [6, -1, 0.50, [-0.01, 0.03, 0.02, 0.22]]}
+const MANY := 48
+static func of(l: int) -> int: return KIN[l][0] if KIN.has(l) else l
+## A corner of a head, moved as his shape asks. The neck stays where the shirt expects it.
+static func shape(p: Vector3, q: Array) -> Vector3:
+	var on := smoothstep(1.545, 1.60, p.y); if on <= 0.0: return p
+	var front := smoothstep(-0.03, 0.06, p.z); var low := 1.0 - smoothstep(1.60, 1.665, p.y); var n := exp(-pow(p.x / 0.021, 2.0) - pow((p.y - 1.643) / 0.016, 2.0)) * smoothstep(0.085, 0.115, p.z)
+	return Vector3(p.x * (1.0 + on * (q[0] + q[1] * low * (0.35 + 0.65 * front) + q[3] * n * 1.6)), p.y - on * q[2] * front * maxf(1.668 - p.y, 0.0) + on * q[2] * 0.3 * maxf(p.y - 1.70, 0.0), p.z + on * front * low * q[1] * 0.02 - n * q[3] * 0.008)
 ## The skin of each head's cheeks beside the body's (art/rocket.py measures it).
 const TONES := [Vector3(0.315, 0.31, 0.294), Vector3(0.373, 0.334, 0.303), Vector3(0.942, 0.906, 0.714), Vector3(1.332, 1.451, 1.489), Vector3(1.121, 1.049, 0.78), Vector3(0.498, 0.45, 0.405), Vector3(0.675, 0.644, 0.521), Vector3(1.159, 1.099, 1.275), Vector3(1.564, 1.815, 1.776), Vector3(0.667, 0.651, 0.62), Vector3(1.146, 1.033, 0.886), Vector3(0.668, 0.701, 0.634), Vector3(1.224, 1, 0.961), Vector3(1.277, 1.392, 1.391), Vector3(1.519, 1.553, 1.668), Vector3(1.46, 1.471, 0.961), Vector3(0.289, 0.283, 0.283), Vector3(1.304, 1.259, 1.252), Vector3(1.224, 1.222, 1.298), Vector3(1.318, 1.512, 1.439), Vector3(1.445, 1.491, 1.59), Vector3(1.237, 1.353, 1.391), Vector3(1.109, 1.259, 1.332), Vector3(1.237, 1.277, 1.368), Vector3(1.06, 0.921, 0.942), Vector3(1.388, 1.259, 1.344), Vector3(0.855, 0.656, 0.482), Vector3(1.224, 1.033, 0.942), Vector3(0.305, 0.218, 0.175), Vector3(1.388, 1.277, 1.321), Vector3(0.887, 0.775, 0.577), Vector3(0.78, 0.744, 0.763), Vector3(0.977, 0.832, 0.563), Vector3(0.977, 0.891, 0.682), Vector3(0.323, 0.225, 0.19), Vector3(1.198, 1.277, 0.923), Vector3(1.109, 1.066, 0.886), Vector3(0.271, 0.247, 0.211), Vector3(0.377, 0.353, 0.313), Vector3(1.109, 1.259, 1.332)]
 const BROWN := [0, 1, 2, 4, 5, 6, 9, 11, 15, 16, 26, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38] ## brown eyes
@@ -31,7 +40,7 @@ static func _same(m: Mesh, from: Skin) -> Mesh:
 	var a := m.surface_get_arrays(0); var b: PackedInt32Array = a[Mesh.ARRAY_BONES]; for i in b.size(): b[i] = map[b[i]]
 	a[Mesh.ARRAY_BONES] = b; var o := ArrayMesh.new(); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return o
 
-static func layer(k: int) -> int: return posmod(k, 24) if k < 22 else k if k > 23 and k < HEADS.size() else 23
+static func layer(k: int) -> int: return posmod(k, 24) if k < 22 else k if k > 23 and k < MANY else 23
 static func build(k: int) -> int: return [1, 0, 2, 4, 3, 1, 0, 2, 1, 4, 3][posmod(k * 3 + k / 11, 11)]
 
 ## Head and kit in one mesh. n: 0 all there is, 1 half, 2 for a distance.
@@ -39,15 +48,19 @@ static func build(k: int) -> int: return [1, 0, 2, 4, 3, 1, 0, 2, 1, 4, 3][posmo
 const WEAR := ["m019", "m022", "m027"]
 static func body(k: int, n: int, keeps := false, wear := -1) -> Mesh:
 	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0) + 2000 * (wear + 1); if _made.has(key): return _made[key]
-	var a: Array = _raw["Wear_%s_%d" % [WEAR[wear], n] if wear >= 0 else ("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[l], n]].surface_get_arrays(0); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
+	var a: Array = _raw["Wear_%s_%d" % [WEAR[wear], n] if wear >= 0 else ("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[of(l)], n]].surface_get_arrays(0); _bend(h, l); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: var q = a[i].duplicate(); q.append_array(h[i]); o[i] = q
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2].duplicate(); u.resize(many + more); o[Mesh.ARRAY_TEX_UV2] = u; var c: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); c.append_array(h[Mesh.ARRAY_COLOR])
 	o[Mesh.ARRAY_COLOR] = c; var t: PackedInt32Array = h[Mesh.ARRAY_INDEX].duplicate(); for i in t.size(): t[i] += many
 	var x: PackedInt32Array = a[Mesh.ARRAY_INDEX].duplicate(); x.append_array(t); o[Mesh.ARRAY_INDEX] = x; var f := 0
-	var name_ := "Head_%s_%d" % [HEADS[l], n]; var can := _faces(l > 23)
+	var name_ := "Head_%s_%d" % [HEADS[of(l)], n]; var can := _faces(of(l) > 23)
 	if n < 2 and can.heads.has(name_) and can.many[name_] == more: # what his face can do
 		for q in 4: var c_ := PackedByteArray(); c_.resize(many * 4); c_.append_array((can.data as PackedByteArray).slice(can.heads[name_] + q * more * 4, can.heads[name_] + (q + 1) * more * 4)); o[Mesh.ARRAY_CUSTOM0 + q] = c_; f |= Mesh.ARRAY_CUSTOM_RGBA8_SNORM << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + q * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, f); _made[key] = m; return m
+static func _bend(a: Array, l: int) -> void:
+	if not KIN.has(l): return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q: Array = KIN[l][3]; for i in v.size(): v[i] = shape(v[i], q)
+	a[Mesh.ARRAY_VERTEX] = v
 static var _face := [{}, {}]
 ## assets/men/faces.bin (more.bin for the last sixteen), made by art/faces.py: for every corner of every head, where four faces would put it.
 static func _faces(late := false) -> Dictionary:
@@ -77,14 +90,15 @@ static func outline(k: int, keeps := false, wear := -1) -> Mesh:
 
 ## Whose hair he wears, if it is made of locks.
 const WIG := {29: 18, 32: 8, 35: 10, 38: 4}
-static func hair(k: int) -> Mesh: _read(); return _raw.get("Hair_" + HEADS[WIG.get(layer(k), layer(k))])
+static func hair(k: int) -> Mesh: _read(); return _raw.get("Hair_" + HEADS[_wig(k)])
+static func _wig(k: int) -> int: var l := layer(k); return KIN[l][1] if KIN.has(l) and KIN[l][1] >= 0 else WIG.get(of(l), of(l))
 ## Short hair: how long in millimetres, and whether it curls. The scalp of his head six times over, drawn by locks.gdshader, for a man who is seen from near.
 const DYE := [Color(0.056, 0.037, 0.026), Color(0.062, 0.031, 0.015), Color(0.124, 0.085, 0.059), Color(0.618, 0.469, 0.328), Color(0.023, 0.017, 0.011), Color(0.067, 0.034, 0.021), Color(0.096, 0.066, 0.049), Color(0.145, 0.081, 0.056), Color(0.061, 0.051, 0.039), Color(0.039, 0.023, 0.013), Color(0.090, 0.050, 0.029), Color(0.155, 0.095, 0.055), Color(0.074, 0.060, 0.042), Color(0.162, 0.101, 0.064), Color(0.237, 0.170, 0.111), Color(0.051, 0.027, 0.009), Color(0.042, 0.021, 0.012), Color(0.169, 0.111, 0.074), Color(0.114, 0.071, 0.047), Color(0.127, 0.113, 0.099), Color(0.087, 0.068, 0.054), Color(0.090, 0.063, 0.045), Color(0.117, 0.067, 0.038), Color(0.030, 0.021, 0.013), Color(0.060, 0.040, 0.030), Color(0.194, 0.120, 0.078), Color(0.007, 0.005, 0.003), Color(0.044, 0.020, 0.008), Color(0.062, 0.038, 0.025), Color(0.115, 0.071, 0.048), Color(0.037, 0.017, 0.005), Color(0.125, 0.110, 0.089), Color(0.044, 0.036, 0.028), Color(0.059, 0.042, 0.028), Color(0.062, 0.038, 0.023), Color(0.082, 0.047, 0.024), Color(0.060, 0.040, 0.030), Color(0.060, 0.040, 0.030), Color(0.021, 0.014, 0.010), Color(0.163, 0.098, 0.057)] ## the colour of his hair
-const SHORT := {0: [7, 1], 1: [5, 0], 2: [3, 0], 23: [0, 0], 24: [0, 0], 26: [0, 0], 27: [0, 0], 28: [5, 1], 31: [0, 0], 33: [8, 1], 34: [5, 1], 36: [0, 0], 37: [0, 0], 39: [3, 0]}
+const SHORT := {0: [7, 1], 1: [5, 0], 2: [3, 0], 23: [0, 0], 24: [0, 0], 26: [0, 0], 27: [0, 0], 28: [5, 1], 31: [0, 0], 33: [8, 1], 34: [5, 1], 36: [0, 0], 37: [0, 0], 39: [3, 0], 40: [5, 1], 41: [3, 1], 42: [10, 1], 43: [3, 1], 44: [9, 1], 45: [0, 0], 46: [5, 1], 47: [5, 0]}
 static func fur(k: int) -> Mesh:
 	_read(); var l := layer(k); var key := 10000 + l; if _made.has(key): return _made[key]
 	if SHORT.get(l, [5, 0])[0] == 0: return null
-	var a: Array = _raw["Head_%s_0" % HEADS[l]].surface_get_arrays(0); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var x: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var on := PackedByteArray(); on.resize(v.size()); var ids := PackedInt32Array(); ids.resize(v.size()); ids.fill(-1); var take := PackedInt32Array(); var tri := PackedInt32Array()
+	var a: Array = _raw["Head_%s_0" % HEADS[of(l)]].surface_get_arrays(0); _bend(a, l); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var x: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var on := PackedByteArray(); on.resize(v.size()); var ids := PackedInt32Array(); ids.resize(v.size()); ids.fill(-1); var take := PackedInt32Array(); var tri := PackedInt32Array()
 	for i in v.size(): var p := v[i]; on[i] = int(p.y + maxf(0.0, 0.05 - p.z) * 0.6 > 1.700 or p.z < 0.01 and p.y > 1.60)
 	for i in range(0, x.size(), 3):
 		if on[x[i]] + on[x[i + 1]] + on[x[i + 2]] == 0: continue
@@ -98,7 +112,7 @@ static func fur(k: int) -> Mesh:
 	o[Mesh.ARRAY_VERTEX] = p_; o[Mesh.ARRAY_NORMAL] = n_; o[Mesh.ARRAY_TEX_UV] = u_; o[Mesh.ARRAY_COLOR] = c_; o[Mesh.ARRAY_BONES] = b_; o[Mesh.ARRAY_WEIGHTS] = w_; o[Mesh.ARRAY_INDEX] = t_
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0); _made[key] = m; return m
 static func down(k: int) -> ShaderMaterial:
-	var l := layer(k); var m := ShaderMaterial.new(); m.shader = load("res://assets/men/locks.gdshader"); var q := _pictures(l); m.set_shader_parameter("heads", q[0]); m.set_shader_parameter("heads_relief", q[1]); m.set_shader_parameter("head", float(q[2])); var s: Array = SHORT.get(l, [5, 0]); m.set_shader_parameter("long_", s[0] * 0.001); m.set_shader_parameter("curl", float(s[1])); m.set_shader_parameter("dye", DYE[l]); return m
+	var l := layer(k); var m := ShaderMaterial.new(); m.shader = load("res://assets/men/locks.gdshader"); var q := _pictures(of(l)); m.set_shader_parameter("heads", q[0]); m.set_shader_parameter("heads_relief", q[1]); m.set_shader_parameter("head", float(q[2])); var s: Array = SHORT.get(l, [5, 0]); m.set_shader_parameter("long_", s[0] * 0.001); m.set_shader_parameter("curl", float(s[1])); m.set_shader_parameter("dye", DYE[of(l)]); return m
 ## The photograph of his head, its relief, and which of the sheet it is.
 static func _pictures(l: int) -> Array: return [load("res://assets/men/heads_color.jpg"), load("res://assets/men/heads_normal.jpg"), l] if l < 24 else [load("res://assets/men/more_color.jpg"), load("res://assets/men/more_normal.jpg"), l - 24]
 
@@ -123,11 +137,11 @@ static func skin(kind: int) -> Skin:
 
 static func coat(who: Dictionary, k: int, number: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://assets/men/man.gdshader"); var l := layer(k)
-	var his := _pictures(l); m.set_shader_parameter("heads", his[0]); m.set_shader_parameter("heads_relief", his[1]); for q in [["kit", "kit_color.png"], ["kit_relief", "kit_normal.png"], ["badge", "print.png"]]: m.set_shader_parameter(q[0], load("res://assets/men/" + q[1]))
-	m.set_shader_parameter("digits", load("res://assets/men/digits.png")); m.set_shader_parameter("head", float(his[2])); m.set_shader_parameter("number", number); m.set_shader_parameter("brown", 1.0 if l in BROWN else 0.0); m.set_shader_parameter("pores", load("res://assets/men/pores.png")); m.set_shader_parameter("step_", _faces(l > 23).step); m.set_shader_parameter("tone", (TONES[l] as Vector3).min(Vector3(1.3, 1.3, 1.3)) * 0.86)
+	var deep: float = KIN[l][2] if KIN.has(l) else 1.0; l = of(l); var his := _pictures(l); m.set_shader_parameter("deep", Vector3(deep, deep * lerpf(1.0, deep, 0.12), deep * lerpf(1.0, deep, 0.22))); m.set_shader_parameter("heads", his[0]); m.set_shader_parameter("heads_relief", his[1]); for q in [["kit", "kit_color.png"], ["kit_relief", "kit_normal.png"], ["badge", "print.png"]]: m.set_shader_parameter(q[0], load("res://assets/men/" + q[1]))
+	m.set_shader_parameter("digits", load("res://assets/men/digits.png")); m.set_shader_parameter("head", float(his[2])); m.set_shader_parameter("number", number); m.set_shader_parameter("brown", 1.0 if l in BROWN else 0.0); m.set_shader_parameter("pores", load("res://assets/men/pores.png")); m.set_shader_parameter("step_", _faces(l > 23).step); m.set_shader_parameter("tone", (TONES[l] as Vector3).min(Vector3(1.3, 1.3, 1.3)) * 0.86 * deep)
 	for q in ["shirt", "shorts", "socks", "boots"]: m.set_shader_parameter(q, who[q])
 	for q in ["gloves", "palms", "strap"]: if who.has(q): m.set_shader_parameter(q, who[q])
 	m.set_shader_parameter("second", who.get("second", who.shirt)); m.set_shader_parameter("trim", who.get("trim", who.get("print", Color(0.8, 0.8, 0.78)))); m.set_shader_parameter("print", who.get("print", Color(0.85, 0.85, 0.83))); m.set_shader_parameter("design", who.get("design", 0)); m.set_shader_parameter("worn", who.get("worn", 1.0)); return m
 static func lock(k: int) -> ShaderMaterial:
-	var out := []; for n in ["hair", "hair_soft"]: var m := ShaderMaterial.new(); m.shader = load("res://assets/men/%s.gdshader" % n); m.set_shader_parameter("locks", load("res://assets/men/heads_hair.png")); m.set_shader_parameter("head", float(WIG.get(layer(k), layer(k)))); out.append(m)
+	var out := []; for n in ["hair", "hair_soft"]: var m := ShaderMaterial.new(); m.shader = load("res://assets/men/%s.gdshader" % n); m.set_shader_parameter("locks", load("res://assets/men/heads_hair.png")); m.set_shader_parameter("head", float(_wig(k))); out.append(m)
 	out[0].next_pass = out[1]; return out[0]
