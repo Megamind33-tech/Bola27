@@ -176,7 +176,7 @@ func start() -> void:
 	if main.place.folk: main.place.folk.skin.set_shader_parameter("tan", Vector3(Nations.tan(land()), Nations.tan(from), 0.35))
 	for q in men: if q.has_meta("sub"): q.remove_meta("sub")
 	if main.place.blaze: main.place.blaze.rest(); main.place.blaze.dress(shirt(), rival.shirt)
-	_dress(); main.club.against = rival.shirt; _line_up(); fit.start(); flair.start(); _clothes(); for k in range(1, N + 1): sides[0].men[k].touch.has = Trait.moves(sides[0].men[k].able, him.touch.has)
+	_dress(); main.club.against = rival.shirt; _line_up(); main.sounds.calls.meet(self); fit.start(); flair.start(); _clothes(); for k in range(1, N + 1): sides[0].men[k].touch.has = Trait.moves(sides[0].men[k].able, him.touch.has)
 	main.club.learnt = []; tally = NONE.duplicate(); off = false; _part = 1.0; _comes = -1.0; _gave = []; tale.wipe(); clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; ends(true); kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
 	late = half == 2
@@ -452,7 +452,7 @@ func _end() -> void:
 	elif led() and not strange(): main.club.learn(did, level + edge)
 	did = {}
 	phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; if led() and not watched: main.daily.count(stats.good[0], stats.won[0]); main.daily.over(a, b, level + edge, main.ground(), one, str(rival.name))
-	main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3); main.sounds.air.over(a, b); if main.place.blaze and a != b: main.place.blaze.win(0 if a > b else 1)
+	main.say("FULL TIME\n" + (name_ + " WIN" if a > b else str(rival.name) + " WIN" if b > a else "A DRAW")); main.sounds.whistle(3); main.sounds.air.over(a, b); main.sounds.calls.hush(); if main.place.blaze and a != b: main.place.blaze.win(0 if a > b else 1)
 func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else _seen() if watched else main.man # whom the thumb leads
 
 func _seen() -> Runner: return holder if holder else sides[last].men[0] if ball.held and sides[last].keeper.holds else _nearest(ball.spot, last) ## and whom the camera follows if it leads nobody
@@ -472,7 +472,7 @@ func _ball(dt: float) -> void:
 			if phase == "play" and laws and laws.bare and _kicker == laws.first: laws.call_("clear" if team[_kicker] == i else "corner", 1 - i if team[_kicker] == i else i, Vector3((L - 0.5) * signf(ball.spot.x), 0, 3.0)); return # straight from a kick-in it does not count
 			if phase == "play" and _kicker and team[_kicker] == i: _did(_kicker, 1, 0.8)
 			if phase == "play" and i == 0 and _kicker and team[_kicker] == 0: _tally(_kicker, "goals"); if _gave and _gave[1] == _kicker and _gave[0] != _kicker and clock - _gave[2] < 8.0: _tally(_gave[0], "assists")
-			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; _won = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); tale.goal(i, _kicker, _gave[0] if _gave and _kicker and _gave[1] == _kicker and _gave[0] != _kicker and clock - _gave[2] < 8.0 else null); main.say(Tale.title(tale.last())); main.sounds.goal(ball.spot, i == 0 and led()); _cheer(i, 1.0); main.sounds.air.goal(i); main.place.led.goal(i, Names.said(named(hero)) if hero and team[hero] == i else "", hero.face if hero and team[hero] == i else -1, sides[0].score, sides[1].score); _told(i); main.sounds.whistle(1);
+			if phase == "play": sides[i].score += 1; phase = "goal"; again = false; _t = 0.0; last = i; _won = i; hero = _kicker if _kicker and team[_kicker] == i else _nearest(ball.spot, i); tale.goal(i, _kicker, _gave[0] if _gave and _kicker and _gave[1] == _kicker and _gave[0] != _kicker and clock - _gave[2] < 8.0 else null); main.say(Tale.title(tale.last())); main.sounds.goal(ball.spot, i == 0 and led()); _cheer(i, 1.0); main.sounds.air.goal(i); main.sounds.air.announce(i, named(hero) if hero and team[hero] == i else ""); main.sounds.calls.goal(self, i, hero); main.place.led.goal(i, Names.said(named(hero)) if hero and team[hero] == i else "", hero.face if hero and team[hero] == i else -1, sides[0].score, sides[1].score); _told(i); main.sounds.whistle(1);
 	if laws == null and ball.out and phase == "play": laws = Futsal.new(self); laws.over(); overs += 1
 	if laws:
 		laws.after(); laws.watch()
@@ -501,7 +501,7 @@ func _ball(dt: float) -> void:
 		last = team[r]; if laws: laws.touched(r)
 	if last != kicked or has(holder) and holder != _kicker and holder != of(holder).men[0]: kicked = -1
 	if phase == "play": _legs()
-	main.sounds.watch([ball]); main.sounds.air.follow(self, dt); if phase != "play": return
+	main.sounds.watch([ball]); main.sounds.air.follow(self, dt); main.sounds.calls.follow(self, dt); if phase != "play": return
 	if has(holder):
 		if _meant:
 			if team[holder] == _meant[0] and holder != _meant[1]: stats.good[_meant[0]] += 1; flair.passed(_meant[0]); _did(_meant[1], 3 if _meant[1] == of(holder).men[0] else 2, 0.16); _tally(_meant[1], "passes"); _gave = [_meant[1], holder, clock]
@@ -814,7 +814,7 @@ func _cheer(i: int, much: float) -> void:
 func _foul(by: int) -> void:
 	if laws and not laws.street: laws.foul(by); return
 	var he: Runner = sides[by].dc.man; _tally(he, "fouls"); fit.fouled(sides[by].dc.mate, he); fit.street(he)
-	var spot := ball.spot; spot.x = clampf(spot.x, -L + 6.0, L - 6.0); _drop(); ball.put(spot); opening = true; _from = ball.spot; _t = 0.0; main.say("FOUL"); main.sounds.whistle(1); main.sounds.air.foul(by); last = 1 - by; _hold_on(); _seats = {}
+	var spot := ball.spot; spot.x = clampf(spot.x, -L + 6.0, L - 6.0); _drop(); ball.put(spot); opening = true; _from = ball.spot; _t = 0.0; main.say("FOUL"); main.sounds.whistle(1); main.sounds.air.foul(by); main.sounds.calls.foul(self, by); last = 1 - by; _hold_on(); _seats = {}
 	var r := _nearest(spot, 1 - by); for q in sides[1 - by].men: if q != sides[1 - by].men[0] and q.state in READY and (r.state not in READY or q.position.distance_to(spot) < r.position.distance_to(spot)): r = q
 	_own(r, false)
 

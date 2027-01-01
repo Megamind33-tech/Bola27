@@ -3,9 +3,10 @@ class_name Sounds extends Node
 var _strikes: Array = []; var _out: Array = []; var _next := 0; var _luck := RandomNumberGenerator.new(); var _was := {}
 func _ready() -> void:
 	for i in 2: _strikes.append(load("res://assets/sound/strike%d.wav" % i))
-	add_child(air); for i in 8: var p := AudioStreamPlayer.new(); p.bus = "Ball"; add_child(p); _out.append(p)
+	add_child(air); add_child(calls); for i in 8: var p := AudioStreamPlayer.new(); p.bus = "Ball"; add_child(p); _out.append(p)
 ## A match: the referee.
 var air := Air.new()
+var calls := Calls.new()
 var _voices := {}
 func _voice(n: String, loud: float) -> AudioStreamPlayer:
 	if not _voices.has(n): var p := AudioStreamPlayer.new(); p.stream = load("res://assets/sound/%s.ogg" % n); p.bus = "Ball" if n == "whistle" else "Air" if n == "roar" else "Master"; add_child(p); _voices[n] = p

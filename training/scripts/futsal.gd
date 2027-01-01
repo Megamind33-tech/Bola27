@@ -100,7 +100,7 @@ func watch() -> void:
 		f.main.sounds.whistle(1)
 
 func foul(by: int) -> void:
-	book(by); fouls[by] += 1; var own := f.sides[by].own.position; var at := f.ball.spot; at.x = clampf(at.x, -Fives.L + 0.5, Fives.L - 0.5); at.z = clampf(at.z, -Fives.B + 0.5, Fives.B - 0.5); f.main.sounds.whistle(1); f.main.sounds.air.foul(by); f.ball.vel *= 0.3
+	book(by); fouls[by] += 1; var own := f.sides[by].own.position; var at := f.ball.spot; at.x = clampf(at.x, -Fives.L + 0.5, Fives.L - 0.5); at.z = clampf(at.z, -Fives.B + 0.5, Fives.B - 0.5); f.main.sounds.whistle(1); f.main.sounds.air.foul(by); f.main.sounds.calls.foul(f, by); f.ball.vel *= 0.3
 	var dir := f.sides[by].dir; var deep := Vector2(absf(at.x - own.x), maxf(absf(at.z) - Goal.W, 0.0)).length()
 	if deep < Fives.AREA: fouls[by] -= 1; call_("penalty", 1 - by, own + Vector3(6.0 * dir, 0, 0)) # and it does not count with the others
 	elif fouls[by] > FREE: call_("ten", 1 - by, at if absf(at.x - own.x) < 10.0 else own + Vector3(10.0 * dir, 0, 0))

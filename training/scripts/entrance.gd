@@ -40,7 +40,7 @@ func call_(u: Dictionary, r: Dictionary, line: String) -> void:
 	if shots[0][0] == "screen": shots.remove_at(0) # the same names twice would be too much
 	for q in shots: q[3] *= BEAT
 	long = 0.0; for q in shots: long += q[3]
-	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true); if main.place.fans: main.sounds.roar(-4.0)
+	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true)
 func e0(a: int, c: int) -> int: return 6 - a - c # the third of us
 var ar := Ar.new() ## what television puts into the ground
 ## The cup this match is about, as art/ar.py calls it.
@@ -91,7 +91,7 @@ func _next(i: int) -> void:
 				m.mood.mirror = Vector3(0, 1.62, 3.0) if q[0] == "tunnel" else null; if q[0] == "tunnel": m.mind.still = -6.0; m.mood.set_ = Vector4(0.35 * float(k % 2), 0, 0, 0.9)
 			_lamps(q[0] in ["tunnel", "out"])
 			main.sounds.air.behind({"tunnel": 1.0, "out": 0.72, "walk": 0.0}[q[0]])
-			if q[0] == "walk": main.sounds.roar(2.0); main.place.blaze.jets(q[3] + 0.8, false); if main.ground() == "arena": main.place.blaze.flares(0, 4, 14.0); main.place.blaze.flares(1, 4, 14.0)
+			if q[0] == "walk": main.sounds.roar(-1.0); main.sounds.air.greet(); main.place.blaze.jets(q[3] + 0.8, false); if main.ground() == "arena": main.place.blaze.flares(0, 4, 14.0); main.place.blaze.flares(1, 4, 14.0)
 		"dribble":
 			_put(r, Vector3(0, 0, -6.0), 0.0); b.visible = true; b.put(Vector3(0.1, 0, -5.4)); r.ball = b; r.want = Vector2(0, 0.62); for k in 50: r._left = 0.0; r.step(Mover.TICK, false)
 			_cues[1] = (func(): _over(r, b, q[1]))

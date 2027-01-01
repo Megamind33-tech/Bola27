@@ -236,13 +236,13 @@ func _input(e: InputEvent) -> void:
 							match b:
 								"SHOOT": fives.dive_()
 								"THROUGH" when not fives.ours(): fives.calling = true; hud.keys[b].set_meta("by", e.index)
-								"PASS" when fives.ours(): fives.wants = 2.5
+								"PASS" when fives.ours(): fives.wants = 2.5; sounds.calls.ask(fives, man)
 							return
 						match b:
 							"LOB" when not (fives.one and fives.ours()): fives.tackle(true)
 							"SHOOT" when not (fives.one and fives.ours()): fives.clear_()
 							"THROUGH" when not (fives.one and fives.ours()): fives.calling = true; hud.keys[b].set_meta("by", e.index)
-							"PASS" when fives.one and fives.ours(): fives.wants = 2.5
+							"PASS" when fives.one and fives.ours(): fives.wants = 2.5; sounds.calls.ask(fives, man)
 							"PASS": fives.press(); hud.keys[b].set_meta("by", e.index)
 					elif b == "LOB" and duelling and man.ball == null: duel.slide()
 					elif b == "SHOOT" and duelling and man.ball == null: pass
@@ -524,7 +524,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.60.1" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.61.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

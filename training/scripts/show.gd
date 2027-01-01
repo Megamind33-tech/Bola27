@@ -89,7 +89,7 @@ func _next() -> void:
 	_clear(); if list.is_empty(): _stop(); return
 	(list.pop_front() as Callable).call()
 func _stop() -> void:
-	on = false; visible = false; list = []; beats = []; voice.stop(); main.replay.stop(); main.replay.reel = []; _clear(); _empty(); if view: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	on = false; visible = false; list = []; beats = []; voice.stop(); _then_say = null; main.replay.stop(); main.replay.reel = []; _clear(); _empty(); if view: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	main.get_viewport().disable_3d = false; main.hud.visible = true; AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Air"), 0.0); Told.store(); var t := _then; _then = Callable(); if t.is_valid(): t.call()
 func _clear() -> void:
 	for c in over.get_children(): over.remove_child(c); c.queue_free()
@@ -102,7 +102,8 @@ func _empty() -> void:
 ## One of the ways to say it, never the one that was heard last.
 func _line(k: String, cam_ := "", pic := {}, not_ := "") -> Dictionary:
 	var all: Array = lines().lines[k]; var i := Told.pick(k, all.size()); if not_ and all.size() > 1 and all[i][0][0] == not_: i = Told.pick(k, all.size())
-	return {"who": all[i][0][0], "text": all[i][0][1], "cam": cam_, "pic": pic}
+	var q := {"who": all[i][0][0], "text": all[i][0][1], "cam": cam_, "pic": pic}; var g: Dictionary = pic.get("g", {}); if not g.get("own", false) and Spoken.at(q.who, str(g.get("name", ""))): q.name = g.name # of whom they speak
+	return q
 
 # --- what is seen
 func _hang(room: String, flip := false, zoom := 1.0, shift := 0.0) -> void: # the picture behind them, and its light
@@ -184,18 +185,22 @@ func _in_scene(q: Dictionary, place: String) -> void:
 # --- sentence after sentence
 var _shot_ := Callable()
 func _run(b: Array, shot: Callable) -> void: beats = b; at = -1; _shot_ = shot; _go_on()
+var _then_say: AudioStream; var _say_at := 0.0 ## first the name, then what there is to say of him
 func _go_on() -> void:
-	voice.stop(); for l in cast_: cast_[l].hush()
+	voice.stop(); _then_say = null; for l in cast_: cast_[l].hush()
 	at += 1; if at >= beats.size(): beats = []; main.tv.cut(Ui.GOLD) if visible else null; _next(); return
 	var q: Dictionary = beats[at]; var b := board; _clear(); _shot_.call(q); _t = 0.0; var s := size; _skip()
 	if q.has("pick"): _pick(q); _long = INF; return
-	var key := str(q.who).to_lower() + str(q.text).md5_text().left(9); var how: String = lines().mouth.get(key, ""); var path := "res://assets/say/%s.ogg" % key; if how and ResourceLoader.exists(path): voice.stream = load(path); voice.play()
+	var key := str(q.who).to_lower() + str(q.text).md5_text().left(9); var how: String = lines().mouth.get(key, ""); var path := "res://assets/say/%s.ogg" % key; if how and ResourceLoader.exists(path):
+		var n: Array = Spoken.at(q.who, q.name) if q.has("name") else []
+		if n: voice.stream = Spoken.sound(q.who); voice.play(n[0]); _then_say = load(path); _say_at = n[1] + 0.16; how = "57640".left(int(n[1] * Cast.FPS)).rpad(int(_say_at * Cast.FPS), "0") + how
+		else: voice.stream = load(path); voice.play()
 	else: how = ""; for i in int(str(q.text).length() * 0.95): how += str([1, 5, 8, 4, 7, 2, 6, 3][(i * 5 + i / 3) % 8]) if str(q.text)[mini(int(i / 0.95), str(q.text).length() - 1)] != " " else "1"
 	cast_[q.who].say(how); _long = how.length() / Cast.FPS + 0.45; _words(q)
 func _skip() -> void:
 	var s := size; var p := Ui.bar(over, Rect2(s.x - 218, 28, 178, 48), Ui.NAVY, Ui.NAVY, 12.0, 0.0); Ui.text(p, "SKIP  »", Rect2(12, 0, 166, 48), 28, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); hits.append([Rect2(s.x - 240, 0, 240, 100), _stop])
 func _words(q: Dictionary) -> void:
-	var s := size; var who: Array = _whom.get(q.who, ROLE.get(q.who, ["", ""])); var w := minf(s.x - 320.0, 1060.0); var x := (s.x - w) / 2.0; var y := s.y - 128.0; var f := Ui.font("SemiBold"); var high := 31; var l := Ui.text(over, q.text, Rect2(x + 28, y + 2, w - 56, 92), high, Color.WHITE); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size = Vector2(w - 56, 92); l.clip_text = false
+	var s := size; var who: Array = _whom.get(q.who, ROLE.get(q.who, ["", ""])); var w := minf(s.x - 320.0, 1060.0); var x := (s.x - w) / 2.0; var y := s.y - 128.0; var f := Ui.font("SemiBold"); var high := 31; var l := Ui.text(over, (Spoken.nice(q.name) + ". " if q.has("name") else "") + q.text, Rect2(x + 28, y + 2, w - 56, 92), high, Color.WHITE); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size = Vector2(w - 56, 92); l.clip_text = false
 	var p := Ui.box(over, Rect2(x, y, w, 96), Color(Ui.NAVY, 0.90), 0); over.move_child(p, l.get_index()); Ui.box(p, Rect2(0, 0, 8, 96), Ui.GOLD, 0); var n := f.get_string_size(who[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 48.0; var b := Ui.bar(over, Rect2(x, y - 46, n, 46), Ui.GOLD, Color(1.0, 0.70, 0.05), 0.0, 14.0); Ui.text(b, who[0], Rect2(20, 0, n, 46), 30, Ui.NAVY, "Bold")
 	if who[1]: var m := f.get_string_size(who[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 44.0; var r := Ui.bar(over, Rect2(x + n - 12, y - 46, m, 46), Color(Ui.NAVY, 0.92), Color(Ui.NAVY, 0.92), 14.0, 14.0); Ui.text(r, who[1], Rect2(24, 0, m, 46), 24, Color.WHITE, "SemiBold")
 const TONE := ["MODEST", "PROUD", "SHARP"]
@@ -228,7 +233,8 @@ func tick(dt: float) -> void:
 		if main.replay.on: main.replay.tick(minf(dt, 0.1))
 		if not main.replay.on: _play()
 		return
-	_t += dt; _push = minf(_push + dt, 14.0); var z := 1.0 + 0.0035 * _push; frame.scale = Vector2.ONE * z; for l in cast_: if cast_[l].visible: cast_[l].tick(minf(dt, 0.05))
+	_t += dt; if _then_say and _t >= _say_at: voice.stream = _then_say; voice.play(); _then_say = null
+	_push = minf(_push + dt, 14.0); var z := 1.0 + 0.0035 * _push; frame.scale = Vector2.ONE * z; for l in cast_: if cast_[l].visible: cast_[l].tick(minf(dt, 0.05))
 	card.modulate.a = Tv.ease_((_t - 0.15) / 0.35); card.position.x = (1.0 - Tv.ease_((_t - 0.15) / 0.5)) * 90.0; if _t > _long: _go_on()
 func touch(p: Vector2) -> void:
 	for q in hits: if (q[0] as Rect2).has_point(p): main.sounds.tap(); (q[1] as Callable).call(); return
