@@ -637,9 +637,10 @@ var into = null ## a pass behind their line: the place where his mate is to meet
 func _inside(p: Vector3) -> Vector3: return p if _plain() else Vector3(clampf(p.x, -50.0, 50.0), p.y, clampf(p.z, -32.0, 32.0))
 ## How far it is from the ball to the line, that way.
 func _to_line(p: Vector3, w: float) -> float: var x := sin(w); var z := cos(w); return maxf(minf((52.5 - signf(x) * p.x) / maxf(absf(x), 0.001), (34.0 - signf(z) * p.z) / maxf(absf(z), 0.001)), 2.0)
+static var FIRM := Vector2(5.4, 8.0) ## m/s a pass still has when it comes to his mate's foot in a match: a soft one brings him, and everybody else, back to the man who played it
 func _lead(b: Ball) -> Array:
 	if into != null: var g: Vector3 = into - b.spot; g.y = 0.0; var d := maxf(g.length(), 1.0); return [atan2(g.x, g.z), clampf(Ball.weight(d, 3.0), 6.0, 24.0), 0.5] # it is still rolling when he gets there, but no more than that
-	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := lerpf(3.4, 6.5, power) if _plain() else lerpf(6.5, 9.0, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
+	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := (lerpf(FIRM.x, FIRM.y, power) if man.brisk else lerpf(3.4, 6.5, power)) if _plain() else lerpf(6.5, 9.0, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
 	for i in 3:
 		gap = _inside(m.pos + run * minf(late, 1.6 if _plain() else 0.9)) - b.spot; gap.y = 0.0; var d := maxf(gap.length() - CATCH, 1.0); v = Ball.weight(d, arrive); late = d / ((v * 0.9 + arrive) * 0.5) + (0.25 if asked != "" else 0.0)
 	return [atan2(gap.x, gap.z), clampf(v, 4.0, 19.0 if _plain() else 25.0), late]
