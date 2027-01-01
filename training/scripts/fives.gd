@@ -419,8 +419,8 @@ func named(r: Runner) -> String:
 ## What the full-time card says of who has got better.
 func better() -> Array:
 	if watched: return []
-	if contest is Career: return ["YOUR MARK  %.1f" % contest.mark] + contest.learnt.slice(0, 3).map(func(q): return "%s +%d" % [Club.TELLS[0 if contest.place == 0 else 1][q[0]], q[1]])
-	return main.club.learnt.slice(0, 3).map(func(q): return "%s  %s +%d" % [Club.called(q[0]), Club.thing(q[0], q[1]), q[2]])
+	if contest is Career: return ["YOUR MARK  %.1f" % contest.mark] + contest.learnt.slice(0, 3).map(func(q): return "%s %+d" % [Club.TELLS[0 if contest.place == 0 else 1][q[0]], q[1]])
+	return [] if contest is Manager else main.club.learnt.slice(0, 3).map(func(q): return "%s  %s +%d" % [Club.called(q[0]), Club.thing(q[0], q[1]), q[2]])
 func _did(r: Runner, i: int, much: float) -> void:
 	if not led() or r == null or team[r] != 0 or much <= 0.0 or i > 3 and r == sides[0].men[0]: return
 	if not did.has(r.face): did[r.face] = [0.0, 0.0, 0.0, 0.0, 0.0]

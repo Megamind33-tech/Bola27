@@ -101,6 +101,7 @@ func words() -> Array:
 	var o := []; if said != "": var q := said.split("\n"); o += [[q[0] + "  " + q[2], 34, true], [q[1], 24, false], ["", 6, false]]
 	if ended == "":
 		var i := rival(); o += [["NEXT MATCH, %d OF 5" % (round_ + 1), 22, false], [name_of(i), 38, true], ["%s, at the %s" % ["Easy" if level(i) < 1.1 else "Fair" if level(i) < 1.35 else "Strong" if level(i) < 1.6 else "Very strong", str(Place.LIST[ground_()].name).to_lower()], 24, false]]
+		o += main.fives.fit.lines("club", main.club.plays)
 		if name_of(i) in sore: o += [["They beat you. Win, and it is 100 coins more.", 24, true]]
 		var near: String = main.club.next_(); if near: o += [[near, 24, true]]
 		if division < 3: o += [["The first two go up%s." % ("" if division == 0 else ", the last one goes down"), 22, false]]

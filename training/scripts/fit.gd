@@ -31,6 +31,15 @@ func out_(k: String, face: int) -> bool: return of(k, face).out > 0
 ## One line on him, or "": "INJURED, 2 MATCHES".
 func says(k: String, face: int) -> String: var q := of(k, face); return "" if q.out <= 0 else "%s, %d MATCH%s" % [q.why, q.out, "" if q.out == 1 else "ES"]
 
+## Who of these cannot play the next match, and who is tired: lines for a page, two at the most.
+func lines(k: String, faces: Array, names := []) -> Array:
+	var o := []
+	for i in faces.size():
+		if out_(k, faces[i]): o.append(["%s: %s" % [str(names[i] if names else Club.called(faces[i])).capitalize(), says(k, faces[i]).to_lower()], 23, true])
+	for i in faces.size():
+		var q := of(k, faces[i]); if q.out <= 0 and q.fresh < 0.72: o.append(["%s is tired, %d%%" % [str(names[i] if names else Club.called(faces[i])).capitalize(), roundi(q.fresh * 100)], 22, false])
+	return o.slice(0, 2)
+
 ## Before the first whistle: as they came out of the last match; who is out is not there.
 func start() -> void:
 	_dice.seed = randi() if f.led() else 5; fouls = {}; cards = {}; hurts = {}; wait = []; shown = []; _wipe = -1.0

@@ -273,3 +273,18 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - **People outside** (`scripts/folk.gd`) step aside for one another.
 - Cost of one tick of the game at level 1.5: middle 0.62 ms, one in a hundred 2.6 ms, as in 0.56.0; one in twenty 1.5 ms (was 1.2).
 - Left: the second tier and the rows behind the fourth are flat pictures of people; not measured on the phone.
+
+## 0.58.0: a career worth coming back for, men who tire, big evenings
+
+- **Own player** (`scripts/career.gd`): name, place (no goalkeeper), face, better foot; no attributes, no rules, no tactics to choose. Everything he can do comes from his matches. He belongs to no one career: he moves from club to club as the same man. The coach sends out whoever is better at the moment (`order`), the bench and "not in the squad" exist; clubs, an agent and sponsors come to him; home, food and how he spends the week change his mood, his wind and how he learns (`LIFE`, `WEEK`).
+- **Growth is slow** (`tools/grow.gd`): 60 on the first day, 65 after 21 matches, 70 after 45, 80 after 145, 90 after 312. Playing badly for long loses points, gently, never below where he began. Each match gives marks in parts (attack, defence, for the team, alone).
+- **Club owner** (`scripts/manager.gd`): owns the club and plays the matches himself; buys and sells, offers for his men, ground, school and doctor to build. Leagues are one **pyramid** (`scripts/pyramid.gd`) with promotion and relegation. Old saved files are carried over (`tools/owner.gd`).
+- **Tired, hurt, banned** (`scripts/fit.gd`): wind for the match, breath for the last half minute, injuries, three yellows a ban; carried over between matches, shown in MY TEAM, league, cups, world cup, career. What a man is bad at is felt (`scripts/trait.gd`, `able.gd`).
+- **Special shots** (`scripts/flair.gd`): passes, beaten men and tricks fill a bar; the next SHOOT is the striker's own: THUNDERBOLT, THE BANANA, THE GHOST, MOONDROP, SKY HIGH. `tools/flair.gd`.
+- **Ends are changed** at half time (`Fives.ends`), `tools/ends.gd`.
+- **Coins, trophies, store** (`scripts/pages.gd`, `goods.gd`): coins only by playing. Player page with attributes, form, traits, condition.
+- **Grounds:** LED boards, stalls and screens of invented firms, the sides' show on the floor and the screen before a match; a tunnel with a gate that opens (`scripts/tunnel.gd`).
+- **Sound** (`scripts/air.gd`): each place has its own air (people talking, traffic, birds, sea, children); the house in the big places follows the match. Measured only (`tools/hear.gd`), nobody here can listen.
+- **Fire** (`scripts/blaze.gd`, `blaze.gdshader`, `art/fire.py`): fireworks over the stadium, which now plays in the evening; fountains of sparks at the walk out and after a goal; flares in the stands; coloured smoke on the street in daylight. Three draws at the most, none when nothing burns.
+- **Countries:** African sides have African men; eight faces more (40 to 47); supporters look like where they come from. Each goalkeeper has a colour unlike either side and the other goalkeeper (`_guards`).
+- **Neck** (`Gaze._hold`, native and script): limits for each side; beyond them half of the turn goes back into the head.

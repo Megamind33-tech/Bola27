@@ -29,7 +29,7 @@ var goods := {} ## sort -> what he has bought, see Goods
 var worn := {} ## sort -> what he has chosen
 
 func _init(l: League) -> void: league = l; fetch()
-static func called(k: int) -> String: return MEN[k][0]
+static func called(k: int) -> String: return MEN[k][0] if MEN.has(k) else ""
 static func spot(k: int) -> int: return MEN[k][1]
 ## What he can do today: what he came with, and what he has learnt since.
 func can(k: int) -> Array:

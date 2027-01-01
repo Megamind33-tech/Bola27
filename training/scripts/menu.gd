@@ -199,7 +199,7 @@ func _world(s: Vector2) -> void:
 	else: _tree(u, w)
 	var a := 62.0 + w; var v := s.x - 48.0 - a; var c := Ui.box(self, Rect2(a, 104, v, 490), Color(Ui.NAVY, 0.95), 0); c.clip_contents = true; var y := 14.0; var words := []
 	if u.said: var q := u.said.split("\n"); words += [[q[0], 30, true], [q[1], 23, false]]; if q[2] != "+0 COINS": words += [[q[2], 28, true]]
-	if u.state == "on": words += [["", 4, false], ["NEXT: " + u.when_(), 22, false]]
+	if u.state == "on": words += [["", 4, false], ["NEXT: " + u.when_(), 22, false]] + main.fives.fit.lines("land " + u.me, Nations.faces(u.me), Nations.ALL[u.me][6])
 	elif u.state == "out": words += [["", 4, false], ["%s won it." % u.name_of(u.champion()).capitalize(), 24, false], ["The next one can begin at once.", 23, false]]
 	else: words += [["", 4, false], ["Nobody on earth plays it better.", 24, false]]
 	for q in words: Ui.text(c, q[0], Rect2(24, y, v - 40, q[1] + 12), q[1], Color.WHITE if q[2] else Ui.DIM, "Bold" if q[2] else "Medium"); y += q[1] + 12.0
@@ -259,7 +259,10 @@ func _club(s: Vector2) -> void:
 func _tile(k: int, r: Rect2, c: Club) -> void:
 	var p := Ui.box(self, r, Color.WHITE, 3); p.clip_contents = true; var foot := 62.0; var paint := Club.bright(c.shirt()); var h := r.size.y - foot; Ui.shade(p, Rect2(0, 0, r.size.x, h), paint.darkened(0.2), paint.darkened(0.6)); var high := maxf(h * 1.12, r.size.x * 0.98); var hold := Control.new(); hold.clip_contents = true; hold.size = Vector2(r.size.x, h); hold.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(hold); Ui.portrait(hold, k, Vector2(r.size.x / 2.0 - high * 0.444, 4), high, c.look())
 	Ui.text(p, Club.called(k), Rect2(10, h + 2, r.size.x - 14, 34), 26, Ui.NAVY, "Bold"); Ui.text(p, Club.SPOTS[Club.spot(k)], Rect2(10, h + 32, r.size.x - 60, 26), 18, Ui.SOFT, "SemiBold"); Ui.text(p, str(main.club.worth(k)), Rect2(8, 4, 50, 38), 32, Color.WHITE, "Bold")
-	if k in c.plays: Ui.box(p, Rect2(r.size.x - 74, 8, 66, 26), Ui.GREEN, 2); Ui.text(p, "PLAYS", Rect2(r.size.x - 74, 8, 66, 26), 18, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
+	var away: String = main.fives.fit.says("club", k); var fresh: float = main.fives.fit.of("club", k).fresh
+	if k in c.squad: Ui.box(p, Rect2(0, h - 5, r.size.x, 5), Color(0, 0, 0, 0.35), 0); Ui.box(p, Rect2(0, h - 5, r.size.x * fresh, 5), Ui.GREEN.lightened(0.1) if fresh > 0.66 else Ui.GOLD if fresh > 0.4 else Ui.RED, 0)
+	if away: Ui.box(p, Rect2(r.size.x - 96, 8, 88, 26), Ui.RED, 2); Ui.text(p, away.get_slice(",", 0), Rect2(r.size.x - 96, 8, 88, 26), 18, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
+	elif k in c.plays: Ui.box(p, Rect2(r.size.x - 74, 8, 66, 26), Ui.GREEN, 2); Ui.text(p, "PLAYS", Rect2(r.size.x - 74, 8, 66, 26), 18, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 	elif k not in c.squad: _star(p, Vector2(r.size.x - 48, h + 45), 9.0); Ui.text(p, str(c.price(k)), Rect2(r.size.x - 36, h + 32, 34, 26), 22, Ui.NAVY, "Bold")
 	if k == chosen: var b := Panel.new(); var st := Ui.style(Color(0, 0, 0, 0), 3); st.set_border_width_all(6); st.border_color = Ui.GREEN; b.add_theme_stylebox_override("panel", st); b.size = r.size; b.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(b)
 	_hit("man %d" % k, p, func(): chosen = k; told = ""; open("club"))
@@ -327,7 +330,7 @@ func _cup(s: Vector2) -> void:
 				Ui.text(p, u.name_of(t[k]), Rect2(58, 0, each - 100, 52), 25, ink, "Bold"); if done: Ui.text(p, str(t[2 + k]), Rect2(each - 52, 0, 40, 52), 30, ink, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 	var a := 62.0 + w; var v := s.x - 48.0 - a; var c := Ui.box(self, Rect2(a, 104, v, 490), Color(Ui.NAVY, 0.95), 0); c.clip_contents = true; var y := 14.0; var words := []
 	if u.said: var q := u.said.split("\n"); words += [[q[0], 34, true], [q[1], 23, false], [q[2], 28, true], ["", 6, false]] if q[2] != "+0 COINS" else [[q[0], 34, true], [q[1], 23, false], ["", 6, false]]
-	if u.state == "on": words += [["NEXT: " + u.when_(), 22, false], [u.name_of(u.rival()), 38, true], ["Skill %d, at the %s" % [League.skill(u.level(u.rival())), str(Place.LIST[u.ground_()].name).to_lower()], 23, false], ["Lose, and you are out.", 23, false]]
+	if u.state == "on": words += [["NEXT: " + u.when_(), 22, false], [u.name_of(u.rival()), 38, true], ["Skill %d, at the %s" % [League.skill(u.level(u.rival())), str(Place.LIST[u.ground_()].name).to_lower()], 23, false], ["Lose, and you are out.", 23, false]] + main.fives.fit.lines("club", main.club.plays)
 	elif u.state == "out": words += [["%s won it." % u.name_of(Cup._through(u.ties[2][0])).capitalize(), 24, false], ["Enter again whenever you like.", 23, false]]
 	else: words += [["%s is open to you now." % str(Cup.CUPS[u.cup + 1][0]).capitalize() if u.cup < 3 else "Nobody in the land is better.", 24, false]]
 	for q in words: Ui.text(c, q[0], Rect2(24, y, v - 40, q[1] + 12), q[1], Color.WHITE if q[2] else Ui.DIM, "Bold" if q[2] else "Medium"); y += q[1] + 12.0

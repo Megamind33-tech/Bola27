@@ -2,7 +2,7 @@ air1 AIR ["1", "free"] { "thigh ": 21, "chest ": 12, "head ": 8, "none LOST": 2,
 air2 AIR ["2", "free"] { "chest ": 11, "head ": 6, "thigh ": 17, "none LOST": 8, "none ": 3 } played on 0 shifted mid 0.14 most 0.43
 air3 AIR ["1", "side"] { "none ": 3, "head ": 16, "nod ": 12, "thigh ": 7, "none LOST": 4, "chest ": 3 } played on 38 shifted mid 0.17 most 0.55
 air4 AIR ["1", "hard"] { "head ": 11, "volley ": 8, "none LOST": 9, "chest ": 5, "nod ": 7, "none ": 3, "thigh ": 2 } played on 33 shifted mid 0.19 most 0.46
-dm DM random touches L143 R144 every [0.1, 0.37, 3.0] s | ball furthest 1.72, beyond 1.9 m 0.0 s | inside 34 | no plan 17 | stick->ball median 0.47 90% 1.08 | jolts [[79.0, "L Foot", 122.83, "cut"], [79.0, "R Foot", 68.08, "cut_m"], [78.7, "R Foot", 130.28, "cut_m"]]
+dm DM random touches L143 R144 every [0.1, 0.37, 3.0] s | ball furthest 1.72, beyond 1.9 m 0.0 s | inside 34 | no plan 17 | stick->ball median 0.47 90% 1.08 | jolts [[79.0, "R Foot", 68.08, "cut_m"], [79.0, "L Foot", 122.83, "cut"], [78.7, "R Foot", 130.28, "cut_m"]]
 drag12 SUM skill 0.12 stick 0.85: drag-backs 7 of 20, median 0.72 worst 0.73 gap 0.85 | other turns median 1.53 worst 2.67
 drag88 SUM skill 0.88 stick 0.85: drag-backs 19 of 20, median 0.70 worst 0.93 gap 0.81 | other turns median 1.22 worst 1.22
 drib SUM touches 54 boot-ball median 0.27 worst 0.33 | boot inside ball 0 ticks | without plan 2 | furthest 1.51 

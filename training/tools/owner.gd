@@ -4,7 +4,7 @@ var m
 func _init() -> void: go()
 func back(c, f: String) -> Array:
 	var was := {}; for k in c.KEEPS: was[k] = var_to_str(c.get(k))
-	m.league.file = f; m.league.store(); var n = c.get_script().new(m); var bad := []; for k in c.KEEPS: if var_to_str(n.get(k)) != was[k] and str(n.get(k)) != str(c.get(k)): bad.append("%s %s / %s" % [k, was[k].left(90), var_to_str(n.get(k)).left(90)])
+	m.league.file = f; m.league.store(); var n = c.get_script().new(m); var bad := []; for k in c.KEEPS: if var_to_str(n.get(k)) != was[k] and JSON.stringify(n.get(k), "", true, false) != JSON.stringify(c.get(k), "", true, false): bad.append("%s %s / %s" % [k, was[k].left(90), var_to_str(n.get(k)).left(90)])
 	return bad
 func go() -> void:
 	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.league.file = ""; m.daily.list = []; var o: Manager = m.manager; o.dice.seed = 3; o.begin(); var d := RandomNumberGenerator.new(); d.seed = 8
@@ -29,6 +29,6 @@ func go() -> void:
 	for k in old: c.set_value("career", k, old[k])
 	var boss := {"on": true, "name_": "ANNA", "home": ["RED CLAY", Color.RED, Color.WHITE], "division": 1, "club": 2, "season": 2, "round_": 1, "rows": rows, "ended": false, "squad": o.squad, "plays": o.plays, "market": [], "money": 340, "trust": 55.0, "wants": 3, "plan": {"style": 1, "press": 1, "ball": 1}, "work": 0, "said": "", "offers": [], "all": {}, "past": [], "gone": false}
 	for k in boss: c.set_value("manager", k, boss[k])
-	c.set_value("league", "stars", 37); c.set_value("league", "division", 1); c.set_value("league", "season", 2); c.set_value("league", "titles", 1); c.save(f); m.league.file = f; m.league.coins = 0; m.league.fetch(); var ca := Career.new(m); var ma := Manager.new(m)
+	c.set_value("league", "stars", 37); c.set_value("league", "rows", rows); c.set_value("league", "round_", 1); c.set_value("league", "results", []); c.set_value("league", "sore", []); c.set_value("league", "division", 1); c.set_value("league", "season", 2); c.set_value("league", "titles", 1); c.save(f); m.league.file = f; m.league.coins = 0; m.league.fetch(); var ca := Career.new(m); var ma := Manager.new(m)
 	print("old file: coins ", m.league.coins, "; player ", ca.on, " ", ca.name_, " ", ca.skill(), " ", ca.title(), " ", ca.own(), " goals ", ca.all.goals, "; club ", ma.on, " ", ma.title(), " funds ", ma.money, " team ", ma.team_skill() if ma.on else 0)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(f)); quit()
