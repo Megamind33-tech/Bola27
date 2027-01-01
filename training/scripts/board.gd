@@ -33,8 +33,30 @@ func _man() -> void:
 	var g: Dictionary = what.g; var side: int = g.get("side", 0); var p := Ui.shade(self, Rect2(0, 0, 330, H), paint(side).darkened(0.15), paint(side).darkened(0.7)); p.clip_contents = true; Ui.portrait(p, g.face, Vector2(-22, 30), 420.0, f.kit() if side == 0 else Kit.side(f.rival))
 	Ui.text(self, g.name, Rect2(356, 30, 370, 70), 54 if str(g.name).length() < 11 else 40, Color.WHITE, "Bold"); Ui.box(self, Rect2(358, 100, 90, 5), Ui.GOLD, 0); var big: String = what.big
 	if big: Ui.text(self, big, Rect2(352, 108, 370, 150), 150, Ui.GOLD, "Bold"); Ui.text(self, what.what, Rect2(358, 256, 360, 50), 40, Color.WHITE, "Bold")
-	else: Ui.text(self, what.what, Rect2(358, 130, 360, 60), 27, Color.WHITE, "SemiBold")
+	else: var l := Ui.text(self, what.what, Rect2(358, 124, 356, 170), 29, Color.WHITE, "SemiBold"); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; l.size = Vector2(356, 170)
 	var mine := f.tale.goals.filter(func(q): return q.side == side and not q.own and q.name == g.name); if mine: Ui.text(self, "  ".join(mine.map(func(q): return Tale.at_(q.clock))), Rect2(358, 312, 370, 40), 28, Ui.DIM, "SemiBold"); Ui.text(self, "FASTEST SHOT %d KM/H" % mine.map(func(q): return q.kmh).max(), Rect2(358, 352, 370, 40), 24, Ui.DIM, "SemiBold")
+## How they play, drawn on the court as an analyst does: they go to the right. [what, from, to, when]: run, pass, shot; "man" stands there, "foe" is one of the others, "box" the ground they hold.
+const DRAWN := {
+	"wings": [["man", Vector2(-6, 6)], ["man", Vector2(2, -5)], ["man", Vector2(-14, -2)], ["run", Vector2(-6, 6), Vector2(14, 10), 0.4], ["run", Vector2(2, -5), Vector2(18, -3), 1.0], ["pass", Vector2(14, 10), Vector2(18, -3), 1.9]],
+	"wall": [["man", Vector2(-8, 5)], ["man", Vector2(1, -5)], ["foe", Vector2(-1, 3)], ["pass", Vector2(-8, 5), Vector2(1, -5), 0.4], ["run", Vector2(-8, 5), Vector2(11, 6), 1.0], ["pass", Vector2(1, -5), Vector2(11, 6), 1.9]],
+	"break": [["man", Vector2(-15, 0)], ["man", Vector2(-12, 8)], ["man", Vector2(-12, -8)], ["run", Vector2(-12, 8), Vector2(12, 8), 0.4], ["run", Vector2(-12, -8), Vector2(14, -6), 0.6], ["pass", Vector2(-15, 0), Vector2(6, -7), 1.3]],
+	"solo": [["man", Vector2(-9, 8)], ["man", Vector2(-9, -8)], ["man", Vector2(4, 0)], ["pass", Vector2(-9, 8), Vector2(4, 0), 0.4], ["pass", Vector2(-9, -8), Vector2(4, 0), 0.9], ["run", Vector2(4, 0), Vector2(17, 3), 1.7]],
+	"far": [["man", Vector2(3, 7)], ["man", Vector2(6, -6)], ["man", Vector2(-4, 0)], ["shot", Vector2(6, -6), Vector2(25, -1), 0.4], ["shot", Vector2(3, 7), Vector2(25, 1), 1.0], ["shot", Vector2(-4, 0), Vector2(25, 0), 1.6]],
+	"hunt": [["man", Vector2(-4, 8)], ["man", Vector2(-5, -6)], ["man", Vector2(15, -6)], ["foe", Vector2(7, 1)], ["run", Vector2(-4, 8), Vector2(5.4, 2.4), 0.4], ["run", Vector2(-5, -6), Vector2(5.2, -0.2), 0.6], ["run", Vector2(15, -6), Vector2(8.6, -0.3), 0.8]],
+	"lock": [["box", Vector2(-23, -6), Vector2(-12, 6), 0.3], ["man", Vector2(-18, -4)], ["man", Vector2(-18, 4)], ["man", Vector2(-14, 0)], ["foe", Vector2(-4, 7)], ["foe", Vector2(-3, -6)], ["foe", Vector2(3, 0)]],
+	"hard": [["man", Vector2(-5, 7)], ["man", Vector2(-1, -8)], ["man", Vector2(-14, 0)], ["foe", Vector2(4, 1)], ["run", Vector2(-5, 7), Vector2(2.4, 2.2), 0.4], ["run", Vector2(-1, -8), Vector2(3.4, -0.9), 0.9]]}
+func _way() -> void: var k := Clubs.known(f.rival); _title(k[0], them.name); Ui.text(self, k[1], Rect2(20, H - 62, W - 40, 58), 25 if str(k[1]).length() < 62 else 21, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
+func _drawn(on: Control) -> void:
+	for q in DRAWN[f.rival.habit]:
+		var a := _spot(q[1]); var c := paint(1).lightened(0.1)
+		if q[0] in ["man", "foe"]: on.draw_circle(a, 15.0, Color.WHITE, true, -1.0, true); on.draw_circle(a, 11.5, c if q[0] == "man" else paint(0), true, -1.0, true); continue
+		var u := _in(q[3], 0.7); if u <= 0.0: continue
+		var b := _spot(q[2])
+		if q[0] == "box": on.draw_rect(Rect2(a, b - a), Color(c, 0.35 * u)); on.draw_rect(Rect2(a, b - a), Color(1, 1, 1, 0.8 * u), false, 3.0); continue
+		var way := (b - a).normalized(); var from := a + way * 18.0; var to := from.lerp(b - way * (26.0 if q[0] == "pass" else 6.0), u); var ink := Color.WHITE if q[0] == "run" else Ui.GOLD if q[0] == "pass" else Color(1.0, 0.35, 0.30)
+		if q[0] == "run": on.draw_dashed_line(from, to, ink, 5.0, 13.0, true, true)
+		else: on.draw_line(from, to, ink, 5.0, true)
+		on.draw_colored_polygon(PackedVector2Array([to + way * 12.0, to + way.orthogonal() * 9.0, to - way.orthogonal() * 9.0]), ink)
 func _stats() -> void:
 	_title("THE NUMBERS", "%d - %d" % [f.sides[0].score, f.sides[1].score]); var s: Dictionary = f.stats; var all: float = maxf(s.had[0] + s.had[1], 1.0); var rows := [["POSSESSION", s.had[0] / all * 100.0, s.had[1] / all * 100.0, "%"], ["SHOTS", s.shots[0], s.shots[1], ""], ["GOOD PASSES", s.good[0], s.good[1], ""], ["WON BACK", s.won[0], s.won[1], ""], ["SAVES", s.saves[0], s.saves[1], ""]]; var y := 76.0; _bars = []; _ink = [paint(0), paint(1)]
 	for q in rows: Ui.text(self, "%d%s" % [q[1], q[3]], Rect2(24, y, 110, 44), 34, Color.WHITE, "Bold"); Ui.text(self, "%d%s" % [q[2], q[3]], Rect2(W - 134, y, 110, 44), 34, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_RIGHT); Ui.text(self, q[0], Rect2(220, y, 300, 44), 25, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER); _bars.append([y + 46.0, float(q[1]), float(q[2])]); y += 66.0
@@ -67,8 +89,9 @@ class Ink extends Control:
 	func _process(_d: float) -> void: queue_redraw()
 	func _draw() -> void: b._over(self)
 func _over(on: Control) -> void:
-	if str(what.get("kind", "")) in ["goal", "shots"]: _pitch(on)
+	if str(what.get("kind", "")) in ["goal", "shots", "way"]: _pitch(on)
 	match str(what.get("kind", "")):
+		"way": _drawn(on)
 		"stats":
 			for i in _bars.size():
 				var q: Array = _bars[i]; var most := maxf(q[1] + q[2], 1.0); var u := _in(0.3 + 0.12 * i, 0.7); on.draw_rect(Rect2(24, q[0], W - 48, 8), Color(1, 1, 1, 0.08)); var a: float = (W - 52.0) * q[1] / most * u; var c: float = (W - 52.0) * q[2] / most * u; on.draw_rect(Rect2(24, q[0], a, 8), (_ink[0] as Color).lightened(0.15)); on.draw_rect(Rect2(W - 24 - c, q[0], c, 8), (_ink[1] as Color).lightened(0.15))

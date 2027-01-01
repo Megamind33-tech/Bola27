@@ -116,6 +116,7 @@ static func before(fives: Fives) -> Array:
 	elif they < us - 0.12: add.call("pre_fav", 46.0, vs)
 	if Told.streak(t, "W") >= 3: add.call("pre_hot", 62.0, form_)
 	elif Told.streak(t, "DL") >= 3: add.call("pre_cold", 64.0, form_)
+	var kn := Clubs.known(fives.rival); if kn: add.call("way_" + str(fives.rival.habit), 76.0, {"kind": "way"})
 	if fives.rival.has("star"): add.call("pre_star", 58.0, {"kind": "man", "g": {"name": str(fives.rival.names[fives.rival.star]), "face": fives.rival.faces[fives.rival.star], "side": 1}, "big": "", "what": Clubs.told(fives.rival)})
 	if c is Career:
 		var me := {"kind": "man", "g": {"name": c.name_, "face": c.face, "side": 0}, "big": "%.1f" % c.form(), "what": "FORM"}
