@@ -35,6 +35,7 @@ func back_(s: Vector2, do: Callable) -> void: m._key("BACK", Rect2(48, s.y - 84,
 class Radar extends Control:
 	var v := []
 	func _draw() -> void:
+		if v.size() < 3 or size.x < 2.0: return
 		var c := size / 2.0; var r := minf(c.x, c.y); var n := v.size(); var at := func(i: int, u: float) -> Vector2: return c + Vector2.from_angle(-PI / 2 + TAU * i / n) * r * u
 		for ring in [1.0, 0.75, 0.5, 0.25]: var o := PackedVector2Array(); for i in n + 1: o.append(at.call(i % n, ring)); draw_polyline(o, Color(1, 1, 1, 0.16), 1.5, true)
 		var p := PackedVector2Array()
