@@ -3,13 +3,14 @@ extends SceneTree
 func _init() -> void: go()
 func go() -> void:
 	var a := OS.get_cmdline_user_args(); seed(int(a[0])); var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.rules = "futsal"; m.play_friendly(float(OS.get_environment("LEVEL")) if OS.has_environment("LEVEL") else 1.25); var f: Fives = m.fives; f.by_itself = true; m.driven = false
-	var wrong := {}; var was := ""; var near := 9.0; var waits := {}; var took := {}; var dead := 0; var n := 0; var free := {}; var goals := 0; var by := {}
+	var beyond := 0; var wrong := {}; var was := ""; var near := 9.0; var waits := {}; var took := {}; var dead := 0; var n := 0; var free := {}; var goals := 0; var by := {}
 	for i in int(float(a[1]) * 60):
 		m._idle = 99.0; m._process(1.0 / 60); if i % 3 == 0: await process_frame
 		var l := f.laws; n += 1
 		if l == null: wrong["no laws"] = 1; break
 		if f.phase == "out" or l.kind != "": dead += 1
-		if f.phase == "play" and l.kind == "" and not f.ball.held and (absf(f.ball.spot.z) > Fives.B + 0.35 or absf(f.ball.spot.x) > Fives.L + 0.35 and absf(f.ball.spot.z) > Goal.W + 0.3): wrong["ball out and played on"] = wrong.get("ball out and played on", 0) + 1
+		beyond = beyond + 1 if f.phase == "play" and l.kind == "" and not f.ball.held and (absf(f.ball.spot.z) > Fives.B + 0.35 or absf(f.ball.spot.x) > Fives.L + 0.35 and absf(f.ball.spot.z) > Goal.W + 0.3) else 0 # a hard shot is called one step after it has crossed the line
+		if beyond == 2: wrong["ball out and played on"] = wrong.get("ball out and played on", 0) + 1
 		if f.phase == "play" and l.kind in ["in", "corner", "free", "ten", "penalty"]:
 			near = 9.0
 			for r in f.men: if f.team[r] != l.side and r != f.sides[1 - l.side].men[0]: near = minf(near, Fives.flat(r.position - l.spot).length())
