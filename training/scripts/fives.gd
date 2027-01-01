@@ -215,7 +215,7 @@ func _dress() -> void:
 ## The others are good at one thing and bad at another as well.
 func _like(r: Runner, keen: float) -> void:
 	var c := []; for i in (4 if r.get_meta("seat") == 0 else 5): c.append(80 + (r.face * 31 + i * 17) % 11 + (5 if i == [9, 4, 2, 1][r.get_meta("seat")] else 0))
-	r.mind.keen = keen; Trait.wear(r, Trait.of(r.face, c))
+	r.set_meta("figures", c); r.mind.keen = keen; Trait.wear(r, Trait.of(r.face, c))
 func dress_(r: Runner, i: int) -> void:
 	if i == 1: _like(r, clampf(0.2 * level + 1.3 * edge, 0.0, 1.0))
 	_clothes()

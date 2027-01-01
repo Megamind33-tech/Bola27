@@ -127,7 +127,7 @@ func field(men: Array) -> void: for i in 4: wear(men[i], i, plays[i], can(plays[
 ## One man: his face, what he can do, his shirt.
 func wear(r: Runner, i: int, k: int, c: Array, k_: Dictionary, like := {}) -> void:
 	if r.face != k: r.recast(k)
-	r.mind.keen = 1.0; r.able.mood = 1.0; if like.is_empty(): like = Trait.of(k, c)
+	r.set_meta("figures", c); r.mind.keen = 1.0; r.able.mood = 1.0; if like.is_empty(): like = Trait.of(k, c)
 	if i == 0: r.able.can = {"reach": c[0] / 100.0, "reflexes": c[1] / 100.0, "handling": c[2] / 100.0, "distribution": c[3] / 100.0}; Trait.wear(r, like); Kit.keeper(r, k_); return
 	r.able.can = {"finishing": c[1] / 100.0, "power": c[1] / 100.0 - 0.07, "volleys": c[1] / 100.0 - 0.07, "passing": c[2] / 100.0, "control": c[3] / 100.0, "dribbling": c[3] / 100.0 - 0.07, "strength": c[4] / 100.0, "balance": c[4] / 100.0}; r.mind.best = Mover.TOP * (1.08 + (c[0] - 82) * 0.005); Trait.wear(r, like)
 	var shoe_: Color = Ground.KITS[r.looks].boots if wears("boots") == "OWN" else hue("boots"); var b := hue("band"); r.paint(Kit.paint(r, k_).merged({"boots": shoe_, "band": Color(b, 0.0 if wears("band") == "NONE" else 1.0)}))

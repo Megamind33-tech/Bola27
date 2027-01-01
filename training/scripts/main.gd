@@ -177,7 +177,7 @@ func _names() -> void:
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
 	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
-	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
+	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(tv); tv.build(self); _rate(); _hush()
 
 # --- in and out of the pages
 func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")

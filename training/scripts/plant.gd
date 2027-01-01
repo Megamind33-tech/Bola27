@@ -50,6 +50,7 @@ var _own := fmod(get_instance_id() * 0.618, 1.0) * TAU ## no two men sway togeth
 var _beat := 0.0
 var _trap_in := Vector3.ZERO
 var trap := 0.0 ## how far he is into it, 0..1
+var soft := 0.0 ## 0..1: he dances round the ball on the front of his feet: no heel first, no sole shown
 var sink := 0.0 ## how far his weight pushes his hips down over his feet; the knees give, the boots stay on their paths
 func reset() -> void: _new = true
 func _process_modification_with_delta(dt: float) -> void:
@@ -105,12 +106,31 @@ func _process_modification_with_delta(dt: float) -> void:
 		if _deep > 0.0: o += out * 0.07 * smoothstep(0.0, 1.0, _deep)
 		if open > 0.0 and game > 0.0 and i != trap_foot: # the standing foot goes out wide and a little back: he sits into it
 			o += (out * 0.19 - f * 0.05) * open * game * _slow; o.y += 0.16 * open * (1.0 - open) * _slow if trap_on else 0.0
-		if i == sole_foot and press > 0.0 and ball: _tread(sk, id, to_world, to_sk, i, press, o); continue
-		if i == trap_foot and open > 0.0: _open(sk, id, to_world, to_sk, i, open, o * (1.0 - open)); continue # comes out of the stance and goes back into it without a jerk
+		if i == sole_foot and press > 0.0 and ball: _tread(sk, id, to_world, to_sk, i, press, o); _ankle(sk, id, i, to_world); continue
+		if i == trap_foot and open > 0.0: _open(sk, id, to_world, to_sk, i, open, o * (1.0 - open)); _ankle(sk, id, i, to_world); continue # comes out of the stance and goes back into it without a jerk
 		toes[i] = toe + o
-		if o.length_squared() < 0.000004: continue
-		_bend(sk, id, to_sk.basis * o)
+		if o.length_squared() >= 0.000004: _bend(sk, id, to_sk.basis * o)
+		_ankle(sk, id, i, to_world)
 	_new = false
+
+## What an ankle can do: toes up, toes down, the sole turned to a side, toes in or out. From three quarters of it on it gives less and less.
+const ANKLE := [0.50, 0.95, 0.46, 0.62]
+static func _give(v: float, most: float) -> float: var free := most * 0.72; var more := most - free; return v if absf(v) <= free else signf(v) * (free + more * (1.0 - exp(-(absf(v) - free) / more)))
+## The toes stay where they are; what the ankle cannot do the heel, the knee and the shin have to.
+func _ankle(sk: Skeleton3D, id: Array, i: int, to_world: Transform3D) -> void:
+	var b0 := sk.get_bone_rest(id[2]).basis.orthonormalized(); var s := sk.get_bone_rest(id[2]).origin.normalized(); var x := (b0 * sk.get_bone_rest(id[3]).origin).cross(s).normalized(); var y := s.cross(x)
+	if soft > 0.0:
+		var a := sk.get_bone_global_pose(id[2]); var t := sk.get_bone_global_pose(id[3]); var d := (to_world.basis * (t.origin - a.origin)).normalized(); var high := asin(clampf(d.y, -1.0, 1.0)) + 0.60
+		if high > 0.0 and absf(d.y) < 0.95: var r := Basis((to_world.basis.orthonormalized().inverse() * d.cross(Vector3.UP)).normalized(), -high * soft); var to := a.origin + r * (t.origin - a.origin); var shift := t.origin - to; a.basis = r * a.basis; t = Transform3D(r * t.basis, to); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); _bend(sk, id, shift)
+	for n in 2:
+		var calf := sk.get_bone_global_pose(id[1]); var a := sk.get_bone_global_pose(id[2]); var t := sk.get_bone_global_pose(id[3]); var c := calf.basis.orthonormalized(); var q := Quaternion((c.inverse() * a.basis.orthonormalized() * b0.inverse()).orthonormalized()); if q.w < 0.0: q = -q
+		if q.get_angle() < 0.2: return
+		var v := q.get_axis() * q.get_angle(); var up := -v.dot(x); var side := v.dot(y); var turn := v.dot(s); var up2 := _give(up, ANKLE[0] if up > 0.0 else ANKLE[1]); var side2 := _give(side, ANKLE[2]); var turn2 := _give(turn, ANKLE[3])
+		if absf(turn - turn2) > 0.01: var r := Basis(c * s, turn - turn2); calf.basis = r * calf.basis; sk.set_bone_global_pose(id[1], calf); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); c = calf.basis.orthonormalized()
+		if absf(up - up2) + absf(side - side2) < 0.01: return
+		var w := -x * up2 + y * side2 + s * turn2; var want := (c * Basis(w.normalized(), w.length()) * b0).orthonormalized() if w.length() > 0.001 else c * b0; var d := want * a.basis.orthonormalized().inverse(); var to := a.origin + d * (t.origin - a.origin); var shift := t.origin - to
+		a.basis = d * a.basis; t = Transform3D(d * t.basis, to); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); _bend(sk, id, shift)
+	toes[i] = to_world * sk.get_bone_global_pose(id[3]).origin
 
 ## Knees soft and elbows bent while he waits; at the touch his weight goes over the standing leg.
 func _balance(sk: Skeleton3D, to_world: Transform3D, to_sk: Transform3D, w: float, wide: float) -> void:
