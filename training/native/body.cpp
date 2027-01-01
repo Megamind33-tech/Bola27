@@ -130,7 +130,7 @@ struct Swing : Mod { D over, force, strain, falls, carry, tap, round, free, quic
 };
 
 // ---- plant
-struct Plant : Mod { V toes[2]; bool down[2]; Obj ball; D back[2], round[2]; V raw[2], hold[2], off[2]; bool fresh; V ahead; int64_t kick; V kick_off; D kick_in; bool quick, strike, swing; V expect; bool trap_on; D slow; int64_t trap_foot; V trap_at; bool sole; int64_t sole_foot; D sole_in; bool over; V follow; D follow_for; int64_t follow_foot;
+struct Plant : Mod { V toes[2]; bool down[2]; Obj ball, any; D back[2], round[2]; V raw[2], hold[2], off[2]; bool fresh; V ahead; int64_t kick; V kick_off; D kick_in; bool quick, strike, swing; V expect; bool trap_on; D slow; int64_t trap_foot; V trap_at; bool sole; int64_t sole_foot; D sole_in; bool over; V follow; D follow_for; int64_t follow_foot;
 	V line[2]; D high, top[2], lift[2]; V aside; bool brace; bool hard; V lead; D on_, alert, wide; bool standing; D crouch, deep, game, own, beat; V trap_in; D trap, sink, soft; V bp; T w2, s2; Var out[2]; // out: `toes` and `down` as the scripts see them
 	void init() { fresh = true; ahead = {0, 0, 1}; kick = -1; kick_in = 9.0; trap_foot = 1; sole_foot = 1; follow_foot = -1; own = fmod((D)instance_id(me) * 0.618, 1.0) * 2.0 * PI; }
 	D clear(V p, V f, bool held) { V b = bp; D h = p.y + 0.02 - b.y; if (absd(h) > 0.24) return 0.0; D soon = 1.0 - smooth(0.1, 0.24, absd(h)), need = (0.09 + sq(maxd(0.0121 - h * h, 0.0))) * soon; V d = {b.x - p.x, 0, b.z - p.z}; D on = dot(d, f), sd = absd(cross(d, f).y);
@@ -156,13 +156,22 @@ struct Plant : Mod { V toes[2]; bool down[2]; Obj ball; D back[2], round[2]; V r
 	B foot0[2]; V shin0[2], toe0[2];
 	static D give(D v, D most) { D fr = most * 0.72, more = most - fr; return absd(v) <= fr ? v : (v < 0.0 ? -1.0 : 1.0) * (fr + more * (1.0 - exp(-(absd(v) - fr) / more))); }
 	void ankle(int i) { const B &b0 = foot0[i]; V s = shin0[i], x = norm(cross(b0 * toe0[i], s)), y = cross(s, x);
-		if (soft > 0.0) { T a = at(LFoot + i), t = at(LToe + i); V d = norm(w2.b * (t.o - a.o)); D high = PI / 2.0 - acos(clampd(d.y, -1.0, 1.0)) + 0.60; if (high > 0.0 && absd(d.y) < 0.95) { B r = ba(norm(flip(orth(w2.b)) * cross(d, UP)), -high * soft); V to = a.o + r * (t.o - a.o), shift = t.o - to; a.b = r * a.b; t = {r * t.b, to}; W.put(id[LFoot + i], a); W.put(id[LToe + i], t); bend(i, shift); } }
+		if (soft > 0.0) { T a = at(LFoot + i), t = at(LToe + i); V d = norm(w2.b * (t.o - a.o)), f = orth(w2.b) * ahead; f.y = 0; f = norm(f);
+			if (absd(d.y) < 0.95) { V e = {d.x, 0, d.z}; e = norm(e); D off_ = angle_to(f, e); if (cross(f, e).y < 0) off_ = -off_; e = spun(f, UP, give(off_, 0.5)); D high = mind(PI / 2.0 - acos(clampd(d.y, -1.0, 1.0)), -0.60 - 0.45 * smooth(0.03, 0.14, (w2 * t.o).y)); Q q = arc(d, norm(e * cos(high) + UP * sin(high)));
+				if (angle(q) > 0.01) { B r = ba(norm(flip(orth(w2.b)) * axis(q)), angle(q) * soft); V to = a.o + r * (t.o - a.o), shift = t.o - to; a.b = r * a.b; t = {r * t.b, to}; W.put(id[LFoot + i], a); W.put(id[LToe + i], t); bend(i, shift); } } }
 		for (int k = 0; k < 2; k++) { T calf = at(LCalf + i), a = at(LFoot + i), t = at(LToe + i); B c = orth(calf.b), fo = orth(a.b); Q q = rotq(flip(c) * fo * flip(b0)); if (q.w < 0) q = {-q.x, -q.y, -q.z, -q.w}; D an = angle(q); if (an < 0.2) return;
-			V v = axis(q) * an; D up = -dot(v, x), sd = dot(v, y), tu = dot(v, s), up2 = give(up, up > 0.0 ? 0.50 : 0.95), sd2 = give(sd, 0.46), tu2 = give(tu, 0.62);
-			if (absd(tu - tu2) > 0.01) { calf.b = ba(norm(c * s), tu - tu2) * calf.b; W.put(id[LCalf + i], calf); W.put(id[LFoot + i], a); W.put(id[LToe + i], t); c = orth(calf.b); }
-			if (absd(up - up2) + absd(sd - sd2) < 0.01) return;
+			V v = axis(q) * an; D up = -dot(v, x), sd = dot(v, y), tu = dot(v, s), up2 = give(up, up > 0.0 ? 0.50 : 0.95), sd2 = give(sd, 0.46), tu2 = give(tu, lerpd(0.62, 0.24, soft)), sh = (tu - tu2) * (1.0 - soft);
+			if (absd(sh) > 0.01) { calf.b = ba(norm(c * s), sh) * calf.b; W.put(id[LCalf + i], calf); W.put(id[LFoot + i], a); W.put(id[LToe + i], t); c = orth(calf.b); }
+			if (absd(up - up2) + absd(sd - sd2) + absd(tu - tu2 - sh) < 0.01) return;
 			V w = x * -up2 + y * sd2 + s * tu2; D wl = len(w); B want = wl > 0.001 ? c * ba(norm(w), wl) * b0 : c * b0, d = want * flip(fo); V to = a.o + d * (t.o - a.o), shift = t.o - to; a.b = d * a.b; t = {d * t.b, to}; W.put(id[LFoot + i], a); W.put(id[LToe + i], t); bend(i, shift); }
 		toes[i] = w2 * at(LToe + i).o; }
+	// the whole shoe goes round the ball (see _beside in scripts/plant.gd)
+	V push[2];
+	void beside(int i, D dt) { V need = O3;
+		if (any && !(i == kick && kick_in < 0.1 && kick_in > -0.05) && !(i == sole_foot && (sole || on_ > 0.0))) { V bp = ask<V>(m_place, any); V a = w2 * at(LFoot + i).o, b = w2 * at(LToe + i).o, d = b - a; d.y = 0; d = norm(d); V h = {a.x - d.x * 0.02f, (float)maxd(a.y - 0.06, 0.03), a.z - d.z * 0.02f}, e = b + d * 0.05 + v3(0, 0.01, 0);
+			V l = e - h, p = h + l * clampd(dot(bp - h, l) / maxd(len2(l), 0.0001), 0.0, 1.0), o = p - bp; D y = o.y; o.y = 0; D far = len(o), room = sq(maxd(0.0225 - y * y, 0.0)) - far;
+			if (room > 0.0) need = (far > 0.02 ? o * (1.0 / far) : cross(d, UP) * (i == 1 ? 1.0 : -1.0)) * mind(room, 0.16); V q = p - bp; D off_ = len(q); if (soft > 0.5 && off_ < 0.15 && q.y > 0.02) need = q * ((0.15 - off_) / off_); }
+		push[i] = lerpv(push[i], need, 1.0 - exp(-(len(need) > len(push[i]) ? 180.0 : 16.0) * dt)); if (len(push[i]) > 0.002) { bend(i, s2.b * push[i]); toes[i] += push[i]; } }
 	void run(D dt) { if (dt <= 0.0 || !look()) return; W.begin(sk, n, par); if (!measured) { measured = true; for (int i = 0; i < 2; i++) { rest[i] = grest(LThigh + i).b; T cr = grest(LCalf + i), fr = grest(LFoot + i), tr = grest(LToe + i), fl = inv(cr) * fr, tl = inv(fr) * tr; foot0[i] = orth(fl.b); shin0[i] = norm(fl.o); toe0[i] = norm(tl.o); } } w2 = ask<T>(m_world, sk); s2 = inv(w2); if (ball) bp = ask<V>(m_place, ball);
 		if (trap_on) trap_in = s2 * trap_at; else trap_at = w2 * trap_in;
 		trap = toward(trap, trap_on ? 1.0 : 0.0, dt * (trap_on ? 3.4 : 2.8)); D open = smooth(0.0, 1.0, trap); wide = toward(wide, alert, dt * 2.2); if (open > 0.0 || wide > 0.0) { beat += dt; balance(open, wide); }
@@ -198,7 +207,7 @@ struct Plant : Mod { V toes[2]; bool down[2]; Obj ball; D back[2], round[2]; V r
 			if (open > 0.0 && game > 0.0 && i != trap_foot) { o += (ou * 0.19 - f * 0.05) * open * game * slow; if (trap_on) o.y = (float)(o.y + 0.16 * open * (1.0 - open) * slow); }
 			if (i == sole_foot && press > 0.0 && ball) { tread(i, press, o); ankle(i); continue; }
 			if (i == trap_foot && open > 0.0) { open_(i, open, o * (1.0 - open)); ankle(i); continue; }
-			toes[i] = toe + o; if (len2(o) >= 0.000004) bend(i, s2.b * o); ankle(i); }
+			toes[i] = toe + o; if (len2(o) >= 0.000004) bend(i, s2.b * o); ankle(i); beside(i, dt); }
 		fresh = false; W.end(); show(); }
 	void show() { for (int i = 0; i < 2; i++) { of_v(aindex((char *)&out[0] + 8, i), &toes[i]); GDExtensionBool b = down[i]; of_b(aindex((char *)&out[1] + 8, i), &b); } } // plain values: nothing to free first
 };
@@ -298,7 +307,7 @@ struct Prop { const char *n; int type; size_t off; Name key; };
 static Prop pSettle[] = {P(Settle, B_, far), P(Settle, F_, low), {}};
 static Prop pGaze[] = {P(Gaze, F_, yaw), P(Gaze, F_, down), P(Gaze, F_, lean), P(Gaze, F_, stoop), P(Gaze, F_, eyes), P(Gaze, F_, pitch), P(Gaze, V_, ahead), P(Gaze, V_, side), P(Gaze, B_, far), {}};
 static Prop pSwing[] = {P(Swing, F_, over), P(Swing, F_, free), P(Swing, F_, quick), P(Swing, F_, round), P(Swing, F_, carry), P(Swing, F_, tap), P(Swing, F_, strain), P(Swing, I_, tap_foot), P(Swing, I_, foot), P(Swing, F_, force), P(Swing, F_, falls), P(Swing, V_, side), P(Swing, V_, ahead), {}};
-static Prop pPlant[] = {PN(Plant, A_, "toes", out[0]), PN(Plant, A_, "down", out[1]), P(Plant, O_, ball), P(Plant, I_, kick), P(Plant, V_, kick_off), P(Plant, F_, kick_in), P(Plant, B_, quick), P(Plant, B_, strike), P(Plant, B_, swing), P(Plant, V_, expect), P(Plant, B_, trap_on), P(Plant, I_, trap_foot), P(Plant, V_, trap_at), P(Plant, B_, sole), P(Plant, I_, sole_foot), P(Plant, F_, sole_in), P(Plant, B_, over), P(Plant, V_, follow), P(Plant, F_, follow_for), P(Plant, I_, follow_foot), P(Plant, B_, hard), P(Plant, B_, brace), P(Plant, V_, lead), P(Plant, F_, alert), PN(Plant, F_, "_wide", wide), P(Plant, B_, standing), P(Plant, F_, crouch), P(Plant, F_, game), P(Plant, F_, trap), P(Plant, F_, sink), P(Plant, F_, soft), P(Plant, V_, ahead), PN(Plant, F_, "_own", own), PN(Plant, F_, "_beat", beat), {}};
+static Prop pPlant[] = {PN(Plant, A_, "toes", out[0]), PN(Plant, A_, "down", out[1]), P(Plant, O_, ball), P(Plant, O_, any), P(Plant, I_, kick), P(Plant, V_, kick_off), P(Plant, F_, kick_in), P(Plant, B_, quick), P(Plant, B_, strike), P(Plant, B_, swing), P(Plant, V_, expect), P(Plant, B_, trap_on), P(Plant, I_, trap_foot), P(Plant, V_, trap_at), P(Plant, B_, sole), P(Plant, I_, sole_foot), P(Plant, F_, sole_in), P(Plant, B_, over), P(Plant, V_, follow), P(Plant, F_, follow_for), P(Plant, I_, follow_foot), P(Plant, B_, hard), P(Plant, B_, brace), P(Plant, V_, lead), P(Plant, F_, alert), PN(Plant, F_, "_wide", wide), P(Plant, B_, standing), P(Plant, F_, crouch), P(Plant, F_, game), P(Plant, F_, trap), P(Plant, F_, sink), P(Plant, F_, soft), P(Plant, V_, ahead), PN(Plant, F_, "_own", own), PN(Plant, F_, "_beat", beat), {}};
 static Prop pArms[] = {P(Arms, B_, on), P(Arms, V_, ahead), {}};
 static Prop pSolid[] = {P(Solid, B_, on), P(Solid, V_, ahead), {}};
 static Prop pTwist[] = {P(TwistN, B_, far), {}};

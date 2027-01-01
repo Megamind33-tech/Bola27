@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 var toes := [Vector3.ZERO, Vector3.ZERO] ## where the toes ended up, in the world
 var down := [false, false]
 var ball = null ## the ball, if there is one: a boot stops against it and never goes in
+var any = null ## and any ball near him, whoever has it
 var _back := [0.0, 0.0]
 var _round := [0.0, 0.0]
 var _raw := [Vector3.ZERO, Vector3.ZERO]
@@ -111,7 +112,20 @@ func _process_modification_with_delta(dt: float) -> void:
 		toes[i] = toe + o
 		if o.length_squared() >= 0.000004: _bend(sk, id, to_sk.basis * o)
 		_ankle(sk, id, i, to_world)
+		_beside(sk, id, i, to_world, to_sk, dt)
 	_new = false
+
+## The whole shoe, heel to toe, goes round the ball: where it would be inside, the leg stands a little aside.
+var _push := [Vector3.ZERO, Vector3.ZERO]
+func _beside(sk: Skeleton3D, id: Array, i: int, to_world: Transform3D, to_sk: Transform3D, dt: float) -> void:
+	var need := Vector3.ZERO
+	if any and not (i == kick and kick_in < 0.1 and kick_in > -0.05) and not (i == sole_foot and (sole or _on > 0.0)):
+		var a: Vector3 = to_world * sk.get_bone_global_pose(id[2]).origin; var b: Vector3 = to_world * sk.get_bone_global_pose(id[3]).origin; var d := b - a; d.y = 0.0; d = d.normalized(); var h := Vector3(a.x - d.x * 0.02, maxf(a.y - 0.06, 0.03), a.z - d.z * 0.02); var e := b + d * 0.05 + Vector3(0, 0.01, 0)
+		var c: Vector3 = any.position; var l := e - h; var p := h + l * clampf((c - h).dot(l) / maxf(l.length_squared(), 0.0001), 0.0, 1.0); var o := p - c; var y := o.y; o.y = 0.0; var far := o.length(); var room := sqrt(maxf(0.0225 - y * y, 0.0)) - far
+		if room > 0.0: need = (o / far if far > 0.02 else d.cross(Vector3.UP) * (1.0 if i == 1 else -1.0)) * minf(room, 0.16)
+		var q := p - c; var off := q.length(); if soft > 0.5 and off < 0.15 and q.y > 0.02: need = q / off * (0.15 - off) # a foot on its way over the ball goes over it
+	_push[i] = _push[i].lerp(need, 1.0 - exp(-(180.0 if need.length() > _push[i].length() else 16.0) * dt))
+	if _push[i].length() > 0.002: _bend(sk, id, to_sk.basis * _push[i]); toes[i] += _push[i]
 
 ## What an ankle can do: toes up, toes down, the sole turned to a side, toes in or out. From three quarters of it on it gives less and less.
 const ANKLE := [0.50, 0.95, 0.46, 0.62]
@@ -120,14 +134,16 @@ static func _give(v: float, most: float) -> float: var free := most * 0.72; var 
 func _ankle(sk: Skeleton3D, id: Array, i: int, to_world: Transform3D) -> void:
 	var b0 := sk.get_bone_rest(id[2]).basis.orthonormalized(); var s := sk.get_bone_rest(id[2]).origin.normalized(); var x := (b0 * sk.get_bone_rest(id[3]).origin).cross(s).normalized(); var y := s.cross(x)
 	if soft > 0.0:
-		var a := sk.get_bone_global_pose(id[2]); var t := sk.get_bone_global_pose(id[3]); var d := (to_world.basis * (t.origin - a.origin)).normalized(); var high := asin(clampf(d.y, -1.0, 1.0)) + 0.60
-		if high > 0.0 and absf(d.y) < 0.95: var r := Basis((to_world.basis.orthonormalized().inverse() * d.cross(Vector3.UP)).normalized(), -high * soft); var to := a.origin + r * (t.origin - a.origin); var shift := t.origin - to; a.basis = r * a.basis; t = Transform3D(r * t.basis, to); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); _bend(sk, id, shift)
+		var a := sk.get_bone_global_pose(id[2]); var t := sk.get_bone_global_pose(id[3]); var d := (to_world.basis * (t.origin - a.origin)).normalized(); var f := to_world.basis.orthonormalized() * ahead; f.y = 0.0; f = f.normalized()
+		if absf(d.y) < 0.95: # it points the way he faces, give or take, and hangs while it is in the air
+			var e := Vector3(d.x, 0, d.z).normalized(); var off := f.signed_angle_to(e, Vector3.UP); e = f.rotated(Vector3.UP, _give(off, 0.5)); var high := minf(asin(d.y), -0.60 - 0.45 * smoothstep(0.03, 0.14, (to_world * t.origin).y)); var q := Quaternion(d, (e * cos(high) + Vector3.UP * sin(high)).normalized())
+			if q.get_angle() > 0.01: var r := Basis((to_world.basis.orthonormalized().inverse() * q.get_axis()).normalized(), q.get_angle() * soft); var to := a.origin + r * (t.origin - a.origin); var shift := t.origin - to; a.basis = r * a.basis; t = Transform3D(r * t.basis, to); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); _bend(sk, id, shift)
 	for n in 2:
 		var calf := sk.get_bone_global_pose(id[1]); var a := sk.get_bone_global_pose(id[2]); var t := sk.get_bone_global_pose(id[3]); var c := calf.basis.orthonormalized(); var q := Quaternion((c.inverse() * a.basis.orthonormalized() * b0.inverse()).orthonormalized()); if q.w < 0.0: q = -q
 		if q.get_angle() < 0.2: return
-		var v := q.get_axis() * q.get_angle(); var up := -v.dot(x); var side := v.dot(y); var turn := v.dot(s); var up2 := _give(up, ANKLE[0] if up > 0.0 else ANKLE[1]); var side2 := _give(side, ANKLE[2]); var turn2 := _give(turn, ANKLE[3])
-		if absf(turn - turn2) > 0.01: var r := Basis(c * s, turn - turn2); calf.basis = r * calf.basis; sk.set_bone_global_pose(id[1], calf); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); c = calf.basis.orthonormalized()
-		if absf(up - up2) + absf(side - side2) < 0.01: return
+		var v := q.get_axis() * q.get_angle(); var up := -v.dot(x); var side := v.dot(y); var turn := v.dot(s); var up2 := _give(up, ANKLE[0] if up > 0.0 else ANKLE[1]); var side2 := _give(side, ANKLE[2]); var turn2 := _give(turn, lerpf(ANKLE[3], 0.24, soft)); var shin := (turn - turn2) * (1.0 - soft)
+		if absf(shin) > 0.01: var r := Basis(c * s, shin); calf.basis = r * calf.basis; sk.set_bone_global_pose(id[1], calf); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); c = calf.basis.orthonormalized()
+		if absf(up - up2) + absf(side - side2) + absf(turn - turn2 - shin) < 0.01: return
 		var w := -x * up2 + y * side2 + s * turn2; var want := (c * Basis(w.normalized(), w.length()) * b0).orthonormalized() if w.length() > 0.001 else c * b0; var d := want * a.basis.orthonormalized().inverse(); var to := a.origin + d * (t.origin - a.origin); var shift := t.origin - to
 		a.basis = d * a.basis; t = Transform3D(d * t.basis, to); sk.set_bone_global_pose(id[2], a); sk.set_bone_global_pose(id[3], t); _bend(sk, id, shift)
 	toes[i] = to_world * sk.get_bone_global_pose(id[3]).origin

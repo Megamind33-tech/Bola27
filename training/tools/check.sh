@@ -43,6 +43,8 @@ trail trail
 edge edge
 warms warms 110
 dm dm 1 60 r 0.88
+ankles ankles
+inball inball play 2 45
 L
 python3 -I - "$O" <<'P'
 import glob,re,sys
@@ -62,6 +64,10 @@ for n,x in t.items():
     for m in re.finditer(r'^\S+\s+under.*stretch\s+([\d.]+) cm (.*)',x,re.M):most('stretched, cm',float(m[1]),m[0].split()[0]+' '+m[2],16)
     for m in re.finditer(r'extra jump deg\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('joint jump, degrees',float(m[1]),n+' '+m[2],30)
     for m in re.finditer(r'^SQ\s+(\d+)% (.*)',x,re.M):most('squeezed to, %',int(m[1]),n+' '+m[2],70,True)
+m=re.search(r'ANKLES: (\d+) of',t.get('ankles',''))
+if not m or int(m[1])>1:bad.append('ankles beyond what an ankle can do: '+(m[1] if m else 'no answer'))
+m=re.search(r'IN THE BALL: .*\(([\d.]+) %',t.get('inball',''))
+if not m or float(m[1])>1.5:bad.append('shoes in the ball: '+(m[1] if m else 'no answer'))
 if moves<94:bad.append(f'only {moves} recordings were checked')
 for k in('in the grass, cm','in the grass in play, cm','stretched, cm','joint jump, degrees','squeezed to, %'):
     if k not in top:bad.append(k+': not measured')

@@ -152,9 +152,9 @@ func beat(shown: bool) -> void:
 		_acc -= Mover.TICK; if _cues.has(_n): (_cues[_n] as Callable).call()
 		for m in f.men:
 			if m in _walks: m.want = Vector2(clampf(((-0.78 if f.team[m] == 0 else 0.78) - m.position.x) * 0.2, -0.05, 0.05), WALK)
-			m._left = 0.0; m.step(Mover.TICK, false)
+			m._left = 0.0; m.step(Mover.TICK, false); m._fair -= Mover.TICK
 		_n += 1
-	for m in f.men: m._left = maxf(_acc, 0.0); m.step(0.0, shown); if main.place.tunnel: m.shine(main.place.sunlit(m.position))
+	for m in f.men: m._left = maxf(_acc, 0.0); m._fair += Mover.TICK * _slow; m.step(0.0, shown); if main.place.tunnel: m.shine(main.place.sunlit(m.position))
 	var b: Ball = f.ball; var part := clampf(_acc / Mover.TICK, 0.0, 1.0)
 	if q[0] == "keeper":
 		var hand := Vector3.ZERO; for k in ["Bip01 L Hand", "Bip01 R Hand"]: hand += r.skel.global_transform * r.skel.get_bone_global_pose(r.skel.find_bone(k)).origin * 0.5
