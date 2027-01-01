@@ -190,3 +190,13 @@ Source github.com/google-research/football (original public domain, Google's cha
 | processor for a picture here | - | 2.6 ms with the bones | 1.0 ms without drawing |
 
 Not alike: the two thumbs press at different moments and theirs plays against a weaker side (0.6), so read those three rows as a hint. Their movement IS their 293 recordings: a man goes where the chosen recording takes him, so our bodies would have to be driven by theirs or our recordings turned into their form.
+
+## 0.49.0: the show before a match, venues with people, own names
+
+- `entrance.gd`: the intro is a list of shots played by the game's own men on the game's own clock (step-over, keeping the ball up, bicycle kick in slow motion, chests out, eye to eye); a ball in the air is laid through the places where foot, thigh and head will be (`_rehearse`). Countries walk out first. Drums: `art/drums.py`. SETTINGS has the short one; tests that go through the menu set `m.short`.
+- `fans.gd`, `place.gd` VENUES: GRAND STADIUM and NATIONAL ARENA for countries, stands full in both colours. The street places keep nobody. 88 draw calls against 79.
+- `names.gd`: clubs and men renamed by the owner; everything that is written passes `Names.said`. Check `tools/names.gd`.
+- Goals: street 4 x 2.2 m, futsal 3 x 2 m.
+- A man near whom a rival stands keeps first right to his ball for 0.7 s; balls lost at futsal level 1.25: 27 % before, 21 % now (32 games). Rivals slide, about once in 90 s.
+- Shots from a ball off the foot, hard cases (`tools/late.gd`, 600): later than 1.0 s 21 % before, 10 % now; the rest have the goal behind them. In games over 0.8 s: 6 of 95.
+- Levels, scripted hand, 12 minutes: EASY 5 : 1, STRONG 5 : 4. check.sh: only the known 4.9 cm in fit_pass.

@@ -14,6 +14,17 @@ func sea(on: bool) -> void:
 	var v := _voice("sea", -19.0); (v.stream as AudioStreamOggVorbis).loop = true
 	if on and not v.playing: v.play()
 	elif not on: v.stop()
+## The people, where there are any: a murmur all the time, a roar when something happens.
+func crowd(on: bool) -> void:
+	var v := _voice("crowd", -17.0); (v.stream as AudioStreamOggVorbis).loop = true
+	if on and not v.playing: v.play()
+	elif not on: v.stop()
+func drums(on: bool) -> void:
+	var v := _voice("drums", -9.0)
+	if on: v.play()
+	else: v.stop()
+func roar(loud: float) -> void:
+	var v := _voice("roar", loud - 5.0); if loud > -1.0 or not v.playing: v.play()
 func whistle(times: int) -> void:
 	for i in times: _voice("whistle", -11.0).play(); await get_tree().create_timer(0.55).timeout
 ## A goal: the ball in the net, and the phone shakes in his hand when it is his own.

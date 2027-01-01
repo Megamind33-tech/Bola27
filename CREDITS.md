@@ -5,7 +5,7 @@
 | Sky: kloofendal_48d_partly_cloudy_puresky | Poly Haven | CC0 |
 | Roof steel, glass front and brick front of the stands, cut from the panorama stadium_01; red_brick_03, box_profile_metal_sheet, asphalt_02, exterior_wall_cladding (`game/assets/city/surfaces.jpg`) | Poly Haven | CC0 |
 | concrete_floor_worn_001, concrete_wall_008, brushed_concrete | Poly Haven | CC0 |
-| `training/`: photographs of the places (sunset_jhbcentral, spiaggia_di_mondello, urban_courtyard_02, school_quad, suburban_football_field), light of the rendered keys and players (studio_small_09), ground (asphalt_04, weathered_brown_planks, painted_concrete) | Poly Haven | CC0 |
+| `training/`: photographs of the places (sunset_jhbcentral, spiaggia_di_mondello, urban_courtyard_02, school_quad, suburban_football_field, stadium_01, circus_arena), light of the rendered keys and players (studio_small_09), ground (asphalt_04, weathered_brown_planks, painted_concrete) | Poly Haven | CC0 |
 | `training/assets/ui/flags`: flags of 32 countries | flag-icons, © 2013 Panayiotis Lipiridis, github.com/lipis/flag-icons | MIT |
 | `training/assets/ui/emblems.png`: animals and signs of the club emblems (made into distance pictures, coloured and set on our own badges) | the authors of game-icons.net (Lorc, Delapouite and others), github.com/game-icons/icons | CC BY 3.0 |
 | `training/assets/men/digits.png`: numbers in the second and third hand (Graduate, Saira Stencil One) | Google Fonts | SIL OFL 1.1 |

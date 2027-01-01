@@ -3,7 +3,7 @@
 extends SceneTree
 func _init() -> void: _go()
 func _go() -> void:
-	var a := OS.get_cmdline_user_args(); seed(int(a[0])); var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m._start(4); RenderingServer.render_loop_enabled = false
+	var a := OS.get_cmdline_user_args(); seed(int(a[0])); var m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.short = true; m._start(4); RenderingServer.render_loop_enabled = false
 	var dice := RandomNumberGenerator.new(); dice.seed = int(a[0]) * 7; var down := {}; var size: Vector2 = m.get_viewport().get_visible_rect().size; Runner.thrift = int(a[0]) % 2 == 0; var stick: Vector2 = m.hud.stick.position; var n := 0
 	var e0 := InputEventScreenTouch.new(); e0.index = 0; e0.pressed = true; e0.position = stick; m._input(e0)
 	for t in int(a[1]) * 30:

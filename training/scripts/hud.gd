@@ -122,7 +122,7 @@ func show_() -> void:
 	if bench.visible and Engine.get_process_frames() % 30 == 0: _tired()
 	stick.held = main._stick >= 0; stick.push = main._thumb if main._stick >= 0 else Vector2.ZERO; score.visible = f.on; chart.visible = f.on; if f.on: var w := get_viewport().get_visible_rect().size; chart.position = Vector2(w.x / 2.0 - 40.0, w.y - 62) if main.view == 2 else Vector2(w.x - 236, 72); chart.queue_redraw() # from close behind he stands where the map would be
 	for k: String in keys: keys[k].down = int(keys[k].get_meta("by")) >= 0; keys[k].charge = main._charge if main._hold == k else 0.0; keys[k].hot = k == "SHOOT" and main._hold == k and main.blast
-	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], f.name_, f.rival.name, f.sides[0].score, f.sides[1].score, Club.bright(f.shirt()), f.dot]; var fl := [f.land(), str(f.rival.get("nation", ""))]; var cr := [{} if fl[0] else f.kit().emblem, {} if fl[1] else Kit.side(f.rival).emblem]; var fo: Array = f.laws.fouls.duplicate() if f.laws else []; if fl != score.flags or fo != score.fouls or cr != score.crests: score.flags = fl; score.fouls = fo; score.crests = cr; score.wear(); score.queue_redraw()
+	if f.on and f.sides: score.what = ["%d:%02d" % [int(f.clock) / 60, int(f.clock) % 60], "GOLD" if f.golden else ["1ST", "2ND"][f.half - 1], Names.said(f.name_), Names.said(f.rival.name), f.sides[0].score, f.sides[1].score, Club.bright(f.shirt()), f.dot]; var fl := [f.land(), str(f.rival.get("nation", ""))]; var cr := [{} if fl[0] else f.kit().emblem, {} if fl[1] else Kit.side(f.rival).emblem]; var fo: Array = f.laws.fouls.duplicate() if f.laws else []; if fl != score.flags or fo != score.fouls or cr != score.crests: score.flags = fl; score.fouls = fo; score.crests = cr; score.wear(); score.queue_redraw()
 	var over: bool = f.on and f.phase in ["half", "over", "done"]
 	_toast = maxf(_toast - get_process_delta_time(), 0.0); if _toast <= 0.0 and main.daily.fresh and not again_(): var d: Array = main.daily.fresh.pop_front(); _toast = 3.6; _done(d)
 	toast.visible = _toast > 0.0; toast.position.x = 420.0 * (smoothstep(3.3, 3.6, _toast) + smoothstep(0.3, 0.0, _toast)) # in from the side, and out again
@@ -136,7 +136,7 @@ func show_() -> void:
 	if strip.visible != goal: strip.visible = goal; _came = 0.0
 	if goal: _came += minf(get_process_delta_time(), 0.05); _slide(); strip.get_node("again").visible = again
 	var bare: bool = over or again or f.on and (f.phase in ["goal", "intro"] or f.laws and f.laws.taker and f.cut_ < Fives.CUT) # the glass is cleared for the pictures
-	score.visible = f.on and f.phase != "intro"; stick.visible = not bare; pause.visible = not again and not over; chart.visible = f.on and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
+	score.visible = f.on and f.phase != "intro"; stick.visible = not bare; pause.visible = not again and not over and not (f.on and f.phase == "intro"); chart.visible = f.on and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
 	if f.on and f.watched:
 		stick.visible = false; for k: String in keys: keys[k].visible = false
 		chart.position = Vector2(get_viewport().get_visible_rect().size.x - 150.0, 150.0)

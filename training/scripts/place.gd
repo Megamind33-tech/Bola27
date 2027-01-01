@@ -6,9 +6,13 @@ const LIST := {
 	"beach": {"name": "BEACH", "town": "By the sea, afternoon", "lift": 0.95, "mid": 0.17, "eye": Vector3(0, 1.7, 0), "room": Vector3(90, 45, 60), "low": -0.2, "floor": Vector2(90, 60), "photo": Vector2(6.0, 26.0), "tex": "sand", "tile": 3.2, "tint": Color(1.22, 1.11, 0.93), "warm": Color(1.15, 1.06, 0.91), "sand": true, "inside": Color(0, 0, 0, 0), "marked": Color(0, 0, 0, 0), "round": Color(0, 0, 0, 0), "ink": Vector3(0.03, 0.12, 0.34), "sun": Vector2(0.60, 40), "sunlight": Color(1.0, 0.95, 0.85), "power": 0.74, "sky": Color(0.80, 0.84, 0.95), "fill": 0.46, "dark": 0.42, "wall": "planks", "paint": Color(1.7, 1.62, 1.5), "cap": Color(1.9, 1.8, 1.6), "wire": Color(0.93, 0.93, 0.90)},
 	"estate": {"name": "ESTATE", "town": "Between the blocks", "lift": 0.74, "mid": 0.36, "eye": Vector3(0, 3.45, 0), "room": Vector3(28.2, 45, 17), "low": -0.2, "floor": Vector2(28.2, 17), "photo": Vector2(1.4, 3.6), "tex": "tar", "tile": 3.6, "tint": Color(1.35, 1.36, 1.38), "inside": Color(0, 0, 0, 0), "marked": Color(0.52, 0.17, 0.12, 0.6), "round": Color(0, 0, 0, 0), "ink": Vector3(0.72, 0.72, 0.68), "sun": Vector2(0.70, 62), "sunlight": Color(1.0, 0.98, 0.95), "power": 0.45, "sky": Color(0.86, 0.88, 0.92), "fill": 0.62, "dark": 0.26, "wall": "concrete", "paint": Color(0.95, 1.0, 0.96), "cap": Color(1.15, 1.15, 1.1), "wire": Color(0.24, 0.26, 0.25)},
 	"school": {"name": "SCHOOL HALL", "town": "Under the roof", "lift": 0.95, "mid": 0.27, "eye": Vector3(0, 2.45, 0), "room": Vector3(29.6, 45, 18.8), "low": -0.2, "floor": Vector2(29.6, 18.8), "photo": Vector2(1.0, 4.0), "tex": "concrete", "tile": 3.0, "tint": Color(0.86, 0.80, 0.70), "inside": Color(0.10, 0.36, 0.26, 0.9), "marked": Color(0.72, 0.50, 0.16, 0.9), "round": Color(0, 0, 0, 0), "ink": Vector3(0.75, 0.74, 0.70), "sun": Vector2(0.10, 70), "sunlight": Color(1.0, 0.94, 0.82), "power": 0.45, "sky": Color(0.95, 0.90, 0.80), "fill": 0.62, "dark": 0.22, "wall": "planks", "paint": Color(1.8, 1.55, 1.2), "cap": Color(1.9, 1.6, 1.25), "wire": Color(0.16, 0.24, 0.20)},
+	"stadium": {"name": "GRAND STADIUM", "town": "Full house, afternoon", "fans": {"rows": 15, "light": 1.0, "seat": Color(0.62, 0.40, 0.02)}, "lift": 0.95, "mid": 0.12, "eye": Vector3(0, 1.7, 0), "room": Vector3(95, 60, 75), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "concrete", "tile": 3.0, "tint": Color(0.66, 0.67, 0.70), "inside": Color(0.12, 0.42, 0.20, 0.97), "marked": Color(0.08, 0.32, 0.15, 0.97), "round": Color(0.09, 0.20, 0.45, 0.97), "ink": Vector3(0.80, 0.80, 0.78), "sun": Vector2(0.62, 46), "sunlight": Color(1.0, 0.96, 0.88), "power": 0.66, "sky": Color(0.82, 0.87, 0.97), "fill": 0.56, "dark": 0.34, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
+	"arena": {"name": "NATIONAL ARENA", "town": "Under the lights, sold out", "fans": {"rows": 17, "light": 0.72, "seat": Color(0.16, 0.02, 0.02)}, "lift": 1.1, "mid": 0.52, "eye": Vector3(0, 4.0, 0), "room": Vector3(60, 45, 48), "low": -0.2, "floor": Vector2(33, 21), "photo": Vector2(-1, 0), "tex": "planks", "tile": 3.4, "tint": Color(1.5, 1.25, 0.95), "inside": Color(0.07, 0.30, 0.55, 0.97), "marked": Color(0.04, 0.20, 0.42, 0.97), "round": Color(0.58, 0.10, 0.12, 0.97), "ink": Vector3(0.85, 0.85, 0.85), "sun": Vector2(0.60, 72), "sunlight": Color(1.0, 0.96, 0.92), "power": 0.66, "sky": Color(0.90, 0.88, 0.95), "fill": 0.60, "dark": 0.24, "wall": "concrete", "paint": Color(1, 1, 1), "cap": Color(1, 1, 1), "wire": Color(0.8, 0.8, 0.8)},
 	"field": {"name": "TRAINING FIELD", "town": "Grass", "lift": 0.72, "mid": 0.27, "eye": Vector3(30, 1.7, 0), "room": Vector3(110, 45, 90), "low": -0.2, "sun": Vector2(0.55, 48), "sunlight": Color(1, 0.96, 0.90), "power": 0.62, "sky": Color(0.80, 0.84, 0.92), "fill": 0.55, "dark": 0.30},
 }
 const COURTS := ["roof", "beach", "estate", "school"]
+const VENUES := ["stadium", "arena"] ## where countries meet: these have stands full of people
+var fans: Fans ## only there
 var here := ""
 var walls := MeshInstance3D.new()
 var ground := MeshInstance3D.new()
@@ -33,12 +37,12 @@ func go(where: String, wide := 0.0) -> void:
 	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift); m.set_shader_parameter("warm", p.get("warm", Color.WHITE))
 	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
 	Pitch.shade.set_shader_parameter("sun", -toward); Pitch.shade.set_shader_parameter("dark", p.dark)
-	walls.mesh = _shell(p); ground.visible = p.has("floor"); _dust.clear(); if rim: rim.queue_free(); rim = null
+	walls.mesh = _shell(p); ground.visible = p.has("floor"); _dust.clear(); fans = null; if rim: rim.queue_free(); rim = null
 	if not p.has("floor"): return
 	var pl := PlaneMesh.new(); pl.size = p.floor * 2.0; if p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
 	ground.mesh = pl
 	for k in ["tile", "tint", "inside", "marked", "photo"]: _floor.set_shader_parameter(k, p[k])
-	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink); _rim(p)
+	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink); _rim(p)
 
 ## A room with round corners, open at the top but for a lid far above.
 func _shell(p: Dictionary) -> ArrayMesh:
@@ -51,12 +55,27 @@ func _shell(p: Dictionary) -> ArrayMesh:
 ## The boards round the court and the wire over them; on a roof also the wall at its edge.
 func _rim(p: Dictionary) -> void:
 	if p.has("sand"): _beach(p); return
+	if p.has("fans"): _venue(p); return
 	rim = Node3D.new(); add_child(rim); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var L := Fives.L + out; var B := Fives.B + out; var e := 0.14; var end := B - (Goal.W + 0.2 if out == 0.0 else 0.0); var cap: Color = p.cap / p.paint
 	for q in [[Vector3(0, 0, -B - e), Vector3(L * 2 + 0.5, 1.0, 0.12)], [Vector3(0, 0, B + e), Vector3(L * 2 + 0.5, 0.35, 0.12)], [Vector3(L + e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(L + e, 0, -B + end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, B - end / 2), Vector3(0.12, 1.0, end)], [Vector3(-L - e, 0, -B + end / 2), Vector3(0.12, 1.0, end)]]: _box(st, q[0], q[1], Color.WHITE, cap)
 	if p.photo.x < 0.0:
 		var f: Vector2 = p.floor
 		for q in [[Vector3(0, 0, -f.y), Vector3(f.x * 2, 0.95, 0.3)], [Vector3(0, 0, f.y), Vector3(f.x * 2, 0.5, 0.3)], [Vector3(f.x, 0, 0), Vector3(0.3, 0.95, f.y * 2)], [Vector3(-f.x, 0, 0), Vector3(0.3, 0.95, f.y * 2)]]: _box(st, q[0], q[1], Color(0.92, 0.90, 0.90), Color(1.1, 1.08, 1.06))
 	var m := MeshInstance3D.new(); m.mesh = st.commit(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.vertex_color_use_as_albedo = true; mt.albedo_texture = load("res://assets/places/%s.jpg" % p.wall); mt.albedo_color = p.paint; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; rim.add_child(m); _cage(p)
+
+## Lit boards on the lines, or beside them; over them, when the ball stays in, clear panes; behind them the stands.
+func _venue(p: Dictionary) -> void:
+	rim = Node3D.new(); add_child(rim); var st := _new(); var L := Fives.L + out; var B := Fives.B + out; var mouth := Goal.W + 0.2 if out == 0.0 else 0.0; var far := 0.0; var glass := _new(); var posts := _new()
+	for q in [[Vector2(-L, -B), Vector2(L, -B), 0.95], [Vector2(L, -B), Vector2(L, -mouth), 0.95], [Vector2(L, mouth), Vector2(L, B), 0.95], [Vector2(L, B), Vector2(-L, B), 0.35], [Vector2(-L, B), Vector2(-L, mouth), 0.95], [Vector2(-L, -mouth), Vector2(-L, -B), 0.95]]:
+		var a: Vector2 = q[0]; var b: Vector2 = q[1]; var l := a.distance_to(b); var t := (b - a) / l; var n := Vector2(t.y, -t.x) * 0.14; a += n - t * 0.14; b += n + t * 0.14; var high: float = q[2]
+		for e in [[a, 0.0, 0.0], [b, 0.0, 1.0], [a, high, 0.0], [b, 0.0, 1.0], [b, high, 1.0], [a, high, 0.0]]: st.set_uv(Vector2((far + e[2] * l) / 6.3, 1.0 - e[1] / 0.95)); st.add_vertex(Vector3(e[0].x, e[1], e[0].y))
+		far += l; if out > 0.0 or high < 0.5: continue
+		for e in [[a, high], [b, high], [a, 3.2], [b, high], [b, 3.2], [a, 3.2]]: glass.add_vertex(Vector3(e[0].x, e[1], e[0].y))
+		var many := maxi(roundi(l / 3.5), 1); for i in many + 1: var at := a.lerp(b, float(i) / many); _pole(posts, Vector3(at.x, 0, at.y), Vector3(0, 3.2, 0), 0.02)
+	var lit := ShaderMaterial.new(); lit.shader = load("res://board.gdshader"); lit.set_shader_parameter("ads", load("res://assets/venue/ads.png")); _paint(rim, st, lit)
+	if out == 0.0:
+		var clear := StandardMaterial3D.new(); clear.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; clear.albedo_color = Color(0.85, 0.92, 1.0, 0.045); clear.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, glass, clear); var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.20, 0.21, 0.24); steel.roughness = 0.5; posts.generate_normals(); _paint(rim, posts, steel)
+	var f: Dictionary = p.fans; fans = Fans.new(maxf(L, Fives.L + 2.2), maxf(B, Fives.B + 2.2), f.rows, f.light, f.seat); rim.add_child(fans)
 
 ## A long box, darker at its foot, each side in its own light.
 func _box(st: SurfaceTool, at: Vector3, big: Vector3, c: Color, cap: Color) -> void:

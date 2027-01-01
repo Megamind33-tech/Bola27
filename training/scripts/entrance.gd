@@ -1,0 +1,143 @@
+class_name Entrance extends Control
+## Before a match they show off: step-overs at the lens, the ball kept up, a bicycle kick in slow motion, chests out, and the two best eye to eye, cut to a drum. Countries walk out first. A touch ends it.
+const CINEMA := 30.0 ## where on the clock of the intro it ends; it begins as much earlier as it is long
+const WALK := 0.24 ## how hard the stick is pushed for a walk
+const JUGGLE := [["thigh", 0.60], ["thigh_m", 1.28], ["head", 2.02], ["thigh", 2.78]] ## with what, and when the ball is there
+var main
+var on := false
+var shots := [] ## [what, side, who, seconds]
+var long := 0.0
+var tilt := 0.0
+var _i := -1
+var _us := {}
+var _them := {}
+var _line := ""
+var _card := Control.new()
+var _acc := 0.0 ## time of theirs that has not made a whole tick yet
+var _n := 0 ## ticks of theirs since the picture began
+var _slow := 1.0
+var _plan := [] ## where the ball meets him: [tick, place]
+var _cues := {} ## what he begins at which tick
+var _walks := []
+var _eyes := Vector3.ZERO
+var _off := Vector3.ZERO ## the speed of a ball struck away
+
+func build(m) -> void:
+	main = m; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; _card.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_card)
+func _man(s: int, k: int) -> Runner: return main.fives.sides[s].men[k]
+func call_(u: Dictionary, r: Dictionary, line: String) -> void:
+	_us = u; _them = r; _line = line; var f: Fives = main.fives; var a: int = maxi(f.sides[0].men.find(main.man), 1) if main.man in f.sides[0].men else 3; var b := clampi(int(r.get("star", 3)), 1, 3); var c := a % 3 + 1; var d := b % 3 + 1; var e := d % 3 + 1
+	shots = [["dribble", 0, c, 1.8], ["juggle", 1, d, 2.4], ["bike", 0, a, 2.4], ["pose", 1, b, 1.8], ["dribble", 1, e, 1.8], ["pose", 0, a, 1.8], ["duel", 0, a, 2.4, b]]
+	if u.get("nation", "") or r.get("nation", ""): shots.remove_at(4); shots.push_front(["walk", 0, 0, 3.6])
+	long = 0.0; for q in shots: long += q[3]
+	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true); if main.place.fans: main.sounds.roar(-4.0)
+func leave() -> void:
+	on = false; for m in main.fives.men: m.visible = true
+	_i = -1; tilt = 0.0; main.fives.ball.visible = true; main.sounds.drums(false); _wipe(); queue_redraw()
+func _wipe() -> void: for c in _card.get_children(): _card.remove_child(c); c.queue_free()
+func _from(i: int) -> float:
+	var t := CINEMA - long; for k in i: t += shots[k][3]
+	return t
+func _put(r: Runner, p: Vector3, way: float) -> void: r.touch.reset(); r.ball = null; r.want = Vector2.ZERO; r.sprint = false; r.pace = 0.0; r.mind._go("idle", 0.0); r.position = p; r.facing = way; r.mind.t = fmod(r.face * 0.77, 2.5); r._left = 0.0; r.step(0.0, false)
+
+func _next(i: int) -> void:
+	_i = i; _n = 0; _acc = 0.0; _slow = 1.0; _plan = []; _cues = {}; _walks = []; _off = Vector3.ZERO; var q: Array = shots[i]; var f: Fives = main.fives; var b: Ball = f.ball; var r := _man(q[1], q[2]); var n := 0
+	b.put(Vector3(0, 0, -30)); b.held = true; b.visible = false; f.mark.visible = false; var back := 0
+	for m in f.men: _put(m, Vector3(-9.0 + 2.1 * back, 0, -8.5), 0.0); m.visible = m == r or q[0] in ["walk", "duel"] or q[0] == "pose" and f.team[m] == q[1]; back += 1 # a trick is shown alone
+	match q[0]:
+		"walk": for s in 2: for k in 4: _put(_man(s, k), Vector3(-7.5 - 1.35 * (3 - k), 0, -0.75 if s == 0 else 0.75), PI / 2); _walks.append(_man(s, k))
+		"dribble":
+			_put(r, Vector3(0, 0, -6.0), 0.0); b.visible = true; b.put(Vector3(0.1, 0, -5.4)); r.ball = b; r.want = Vector2(0, 0.62); for k in 50: r._left = 0.0; r.step(Mover.TICK, false)
+			_cues[1] = (func(): _over(r, b, q[1]))
+			_cues[10] = (func(): r.touch.trick()) # and the other foot round it too
+		"juggle":
+			_put(r, Vector3(0, 0, -2.0), 0.0); b.visible = true
+			for c in JUGGLE: var hit: float = Mover.clips[c[0]].hit; var lead := minf(hit, 0.56); _cues[roundi((c[1] - lead) / Mover.TICK)] = (func(): r.mind._enter(c[0], 0.0 if hit <= lead else 0.0, 0.2, hit / lead))
+			_rehearse(r, JUGGLE)
+		"bike":
+			_put(r, Vector3(0, 0, -1.5), PI + 0.25); b.visible = true; var hit: float = Mover.clips.bike.hit; _cues[6] = (func(): r.mind._enter("bike", 0.0, 0.25, 1.0)); _rehearse(r, [["bike", hit + 0.1]])
+		"pose":
+			_put(r, Vector3(0, 0, -1.0), 0.0); var k := 0
+			for m in f.sides[q[1]].men: if m != r: _put(m, Vector3([-1.25, 1.25, -2.3][k], 0, -2.3 - 0.35 * k), [0.25, -0.25, 0.3][k]); k += 1
+			_cues[3] = (func(): r.mind._enter(["warm_joy_pump", "warm_joy_wide", "warm_joy_up"][(r.face + q[1]) % 3], 0.25, 0.25))
+			for m in f.sides[q[1]].men: if m != r and m != f.sides[q[1]].men[0]: _cues[20 + 9 * m.get_meta("seat")] = (func(): m.mind._enter("warm_joy_pump" if (m.face + q[1]) % 2 == 0 else "warm_joy_wide", 0.2, 0.3))
+			if main.place.fans: main.place.fans.joy = 0.8; main.place.fans.woe = 0.8
+		"duel":
+			_put(r, Vector3(-0.60, 0, 0.9), PI / 2); _put(_man(1, q[4]), Vector3(0.60, 0, 0.9), -PI / 2); b.visible = true; b.put(Vector3(0, 0, 0.9)); var z := 0
+			for m in f.men: if m != r and m != _man(1, q[4]): _put(m, Vector3((-2.2 - 1.3 * (z % 3)) if f.team[m] == 0 else (2.2 + 1.3 * (z % 3)), 0, -1.6 - 0.5 * (z % 3)), 0.5 if f.team[m] == 0 else -0.5); z += 1
+			if main.place.fans: main.sounds.roar(-6.0)
+	_write(q)
+## A step-over from here, with the ball where it belongs for it.
+func _over(r: Runner, b: Ball, with: int) -> void: r.touch.foot = with; b.put(r.touch._middle(r.mind)); b.held = true; r.touch.next = "step"; r.touch._next_side = 1.0; r.touch._begin(r.mind, b)
+## The whole of it once in his head: where will the ball have to be, and when?
+func _rehearse(r: Runner, what: Array) -> void:
+	var m: Mover = r.mind.copy(); var at := {}; for c in what: at[roundi(c[1] / Mover.TICK)] = c[0]
+	for n in 200:
+		if what.size() > 1:
+			for c in what: var hit: float = Mover.clips[c[0]].hit; var lead := minf(hit, 0.56); if n == roundi((c[1] - lead) / Mover.TICK): m._enter(c[0], 0.0, 0.2, hit / lead)
+		elif n == 6: m._enter(what[0][0], 0.0, 0.25, 1.0)
+		if at.has(n): var a: Array = Mover.clips[at[n]].spot; _plan.append([n, m.pos + Basis(Vector3.UP, m.facing) * Vector3(a[0], 0, a[2]) + Vector3(0, a[1], 0)])
+		m.tick()
+
+func _fly(n: float) -> Vector3: # a ball that goes from one touch to the next as thrown balls do
+	var g := 9.8; var q: Array = _plan[0]; var w := Basis(Vector3.UP, 0.0)
+	if n <= q[0]: var t: float = (q[0] - n) * Mover.TICK; return q[1] + w * Vector3(0.5 * t, (2.2 if shots[_i][0] == "bike" else 0.6) * t - 0.5 * g * t * t * (0.0 if shots[_i][0] == "bike" else 1.0) + (1.5 * t * t if shots[_i][0] == "bike" else 3.4 * t), 0.7 * t)
+	for k in _plan.size() - 1:
+		var a: Array = _plan[k]; var b: Array = _plan[k + 1]
+		if n <= b[0]: var long_: float = (b[0] - a[0]) * Mover.TICK; var t: float = (n - a[0]) * Mover.TICK; var v: Vector3 = ((b[1] as Vector3) - a[1]) / long_; v.y += 0.5 * g * long_; return a[1] + v * t + Vector3(0, -0.5 * g * t * t, 0)
+	var z: Array = _plan[-1]; var t: float = (n - z[0]) * Mover.TICK
+	return z[1] + (Vector3(1.6, 2.2, 15.0) * t if shots[_i][0] == "bike" else Vector3(0.1, 3.0, 0.3) * t) + Vector3(0, -0.5 * g * t * t, 0)
+
+## One sixtieth of a second of it, in place of the game's own.
+func beat(shown: bool) -> void:
+	var f: Fives = main.fives; var t: float = f._t; var i := 0; for k in shots.size(): if t >= _from(k): i = k
+	if i != _i: _next(i)
+	if t > CINEMA - Tv.LONG * Tv.HID and not main.tv.busy(): main.tv.wipe(Ui.GOLD)
+	var q: Array = shots[i]; var r := _man(q[1], q[2]); _slow = _speed(q[0]); _acc += Mover.TICK * _slow
+	while _acc >= Mover.TICK - 0.00001:
+		_acc -= Mover.TICK; if _cues.has(_n): (_cues[_n] as Callable).call()
+		for m in f.men:
+			if m in _walks: m.want = Vector2(WALK, clampf(((-0.75 if f.team[m] == 0 else 0.75) - m.position.z) * 0.2, -0.05, 0.05))
+			m._left = 0.0; m.step(Mover.TICK, false)
+		_n += 1
+	for m in f.men: m._left = maxf(_acc, 0.0); m.step(0.0, shown)
+	var b: Ball = f.ball; var part := clampf(_acc / Mover.TICK, 0.0, 1.0)
+	if _plan: b.visible = true; b.spot = _fly(_n + part); b._was = b.spot; b.vel = Vector3.ZERO; b.position = b.spot; b.rotate_x(0.16 * _slow)
+	elif r.ball == b: b.show_at(part)
+	elif q[0] == "walk": b.position = Vector3(_man(0, 3).position.x + 9.0, 1.0, 0)
+	elif q[0] == "pose": b.position = Vector3(0.4, 1.2, 5.0)
+func _speed(k: String) -> float: # his time against ours
+	if k == "bike": var d := absf(_n - _plan[0][0] - 2.0) if _plan else 99.0; return lerpf(0.22, 1.25, smoothstep(4.0, 20.0, d))
+	if k == "dribble": return 0.5 if _n > 24 and _n < 50 else 1.1
+	return 1.0
+func film(cam: Camera3D) -> Vector3: # where the camera is, and what it looks at
+	var i := maxi(_i, 0); var q: Array = shots[i]; var u := clampf((main.fives._t - _from(i)) / q[3], 0.0, 1.0); var e := smoothstep(0.0, 1.0, u); var r := _man(q[1], q[2]); var p := r.position; var side := 1.0 if q[1] == 0 else -1.0; tilt = 0.0
+	match q[0]:
+		"walk": var x: float = maxf(_man(0, 3).position.x, _man(1, 3).position.x); cam.position = Vector3(x + lerpf(5.4, 3.2, e), lerpf(0.45, 1.1, e), lerpf(2.4, -0.7, e)); return Vector3(x - 1.2, 1.12, 0.0)
+		"dribble": tilt = 0.10 * side * (1.0 - u); cam.position = Vector3(p.x + side * lerpf(1.5, 0.7, e), lerpf(0.22, 0.5, e), p.z + lerpf(3.9, 3.2, e)); return p + Vector3(0, lerpf(0.80, 0.98, e), 0)
+		"juggle": var a := lerpf(-0.75, 0.55, u) * side; cam.position = Vector3(p.x + sin(a) * 4.2, lerpf(0.5, 0.95, e), p.z + cos(a) * 4.2); return Vector3(p.x, 1.12, p.z)
+		"bike": tilt = lerpf(-0.10, 0.06, u); cam.position = Vector3(lerpf(2.6, 1.3, e), lerpf(0.35, 0.6, e), 3.6); return Vector3(0.1, lerpf(1.0, 1.12, e), -1.2)
+		"pose": tilt = -0.07 * side * (1.0 - e); cam.position = Vector3(side * lerpf(1.3, 0.35, e), lerpf(0.4, 0.75, e), lerpf(4.0, 2.5, e)); return Vector3(p.x, lerpf(1.05, 1.25, e), p.z)
+	var a := lerpf(0.55, -0.15, e); var far := lerpf(4.6, 3.3, e); cam.position = Vector3(sin(a) * far, lerpf(0.25, 1.15, e), 0.9 + cos(a) * far); return Vector3(0, lerpf(1.0, 1.32, e), 0.9)
+
+func _write(q: Array) -> void:
+	_wipe(); var s := size; var low := s.y - 214.0; var left: bool = q[1] == 0; var t := _us if left else _them; var paint := Club.bright(t.shirt) if t else Ui.NAVY
+	if q[0] in ["walk", "duel"]:
+		for k in 2:
+			var o: Dictionary = [_us, _them][k]; var w := s.x / 2.0 - 110.0; var c := Club.bright(o.shirt).darkened(0.2); var al := HORIZONTAL_ALIGNMENT_RIGHT if k == 0 else HORIZONTAL_ALIGNMENT_LEFT; var p := Ui.bar(_card, Rect2(48 if k == 0 else s.x / 2.0 + 62, low + 30, w, 96), c if k == 0 else Ui.NAVY, Ui.NAVY if k == 0 else c, 26.0, 26.0); Menu._mark(p, o, Rect2(44 if k == 0 else w - 116, 22, 72, 52))
+			Ui.text(p, main.fives.named(_man(k, q[2] if k == 0 else q[4])) if q[0] == "duel" else o.name, Rect2(130 if k == 0 else 34, 0, w - 164, 96), 62 if w > 560 else 46, Color.WHITE, "Bold", al); p.set_meta("x", p.position.x); p.set_meta("way", -1.0 if k == 0 else 1.0)
+		var v := Ui.bar(_card, Rect2(s.x / 2.0 - 58, low + 16, 116, 124), Ui.GOLD, Color(1.0, 0.66, 0.0), 22.0, 22.0); Ui.text(v, "VS", Rect2(0, 0, 116, 124), 74, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER); v.set_meta("x", v.position.x); v.set_meta("way", 0.0)
+	else:
+		var n: String = main.fives.named(_man(q[1], q[2])); var w := maxf(Ui.font("Bold").get_string_size(Names.said(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 112).x + 90.0, 330.0); var x := 48.0 if left else s.x - 48.0 - w; var way := -1.0 if left else 1.0; var al := HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT
+		var big := Ui.text(_card, str(_man(q[1], q[2]).number), Rect2(x if left else x + w - 420, low - 250, 420, 290), 300, Color(1, 1, 1, 0.16), "Bold", al); big.set_meta("x", big.position.x); big.set_meta("way", -way)
+		var p := Ui.bar(_card, Rect2(x, low + 6, w, 124), paint.darkened(0.12), paint.darkened(0.45), 30.0, 30.0); Ui.text(p, n, Rect2(44, -4, w - 88, 128), 112, Color.WHITE, "Bold", al); p.set_meta("x", x); p.set_meta("way", way)
+		var o := Ui.bar(_card, Rect2(x + (16 if left else w - 356), low + 122, 340, 42), Ui.GOLD, Color(1.0, 0.66, 0.0), 10.0, 10.0); Ui.text(o, t.name, Rect2(24, 0, 292, 42), 29, Ui.NAVY, "Bold", al); o.set_meta("x", o.position.x); o.set_meta("way", -way)
+	if _i == 0: var h := Ui.bar(_card, Rect2(48, 84, 620, 54), Ui.RED, Color(0.55, 0.05, 0.10), 0.0, 16.0); Ui.text(h, _line, Rect2(20, 0, 580, 54), 31, Color.WHITE, "Bold"); h.set_meta("x", 48.0); h.set_meta("way", -1.0)
+	var k := Ui.text(_card, "TOUCH TO SKIP", Rect2(s.x - 260, 10, 212, 36), 20, Color(1, 1, 1, 0.7), "SemiBold", HORIZONTAL_ALIGNMENT_RIGHT); k.set_meta("x", k.position.x); k.set_meta("way", 0.0)
+func _process(_dt: float) -> void:
+	visible = on and main.fives.on and main.fives.phase == "intro" and not main.menu.visible; if not visible or _i < 0: return
+	queue_redraw(); var t: float = main.fives._t - _from(_i)
+	for c: Control in _card.get_children(): var u := clampf((t - 0.06) / 0.22, 0.0, 1.0); u = 1.0 - pow(1.0 - u, 3.0); c.position.x = float(c.get_meta("x")) + float(c.get_meta("way")) * (900.0 * (1.0 - u) - 10.0 * t) # in with a slam, then it drifts
+func _draw() -> void:
+	var h := size.y * 0.06; draw_rect(Rect2(0, 0, size.x, h), Color.BLACK); draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
+	if _i >= 0: var t: float = main.fives._t - _from(_i); if t < 0.14: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.75 * (1.0 - t / 0.14))) # a flash on every cut

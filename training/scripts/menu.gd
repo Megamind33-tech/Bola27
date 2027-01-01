@@ -120,7 +120,7 @@ func _us() -> Dictionary:
 	if n: return {"name": Nations.name_of(n), "shirt": Nations.ALL[n][3], "shorts": Nations.ALL[n][4], "faces": Nations.faces(n), "names": Nations.ALL[n][6], "skill": Nations.good(n), "nation": n}
 	var sum := 0; for k in c.plays: sum += c.worth(k)
 	return {"name": League.YOU, "shirt": c.shirt(), "kit": c.look(), "faces": c.plays, "names": c.plays.map(func(k): return Club.called(k)), "skill": roundi(sum / 4.0)}
-func _where() -> String: return contest.ground_() if contest else main.where
+func _where() -> String: return contest.ground_() if contest else main.big if main.international() else main.where
 func _four(r: Dictionary) -> int: var v: float = r.level; return League.skill(v)
 func _match(s: Vector2) -> void:
 	var u_ := _us(); var r := _them(); var a: Color = u_.shirt; var b: Color = r.shirt; var pa := Club.bright(a); var pb := Club.bright(b); var m := s.x / 2.0; var low := s.y - 238.0
@@ -137,7 +137,7 @@ func _match(s: Vector2) -> void:
 	elif contest is Manager: _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2); open("match")); Ui.text(self, "Your orders from the line count at once.", Rect2(48 + w * 0.51, y + 31, w * 0.49, 57), 27, Color.WHITE, "Medium")
 	elif contest: _pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER"], int(main.league.one), Rect2(48, y, w * 0.49, 88), func(i): main.league.one = i == 1; main.league.store(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48 + w * 0.51, y, w * 0.49, 88), func(i): main.look_from(7 if i else 2); open("match"))
 	else:
-		_pick("PLACE", Place.COURTS.map(func(k): return Place.LIST[k].name), Place.COURTS.find(main.where), Rect2(48, y, w * 0.33, 88), func(i): main.choose_place(Place.COURTS[i]); open("match")); _pick("THE OTHERS", LEVELS.map(func(q): return q[0]), strong, Rect2(48 + w * 0.342, y, w * 0.292, 88), func(i): strong = i; main._save(); open("match"))
+		var spots: Array = Place.VENUES if main.international() else Place.COURTS; _pick("PLACE", spots.map(func(k): return Place.LIST[k].name), spots.find(_where()), Rect2(48, y, w * 0.33, 88), func(i): main.choose_place(spots[i]); open("match")); _pick("THE OTHERS", LEVELS.map(func(q): return q[0]), strong, Rect2(48 + w * 0.342, y, w * 0.292, 88), func(i): strong = i; main._save(); open("match"))
 		_pick("YOU PLAY AS", ["WHOLE TEAM", "ONE PLAYER"], int(main.fives.one), Rect2(48 + w * 0.646, y, w * 0.21, 88), func(i): main.fives.one = i == 1; main._save(); open("match")); _pick("CAMERA", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48 + w * 0.865, y, w * 0.135, 88), func(i): main.look_from(7 if i else 2); open("match"))
 	for q in [[u_, Rect2(70, low - 84, 66, 48)], [r, Rect2(s.x - 136, low - 84, 66, 48)]]: _mark(self, q[0], q[1])
 	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): (contest.open() if contest else open("home")))
@@ -220,7 +220,7 @@ func _go() -> void:
 	var u := _us(); var r := _them(); var line := "%s  ·  %s" % ["%s  ·  %s" % [contest.title(), contest.when_()] if contest else "FRIENDLY MATCH", Place.LIST[_where()].name]; main.tv.cut(Club.bright(u.shirt))
 	if contest: close(); main.play_contest(contest)
 	else: main.play_friendly(LEVELS[strong][1])
-	if main.fives.half == 1: main.fives.phase = "intro"; main.fives._t = 0.0; main.tv.call_(u, r, line)
+	if main.fives.half == 1: main.fives.phase = "intro"; main.fives._t = Entrance.CINEMA; main.tv.call_(u, r, line); if not main.short: main.entrance.call_(u, r, line)
 
 # --- the club: white tiles, his men in them
 func _club(s: Vector2) -> void:
@@ -503,8 +503,28 @@ func _settings(s: Vector2) -> void:
 	_ground(s, "school", 0.62); _tag("SETTINGS"); var w := minf(s.x - 96.0, 900.0)
 	_pick("CAMERA IN A MATCH", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48, 130, w, 108), func(i): main.look_from(7 if i else 2); open("settings"))
 	_pick("SOUND", ["SOUND ON", "SOUND OFF"], int(main.quiet), Rect2(48, 262, w, 108), func(i): main.quiet = i == 1; main._hush(); main._save(); open("settings"))
-	_pick("FRAME RATE ON THE SCREEN", ["HIDE", "SHOW"], int(main.shows_rate), Rect2(48, 394, w, 108), func(i): main.shows_rate = i == 1; main._save(); open("settings"))
+	_pick("BEFORE A MATCH", ["FULL INTRO", "SHORT INTRO"], int(main.short), Rect2(48, 394, w, 108), func(i): main.short = i == 1; main._save(); open("settings"))
+	_pick("FRAME RATE ON THE SCREEN", ["HIDE", "SHOW"], int(main.shows_rate), Rect2(48, 520, w * 0.6, 92), func(i): main.shows_rate = i == 1; main._save(); open("settings"))
+	_key("NAMES", Rect2(s.x - 388, 32, 340, 56), func(): _club_ = ""; open("names"), false, "RENAME CLUBS AND MEN")
 	_back_key(s)
+
+## The owner's own names for clubs and men: touch one, type, done. The line to type in is at the top, where the phone's keyboard does not cover it.
+var _club_ := "" ## whose men are on the right
+var _word := ""
+func _names(s: Vector2) -> void:
+	_ground(s, "school", 0.72); var w := s.x - 96.0; var all: Array = Clubs.ALL.keys(); if _club_ == "": _club_ = all[0]; _word = all[0]
+	var e := LineEdit.new(); e.name = "type"; e.text = Names.now.get(_word, _word); e.max_length = Names.LONG; e.position = Vector2(48, 32); e.size = Vector2(w - 410, 64); e.add_theme_font_override("font", Ui.font("Bold")); e.add_theme_font_size_override("font_size", 42); e.add_theme_color_override("font_color", Ui.NAVY); e.add_theme_color_override("caret_color", Ui.GREEN); e.context_menu_enabled = false; e.select_all_on_focus = true
+	for q in ["normal", "focus"]: var b := Ui.style(Color.WHITE, 3); b.content_margin_left = 18; b.border_width_bottom = 5; b.border_color = Ui.GOLD; e.add_theme_stylebox_override(q, b)
+	var k := _word; e.text_changed.connect(func(t: String): Names.give(k, t); main.league.store()); e.text_submitted.connect(func(_t): e.release_focus(); open("names")); add_child(e); _hit("TYPE", e, func(): e.grab_focus())
+	_key("DONE", Rect2(s.x - 448, 32, 190, 64), func(): open("names"), true); _key("OLD NAME", Rect2(s.x - 248, 32, 200, 64), func(): Names.give(k, k); main.league.store(); open("names"))
+	var g := 6.0; var left := w * 0.66; var c := (left - g * 3) / 4.0; var top := 138.0; var h := (s.y - 100.0 - top - g * 5) / 6.0; Ui.text(self, "CLUBS", Rect2(48, 102, left, 32), 22, Ui.DIM, "SemiBold"); var i := 0
+	for n: String in all + ["YOUR MEN", "PLAYERS 1", "PLAYERS 2"]:
+		var on := n == _club_; var p := Ui.bar(self, Rect2(48 + (c + g) * (i % 4), top + (h + g) * (i / 4), c, h), Ui.GOLD if on else Color(Ui.NAVY, 0.95), Color(1.0, 0.68, 0.0) if on else Color(Ui.NAVY, 0.9)); Ui.text(p, n, Rect2(14, 0, c - 20, h), 25, Ui.NAVY if on else Color.WHITE, "Bold"); i += 1; _hit("club " + n, p, _of.bind(n))
+	var men: Array = Clubs.ALL[_club_][1] if Clubs.ALL.has(_club_) else Club.MEN.values().map(func(q): return q[0]).filter(func(q): return q != "") if _club_ == "YOUR MEN" else Career.CALLED if _club_ == "PLAYERS 1" else Career.MATES
+	var x := 48.0 + left + 16.0; var v := w - left - 16.0; var cols := 1 if men.size() < 7 else 2; var rows := ceili(float(men.size()) / cols); var high := minf((s.y - 100.0 - top - 5.0 * (rows - 1)) / rows, 78.0); Ui.text(self, "THEIR MEN" if men.size() == 4 else "THE MEN", Rect2(x, 102, v, 32), 22, Ui.DIM, "SemiBold"); i = 0; var z := (v - g * (cols - 1)) / cols
+	for n: String in men: var on := n == _word; var p := Ui.box(self, Rect2(x + (z + g) * (i % cols), top + (high + 5.0) * (i / cols), z, high), Ui.GOLD if on else Color.WHITE, 2); Ui.text(p, n, Rect2(12, 0, z - 16, high), 27 if cols == 1 else 21, Ui.NAVY, "Bold"); i += 1; _hit("name " + n, p, func(): _word = n; open("names"))
+	_key("BACK", Rect2(48, s.y - 84, 170, 56), open.bind("settings")); Ui.text(self, "Touch a name, then the white line at the top to type. Letters and figures, twelve at most.", Rect2(240, s.y - 84, w - 200, 56), 22, Ui.DIM, "Medium")
+func _of(n: String) -> void: _club_ = n; _word = n if Clubs.ALL.has(n) else "LATCH" if n == "YOUR MEN" else Career.CALLED[0] if n == "PLAYERS 1" else Career.MATES[0]; open("names")
 
 ## A friendly is over: the card stays, and under it he chooses.
 func _ended(s: Vector2) -> void:

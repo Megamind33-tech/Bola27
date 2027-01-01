@@ -20,7 +20,7 @@ func shot(n: String) -> void:
 	RenderingServer.render_loop_enabled = true; await process_frame; await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], n], 0.92); RenderingServer.render_loop_enabled = false
 func run(n: int) -> void: for t in n: m._idle = 0.0; m._process(1.0 / 60.0)
 func go() -> void:
-	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); RenderingServer.render_loop_enabled = false # needs --fixed-fps 60
+	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.short = true; RenderingServer.render_loop_enabled = false # needs --fixed-fps 60
 	var l: League = m.league; var u: Career = m.career; var f: Fives = m.fives; m.daily.list = []; m.daily.day = Daily.date(); u.dice.seed = 5; l.dice.seed = 5; l.file = "user://career_check.cfg"; f.one = false
 	m.go_home(); run(5); await shot("home"); tap("CAREER"); ok("no man yet: he is made", m.menu.page == "career" and m.menu.hits.has("BEGIN")); tap("face 6"); tap("DEFENCE"); tap("NEXT NAME"); await shot("made"); tap("BEGIN"); ok("he is there: %s, %d, %s" % [u.name_, u.skill(), u.name_of(0)], u.on and u.face == 6 and u.place == 1 and u.name_ == "TANGO"); await shot("hub")
 	ok("six teams, all different", range(6).map(func(i): return u.name_of(i)).all(func(n): return range(6).filter(func(i): return u.name_of(i) == n).size() == 1)); var t := u.four(); ok("his four: %s" % [t.map(func(q): return q[1])], t.size() == 4 and t[1][0] == 6 and range(4).all(func(i): return t.filter(func(q): return q[0] == t[i][0] or q[1] == t[i][1]).size() == 1) and u.four() == t)

@@ -20,7 +20,7 @@ func shot(n: String) -> void:
 	RenderingServer.render_loop_enabled = true; await process_frame; await process_frame; await RenderingServer.frame_post_draw; root.get_texture().get_image().save_jpg("%s/%s.jpg" % [a[0], n], 0.92); RenderingServer.render_loop_enabled = false
 func run(n: int) -> void: for t in n: m._idle = 0.0; m._process(1.0 / 60.0)
 func go() -> void:
-	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); RenderingServer.render_loop_enabled = false # needs --fixed-fps 60
+	seed(4); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.short = true; RenderingServer.render_loop_enabled = false # needs --fixed-fps 60
 	var l: League = m.league; var u: WorldCup = m.world; var f: Fives = m.fives; u.dice.seed = 5; l.dice.seed = 5; l.file = "user://world_check.cfg"; m.daily.list = []; m.daily.day = Daily.date()
 	var poor := []; for a in Nations.ALL: for b in Nations.ALL:
 		if a == b: continue

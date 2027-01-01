@@ -39,7 +39,7 @@ func rival() -> int: return DAYS[mini(day(), 2)][0][1] if grouped() else ties[-1
 func name_of(i: int) -> String: return Nations.name_of(teams[i])
 func title() -> String: return NAME
 func when_() -> String: return "GROUP A, MATCH %d" % (day() + 1) if grouped() else STAGES[stage()]
-func ground_() -> String: return Place.COURTS[(day() + ties.size() * 2) % Place.COURTS.size()]
+func ground_() -> String: return Place.VENUES[day() % 2] if grouped() else Place.VENUES[ties.size() % 2] ## the final is under the lights
 func level(i: int) -> float: return clampf(Nations.ALL[teams[i]][2] + 0.02 * stage(), 0.0, 2.0)
 func shirt() -> Color: return Nations.ALL[me][3]
 func called(k: int) -> String: var i := Nations.faces(me).find(k); return Nations.ALL[me][6][i] if i >= 0 else ""

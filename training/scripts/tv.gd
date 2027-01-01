@@ -32,7 +32,9 @@ func _process(dt: float) -> void:
 	if _t < LONG:
 		_t += dt; queue_redraw(); if _t > LONG * HID and _old.visible: _old.visible = false; _old.texture = null
 	if _title >= 0.0:
-		_title += dt; var f: Fives = main.fives; var on: bool = f.on and f.phase == "intro" and not main.menu.visible; var u := minf(ease_((_title - 0.55) / 0.5), ease_((Fives.INTRO - f._t) / 0.35)); title.visible = on; title.modulate.a = u; var i := 0
+		var f: Fives = main.fives
+		if f._t >= Entrance.CINEMA: _title += dt
+		var on: bool = f.on and f.phase == "intro" and not main.menu.visible; var u := minf(ease_((_title - 0.55) / 0.5), ease_((Fives.INTRO - f._t) / 0.35)); title.visible = on and not main.entrance.on; title.modulate.a = u; var i := 0
 		for c: Control in title.get_children(): c.position.x = float(c.get_meta("x")) - (1.0 - minf(ease_((_title - 0.55 - 0.1 * i) / 0.5), 1.0)) * 900.0; i += 1
 		if not on: _title = -1.0
 func _draw() -> void:

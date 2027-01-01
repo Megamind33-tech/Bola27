@@ -4,7 +4,7 @@ static var W := 3.66 ## half its width
 static var H := 2.44
 static var DEEP := 2.0 ## at the ground; the roof is half as deep
 const POST := 0.06
-static func court(on: bool) -> void: W = 1.5 if on else 3.66; H = 2.0 if on else 2.44; DEEP = 1.2 if on else 2.0; ROOF = 0.8 if on else 1.0
+static func court(on: bool, laws := false) -> void: W = (1.5 if laws else 2.0) if on else 3.66; H = (2.0 if laws else 2.2) if on else 2.44; DEEP = 1.2 if on else 2.0; ROOF = 0.8 if on else 1.0
 static var ROOF := 1.0
 var net := ShaderMaterial.new()
 var hit := 0 ## goals so far
@@ -13,7 +13,9 @@ var _speed := 0.0
 var _in := {}
 var side := 1.0 ## the end it stands at: 1 = x above 0. The other one is worked out as if it stood there too.
 
+var wide := 0.0
 func _ready() -> void:
+	wide = W
 	var white := StandardMaterial3D.new(); white.albedo_color = Color(0.9, 0.9, 0.9); white.roughness = 0.35
 	for s in [-1.0, 1.0]: _bar(Vector3(0, H / 2, s * (W + POST)), Vector3(0, H, 0), POST, white); _bar(Vector3(DEEP * 0.5, 0.02, s * (W + POST)), Vector3(DEEP, 0, 0), 0.025, white); _bar(Vector3(ROOF / 2, H, s * (W + POST)), Vector3(ROOF, 0, 0), 0.02, white)
 	_bar(Vector3(0, H + POST, 0), Vector3(0, 0, 2 * W + 4 * POST), POST, white); _bar(Vector3(DEEP, 0.02, 0), Vector3(0, 0, 2 * W), 0.025, white)

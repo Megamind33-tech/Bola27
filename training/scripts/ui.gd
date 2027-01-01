@@ -12,7 +12,8 @@ static func font(w := "SemiBold") -> Font:
 static func style(c: Color, r := 6) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(r); s.anti_aliasing_size = 0.8; return s
 static func box(on: Control, at: Rect2, c: Color, r := 6) -> Panel: var p := Panel.new(); p.position = at.position; p.size = at.size; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_theme_stylebox_override("panel", style(c, r)); on.add_child(p); return p
 static func text(on: Control, what: String, at: Rect2, high: int, c: Color, w := "SemiBold", side := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var l := Label.new(); l.position = at.position; l.add_theme_font_override("font", font(w)); l.add_theme_font_size_override("font_size", high); l.add_theme_color_override("font_color", c); l.horizontal_alignment = side; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.text = what; l.clip_text = true; on.add_child(l); l.size = at.size; return l
+	var l := Label.new(); l.position = at.position; l.add_theme_font_override("font", font(w)); l.add_theme_font_size_override("font_size", high); l.add_theme_color_override("font_color", c); l.horizontal_alignment = side; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; l.text = Names.said(what); l.clip_text = true; on.add_child(l); l.size = at.size; return l
+static func flag(k: String) -> Texture2D: return load("res://assets/ui/flags/%s.png" % k)
 static func picture(on: Control, what: String, at: Rect2) -> TextureRect:
 	var t := TextureRect.new(); t.texture = load("res://assets/ui/%s.jpg" % what); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; t.position = at.position; t.size = at.size; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(t); return t
 const NAVY := Color(0.043, 0.078, 0.188)

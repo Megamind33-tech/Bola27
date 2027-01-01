@@ -195,6 +195,7 @@ func _wish() -> Vector2:
 		var back_ := foe.normalized().dot(Vector2(sin(man.mind.facing), cos(man.mind.facing))); return -foe.normalized() * (0.38 if back_ > -0.75 or foe.length() < 1.3 else 0.0)
 	if asked == "": return man.want if next == "" else _line * (0.95 if man.mind.pace > 4.0 else 0.75 if man.mind.pace > 2.0 else 0.4)
 	if straight != Vector2.ZERO: return straight * (0.45 if man.mind.pace < 1.9 and _near() else 0.7)
+	if asked == "hard" and not _calmly() and man.mind.pace > 1.9 and absf(wrapf(way - man.mind.facing, -PI, PI)) > 1.3: return Vector2(sin(way), cos(way)) * 0.4 # first the speed out, then round
 	return Vector2(sin(way), cos(way)) * (0.34 if asked != "hard" and man.mind.pace < 1.9 and _near() else 0.85) # he strolls into a pass from standing
 
 func _near() -> bool: var d: Vector3 = man.ball.spot - man.mind.pos; return Vector2(d.x, d.z).length() < 1.6
@@ -247,7 +248,7 @@ func tick() -> void:
 		if m.run_up > 0 or m.struck: man.plant.kick = foot; man.plant.kick_in = m.run_up * Mover.TICK if m.run_up < 9 else 9.0; man.plant.kick_off = Vector3.ZERO
 		else: man.plant.kick_in -= Mover.TICK
 		if still and not m.struck: b.vel = Vector3.ZERO; b._hop = 0.0
-		if m.struck and not _calmly() and Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length() > 0.42: still = false; asked = ""; to = null; straight = Vector2.ZERO; missed_it += 1; graded = "MISSED IT"; return # he swings and it is not there: no ball flies without a boot
+		if m.struck and not _calmly() and Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length() > 0.42: still = false; asked = "hard" if asked == "hard" and _asked_for < 75 else ""; to = null; straight = Vector2.ZERO; _snap_at = 0; missed_it += 1; graded = "MISSED IT"; return # he swings and it is not there: no ball flies without a boot
 		if m.struck: still = false; _shoot(m, b)
 		return
 	if still: _run_up(m, b); return
@@ -458,7 +459,7 @@ func _hasty(m: Mover) -> bool: return asked != "" and not _calmly() and _asked_f
 ## The kicks that can send it the way it has to go from how he is facing: straight on he turns his body to it, to the side he opens his leg, behind him he uses his heel.
 func _ways(m: Mover) -> Array:
 	var o := wrapf(way - m.facing, -PI, PI); var side := "" if o > 0.0 else "_m"; var got := []
-	if absf(o) < (1.75 + 0.25 * _urge() if _hasty(m) else 1.1): var k := "hard" if asked == "lob" else asked; got.append_array(["kick_" + k, "kick_" + k + "_m"])
+	if absf(o) < (1.75 + (0.65 if asked == "hard" else 0.25) * _urge() if _hasty(m) else 1.1): var k := "hard" if asked == "lob" else asked; got.append_array(["kick_" + k, "kick_" + k + "_m"])
 	if asked == "side" and (not _turns or not _calmly()) and has.quick and absf(o) > 0.7 and absf(o) < 1.95 and m.state == "move": got.append("kick_wide" + side)
 	if asked == "side" and (not _turns or _urge() > 0.3) and has.heel and absf(o) > 1.9 and m.state in (["move"] if _calmly() else ["move", "cut", "idle", "run_start"]) and m.pace < 4.4 + 1.4 * _urge(): got.append_array(["kick_heel", "kick_heel_m"])
 	return got
@@ -491,7 +492,7 @@ func _snap(m: Mover, b: Ball) -> bool:
 	var k := _best(m); if k.is_empty() or k[2] > ((2.8 + 1.7 * _urge() if not _calmly() else 2.0) if _hasty(m) else 1.45): return false
 	var c := m.copy(); var r := _rehearse(c, k); var p := b.spot; var v := b.vel; var g := 0.0 if _calmly() else b.skid # just touched, it still skids and slows down more
 	for i in int(r[0]): v = v.normalized() * Ball._slow(v.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; p += v * Mover.TICK
-	var need: Vector3 = p - r[1]; need.y = 0.0; if need.length() > ((0.52 + 0.3 * _urge() if not _calmly() else 0.42) if _hasty(m) else 0.32): return false
+	var need: Vector3 = p - r[1]; need.y = 0.0; if need.length() > ((0.52 + (0.42 if asked == "hard" else 0.3) * _urge() if not _calmly() else 0.42) if _hasty(m) else 0.32): return false
 	if not _open(): return false
 	m.kick(k[0], k[1], _quick(), way); m.slide = need / m.n; left = -1; return true
 
@@ -620,7 +621,7 @@ func _chase() -> void:
 	if not _calmly() and near and gap.length() > 0.7 and b.vel.dot(gap) > 0.0 and Vector2(b.vel.x, b.vel.z).length() > 2.5 and absf(Vector2(b.vel.x, b.vel.z).angle_to(_wish())) > 0.9: near = false
 	var lead := gap + b.vel * 0.4; var side := absf(wrapf(atan2(lead.x, lead.z) - m.facing, -PI, PI)); var fetch := Vector2(lead.x, lead.z).normalized() * (0.35 if side > 0.6 and gap.length() < (1.6 if _calmly() else 2.6) else clampf(gap.length() / 1.5, 0.45, 1.0))
 	if _look_at > 0: m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or b.vel.length() > 3.6)) and (_calmly() or side < 0.7); return
-	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn and (_calmly() or gap.length() < 0.75) else fetch; m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or b.vel.length() > 3.6)) and (_calmly() or side < 0.7)
+	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn and not (asked == "hard" and not _calmly() and gap.length() > 0.55) and (_calmly() or gap.length() < 0.75) else fetch; m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or b.vel.length() > 3.6)) and (_calmly() or side < 0.7)
 	var c := m.copy(); var p := b.spot; var v := b.vel; var least := 9.0; var got := []; var quick_: bool = not _calmly() and v.length() > 2.2; var arm := 0.6 if quick_ else 0.42 # in a match he stretches for a ball that runs across him
 	for i in 60:
 		c.tick(); v *= 1.0 - Ball._loses(v.length()) * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK

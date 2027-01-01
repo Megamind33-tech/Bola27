@@ -3,7 +3,7 @@ import sys, numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 TOP, LOW = 0.25, 0.70 # of the height; place.gdshader has the same two
-NAMES = {"roof": "sunset_jhbcentral", "beach": "spiaggia_di_mondello", "estate": "urban_courtyard_02", "school": "school_quad", "field": "suburban_football_field"}
+NAMES = {"roof": "sunset_jhbcentral", "beach": "spiaggia_di_mondello", "estate": "urban_courtyard_02", "school": "school_quad", "field": "suburban_football_field", "stadium": "stadium_01", "arena": "circus_arena"}
 HIDE = {"estate": [(0.108, 0.352, 0.142, 0.432)], "school": [(0.470, 0.4905, 0.523, 0.518)]} # writing on real buildings: painted over
 for n, p in NAMES.items():
     im = Image.open("%s/%s.jpg" % (sys.argv[1], p)).convert("RGB"); w, h = im.size

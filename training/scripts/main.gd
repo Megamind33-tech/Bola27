@@ -20,6 +20,9 @@ var league := League.new(self)
 var pitch: Pitch
 var place: Place ## where they are
 var where := "roof" ## and where the matches are played
+var big := "arena" ## and those of countries
+func international() -> bool: return land != "" or guest != ""
+func ground() -> String: return fives.contest.ground_() if fives.contest else big if international() else where
 var driven := false ## a check leads him instead of the thumb
 var keeping := false ## shots at a goalkeeper: his team mate is in goal
 var high := false ## high balls instead of passes along the ground
@@ -63,6 +66,8 @@ var hud := Hud.new()
 var menu := Menu.new()
 var contact: Contact
 var tv := Tv.new()
+var entrance := Entrance.new()
+var short := false ## only the camera flying in before a match, not the whole entrance
 var rules := "street" ## "street": boards, no stops; "futsal": the laws of futsal
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
 var quiet := false
@@ -97,7 +102,7 @@ func _ready() -> void:
 	cam.fov = 34; add_child(cam); _load(); _panel(); _look = man.position + Vector3.UP; get_tree().quit_on_go_back = false; if mate and not OS.get_cmdline_args().has("-s"): go_home() # the checks begin with the drills
 
 ## A word in the middle of the picture.
-func say(what: String) -> void: word.text = what; word.modulate = Color(1, 1, 1, 2.5)
+func say(what: String) -> void: word.text = Names.said(what); word.modulate = Color(1, 1, 1, 2.5)
 
 func give(on: bool) -> void:
 	bare = not on; man.touch.reset(); if mate and mate.ball: mate.touch.reset(); mate.ball = null
@@ -169,7 +174,7 @@ func _names() -> void:
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
 	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
-	full.add_child(menu); menu.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
+	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
 
 # --- in and out of the pages
 func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")
@@ -184,7 +189,10 @@ func visitors(good: float) -> Dictionary:
 	var r := Nations.side(guest, Nations.ALL[land][3] if land else club.shirt(), Nations.faces(land) if land else club.plays); r.level = clampf(good + (Nations.ALL[guest][2] - 1.6) * 0.4, 0.0, 2.0); r.set("asked", good); return r
 func look_from(v: int) -> void: eye = v; _save(); if fives.on and not show_off: view = v
 func play_by(k: String) -> void: rules = k; _save()
-func choose_place(k: String) -> void: where = k; _save()
+func choose_place(k: String) -> void:
+	if k in Place.VENUES: big = k
+	else: where = k
+	_save()
 ## The man his owner made: in a match he is one of the drills' two, put aside.
 func owner_() -> Runner: return fives._was[0] if fives.on else man
 func _paused() -> bool: return menu.visible and not show_off
@@ -261,13 +269,14 @@ func play_contest(c) -> void: _on_with_it(); _balls(false); _duel(false); _keep(
 
 func _save() -> void:
 	if not OS.has_feature("mobile"): return
-	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "rules", rules); c.set_value("game", "land", land); c.set_value("game", "guest", guest); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
+	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "where", where); c.set_value("game", "big", big); c.set_value("game", "short", short); c.set_value("game", "rules", rules); c.set_value("game", "land", land); c.set_value("game", "guest", guest); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
 
 func _load() -> void:
 	var c := ConfigFile.new(); if not OS.has_feature("mobile") or c.load(OWNER) != OK: return
 	_gift = clampi(int(c.get_value("player", "gift", _gift)), 0, GIFTS.size() - 1); man.touch.style = clampi(int(c.get_value("player", "style", 0)), -1, 1); var had: Dictionary = c.get_value("player", "moves", {})
 	for k: String in man.touch.has: man.touch.has[k] = bool(had.get(k, true))
 	man.touch.prefer = clampi(int(c.get_value("player", "foot", -1)), -1, 1); var w := str(c.get_value("game", "where", where)); if w in Place.COURTS: where = w
+	short = bool(c.get_value("game", "short", false)); w = str(c.get_value("game", "big", big)); if w in Place.VENUES: big = w
 	land = str(c.get_value("game", "land", "")); guest = str(c.get_value("game", "guest", "")); if not Nations.ALL.has(land): land = ""
 	if not Nations.ALL.has(guest) or guest == land: guest = ""
 	rules = "futsal" if str(c.get_value("game", "rules", rules)) == "futsal" else "street"
@@ -463,14 +472,15 @@ func tick(dt: float) -> void:
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
 	if fives.on and fives.phase == "goal" and fives._t > 1.15 and fives.led(): # the television goes to the scorer: from in front of him, near the ground
 		var h := fives.hero.position; _at_him = h if fives._t < 1.3 else _at_him.lerp(h, 1.0 - exp(-6.0 * dt)); cam.position = _at_him + Vector3(-1.3, 1.25, 5.6); aim = _at_him + Vector3(0.25, 0.72, 0)
-	if fives.on and fives.phase == "intro": # the camera flies in: low along the line, then up to where it stays
-		var u := smoothstep(0.0, 1.0, clampf(fives._t / Fives.INTRO, 0.0, 1.0)); var from := Vector3(-11.0, 1.25, 7.6); cam.position = from.lerp(cam.position, u) + Vector3(0, 1.1 * sin(u * PI), 0); aim = Vector3(-1.0, 1.0, 0).lerp(aim, u)
+	if fives.on and fives.phase == "intro" and entrance.on: aim = entrance.film(cam)
+	elif fives.on and fives.phase == "intro": # the camera flies in: low along the line, then up to where it stays
+		var u := smoothstep(0.0, 1.0, clampf((fives._t - Entrance.CINEMA) / (Fives.INTRO - Entrance.CINEMA), 0.0, 1.0)); var from := Vector3(-11.0, 1.25, 7.6); cam.position = from.lerp(cam.position, u) + Vector3(0, 1.1 * sin(u * PI), 0); aim = Vector3(-1.0, 1.0, 0).lerp(aim, u)
 	if fives.on and fives.cut_ < Fives.CUT + Fives.BACK and fives.laws and fives.laws.taker and fives.led(): # a kick is to be taken: first a look at him, then back to the game
 		var l: Futsal = fives.laws; var h := l.taker.position; var g := Fives.up(l._look()); var side := g.cross(Vector3.UP); var u := smoothstep(0.0, 1.0, (fives.cut_ - Fives.CUT) / Fives.BACK); var from := h + g * 4.6 + side * 1.5 + Vector3(0, 1.25, 0); var at := h + Vector3(0, 0.95, 0)
 		if l.kind in ["free", "ten", "penalty"]: from = l.spot - g * 5.6 + side * 1.6 + Vector3(0, 1.9, 0); at = l.spot + g * 4.0 + Vector3(0, 0.8, 0)
 		if u <= 0.0: _look = l.spot + Vector3(0, 0.95, 0)
 		cam.position = from.lerp(cam.position, u); aim = at.lerp(aim, u)
-	cam.look_at(aim)
+	cam.look_at(aim); if entrance.on and entrance.tilt: cam.rotate_object_local(Vector3.BACK, entrance.tilt)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
 
 func _drill(dt: float) -> void:
@@ -479,7 +489,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.48.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.49.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
