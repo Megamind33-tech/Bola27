@@ -95,7 +95,7 @@ class Score extends Control:
 
 ## Where everybody is.
 class Chart extends Control:
-	const S := 4.4 ## to a metre
+	const S := 3.55 ## to a metre
 	var fives: Fives
 	var ours := Color(0.25, 0.52, 1.0)
 	func _draw() -> void:
@@ -110,7 +110,7 @@ func build(m) -> void:
 		var k := Key.new(); k.kind = d[0]; k.word = d[0]; k.size = Vector2(d[2], d[2]); k.set_meta("at", d[1]); k.mouse_filter = MOUSE_FILTER_IGNORE; add_child(k); keys[d[0]] = k; k.set_meta("by", -1)
 	pause = Ui.box(self, Rect2(0, 0, 64, 52), Color(0.02, 0.03, 0.05, 0.42), 8); for i in 2: Ui.box(pause, Rect2(22 + 13 * i, 14, 7, 24), Color.WHITE, 2)
 	add_child(rate); rate.add_theme_font_override("font", Ui.font()); rate.add_theme_font_size_override("font_size", 20); rate.modulate.a = 0.8; add_child(sums); sums.visible = false; add_child(strip); strip.visible = false; add_child(toast); toast.visible = false; for q: Control in [sums, strip, toast]: q.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(bench); bench.visible = false; bench.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(booked); booked.visible = false; booked.mouse_filter = MOUSE_FILTER_IGNORE; add_child(bench); bench.visible = false; bench.mouse_filter = MOUSE_FILTER_IGNORE
 	place_()
 
 func place_() -> void:
@@ -135,12 +135,16 @@ func show_() -> void:
 	elif not goal: _shows = null
 	if strip.visible != goal: strip.visible = goal; _came = 0.0
 	if goal: _came += minf(get_process_delta_time(), 0.05); _slide(); strip.get_node("again").visible = again
-	var bare: bool = over or again or f.on and f.phase in ["goal", "intro"] # the glass is cleared for the pictures
+	var bare: bool = over or again or f.on and (f.phase in ["goal", "intro"] or f.laws and f.laws.taker and f.cut_ < Fives.CUT) # the glass is cleared for the pictures
 	score.visible = f.on and f.phase != "intro"; stick.visible = not bare; pause.visible = not again and not over; chart.visible = f.on and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
 	if f.on and f.watched:
 		stick.visible = false; for k: String in keys: keys[k].visible = false
 		chart.position = Vector2(get_viewport().get_visible_rect().size.x - 150.0, 150.0)
 	if bench.visible != (f.on and f.watched and not bare): bench.visible = f.on and f.watched and not bare; if bench.visible: _orders()
+	var bk: Array = f.laws.shown if f.on and f.laws else []; var see: bool = not bk.is_empty() and bk[2] < 3.4 and not over and not goal and not again
+	if see and _booked != bk[0]: _booked = bk[0]; _card(f, bk)
+	elif not see: _booked = null
+	booked.visible = see; if see: booked.position.x = -760.0 * (1.0 - Tv.ease_((bk[2] - 0.35) / 0.4)) - 760.0 * Tv.ease_((bk[2] - 3.0) / 0.4)
 	if over or goal or again: main.word.modulate.a = 0.0 # the picture says it
 
 ## What the man at the line can say, all in one row: a touch on one of them changes it at once.
@@ -184,6 +188,15 @@ func _done(d: Array) -> void:
 func _wipe(c: Control) -> void:
 	for q in c.get_children(): c.remove_child(q); q.queue_free()
 
+## A card: who gets it, for how long his side is a man short.
+var booked := Control.new()
+var _booked = null
+func _card(f: Fives, q: Array) -> void:
+	_wipe(booked); var r: Runner = q[0]; var t: int = f.team[r]; var red: bool = q[1] == "RED"; var ink := Color(0.90, 0.10, 0.12) if red else Color(1.0, 0.83, 0.05); var y := 150.0; var paint := Club.bright(f.shirt() if t == 0 else f.rival.shirt)
+	var pic := Ui.bar(booked, Rect2(44, y, 120, 128), paint.darkened(0.1), paint.darkened(0.55)); pic.clip_contents = true; Ui.portrait(pic, r.face, Vector2(-4, 4), 142, f.kit() if t == 0 else Kit.side(f.rival))
+	Ui.bar(booked, Rect2(164, y, 440, 72), Ui.NAVY, Color(Ui.NAVY, 0.94), 0.0, 20.0); Ui.text(booked, "%d  %s" % [r.number, f.named(r)], Rect2(256, y, 330, 72), 38, Color.WHITE, "Bold"); var c := Ui.box(booked, Rect2(190, y + 9, 38, 54), ink, 5); c.rotation = 0.12
+	Ui.bar(booked, Rect2(164, y + 72, 420, 56), ink, ink, 0.0, 16.0); Ui.text(booked, "SENT OFF  ·  A MAN SHORT" if red else "YELLOW CARD", Rect2(190, y + 72, 380, 56), 27, Color.WHITE if red else Ui.NAVY, "Bold")
+
 ## The strip at the bottom: his picture, his number, how hard he hit it.
 func _goal(f: Fives) -> void:
 	_wipe(strip); var s := get_viewport().get_visible_rect().size; var x := s.x / 2.0 - 370.0; var y := s.y - 200.0; var h: Runner = f.hero; var t: int = f.team[h]; var shirt: Color = f.shirt() if t == 0 else f.rival.shirt; var paint := Club.bright(shirt)
@@ -196,7 +209,7 @@ func _goal(f: Fives) -> void:
 func _sums(f: Fives) -> void:
 	_wipe(sums); var s := get_viewport().get_visible_rect().size; Ui.shade(sums, Rect2(Vector2.ZERO, s), Color(Ui.NAVY, 0.55), Color(Ui.NAVY, 0.65)); var x := s.x / 2.0 - 500.0; var y := 110.0; var a: Color = f.shirt(); var b: Color = f.rival.shirt; var pa := Club.bright(a); var pb := Club.bright(b)
 	Ui.bar(sums, Rect2(x, y, 1000, 500), Color(Ui.NAVY, 0.96), Color(Ui.NAVY, 0.96)); Ui.bar(sums, Rect2(x, y, 380, 150), pa.darkened(0.25), Ui.NAVY); Ui.bar(sums, Rect2(x + 620, y, 380, 150), Ui.NAVY, pb.darkened(0.25))
-	for q in [[f.sides[0], a, x + 4.0], [f.sides[1], b, x + 818.0]]: var hold := Control.new(); hold.clip_contents = true; hold.position = Vector2(q[2], y - 44); hold.size = Vector2(178, 194); hold.mouse_filter = MOUSE_FILTER_IGNORE; sums.add_child(hold); Ui.portrait(hold, q[0].men[3].face, Vector2.ZERO, 200, f.kit() if q[0] == f.sides[0] else Kit.side(f.rival))
+	for q in [[f.sides[0], a, x + 4.0], [f.sides[1], b, x + 818.0]]: var hold := Control.new(); hold.clip_contents = true; hold.position = Vector2(q[2], y - 44); hold.size = Vector2(178, 194); hold.mouse_filter = MOUSE_FILTER_IGNORE; sums.add_child(hold); Ui.portrait(hold, q[0].men[-1].face, Vector2.ZERO, 200, f.kit() if q[0] == f.sides[0] else Kit.side(f.rival))
 	Ui.text(sums, "HALF TIME" if f.phase == "half" else "FULL TIME", Rect2(x + 350, y + 14, 300, 34), 27, Ui.GOLD, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(sums, "%d - %d" % [f.sides[0].score, f.sides[1].score], Rect2(x + 350, y + 44, 300, 96), 84, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 	for q in [[f.kit(), f.land(), x + 306.0], [Kit.side(f.rival), str(f.rival.get("nation", "")), x + 614.0]]:
 		if q[1]: Menu._flag(sums, q[1], Rect2(q[2] + 14, y + 22, 56, 42))

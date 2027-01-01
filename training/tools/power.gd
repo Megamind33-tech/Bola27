@@ -8,7 +8,7 @@ func slide(p: Vector2) -> void: var d := InputEventScreenDrag.new(); d.index = 1
 func set_(f: Fives, d: float, z: float) -> void: # a man with the ball this far from goal, the others out of the way
 	f._drop(); f.kickoff(0); f.opening = false; f.phase = "play"; var h: Runner = f.sides[0].men[3]
 	for i in [1, 2]: f.sides[0].men[i].position = Vector3(-12, 0, 5.0 * (i * 2 - 3)); f.sides[1].men[i].position = Vector3(-10, 0, 4.0 * (i * 2 - 3))
-	f.sides[1].men[3].position = Vector3(-8, 0, 0); f.sides[1].men[0].position = Vector3(18.4, 0, z * 0.1); h.position = Vector3(20.0 - d, 0, z); h.facing = PI / 2; m.man = h; f._own(h, false); m.ball.put(h.position + Vector3(0.6, 0, 0)); h.want = Vector2(0.5, 0); m._thumb = Vector2.ZERO
+	f.sides[1].men[3].position = Vector3(-8, 0, 0); f.sides[1].men[0].position = Vector3(Fives.L - 1.6, 0, z * 0.1); h.position = Vector3(Fives.L - d, 0, z); h.facing = PI / 2; m.man = h; f._own(h, false); m.ball.put(h.position + Vector3(0.6, 0, 0)); h.want = Vector2(0.5, 0); m._thumb = Vector2.ZERO
 func _go() -> void:
 	var a := OS.get_cmdline_user_args(); seed(int(a[0]) if a else 1); var shots := int(a[1]) if a.size() > 1 else 16; m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.league.file = ""; m.daily.list = []
 	m._start(4); await process_frame; var f: Fives = m.fives; var bad := 0; run(5); if a.size() > 2: f.level = float(a[2])

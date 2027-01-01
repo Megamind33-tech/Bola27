@@ -15,7 +15,7 @@ uniform vec2 photo = vec2(4.0, 10.0); // from so far outside the lines it turns 
 varying vec2 at; varying vec3 all;
 void vertex() { all = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; at = all.xz; }
 void fragment() {
-	vec2 a = abs(at); vec2 o = max(a - half, vec2(0.0)); float out_ = length(o); float far = photo.x < 0.0 ? 0.0 : smoothstep(photo.x, photo.y, out_);
+	vec2 a = abs(at); vec2 o = max(a - half, vec2(0.0)); if (at.y > 0.0 && photo.y < 6.0) o.y *= 0.05; float out_ = length(o); float far = photo.x < 0.0 ? 0.0 : smoothstep(photo.x, photo.y, out_);
 	vec3 c = vec3(0.0);
 	if (far < 1.0) {
 		float big = texture(wear, at.yx * 0.031 + 0.2).r; float mid_ = texture(wear, at * 0.11).r;

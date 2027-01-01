@@ -30,6 +30,7 @@ func go() -> void:
 	tap("SETTINGS"); tap("CLOSE"); ok("close camera", m.eye == 7); tap("SIDE"); tap("SHOW"); run(40); tap("HIDE"); tap("SOUND OFF"); tap("SOUND ON"); ok("sound", not m.quiet); tap("BACK"); tap("MY PLAYER"); tap("move bike") if m.menu.hits.has("move bike") else null; tap("90"); ok("skill", m._gift == 2); tap("75"); tap("BACK")
 	for w in Place.COURTS:
 		tap("PLAY NOW"); tap(Place.LIST[w].name); tap("ONE PLAYER" if w == "beach" else "WHOLE TEAM"); tap("TOP"); tap("KICK OFF"); tap("PLAY") if w != "beach" else run_(5.0); run(30); ok("a match at " + w, m.fives.on and m.place.here == w and not m.menu.visible and m.fives.led() and m.fives.one == (w == "beach") and m.fives.level > 0.9)
+		for i in 500: if m.fives.waits: run(1)
 		var p: Vector2 = m.hud.stick.position; var x0: Vector3 = m.man.position; touch(0, p + Vector2(80, 0), true); var d := InputEventScreenDrag.new(); d.index = 0
 		for i in 30: d.position = p + Vector2(200, sin(i * 0.4) * 20.0); m._input(d); run(1)
 		ok("the stick has moved", m.hud.stick.position == p and m.hud.stick.push.length() <= 1.001); ok("he runs right", m.man.position.x > x0.x + 0.2); d.position = p + Vector2(-80, 0); m._input(d); ok("and at once left", m.man.want.x < -0.5); touch(0, d.position, false)

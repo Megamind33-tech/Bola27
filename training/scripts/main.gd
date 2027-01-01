@@ -158,11 +158,13 @@ func _look_up(dt: float) -> void:
 ## What each key does depends on who has the ball.
 func _names() -> void:
 	var own: bool = fives.mine() if fives.on else man.ball != null or not duelling; var n := {"PASS": "PASS", "SHOOT": "SHOOT", "LOB": "CROSS", "THROUGH": "THROUGH"}
-	if fives.on and not own and fives.one: n = {"PASS": "CALL", "SHOOT": "", "LOB": "", "THROUGH": ""} if fives.ours() else {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": ""}
-	elif fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "KEEPER", "LOB": "SLIDE", "THROUGH": "SWITCH"}
+	if fives.on and not own and fives.one: n = {"PASS": "CALL", "SHOOT": "", "LOB": "", "THROUGH": ""} if fives.ours() else {"PASS": "PRESS", "SHOOT": "CLEAR", "LOB": "SLIDE", "THROUGH": "KEEPER"}
+	elif fives.on and not own: n = {"PASS": "PRESS", "SHOOT": "CLEAR", "LOB": "SLIDE", "THROUGH": "KEEPER"}
 	elif fives.on and fives.hands(): n = {"PASS": "THROW", "SHOOT": "LONG", "LOB": "KICK", "THROUGH": "THROUGH"}
 	elif not own: n = {"PASS": "TACKLE", "SHOOT": "", "LOB": "SLIDE", "THROUGH": ""}
+	elif fives.on and fives.deep(man): n["SHOOT"] = "CLEAR"
 	if not fives.on: n["THROUGH"] = ""
+	hud.keys["TRICK"].word = "SWITCH" if fives.on and not own and not fives.one else "TRICK"
 	for k: String in n: hud.keys[k].word = n[k]
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
@@ -178,7 +180,7 @@ func _let_go() -> void: # no finger counts any more
 func play_friendly(good: float) -> void: _on_with_it(); _balls(false); _duel(false); _keep(false); _leave(); fives.rival = visitors(good); fives.name_ = Nations.name_of(land) if land else League.YOU; fives.start()
 ## The others in a friendly. A strong country is stronger than a weak one at the same level.
 func visitors(good: float) -> Dictionary:
-	if guest == "": var r := Fives.RIVAL.duplicate(); r.level = good; return r
+	if guest == "": var r := Clubs.fill(Fives.RIVAL.duplicate(), club.plays); r.level = good; return r
 	var r := Nations.side(guest, Nations.ALL[land][3] if land else club.shirt(), Nations.faces(land) if land else club.plays); r.level = clampf(good + (Nations.ALL[guest][2] - 1.6) * 0.4, 0.0, 2.0); r.set("asked", good); return r
 func look_from(v: int) -> void: eye = v; _save(); if fives.on and not show_off: view = v
 func play_by(k: String) -> void: rules = k; _save()
@@ -206,9 +208,9 @@ func _input(e: InputEvent) -> void:
 					elif fives.on and fives.hands() and b in Hud.Key.WHICH: fives.order(b)
 					elif fives.on and not fives.mine() and b in Hud.Key.WHICH: # without the ball the same keys win it back
 						match b:
-							"THROUGH": fives.change()
 							"LOB" when not (fives.one and fives.ours()): fives.tackle(true)
-							"SHOOT" when not (fives.one and fives.ours()): fives.calling = true; hud.keys[b].set_meta("by", e.index)
+							"SHOOT" when not (fives.one and fives.ours()): fives.clear_()
+							"THROUGH" when not (fives.one and fives.ours()): fives.calling = true; hud.keys[b].set_meta("by", e.index)
 							"PASS" when fives.one and fives.ours(): fives.wants = 2.5
 							"PASS": fives.press(); hud.keys[b].set_meta("by", e.index)
 					elif b == "LOB" and duelling and man.ball == null: duel.slide()
@@ -219,14 +221,15 @@ func _input(e: InputEvent) -> void:
 					elif b in Hud.Key.WHICH:
 						if man.ball and (man.touch.mine() or man.touch.coming) and _hold == "" and man.state != "kick": _hold = b; _charge = 0.0; _from = e.position; blast = false; _rush = man.sprint or _ran < 0.5; hud.keys[b].set_meta("by", e.index)
 					elif b == "TRICK":
-						if man.ball: man.touch.trick()
+						if fives.on and not fives.mine(): fives.change()
+						elif man.ball: man.touch.trick()
 					return
 			var s := get_viewport().get_visible_rect().size; if _stick < 0 and e.position.x < s.x * 0.45 and e.position.y > s.y * 0.3: _stick = e.index; _leave(); _steer(e.position)
 		else:
 			if e.index == _stick: _stick = -1; man.want = Vector2.ZERO
 			if hud.keys["SPRINT"].get_meta("by", -1) == e.index: man.sprint = false; _ran = 0.0; hud.keys["SPRINT"].set_meta("by", -1)
 			if hud.keys["PASS"].get_meta("by", -1) == e.index: fives.pressing = false
-			if hud.keys["SHOOT"].get_meta("by", -1) == e.index: fives.calling = false
+			if hud.keys["THROUGH"].get_meta("by", -1) == e.index: fives.calling = false
 			if _hold != "" and hud.keys[_hold].get_meta("by", -1) == e.index: hud.keys[_hold].set_meta("by", -1); _hold = _release()
 	elif e is InputEventScreenDrag and _hold == "SHOOT" and not _late and e.index == int(hud.keys["SHOOT"].get_meta("by", -1)):
 		blast = _from.y - e.position.y > (26.0 if blast else 42.0) # back down takes it back
@@ -437,7 +440,7 @@ func tick(dt: float) -> void:
 	_names()
 	if fives.on:
 		var him: Runner = fives.who(); var o := (ball.position - him.position) * Vector3(0.5, 0, 0.5); if fives.phase == "goal" and fives._t > 0.45: o = Vector3.ZERO
-		var see_ := him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0); if view == 2: see_.z = minf(see_.z, 6.5) # never down past the edge of the place
+		var see_ := him.position + o.limit_length(5.0) + Vector3(0, 0.95, 0); if view == 2: see_.z = minf(see_.z, Fives.B - 3.5) # never down past the edge of the place
 		_look = _look.lerp(see_, 1.0 - exp(-4.0 * dt))
 	else: _look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt))
 	_swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
@@ -462,6 +465,11 @@ func tick(dt: float) -> void:
 		var h := fives.hero.position; _at_him = h if fives._t < 1.3 else _at_him.lerp(h, 1.0 - exp(-6.0 * dt)); cam.position = _at_him + Vector3(-1.3, 1.25, 5.6); aim = _at_him + Vector3(0.25, 0.72, 0)
 	if fives.on and fives.phase == "intro": # the camera flies in: low along the line, then up to where it stays
 		var u := smoothstep(0.0, 1.0, clampf(fives._t / Fives.INTRO, 0.0, 1.0)); var from := Vector3(-11.0, 1.25, 7.6); cam.position = from.lerp(cam.position, u) + Vector3(0, 1.1 * sin(u * PI), 0); aim = Vector3(-1.0, 1.0, 0).lerp(aim, u)
+	if fives.on and fives.cut_ < Fives.CUT + Fives.BACK and fives.laws and fives.laws.taker and fives.led(): # a kick is to be taken: first a look at him, then back to the game
+		var l: Futsal = fives.laws; var h := l.taker.position; var g := Fives.up(l._look()); var side := g.cross(Vector3.UP); var u := smoothstep(0.0, 1.0, (fives.cut_ - Fives.CUT) / Fives.BACK); var from := h + g * 4.6 + side * 1.5 + Vector3(0, 1.25, 0); var at := h + Vector3(0, 0.95, 0)
+		if l.kind in ["free", "ten", "penalty"]: from = l.spot - g * 5.6 + side * 1.6 + Vector3(0, 1.9, 0); at = l.spot + g * 4.0 + Vector3(0, 0.8, 0)
+		if u <= 0.0: _look = l.spot + Vector3(0, 0.95, 0)
+		cam.position = from.lerp(cam.position, u); aim = at.lerp(aim, u)
 	cam.look_at(aim)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
 
@@ -471,7 +479,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.47.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.48.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

@@ -156,6 +156,18 @@ Open: LEGENDS is hardly harder than STRONG; passing orders are weak; orders and 
 - The levels (scripted thumb, games of a minute, several sets of seeds together): EASY 48:22 in 64, STRONG 30:25 in 64, LEGENDS 51:52 in 104. LEGENDS is still only a little harder than STRONG; single sets of 32 went from 12:23 to 27:17, so never judge by one.
 Open: about one shot in eight with the ball half a metre off takes over a second (KEYS seed 22, the same in 0.46.0); some balls still roll in late.
 
+### 0.48.0: cards, restarts like on television, a bigger court, and the ball gets to your man
+- **Cards in futsal** (`scripts/futsal.gd`): yellow and red, two yellows are a red; a man short for 30 s, then a substitute comes on. TV strip for both. Rivals never slide, so theirs come only from trips.
+- **Restarts:** kick-in, corner, goal clearance and free kick cut to a second camera while the ball and the men are placed (`_scene`). Kick-offs and street free kicks wait until everybody stands in his place, then the whistle goes (1.5 s at the least, 7 s at the most). A key pressed before it is kept.
+- **Keys:** square SHOOT, without the ball CLEAR; triangle THROUGH, without the ball KEEPER; TRICK without the ball SWITCH.
+- **Court** 50 x 26 m instead of 40 x 20 (`Fives.L`, `Fives.B`); the four places were made larger with it.
+- **Getting to the ball:** `Touch._meet` works out the first place on the ball's way where he can be in time from the run he is in. Before, he ran for where the ball was, and crossed its line. `tools/gets.gd -- seed tries`, passes to the man under the thumb whatever the stick says, his AND kept half a second: 79 % -> 90 % of 660. And `_help` puts a leg out for a ball that passes within about a metre (`tools/nearly.gd -- seed seconds level [nohelp]`).
+  In matches with rivals round him far less of it shows. A ball comes within a metre of his man; a rival is nearest to it 0.75 s later (32 games of 90 s each, level 1.25): without the leg 27 %, with it 24 %, with the leg but the old running 22 %. All within chance. The rivals receive better too: their shots 29 -> 52, ours 81 -> 85.
+  Tried and worse: taking a near meeting place he can only just miss (82 %, 80 %), going on meeting a ball that is long past him (87 %).
+- Levels on the new court (scripted thumb, 24 games of a minute, one set of seeds only): EASY 14:3, LEGENDS 5:10; no game stood still.
+- Found on the way: a kick-off by the rivals froze for 8 s (5 to 9 in 48 to 72 games) because the man under the thumb stood where nobody could send him to his place.
+Open: one pass in ten still gets away from him, and one ball in four near him is lost when a rival is there; the rest of the list under 0.47.0.
+
 ### Asked for next, in this order
 1. More real and believable: judged frame by frame from the game's camera (runs, turns, touches, faces, light). 2. Manager. 3. Friends online (server: the owner decides).
 No real money, no lucky boxes.

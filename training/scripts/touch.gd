@@ -867,12 +867,15 @@ func _receive(m: Mover, b: Ball) -> void:
 	if _go_and_meet(m, b, gap): return
 	if man.want.length() > 0.12: # the thumb says which way he takes it; he runs to meet it by himself, unless he is told to sprint
 		var q := b.spot; var u := b.vel; var g := b.skid; m.want = man.want; m.sprint = man.sprint
-		if not man.sprint and m.state != "kick" and gap.length() > 1.6:
+		if m.state != "kick" and gap.length() > 1.6: # also when he is told to sprint: nobody runs away from a pass
 			for i in 170:
 				u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK
 				var d := Vector2(q.x - m.pos.x, q.z - m.pos.z)
-				if i * Mover.TICK > d.length() / 3.6 + 0.25 or u.length() < 0.3 or i == 169: m.want = d.normalized() * clampf(d.length() * 0.5, 0.3, 1.0) if d.length() > 0.5 else Vector2(gap.x, gap.z).normalized() * 0.3; m.sprint = d.length() > 4.0; break
-		m.tick(); b.tick(); if gap.length() < 1.6 or gap.dot(b.vel) > 0.0 and b.vel.length() < 5.0: _done()
+				if i * Mover.TICK > d.length() / (5.2 if man.sprint else 3.6) + 0.25 or u.length() < 0.3 or i == 169: m.want = d.normalized() * clampf(d.length() * 0.5, 0.3, 1.0) if d.length() > 0.5 else Vector2(gap.x, gap.z).normalized() * 0.3; m.sprint = d.length() > 4.0; break
+		var rel := b.vel - m.velocity(); rel.y = 0.0; var gone := gap.dot(rel) > 0.0
+		if not _calmly() and m.state != "kick" and gap.length() <= 1.6 and not gone and rel.length() > 2.4: # nearly there, and still rolling: he goes across to where it comes past; it is not his before he has a foot on it
+			var n := clampf(-gap.dot(rel) / rel.length_squared(), 0.0, 0.4); var to_ := gap + b.vel * n; if to_.length() > 0.25: m.want = Vector2(to_.x, to_.z).normalized() * clampf(0.35 + to_.length() * 0.4, 0.4, 0.9); m.sprint = false
+		m.tick(); b.tick(); if (gap.length() < 1.6 if _calmly() else gap.length() < 1.6 and rel.length() <= 2.4 or gone and gap.length() > 1.3) or gap.dot(b.vel) > 0.0 and b.vel.length() < 5.0 and gap.length() > 0.8: _done()
 		return
 	if m.state != "kick":
 		var p := b.spot; var v := b.vel; var s := b.skid; var near := 99.0; var at := p; var catch := -1; var n := 0; var best := 99.0; var there = null
@@ -898,17 +901,25 @@ func _receive(m: Mover, b: Ball) -> void:
 ## In a match he does not wait for a pass: he goes to where he can have it soonest, which is towards the ball; hard, if somebody else wants it too.
 func _go_and_meet(m: Mover, b: Ball, gap: Vector3) -> bool:
 	if _calm(m, b): return false
-	if _calmly() or m.state == "kick" or gap.length() < 1.8 or gap.dot(b.vel) > 0.0 and b.vel.length() > 1.0: return false
-	var q := b.spot; var u := b.vel; var g := b.skid; var d := Vector2.ZERO; var run := m.velocity(); var from := m.pos + run * 0.45 # as he runs now
-	for i in 170:
-		u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK; d = Vector2(q.x - from.x, q.z - from.z)
-		var turns := 0.0 if m.pace < 1.5 or d.length() < 0.7 else absf(Vector2(run.x, run.z).angle_to(d)) * 0.22 * minf(m.pace / 3.0, 1.3) # to meet it the other way he first has to turn, and that takes time: often it is sooner to run on
-		if i * Mover.TICK >= maxf(d.length() - 0.4, 0.0) / 5.0 + (0.3 if m.pace < 1.5 else 0.12) + turns or u.length() < 0.3: break
-	if d.length() < 0.7:
-		if m.pace < 2.0 or not _on_time(m, b): return false # it comes to his feet; or he would be over its line before it is there: he stops on it
-		d = Vector2(run.x, run.z).normalized() * 1.5 # it comes into his stride: he runs on
-	else: d = Vector2(q.x - m.pos.x, q.z - m.pos.z)
-	m.want = d.normalized() * clampf(0.35 + d.length() * 0.22, 0.45, 1.0); m.sprint = d.length() > (2.5 if man.hot else 5.0); m.tick(); b.tick(); return true
+	if _calmly() or m.state == "kick": return false
+	var rel := b.vel - m.velocity(); rel.y = 0.0; var gone := gap.dot(rel) > 0.0
+	if gap.length() < 1.3 and rel.length() <= 2.4 or gone and gap.length() > 1.3 and b.vel.length() < 5.0: return false # it is his, or he has to fetch it
+	if m.pace < 1.0 and man.want.length() < 0.12 and not gone and absf(gap.cross(b.vel.normalized()).y) < 0.4: return false # he stands right for it: the calm way
+	_meet(m, b); m.tick(); b.tick(); return true
+
+## The first place on the ball's way where he can really be in time, from the run he is in now, and how fast he has to go to be there with the ball and not before it or past it.
+const SPURT := 5.0 ## m/s in a second: how quickly he changes his run
+func _meet(m: Mover, b: Ball) -> void:
+	var q := b.spot; var u := b.vel; var g := b.skid; var p := Vector2(m.pos.x, m.pos.z); var v := Vector2(m.velocity().x, m.velocity().z); var t := 0.1; var d := Vector2(q.x, q.z) - p; var least := 99.0
+	for i in range(1, 200):
+		u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK; if i % 3: continue
+		var when := i * Mover.TICK; var to_ := Vector2(q.x, q.z) - p; var over := maxf((to_ - v * when).length() - 0.3 - 0.5 * SPURT * pow(maxf(when - 0.08, 0.0), 2.0), 0.0) + maxf(to_.length() - 0.3 - 5.2 * when, 0.0)
+		if over < least: least = over; t = when; d = to_
+		if over <= 0.0: break
+		if u.length() < 0.3: t = when; d = to_; break # it will lie there
+	var w := (d - v * minf(0.2, t * 0.5)) / maxf(t - minf(0.2, t * 0.5), 0.12); var s := w.length()
+	if d.length() < 0.3 and s < 1.0 or s < 0.5: m.want = Vector2.ZERO; m.sprint = false; return
+	m.want = w / s * clampf(0.25 + 0.7 * clampf((s - 1.2) / 3.0, 0.0, 1.0), 0.25, 1.0); m.sprint = s > 4.4
 
 ## If he runs on as he does now, does the ball come to him on the way?
 func _on_time(m: Mover, b: Ball) -> bool:
