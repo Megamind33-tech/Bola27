@@ -94,7 +94,7 @@ func career(s: Vector2) -> void:
 	back_(s, func(): m.main.go_home()); var r := Rect2(s.x - 448, s.y - 100, 400, 72)
 	if u.ended: m._key("PLAY", r, func(): u.stay(); tab = "NEXT"; m.open("career"), true, "NEXT SEASON")
 	elif u.plays_(): m._key("PLAY", r, func(): m.contest = u; m.open("match"), true, "NEXT MATCH")
-	else: m._key("PLAY", r, func(): u.sit_out(); tab = "NEXT"; m.open("career"), true, "LET IT GO BY")
+	else: m._key("PLAY", r, func(): var w := Tale.stand(u); u.sit_out(); tab = "NEXT"; m.main.show_.scene(u, w, func(): m.open("career")), true, "LET IT GO BY")
 	if tell: t(m, tell, Rect2(240, s.y - 84, s.x - 710, 56), 25, Ui.GOLD)
 func him(u: Career) -> Dictionary: return {"name": u.name_, "face": u.face, "place": u.place, "can": u.can, "trait": u.traits(), "kit": u.kit(), "whose": u.own(), "fresh": u.energy(), "out": m.main.fives.fit.says("me", u.face), "marks": u.marks, "way": true, "rows": [["KIND OF PLAYER", u.kind_()], ["MATCHES, GOALS", "%d, %d" % [u.all.matches, u.all.goals]]]}
 func words(on: Control, list: Array, x: float, y: float, w: float) -> float:

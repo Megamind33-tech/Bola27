@@ -233,7 +233,10 @@ func _go() -> void:
 	if contest: close(); main.play_contest(contest)
 	else: main.play_friendly(LEVELS[strong][1])
 	main.place.led.call_(u, r, contest.deals[0].name if contest is Career and contest.deals else "")
-	if main.fives.half == 1: main.fives.phase = "intro"; main.fives._t = Entrance.CINEMA; main.place.led.sides(); main.tv.call_(u, r, line); if not main.short: main.entrance.call_(u, r, line)
+	if main.fives.half != 1: main.fives.tale.begins()
+	else:
+		main.fives.phase = "intro"; main.fives._t = Entrance.CINEMA; main.place.led.sides(); main.tv.call_(u, r, line); if not main.short: main.entrance.call_(u, r, line)
+		main.show_.before()
 
 # --- the club: white tiles, his men in them
 func _club(s: Vector2) -> void:
@@ -447,7 +450,7 @@ func _settings(s: Vector2) -> void:
 	_ground(s, "school", 0.62); _tag("SETTINGS"); var w := minf(s.x - 96.0, 900.0)
 	_pick("CAMERA IN A MATCH", ["SIDE", "CLOSE"], int(main.eye == 7), Rect2(48, 130, w, 108), func(i): main.look_from(7 if i else 2, null, true); open("settings"))
 	_pick("SOUND", ["SOUND ON", "SOUND OFF"], int(main.quiet), Rect2(48, 262, w, 108), func(i): main.quiet = i == 1; main._hush(); main._save(); open("settings"))
-	_pick("BEFORE A MATCH", ["FULL INTRO", "SHORT INTRO"], int(main.short), Rect2(48, 394, w, 108), func(i): main.short = i == 1; main._save(); open("settings"))
+	_pick("BEFORE A MATCH", ["FULL INTRO", "SHORT INTRO"], int(main.short), Rect2(48, 394, w * 0.44, 108), func(i): main.short = i == 1; main._save(); open("settings")); _pick("STUDIO, PRESS, SCENES", ["NONE", "HIGHLIGHTS", "ALL"], main.show_.wants, Rect2(48 + w * 0.46, 394, w * 0.54, 108), func(i): main.show_.wants = i; main._save(); open("settings"))
 	_pick("FRAME RATE ON THE SCREEN", ["HIDE", "SHOW"], int(main.shows_rate), Rect2(48, 520, w * 0.49, 92), func(i): main.shows_rate = i == 1; main._save(); open("settings")); _pick("ON THE STREET THEY WEAR", ["STREET CLOTHES", "THE KIT"], int(main.kits), Rect2(48 + w * 0.51, 520, w * 0.49, 92), func(i): main.kits = i == 1; main._save(); open("settings"))
 	_key("MOVES", Rect2(s.x - 738, 32, 340, 56), open.bind("player"), false, "MOVES AND STYLE"); _key("NAMES", Rect2(s.x - 388, 32, 340, 56), func(): _club_ = ""; open("names"), false, "RENAME CLUBS AND MEN")
 	_back_key(s)

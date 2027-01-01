@@ -164,7 +164,7 @@ func show_() -> void:
 	if f.on and f.watched:
 		stick.visible = false; for k: String in keys: keys[k].visible = false
 		chart.position = Vector2(get_viewport().get_visible_rect().size.x - 150.0, 150.0)
-	if bench.visible != (f.on and f.watched and not bare): bench.visible = f.on and f.watched and not bare; if bench.visible: _orders()
+	if bench.visible != (f.on and f.watched and f.contest is Manager and not bare): bench.visible = f.on and f.watched and f.contest is Manager and not bare; if bench.visible: _orders()
 	var bk: Array = (f.laws.shown if f.laws and not f.laws.street else f.fit.shown) if f.on else []; var see: bool = not bk.is_empty() and bk[2] < 3.4 and not over and not goal and not again
 	if see and _booked != bk[0]: _booked = bk[0]; _card(f, bk)
 	elif not see: _booked = null

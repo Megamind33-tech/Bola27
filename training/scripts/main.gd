@@ -73,6 +73,7 @@ func law() -> String: return fives.contest.rules_() if fives.contest is Season e
 var rules := "street" ## "street": boards, no stops; "futsal": the laws of futsal
 var eye := 2 ## the camera of a match: 2 = from the side, 7 = close behind him
 var quiet := false
+var show_ := Show.new() ## the studio, the highlights, the press, the scenes
 var shows_rate := false
 var show_off := false ## the first pages are open: nothing is played and nothing of the court is drawn
 var word := Label.new() ## says how the last turn was timed
@@ -177,7 +178,7 @@ func _names() -> void:
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
 	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
-	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(tv); tv.build(self); _rate(); _hush()
+	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(show_); show_.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
 
 # --- in and out of the pages
 func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")
@@ -212,6 +213,7 @@ func _input(e: InputEvent) -> void:
 		_idle = 0.0
 		if e.pressed:
 			if menu.visible: menu.touch(e.position); return
+			if show_.on: show_.touch(e.position); return
 			if replay.on: replay.stop(); tv.wipe(); tv._t = Tv.LONG * Tv.HID; return
 			if fives.on and fives.phase == "intro": fives._t = maxf(fives._t, Fives.INTRO); if e.position.x > get_viewport().get_visible_rect().size.x * 0.4: return # the thumb on the stick counts at once
 			if fives.on and fives.phase == "goal" and fives._t > 1.0 and fives._t < Fives.SHOW and fives.led(): fives._t = Fives.SHOW; return # on to the replay
@@ -284,7 +286,7 @@ func play_contest(c) -> void: _on_with_it(); _balls(false); _duel(false); _keep(
 
 func _save() -> void:
 	if not OS.has_feature("mobile"): return
-	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "kits", kits); c.set_value("game", "goalie", fives.goalie); c.set_value("game", "eye_gk", eye_gk); c.set_value("game", "where", where); c.set_value("game", "big", big); c.set_value("game", "short", short); c.set_value("game", "rules", rules); c.set_value("game", "land", land); c.set_value("game", "guest", guest); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
+	var c := ConfigFile.new(); c.set_value("player", "gift", _gift); c.set_value("player", "style", owner_().touch.style); c.set_value("player", "moves", owner_().touch.has); c.set_value("player", "foot", owner_().touch.prefer); c.set_value("game", "kits", kits); c.set_value("game", "show", show_.wants); c.set_value("game", "goalie", fives.goalie); c.set_value("game", "eye_gk", eye_gk); c.set_value("game", "where", where); c.set_value("game", "big", big); c.set_value("game", "short", short); c.set_value("game", "rules", rules); c.set_value("game", "land", land); c.set_value("game", "guest", guest); c.set_value("game", "eye", eye); c.set_value("game", "one", fives.one if not fives.contest else false); c.set_value("game", "strong", menu.strong); c.set_value("game", "quiet", quiet); c.set_value("game", "rate", shows_rate); c.save(OWNER)
 
 func _load() -> void:
 	var c := ConfigFile.new(); if not OS.has_feature("mobile") or c.load(OWNER) != OK: return
@@ -295,7 +297,7 @@ func _load() -> void:
 	land = str(c.get_value("game", "land", "")); guest = str(c.get_value("game", "guest", "")); if not Nations.ALL.has(land): land = ""
 	if not Nations.ALL.has(guest) or guest == land: guest = ""
 	rules = "futsal" if str(c.get_value("game", "rules", rules)) == "futsal" else "street"
-	eye = 7 if int(c.get_value("game", "eye", 2)) == 7 else 2; fives.one = bool(c.get_value("game", "one", false)); fives.goalie = bool(c.get_value("game", "goalie", false)); eye_gk = 2 if int(c.get_value("game", "eye_gk", 7)) == 2 else 7; menu.strong = clampi(int(c.get_value("game", "strong", 1)), 0, Menu.LEVELS.size() - 1); quiet = bool(c.get_value("game", "quiet", false)); shows_rate = bool(c.get_value("game", "rate", false))
+	show_.wants = clampi(int(c.get_value("game", "show", 2)), 0, 2); eye = 7 if int(c.get_value("game", "eye", 2)) == 7 else 2; fives.one = bool(c.get_value("game", "one", false)); fives.goalie = bool(c.get_value("game", "goalie", false)); eye_gk = 2 if int(c.get_value("game", "eye_gk", 7)) == 2 else 7; menu.strong = clampi(int(c.get_value("game", "strong", 1)), 0, Menu.LEVELS.size() - 1); quiet = bool(c.get_value("game", "quiet", false)); shows_rate = bool(c.get_value("game", "rate", false))
 
 ## How good he is on the ball, out of 100. It decides how quickly he gets round, how close he keeps it, and how much good timing is worth.
 func _rate() -> void: owner_().mind.skill = clampf((GIFTS[_gift] - 55) / 40.0, 0.0, 1.0)
@@ -516,7 +518,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.58.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.59.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
@@ -534,6 +536,7 @@ func _process(dt: float) -> void:
 	_noted += dt; if _noted > 2.0: _noted = 0.0; _note("%s %s %s, %s, %d fps, slowest %d ms" % [DRILLS[_which()], fives.board.text if fives.on else "", fives.phase, man.state, Engine.get_frames_per_second(), int(_worst * 1000)])
 	if show_off: pass
 	elif _paused(): pass
+	elif show_.on: show_.tick(minf(dt, 0.125))
 	elif replay.on: replay.tick(minf(dt, 0.125))
 	else:
 		var p: float = slow * (fives.pace_() if fives.on else 1.0) * (hud.quick if fives.on and fives.watched and fives.phase == "play" else 1.0); tick(minf(dt, 0.125) * p); if fives.on and fives.led() and not replay.on: replay.keep(minf(dt, 0.125) * p)

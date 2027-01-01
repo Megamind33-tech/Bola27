@@ -36,14 +36,19 @@ if mode=='person':
 elif mode=='clips':
     import bpy
     IN,OUT,g=sys.argv[2:5];bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;keep={}
+    def rests(arm):return {b.name:(b.parent.matrix_local.inverted()@b.matrix_local if b.parent else b.matrix_local.copy()) for b in arm.data.bones}
+    new=bring(f"{IN}/a/{WHO[2 if g=='f' else 0]}__{WHO[2 if g=='f' else 0]}.fbx");man=[o for o in new if o.type=='ARMATURE'][0];STAND=rests(man);HOME=man.matrix_world.copy() # how the people themselves stand at rest: the recordings have a rest of their own
+    for o in new:bpy.data.objects.remove(o)
+    for a in list(bpy.data.actions):bpy.data.actions.remove(a)
     def read(stem):
         if stem in keep:return keep[stem]
-        new=bring(f'{IN}/m/{g}_{stem}.fbx');arm=[o for o in new if o.type=='ARMATURE'][0];end=int(max(a.frame_range[1] for a in bpy.data.actions));bones=[b for b in arm.pose.bones if b.name.split(' ',1)[1].split(' ')[-1][0]!='M' and not any(x in b.name for x in('Eye','Mouth','Masseter','Caninus','Cheek','lip'))]
-        names=[b.name for b in bones];Q=np.zeros((end,len(bones),4));P=np.zeros((end,3))
+        new=bring(f'{IN}/m/{g}_{stem}.fbx');arm=[o for o in new if o.type=='ARMATURE'][0];end=int(max(a.frame_range[1] for a in bpy.data.actions));bones=[b for b in arm.pose.bones if b.name in STAND and b.name.split(' ',1)[1].split(' ')[-1][0]!='M' and not any(x in b.name for x in('Eye','Mouth','Masseter','Caninus','Cheek','lip'))]
+        names=[b.name for b in bones];Q=np.zeros((end,len(bones),4));P=np.zeros((end,3));R=rests(arm);C=[STAND[n].inverted()@R[n] for n in names]
         for i in range(end):
             sc.frame_set(i+1)
-            for j,b in enumerate(bones):q=b.matrix_basis.to_quaternion();Q[i,j]=(q.x,q.y,q.z,q.w)
-            P[i]=bones[0].matrix_basis.translation
+            C[0]=(HOME@STAND[names[0]]).inverted()@arm.matrix_world@R[names[0]] # the whole figure moves with what it hangs on
+            for j,b in enumerate(bones):q=(C[j]@b.matrix_basis).to_quaternion();Q[i,j]=(q.x,q.y,q.z,q.w)
+            P[i]=(C[0]@bones[0].matrix_basis).translation
         for o in new:bpy.data.objects.remove(o)
         for a in list(bpy.data.actions):bpy.data.actions.remove(a)
         for i in range(1,end):

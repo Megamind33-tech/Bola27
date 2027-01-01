@@ -4,12 +4,12 @@ import bpy,sys,math
 from mathutils import Vector
 OUT,WHAT,N=sys.argv[1],sys.argv[2],int(sys.argv[3]);bpy.ops.wm.read_factory_settings(use_empty=True);sc=bpy.context.scene;D=bpy.data
 def mat(n,c,r=.5,m=0.,e=None,es=0.,coat=0.):
-    k=D.materials.new(n);k.use_nodes=True;b=k.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=r;b.inputs['Metallic'].default_value=m
+    k=D.materials.new(n);k.use_nodes=True;b=k.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*c,1);b.inputs['Roughness'].default_value=r;b.inputs['Specular IOR Level'].default_value=.12 if n=='screen' else .5;b.inputs['Metallic'].default_value=m
     if coat:b.inputs['Coat Weight'].default_value=coat;b.inputs['Coat Roughness'].default_value=.06
     if e:b.inputs['Emission Color'].default_value=(*e,1);b.inputs['Emission Strength'].default_value=es
     return k
 NAVY=mat('navy',(.010,.022,.075),.35,.1);DARK=mat('dark',(.008,.010,.018),.28,.3);FLOOR=mat('floor',(.006,.010,.025),.10,.0,coat=1.);STEEL=mat('steel',(.35,.38,.45),.28,1.);WOOD=mat('wood',(.10,.045,.018),.35,coat=.5)
-BLUE=mat('blue',(0,0,0),.5,0,(.05,.22,1.),7.);GOLD=mat('gold',(0,0,0),.5,0,(1.,.52,.06),8.);ICE=mat('ice',(0,0,0),.5,0,(.55,.75,1.),9.);SCREEN=mat('screen',(.004,.007,.02),.16,0,(.008,.02,.07),1.);SIDE=mat('side',(.004,.007,.02),.2,0,(.02,.09,.42),1.5)
+BLUE=mat('blue',(0,0,0),.5,0,(.05,.22,1.),7.);GOLD=mat('gold',(0,0,0),.5,0,(1.,.52,.06),8.);ICE=mat('ice',(0,0,0),.5,0,(.55,.75,1.),9.);SCREEN=mat('screen',(.004,.007,.02),.6,0,(.010,.030,.12),1.3);SIDE=mat('side',(.004,.007,.02),.2,0,(.02,.09,.42),1.5)
 def box(at,size,m,rot=0.,bev=.012):
     bpy.ops.mesh.primitive_cube_add(size=1,location=at,rotation=(0,0,rot));o=bpy.context.object;o.scale=size;bpy.ops.object.transform_apply(location=False,rotation=False,scale=True);o.data.materials.append(m)
     if bev:b=o.modifiers.new('b','BEVEL');b.width=min(bev,min(size)*.4);b.segments=3
@@ -48,8 +48,8 @@ def lamp(at,to,size,power,c=(1,1,1)):
 lamp((-3,-4.5,3.6),(0,0,1),1.6,150,(1.,.95,.88));lamp((3,-4.5,3.6),(0,0,1),1.6,150,(.92,.96,1.));lamp((0,.6,3.9),(0,2.3,1.4),2.2,60,(.45,.6,1.));lamp((0,-1,4),(0,-1.4,.8),1.5,60)
 w=D.worlds.new('w');sc.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.02,.03,.06,1);w.node_tree.nodes['Background'].inputs[1].default_value=.5
 W,H=1680,756;cam=D.cameras.new('c');c=D.objects.new('c',cam);sc.collection.objects.link(c);sc.camera=c;cam.sensor_fit='VERTICAL'
-V,at,to=(14.,(0,-3.4,1.30),(0,0,1.22)) if WHAT=='close' else (22.,(0,-6.4,1.42),(0,0,1.16)) # the same numbers as in scripts/show.gd
+V,at,to=(15.,(-1.35,-3.4,1.30),(-1.35,0,1.24)) if WHAT=='close' else (22.,(0,-6.4,1.42),(0,0,1.16)) # the same numbers as in scripts/show.gd
 cam.angle_y=2*math.atan(math.tan(math.radians(V)/2)*H/720);c.location=at;c.rotation_euler=(Vector(to)-Vector(at)).to_track_quat('-Z','Y').to_euler()
-if WHAT=='close':cam.dof.use_dof=True;cam.dof.focus_distance=3.4;cam.dof.aperture_fstop=.55
+if WHAT=='close':cam.dof.use_dof=True;cam.dof.focus_distance=3.4;cam.dof.aperture_fstop=1.1
 r=sc.render;r.engine='CYCLES';sc.cycles.samples=N;sc.cycles.use_denoising=True;sc.cycles.device='CPU';r.resolution_x=W;r.resolution_y=H;r.film_transparent=desk;sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=.35
 r.image_settings.file_format='PNG';r.image_settings.color_mode='RGBA' if desk else 'RGB';r.filepath=f'{OUT}/studio_{WHAT}.png';bpy.ops.render.render(write_still=True)

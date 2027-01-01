@@ -45,6 +45,7 @@ warms warms 110
 dm dm 1 60 r 0.88
 ankles ankles
 inball inball play 2 45
+show show 2 3
 L
 python3 -I - "$O" <<'P'
 import glob,re,sys
@@ -68,6 +69,7 @@ m=re.search(r'ANKLES: (\d+) of',t.get('ankles',''))
 if not m or int(m[1])>1:bad.append('ankles beyond what an ankle can do: '+(m[1] if m else 'no answer'))
 m=re.search(r'IN THE BALL: .*\(([\d.]+) %',t.get('inball',''))
 if not m or float(m[1])>1.5:bad.append('shoes in the ball: '+(m[1] if m else 'no answer'))
+if not re.search(r'^show seed.*\nok',t.get('show',''),re.M):bad.append('the television round a match: '+(re.findall(r'^show seed.*',t.get('show',''),re.M) or ['no answer'])[0])
 if moves<94:bad.append(f'only {moves} recordings were checked')
 for k in('in the grass, cm','in the grass in play, cm','stretched, cm','joint jump, degrees','squeezed to, %'):
     if k not in top:bad.append(k+': not measured')

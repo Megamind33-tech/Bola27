@@ -177,7 +177,7 @@ func start() -> void:
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; ends(true); kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
 	late = half == 2
 
-func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 1 else contest.more() if watched else edge if gloved() and r != main.man else 0.85 * edge if contest is Career and r != main.man else 0.7 * contest.more() if contest is Manager and r != main.man else 0.0 # in his career his mates are as good as the division he plays in
+func _more(r: Runner) -> float: return 0.0 if by_itself else edge if team[r] == 1 else (contest.more() if contest is Manager else 0.85 * edge) if watched else edge if gloved() and r != main.man else 0.85 * edge if contest is Career and r != main.man else 0.7 * contest.more() if contest is Manager and r != main.man else 0.0 # in his career his mates are as good as the division he plays in
 
 ## On the street they play in what they came in, in the colours of their side; for the laws of futsal, a cup of nations or a stand full of people they put the kit on.
 const GUARD := [Color(0.75, 0.68, 0.05), Color(0.06, 0.50, 0.14), Color(0.78, 0.26, 0.03), Color(0.10, 0.42, 0.66), Color(0.62, 0.08, 0.34), Color(0.10, 0.10, 0.115)] ## what keepers wear
@@ -342,9 +342,9 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	if phase == "goal" and _t > SHOW + 1.0 and golden: _end()
 	elif phase == "goal" and _t > (SHOW + 1.0 if led() else 5.0): kickoff(1 - _won)
 	elif phase == "golden" and _t > 2.6: kickoff(0)
-	elif phase == "over" and _t > (4.0 if main.club.learnt.is_empty() and not contest is Career else 6.0) and contest: phase = "done"; contest.finish(sides[0].score, sides[1].score); contest.open()
+	elif phase == "over" and _t > (4.0 if main.club.learnt.is_empty() and not contest is Career else 6.0) and contest: phase = "done"; contest.finish(sides[0].score, sides[1].score); main.show_.after(contest.open)
 	elif phase == "over" and led() and not contest: # a friendly: he chooses what comes next
-		if _t > 2.2 and not main.menu.visible: main._let_go(); main.menu.open("ended")
+		if _t > 4.0: phase = "done"; main.show_.after(func(): main._let_go(); main.menu.open("ended"))
 	elif phase == "over" and _t > 6.0:
 		for s in sides: s.score = 0
 		tale.wipe(); clock = 0.0; half = 1; golden = false; if laws: laws.fouls = [0, 0]
@@ -734,8 +734,8 @@ func _round_ball(r: Runner, to: Vector3, b: Vector3) -> Vector3:
 	if absf(q.z) > B - 1.0: q = b - out * ROOM # no room between the ball and the line: the other way round
 	return q
 
-func _edge(i: int) -> float: return contest.more() if watched and i == 0 else edge
-func _level(i: int) -> float: return minf(contest.as_level(), 1.0) if watched and i == 0 else level
+func _edge(i: int) -> float: return contest.more() if watched and i == 0 and contest is Manager else edge
+func _level(i: int) -> float: return minf(contest.as_level(), 1.0) if watched and i == 0 and contest is Manager else level
 ## The other manager is no fool either.
 func _mind() -> void:
 	if _n % 60: return
