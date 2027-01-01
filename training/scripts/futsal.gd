@@ -28,7 +28,17 @@ var sent := [[], []] ## of each side the man sent off: [who, his place in the si
 var shown := [] ## the last card, for the picture: [who, "YELLOW" or "RED", seconds since]
 var leaves: Runner ## he walks off; gone when the picture changes
 
+var street := false ## no laws at all, only this once: the ball has gone over the fence and has to come back
 func _init(m) -> void: f = m
+## On the street it is out only when it flies over what stands round the place. It is put down well inside, so that there is room behind it.
+func over() -> void:
+	street = true; var b := f.ball.spot; var by := 1 - f.last; var z := clampf(b.z, -Fives.B + 2.3, Fives.B - 2.3)
+	if absf(b.x) < Fives.L - 0.3: call_("in", by, Vector3(clampf(b.x, -Fives.L + 3.0, Fives.L - 3.0), 0, (Fives.B - 2.3) * signf(b.z)))
+	else:
+		var end := 0 if b.x < 0.0 else 1
+		if f.last == end: call_("corner", 1 - end, Vector3((Fives.L - 2.0) * signf(b.x), 0, (Fives.B - 2.3) * signf(b.z + 0.001)))
+		else: call_("clear", end, Vector3((Fives.L - 0.5) * signf(b.x), 0, clampf(z, -5.0, 5.0)))
+	f.main.sounds.whistle(1)
 func fresh() -> void: kind = ""; taker = null; first = null; bare = false; for s in f.sides: s.keeper.on_line = false; s.keeper.rests = false
 func dead() -> bool: return f.phase == "out"
 func takes(r: Runner) -> bool: return kind != "" and r == taker
@@ -82,7 +92,7 @@ func call_(k: String, who: int, at: Vector3) -> void:
 
 ## The ball has gone over a line.
 func watch() -> void:
-	var b := f.ball; if b.held or f.phase != "play": return
+	var b := f.ball; if street or b.held or f.phase != "play": return
 	var by := 1 - f.last
 	if absf(b.spot.z) > Fives.B + Ball.R and absf(b.spot.x) < Fives.L + Ball.R: call_("in", by, Vector3(b.spot.x, 0, Fives.B * signf(b.spot.z))); f.main.sounds.whistle(1); return
 	if absf(b.spot.x) > Fives.L + Ball.R:
@@ -174,7 +184,7 @@ func _scene() -> void:
 ## The ball is out: it is fetched, he walks behind it.
 func _ready_up() -> void:
 	var b := f.ball; var s := f.sides[side]
-	if not placed and t > (1.5 if leaves or shown and shown[2] < 1.6 else 0.9): _scene()
+	if not placed and t > (1.5 if leaves or shown and shown[2] < 1.6 else 1.5 if street else 0.9): _scene()
 	if kind == "clear":
 		if placed and f.cut_ > 1.5: _live()
 		return
@@ -220,6 +230,7 @@ func touched(r: Runner) -> void: if r != first: first = null; bare = false
 
 ## A foot that comes late and meets his leg instead of the ball.
 func trips(i: int) -> void:
+	if street: return
 	var s := f.sides[i]; var me := s.dc.man; var r := s.dc.mate; if me == null or r == null or s.duel._met or me.state == "slide" or not Duel.REACH.has(me.state) or f.phase != "play" or kind != "" or not f.has(r) or r.state not in Fives.READY: return
 	var q: Array = Duel.REACH[me.state]; if me.mind.t < q[0] or me.mind.t > q[1]: return
 	var toe: Vector3 = me.mind.toe(1 if me.mind.act.ends_with("_m") == (me.state == "hook") else 0); if Fives.flat(toe - r.position).length() > 0.22: return

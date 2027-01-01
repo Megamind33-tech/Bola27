@@ -21,8 +21,13 @@ void take(int move, float t, ivec2 at, bool stiff, vec3 v, vec3 m, out vec3 p, o
 	vec4 x = texelFetch(moves, ivec2(at.x, at.y + a), 0); p = mix(x.xyz, texelFetch(moves, ivec2(at.x, at.y + b), 0).xyz, f);
 	vec2 o = vec2(floor(x.w / 45.0), mod(x.w, 45.0)) / 22.0 - 1.0; n = vec3(o.x, 1.0 - abs(o.x) - abs(o.y), o.y); if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * sign(n.xz); n = normalize(n);
 }
-// Somebody who walks to and fro. road: how long his way is, how far he gets with two steps, how fast he goes, how far along he was. way: which way he sets out. -> where he is on it, how far he has come, and which way he looks.
-vec3 stroll(vec4 road, float way) {
-	float s = road.w + road.z * clock, u = mod(s, 2.0 * road.x), d = road.x; float back = smoothstep(d - 0.5, d + 0.5, u) + smoothstep(2.0 * d - 1.0, 2.0 * d, u);
-	return vec3(u < d ? u : 2.0 * d - u, s, way + back * PI);
+// Somebody who walks past, out on one side and back on the other, half a round at each end. road: how long his way is (and behind the point a tenth of the half between the two sides), how far he gets with two steps, how fast he goes, how far along he was.
+// -> where he is on it, how far to the side, how far he has come, and how far he has turned.
+vec4 stroll(vec4 road) {
+	float d = floor(road.x), h = fract(road.x) * 10.0, b = h * PI, s = road.w + road.z * clock, u = mod(s, 2.0 * (d + b));
+	if (u < d) return vec4(u, h, s, 0.0);
+	u -= d; if (u < b) return vec4(d + h * sin(u / h), h * cos(u / h), s, -u / h);
+	u -= b; if (u < d) return vec4(d - u, -h, s, -PI);
+	u -= d; return vec4(-h * sin(u / h), -h * cos(u / h), s, -PI - u / h);
 }
+vec3 along(float way, vec4 s) { return vec3(sin(way), 0.0, cos(way)) * s.x + vec3(cos(way), 0.0, -sin(way)) * s.y; }

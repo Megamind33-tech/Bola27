@@ -73,17 +73,29 @@ static func _few(q: Array) -> PackedInt32Array:
 		lists.append(o)
 	q.append_array([some, lists[0], lists[1]]); return some
 ## Those who only pass by. Two who go together keep step with each other.
+## They go out on one side and come back on the other, all at one pace and with room between them: nobody meets anybody, nobody overtakes.
+const GAP := 2.2 ## the least there is from one to the next, along the way
 func _road(r: Array, toward: Vector3) -> void:
-	var from: Vector3 = r[0]; var d: Vector3 = r[1] - from; var l := d.length(); d /= l; var side := Vector3(-d.z, 0, d.x); var dice := RandomNumberGenerator.new(); dice.seed = int(from.z * 7.0) + r[2].size(); var who := []; var i := 0; var s := dice.randf() * 9.0; var n: int = r[2].size()
-	while i < n:
-		var two := i + 1 < n and dice.randf() < 0.45; var fast: float = INF
-		for j in (2 if two else 1): var q: Array = _all[r[2][i + j]]; fast = minf(fast, q[5] / q[6] * dice.randf_range(0.94, 1.08))
-		var off := dice.randf_range(-0.5, 0.5)
-		for j in (2 if two else 1): var q: Array = _all[r[2][i + j]]; who.append([from + side * (off + (j - 0.5) * 0.72 * (1.0 if two else 0.0)), atan2(d.x, d.z), r[2][i + j], 0.0, WALKS, [l, q[5], fast, s + dice.randf_range(0.0, 0.2)], dice.randf()])
-		s += 2.0 * l / n * (2.0 if two else 1.0) * dice.randf_range(0.75, 1.25); i += 2 if two else 1
-	var mesh := _crowd(who); mesh.custom_aabb = _round([from, r[1]]); _walkers.append(_put(mesh, skin)); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT); st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	var from: Vector3 = r[0]; var d: Vector3 = r[1] - from; var l := roundf(d.length()); d = d.normalized(); var side := Vector3(d.z, 0, -d.x); var dice := RandomNumberGenerator.new(); dice.seed = int(from.z * 7.0) + r[2].size(); var who := []; var i := 0; var n: int = r[2].size(); var half: float = r[3]; var groups := []; var fast := 0.0
+	while i < n: var two: bool = r[4] and i + 1 < n and dice.randf() < 0.45; groups.append([r[2][i], r[2][i + 1]] if two else [r[2][i]]); i += 2 if two else 1
+	for k in r[2]: fast += _all[k][5] / _all[k][6] / n
+	var all := 2.0 * l + TAU * half; var free := all - GAP * groups.size(); var sum := 0.0; var s := dice.randf() * 9.0; var gaps := groups.map(func(_g): return dice.randf_range(0.25, 1.75))
+	for g in gaps: sum += g
+	for q in groups.size():
+		for j in groups[q].size(): var k: int = groups[q][j]; who.append([from + side * ((j - 0.5) * 0.74 if groups[q].size() > 1 else 0.0), atan2(d.x, d.z), k, 0.0, WALKS, [l + half * 0.1, _all[k][5], fast, s], dice.randf()])
+		s += GAP + free * gaps[q] / sum
+	walks_.append(who); var mesh := _crowd(who); mesh.custom_aabb = _round([from, r[1]]).grow(half); _walkers.append(_put(mesh, skin)); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT); st.set_custom_format(1, SurfaceTool.CUSTOM_RGBA_FLOAT)
 	for w in who: st.set_custom(0, Color(w[0].x, w[0].y, w[0].z, w[1])); st.set_custom(1, Color(w[5][0], w[5][1], w[5][2], w[5][3])); _blot(st, Vector3.ZERO, toward)
 	var dark := st.commit(); dark.custom_aabb = mesh.custom_aabb; _put(dark, _dusk)
+var walks_ := [] ## road by road, for the checks
+## The same as stroll() in folk_moves.gdshaderinc: where he is now.
+static func where(w: Array, clock: float) -> Vector3:
+	var r: Array = w[5]; var d := floorf(r[0]); var h: float = (r[0] - d) * 10.0; var b := h * PI; var u := fposmod(r[3] + r[2] * clock, 2.0 * (d + b)); var on := Vector2(-h * sin((u - 2.0 * d - b) / h), -h * cos((u - 2.0 * d - b) / h))
+	if u < d: on = Vector2(u, h)
+	elif u < d + b: on = Vector2(d + h * sin((u - d) / h), h * cos((u - d) / h))
+	elif u < 2.0 * d + b: on = Vector2(d - (u - d - b), -h)
+	return w[0] + Vector3(sin(w[1]), 0, cos(w[1])) * on.x + Vector3(cos(w[1]), 0, -sin(w[1])) * on.y
+
 func _put(m: Mesh, mt: Material) -> MeshInstance3D: var q := MeshInstance3D.new(); q.mesh = m; q.material_override = mt; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(q); return q
 func _blot(st: SurfaceTool, at: Vector3, toward: Vector3) -> void: # his shadow: dark under the feet, long and soft away from the light
 	var go := Vector3(-toward.x, 0, -toward.z); var l := clampf(go.length() / maxf(toward.y, 0.2), 0.25, 2.2) * 1.5; go = go.normalized(); var side := go.cross(Vector3.UP) * 0.24; var o := at + Vector3(0, 0.02, 0)

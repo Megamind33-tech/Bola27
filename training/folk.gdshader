@@ -24,7 +24,7 @@ void vertex() {
 	vec3 mood = whose > 0.75 || (whose < 0.25 && woe > joy) ? vec3(woe, stir.zw) : vec3(joy, stir.xy); if (whose < 0.25) mood.xy *= 0.8; // nobody is on his feet at once: each takes his own moment, and half a second to rise
 	float up = walks || does == 2 ? 0.0 : max(raised(mood.y, b), min(raised(mood.x, b), smoothstep(0.0, 0.5, mood.z - 0.08 - 0.5 * fract(a * 13.7))));
 	vec3 p, n, q, m;
-	if (walks) { vec3 s = stroll(CUSTOM1, way); here += vec3(sin(way), 0.0, cos(way)) * s.x; way = s.z; take(5, s.y / CUSTOM1.y, at, stiff, VERTEX, NORMAL, p, n); }
+	if (walks) { vec4 s = stroll(CUSTOM1); here += along(way, s); way += s.w; take(5, s.z / CUSTOM1.y, at, stiff, VERTEX, NORMAL, p, n); }
 	else take(sits ? 4 : does == 2 ? 6 : does == 3 ? 7 : c > 0.5 ? 1 : 0, clock * (0.10 + 0.04 * b) + a * 7.0, at, stiff, VERTEX, NORMAL, p, n);
 	if (stands > 0.5 && sits && b < 0.7) { here += vec3(sin(way), 0.0, cos(way)) * 0.19 * up; sits = up < 0.01; }
 	if (up > 0.0) { bool claps = sits || fract(a * 29.1) < 0.45; if (sits) { take(4, clock * 0.3 + a, at, stiff, VERTEX, NORMAL, q, m); q.y += 0.04 * abs(sin(clock * 6.0 + a * 40.0)); } else take(claps ? 2 : 3, clock * (claps ? 0.55 : 0.21) * (0.9 + 0.2 * b) + a * 5.0, at, stiff, VERTEX, NORMAL, q, m); p = mix(p, q, up); n = mix(n, m, up); }

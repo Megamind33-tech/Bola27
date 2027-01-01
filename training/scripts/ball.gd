@@ -19,7 +19,7 @@ func _ready() -> void:
 	for m: MeshInstance3D in _mesh.find_children("*", "MeshInstance3D", true, false): m.material_override = mt; m.lod_bias = 2.0
 
 func put(p: Vector3) -> void:
-	spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
+	out = false; spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
 	if _mesh: _mesh.position = Vector3.ZERO
 
 static var HOP := 0.55 ## what is left of its speed when it bounces
@@ -42,49 +42,68 @@ const BOX := Vector2(58.9, 40.9)
 var box := BOX ## how far it can go
 var boards := false ## a small pitch with boards round it, open where the goals are
 var held := false ## in somebody's hands
+## How high what stands round the place is: on the far side, before the camera, at the ends. Over it the ball flies out: there is no wall in the sky.
+var tops := Vector3(INF, INF, INF)
+var gap := false ## at the ends there is nothing over the goals
+var out := false ## it has gone over
+var hall := Vector2(INF, INF) ## the walls of the house itself, if they play in one
+var ground := Callable() ## how high the ground is out there, if it is not flat
 func tick() -> void:
 	if held: return
 	_move()
 	if goal: goal.meet(self)
 
 func _move() -> void:
-	if absf(spot.z) > box.y - R and spot.z * vel.z > 0.0: vel.z *= -0.35 if not boards else -0.55 # the edge of the training ground gives it back
-	if absf(spot.x) > box.x - R and spot.x * vel.x > 0.0 and not (boards and absf(spot.z) < Goal.W + 0.12): vel.x *= -0.35 if not boards else -0.55
-	_was = spot; var v := vel.length(); var up := spot.y > R + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
+	var deep := R
+	if out:
+		if ground.is_valid(): deep = R + ground.call(spot)
+		if absf(spot.x) > hall.x - R and spot.x * vel.x > 0.0: vel.x *= -0.5
+		if absf(spot.z) > hall.y - R and spot.z * vel.z > 0.0: vel.z *= -0.5
+	else:
+		var in_goal := boards and absf(spot.z) < Goal.W + 0.12 and spot.y < Goal.H + 0.1
+		if absf(spot.z) > box.y - R and spot.z * vel.z > 0.0:
+			if spot.y > (tops.x if spot.z < 0.0 else tops.y): out = true
+			else: vel.z *= -0.35 if not boards else -0.55 # the edge of the training ground gives it back
+		if absf(spot.x) > box.x - R and spot.x * vel.x > 0.0 and not in_goal:
+			if spot.y > tops.z or gap and absf(spot.z) < Goal.W + 0.12: out = true
+			else: vel.x *= -0.35 if not boards else -0.55
+	_was = spot; var v := vel.length(); var up := spot.y > deep + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
 	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0)
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
 	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= 0.985 if up else 0.93
 	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop) * Mover.TICK; spot.y += _hop * Mover.TICK
-	if spot.y <= R:
-		spot.y = R
+	if spot.y <= deep:
+		if deep > R + 0.3 and _was.y > deep - 0.3: vel *= 0.3 # into the people
+		elif spot.y < deep - 0.3: vel *= -0.2 # against the wall of a stand
+		spot.y = deep
 		if _hop < -1.2: _hop *= -HOP; vel *= 0.84; skid = vel.length() * 0.2
 		else: _hop = 0.0
 
 ## Where it will be in each of the next n ticks if nobody touches it.
 func flight(n: int) -> PackedVector3Array:
-	var o := PackedVector3Array(); var was := [spot, vel, skid, _hop, curl, _was]
+	var o := PackedVector3Array(); var was := [spot, vel, skid, _hop, curl, _was, out]
 	for i in n: _move(); o.append(spot)
-	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return o
+	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; out = was[6]; return o
 
 ## How hard to hit it, at this lift, so that it comes down through the height of p just there.
 func lob(p: Vector3, lift: float) -> float:
-	var far := Vector2(p.x - spot.x, p.z - spot.z).length(); var a := 5.0; var b := 30.0; var was := [spot, vel, skid, _hop, curl, _was]
+	var far := Vector2(p.x - spot.x, p.z - spot.z).length(); var a := 5.0; var b := 30.0; var was := [spot, vel, skid, _hop, curl, _was, out]
 	for i in 12:
 		var v := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, v, lift, 0.0); var k := 0
 		while k < 260 and (_hop > 0.0 or spot.y > p.y): _move(); k += 1
 		if spot.z + 40.0 < far: a = v
 		else: b = v
-	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return b
+	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; out = was[6]; return b
 
 ## The lift that takes it, hit this hard, through height h so far away; if it cannot get up there, the best it can do.
 func rise(speed: float, far: float, h: float) -> float:
-	var a := -0.35; var b := 0.75; var was := [spot, vel, skid, _hop, curl, _was]
+	var a := -0.35; var b := 0.75; var was := [spot, vel, skid, _hop, curl, _was, out]
 	for i in 11:
 		var l := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, speed, l, 0.0); var k := 0; var y0 := spot.y
 		while spot.z + 40.0 < far and k < 200 and not (_hop < 0.0 and spot.y <= R + 0.13): y0 = spot.y; _move(); k += 1
 		if spot.z + 40.0 < far or spot.y < h: a = l
 		else: b = l
-	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; return a
+	spot = was[0]; vel = was[1]; skid = was[2]; _hop = was[3]; curl = was[4]; _was = was[5]; out = was[6]; return a
 
 ## A real kick: speed along the ground way, and lift.
 func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; spot.y = maxf(spot.y, R)

@@ -11,7 +11,10 @@ const LIST := {
 	"field": {"name": "TRAINING FIELD", "town": "Grass", "lift": 0.72, "mid": 0.27, "eye": Vector3(30, 1.7, 0), "room": Vector3(110, 45, 90), "low": -0.2, "sun": Vector2(0.55, 48), "sunlight": Color(1, 0.96, 0.90), "power": 0.62, "sky": Color(0.80, 0.84, 0.92), "fill": 0.55, "dark": 0.30},
 }
 ## Where people only pass by: from, to, how many. And who watches from the roof next door.
-const ROADS := {"estate": [[Vector3(-85, 0, -34.0), Vector3(85, 0, -34.0), 17], [Vector3(-44, 0, -22.1), Vector3(60, 0, -22.1), 7], [Vector3(-60, 0, 36.0), Vector3(60, 0, 36.0), 8]], "beach": [[Vector3(-70, 0, -33.2), Vector3(70, 0, -33.2), 10], [Vector3(-60, 0, -25.5), Vector3(36, 0, -25.5), 4], [Vector3(-80, 1.1, 49.2), Vector3(80, 1.1, 49.2), 12]], "school": [[Vector3(-30, 0, -19.6), Vector3(30, 0, -19.6), 4]]}
+const ROADS := { ## the people who walk past: from, to, how many, half the way between those who go and those who come back (what stands there is between them or beside them), is there room for two abreast
+	"estate": [[Vector3(-85, 0, -33.3), Vector3(85, 0, -33.3), 17, 0.67, false], [Vector3(-44, 0, -19.9), Vector3(60, 0, -19.9), 7, 0.8, true], [Vector3(-60, 0, 36.7), Vector3(60, 0, 36.7), 8, 2.35, true]],
+	"beach": [[Vector3(-70, 0, -33.2), Vector3(70, 0, -33.2), 10, 0.9, true], [Vector3(-60, 0, -23.3), Vector3(36, 0, -23.3), 4, 0.8, true], [Vector3(-80, 1.1, 50.35), Vector3(80, 1.1, 50.35), 12, 1.25, true]],
+	"school": [[Vector3(-30, 0, -19.0), Vector3(30, 0, -19.0), 4, 0.72, true]]}
 const BALCONY := {"roof": [[Vector3(-3.5, -1.2, -22.6), 0.2, 3, 0], [Vector3(-2.7, -1.2, -22.7), 0.0, 14, 3], [Vector3(6.0, -1.2, -22.5), -0.2, 5, 2], [Vector3(11.5, -1.2, -22.6), -0.3, 18, 0], [Vector3(12.2, -1.2, -22.7), -0.4, 8, 3]]}
 const COURTS := ["roof", "beach", "estate", "school"]
 const VENUES := ["stadium", "arena"] ## where countries meet: these have stands full of people
@@ -127,7 +130,7 @@ func _people(p: Dictionary) -> void:
 				add.call(Vector3(at.x, 0, at.y), way + d.randf_range(-0.35, 0.35), false)
 			s += n * 0.63 + (d.randf_range(0.5, 1.4) if big else d.randf_range(1.3, 4.0) * (2.0 if side == 2 else 1.0))
 	for q in BALCONY.get(here, []): who.append([q[0], q[1], q[2], 0.0, q[3]])
-	var roads := []; for q in ROADS.get(here, []): roads.append([q[0], q[1], range(q[2]).map(func(i): return (i * 7 + int(q[0].z) + 48) % 24)]) # everybody once, as long as they last
+	var roads := []; for q in ROADS.get(here, []): roads.append([q[0], q[1], range(q[2]).map(func(i): return (i * 7 + int(q[0].z) + 48) % 24), q[3], q[4]]) # everybody once, as long as they last
 	folk = Folk.new(who, Vector2(L, B), p, toward, roads, Town.LIST.get(here, {})); rim.add_child(folk)
 
 ## Lit boards on the lines, or beside them; over them, when the ball stays in, clear panes; behind them the stands.
@@ -144,6 +147,17 @@ func _venue(p: Dictionary) -> void:
 	if out == 0.0:
 		var clear := StandardMaterial3D.new(); clear.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; clear.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; clear.albedo_color = Color(0.85, 0.92, 1.0, 0.045); clear.cull_mode = BaseMaterial3D.CULL_DISABLED; _paint(rim, glass, clear); var steel := StandardMaterial3D.new(); steel.albedo_color = Color(0.20, 0.21, 0.24); steel.roughness = 0.5; posts.generate_normals(); _paint(rim, posts, steel)
 	var f: Dictionary = p.fans; fans = Fans.new(maxf(L, Fives.L + 2.2), maxf(B, Fives.B + 2.2), f.rows, f.light, f.seat, p, toward); rim.add_child(fans)
+
+## How high the ball has to be to get out: over what stands on the far side, before the camera, and at the ends.
+func tops() -> Vector3:
+	var p: Dictionary = LIST[here]; if p.has("sand"): return Vector3(HIGH, 0.5, HIGH)
+	return Vector3(3.2, 0.4, 3.2) if out == 0.0 or not p.has("fans") else Vector3(0.95, 0.4, 0.95)
+func gap() -> bool: return LIST[here].has("sand") or LIST[here].has("fans") ## nothing over the goals
+## How high the ground is where the ball comes down outside.
+func land_at(at: Vector3) -> float:
+	if fans: return fans.ground(at)
+	if here == "roof" and (absf(at.x) > 30.5 or absf(at.z) > 18.0): return -40.0 # down into the street
+	return 0.0
 
 ## A long box, darker at its foot, each side in its own light.
 func _box(st: SurfaceTool, at: Vector3, big: Vector3, c: Color, cap: Color) -> void:
