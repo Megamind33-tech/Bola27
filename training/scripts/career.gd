@@ -14,7 +14,7 @@ const NEED := [0.0, 75.0, 82.0, 88.0] ## how good he has to be for each division
 const PAY := [1, 2, 3, 5] ## stars for each match
 const BENCH := 40.0 ## trusted less than this he comes on at half time
 const TASKS := {"passes": ["Play %d good passes", [11, 12, 10]], "won": ["Win the ball %d times", [15, 13, 12]], "goals": ["Score %d goal", [1, 1, 1]], "assists": ["Set up %d goal", [1, 1, 1]], "shots": ["Shoot %d times", [3, 4, 4]]}
-const GLOVES := {"saves": ["Make %d saves", 4], "passes": ["Find a team mate %d times", 6], "clean": ["Let in no more than %d", 2]}
+const GLOVES := {"saves": ["Make %d saves", 4], "passes": ["Find a team mate %d times", 3], "clean": ["Let in no more than %d", 2]}
 var on := false
 var name_ := ""
 var face := 4
@@ -69,10 +69,10 @@ func need() -> int: return ceili(GLOVES[task][1] * (1.0 if starts() else 0.5)) i
 ## On the bench: what the score is when he comes on.
 func before() -> Array: var by := level(0) - level(rival()); return [mini(main.league._lot(by), 3), mini(main.league._lot(-by), 3)]
 ## What a goalkeeper is worth: what he stops, what he lets in, and whether his side has the ball again when he has played it.
-static func stops(m: Dictionary, mine: int, theirs: int, part: float) -> float: return clampf(6.1 + m.get("saves", 0) * 0.28 + (m.passes - 5.0 * part) * 0.05 + m.assists * 0.8 + m.goals * 1.5 - (theirs - 2.0 * part) * 0.45 + (0.6 if theirs == 0 and part >= 1.0 else 0.0) + (0.4 if mine > theirs else -0.4 if mine < theirs else 0.0), 3.0, 10.0)
+static func stops(m: Dictionary, mine: int, theirs: int, part: float) -> float: return clampf(5.9 + m.get("saves", 0) * 0.28 + (m.passes - 2.5 * part) * 0.07 + m.assists * 0.8 + m.goals * 1.5 - (theirs - 2.0 * part) * 0.45 + (0.6 if theirs == 0 and part >= 1.0 else 0.0) + (0.4 if mine > theirs else -0.4 if mine < theirs else 0.0), 3.0, 10.0)
 static func rate(m: Dictionary, mine: int, theirs: int, back: bool, part: float) -> float:
 	var v: float = m.goals * 1.0 + m.assists * 0.8 + m.shots * 0.06 + (m.passes - 9.0 * part) * 0.08 + (m.won - 12.0 * part) * 0.08 - (m.lost - 8.0 * part) * 0.07; if back and theirs == 0: v += 0.5 # 9 passes, 12 balls won and 8 lost are an ordinary match (tools/career_play.gd)
-	return clampf(6.0 + v + (0.4 if mine > theirs else -0.4 if mine < theirs else 0.0), 3.0, 10.0)
+	return clampf(6.0 + v - 1.8 * m.get("reds", 0) + (0.4 if mine > theirs else -0.4 if mine < theirs else 0.0), 3.0, 10.0)
 
 ## The whistle: what he has learnt, and his mark. part: 1 = the whole match, less if he came on later.
 func played(m: Dictionary, did: Array, mine: int, theirs: int, part: float, hard: float) -> void:

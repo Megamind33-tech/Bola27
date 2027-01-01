@@ -42,7 +42,7 @@ func _in(c: Control, from: Vector2, when: float) -> void: if _new_page: _late.ap
 var _new_page := false
 func open(what: String) -> void:
 	if what in ["home", "pause"]: _from = what
-	_late = []; _new_page = what != page or not visible; if _new_page: told = ""; _age = 0.0
+	_late = []; _new_page = what != page or not visible; if _new_page: told = ""; _age = 0.0; _sure = false
 	studio.leave(); page = what; visible = true; hits = {}; _clear(); main.club.against = _them().shirt if what in ["match", "lineups"] else main.fives.rival.shirt if main.fives.on else Color(0, 0, 0, 0); call("_" + what, get_viewport().get_visible_rect().size); _move()
 
 func _hit(k: String, c: Control, do: Callable) -> void: hits[k] = [c, do]
@@ -196,7 +196,7 @@ func _world(s: Vector2) -> void:
 	for i in 4: Ui.portrait(hold, him.faces[i], Vector2(v * i / 4.0 + v / 8.0 - 84, 4), 190, Kit.side(him) if him.has("name") else Kit.nation(u.me, u.shirt(), Nations.ALL[u.me][4]))
 	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): main.go_home()); if u.state == "on": _key("LEAVE", Rect2(232, s.y - 84, 260, 56), func(): if _sure: _sure = false; u.leave(); open("world")
 	else: _sure = true; open("world"), false, "REALLY LEAVE?" if _sure else "LEAVE THE CUP")
-	_sure = false; _key("PLAY", Rect2(a, s.y - 104, v, 76), func(): if u.state == "on": contest = u; open("match")
+	_key("PLAY", Rect2(a, s.y - 104, v, 76), func(): if u.state == "on": contest = u; open("match")
 	else: u.leave(); open("world"), true, "NEXT MATCH" if u.state == "on" else "NEW WORLD CUP")
 func _groups(u: WorldCup, w: float) -> void:
 	var g := 12.0; var each := (w - g) / 2.0; var h := (490.0 - g) / 2.0
@@ -370,7 +370,7 @@ func _career(s: Vector2) -> void:
 	Ui.text(t, "CAREER", Rect2(18, 330, 200, 32), 21, Ui.DIM, "Bold"); k = 0
 	for f in [["MATCHES", u.all.matches], ["GOALS", u.all.goals], ["SET UP", u.all.assists], ["MARK", "%.1f" % u.mean(u.all)], ["TITLES", u.all.titles], ["AWARDS", u.all.awards]]: var e := v_ / 6.0; Ui.text(t, str(f[1]), Rect2(e * k, 362, e, 50), 36, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(t, f[0], Rect2(e * k, 408, e, 26), 17, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER); k += 1
 	if u.past: var a: Array = u.past[-1]; Ui.text(t, "Season %d: %s, %s, %d goals" % [a[0], str(a[1]).capitalize(), ["1st", "2nd", "3rd", "4th", "5th", "6th"][a[2] - 1], a[3]], Rect2(18, 442, v_ - 30, 34), 21, Ui.DIM, "Medium")
-	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): _sure = false; main.go_home()); _key("NEW CAREER", Rect2(232, s.y - 84, 216, 56), _again, false, "REALLY?" if _sure else "NEW CAREER"); _sure = false
+	_key("BACK", Rect2(48, s.y - 84, 170, 56), func(): _sure = false; main.go_home()); _key("NEW CAREER", Rect2(232, s.y - 84, 216, 56), _again, false, "REALLY?" if _sure else "NEW CAREER")
 	if not u.ended: _key("PLAY", Rect2(z, s.y - 104, v_, 76), func(): contest = u; open("match"), true, "NEXT MATCH")
 	elif u.kept(): _key("PLAY", Rect2(z, s.y - 104, v_, 76), func(): u.sign_(-1); open("career"), true, "STAY")
 func _again() -> void: # touched twice: he begins anew
@@ -477,7 +477,7 @@ func _hired(s: Vector2) -> void: # which club, which name
 	_key("NEXT NAME", Rect2(48, 484, 520, 57), func(): _boss.name = (_boss.name + 1) % Manager.CALLED.size(); open("manager"), false, "%s     NEXT >" % Manager.CALLED[_boss.name]); _key("BACK", Rect2(48, s.y - 84, 170, 56), func(): main.go_home()); _key("BEGIN", Rect2(s.x - 448, s.y - 104, 400, 76), func(): main.manager.begin(Manager.CALLED[_boss.name], _boss.club); _office = "TEAM"; open("manager"), true)
 ## In the match: the play stands while he changes a man.
 func _bench(s: Vector2) -> void:
-	var f: Fives = main.fives; Ui.shade(self, Rect2(Vector2.ZERO, s), Color(Ui.NAVY, 0.6), Color(Ui.NAVY, 0.9)); _tag("SUBSTITUTION", "%s %d - %d %s" % [f.name_, f.sides[0].score, f.sides[1].score, f.rival.name]); _four_and_bench(s, 180, 300, "bench"); Ui.text(self, _told if _told else "Touch a man in the team and one on the bench. He comes on at the next kick-off." if _who < 0 else _things(main.manager.of(_who)), Rect2(48, 500, s.x - 96, 40), 26, Ui.GOLD if _told else Color.WHITE, "Medium"); _key("GO ON", Rect2(s.x - 448, s.y - 104, 400, 76), func(): _who = -1; _told = ""; close(); main.hud._orders(), true)
+	var f: Fives = main.fives; Ui.shade(self, Rect2(Vector2.ZERO, s), Color(Ui.NAVY, 0.6), Color(Ui.NAVY, 0.9)); _tag("SUBSTITUTION", "%s %d - %d %s" % [f.name_, f.sides[0].score, f.sides[1].score, f.rival.name]); _four_and_bench(s, 180, 300, "bench"); Ui.text(self, _told if _told else "Touch a man in the team and one on the bench. He comes on when a goalkeeper has the ball, or play stops." if _who < 0 else _things(main.manager.of(_who)), Rect2(48, 500, s.x - 96, 40), 26, Ui.GOLD if _told else Color.WHITE, "Medium"); _key("GO ON", Rect2(s.x - 448, s.y - 104, 400, 76), func(): _who = -1; _told = ""; close(); main.hud._orders(), true)
 
 func _training(s: Vector2) -> void:
 	_ground(s, "field", 0.35); _tag("TRAINING"); var w := s.x - 96.0; var g := 14.0; var each := (w - g * 3) / 4.0
@@ -531,12 +531,18 @@ func _ended(s: Vector2) -> void:
 	var f: Fives = main.fives; var w := 1000.0; var x := (s.x - w) / 2.0; var y := s.y - 64.0; var each := (w - 28.0) / 3.0; contest = null
 	_key("MAIN MENU", Rect2(x, y, each, 54), func(): main.go_home()); _key("CHANGE TEAMS", Rect2(x + each + 14, y, each, 54), func(): main.go_home(); open("match"))
 	_key("PLAY AGAIN", Rect2(x + (each + 14) * 2, y, each, 54), func(): close(); main.play_friendly(f.rival.get("asked", f.rival.level)), true)
+## Out of a match that counts only at the second touch: it is lost then.
+func _quit() -> void:
+	var f: Fives = main.fives
+	if f.contest == null or f.phase in ["over", "done"]: main.go_home(); return
+	if not _sure: _sure = true; open("pause"); return
+	_sure = false; f.give_up(); main.go_home()
 func _pause(s: Vector2) -> void:
 	var f: Fives = main.fives; Ui.shade(self, Rect2(Vector2.ZERO, s), Color(Ui.NAVY, 0.25), Color(Ui.NAVY, 0.80), true); var list := [["RESUME", func(): close()]]; _tag("PAUSED", "%s %d - %d %s" % [f.name_, f.sides[0].score, f.sides[1].score, f.rival.name] if f.on else main.DRILLS[main._which()])
 	if f.on:
 		list += [["CAMERA: " + ("CLOSE" if main.eye == 7 else "SIDE"), func(): main.look_from(2 if main.eye == 7 else 7); open("pause")]]
 		if not f.contest: list += [["YOU PLAY AS: " + ("ONE PLAYER" if f.one else "WHOLE TEAM"), func(): f.choose(); main._save(); open("pause")], ["START AGAIN", func(): main.play_friendly(f.rival.get("asked", f.rival.level))]]
 	else: list += [["WARM UP", func(): close(); main._warm_up()], ["BALL: " + ("WITHOUT" if main.bare else "WITH"), func(): main.give(main.man.ball == null); close()], ["CAMERA: " + str(main.VIEWS[main.view]).to_upper(), func(): main.view = (main.view + 1) % 7; open("pause")], ["SPEED: " + ("QUARTER" if main.slow < 1.0 else "REAL"), func(): main.slow = 0.25 if main.slow == 1.0 else 1.0; open("pause")]]
-	list += [["MY PLAYER", open.bind("player")], ["QUIT", func(): main.go_home()]]; var y := (s.y - 82.0 * list.size()) / 2.0 + 30.0
+	list += [["MY PLAYER", open.bind("player")], ["QUIT: REALLY?" if _sure and f.contest else "QUIT", _quit]]; var y := (s.y - 82.0 * list.size()) / 2.0 + 30.0
 	for i in list.size(): var k := str(list[i][0]); var p := _bar(k.get_slice(":", 0), Rect2(s.x - (640 if i == 0 else 580), y + 82 * i, 640 if i == 0 else 580, 74), "", list[i][1], i == 0); if ":" in k: Ui.text(p, k.get_slice(": ", 1), Rect2(300, 14, 230, 44), 28, Ui.GOLD, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
-	if f.contest: Ui.text(self, "QUIT now and this match is not counted.", Rect2(48, s.y - 74, 600, 40), 25, Color.WHITE, "Medium")
+	if f.contest: Ui.text(self, "Quit now and this match is lost.", Rect2(48, s.y - 74, 600, 40), 25, Color.WHITE, "Medium")

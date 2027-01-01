@@ -52,6 +52,7 @@ func _goes(r: Runner) -> void: # behind the change of the picture he is taken of
 	s.men.erase(r); f.men.erase(r); sent[i] = [r, k, SHORT, f.sides[1 - i].score]; s.spots = {}; s.marks = {}; if s.press == r: s.press = null
 	for q in f.sides: for c in [q.dc, q.kc]: if c.man == r: c.man = null if c == q.dc else q.men[1] if q != s else s.men[1]
 	r.visible = false; r.process_mode = Node.PROCESS_MODE_DISABLED; r.position = Vector3(0, 0, -36); if f.main.man == r: f._lead(f._nearest(f.ball.spot, i))
+	if f.contest is Career and i == 0 and k == f.contest.place: f.off = true; f.tally.reds = 1; return # for him it is over
 	if f.one and i == 0: return # he himself comes back
 	var used := f.men.map(func(q): return q.face); var others := Career.FACES.filter(func(q): return q not in used and q != r.face); var n: int = others[(r.face + int(f.clock)) % others.size()]
 	r.recast(n); r.set_meta("sub", true); r.paint(Kit.paint(r, f.kit() if i == 0 else Kit.side(f.rival)))
@@ -158,6 +159,7 @@ func _scene() -> void:
 	var b := f.ball; var s := f.sides[side]; placed = true; f.cut_ = 0.0
 	for q in f.sides: if q.keeper.holds: q.keeper._let_go(b); q.keeper._for = null
 	f._drop(); if leaves: _goes(leaves)
+	if f.watched and f.contest.waits: f.contest.field(f.all_(0)); f.contest.waits = false
 	if taker not in s.men: taker = f._nearest(spot, side)
 	b.held = false; var l := _look(); var set_ := func(r: Runner, p: Vector2, to: Vector2) -> void: r.touch.reset(); r.pace = 0.0; r.want = Vector2.ZERO; r.sprint = false; r.position = Fives.up(p); r.facing = atan2(to.x, to.y); r.mind._go("idle", 0.01)
 	if kind == "clear":

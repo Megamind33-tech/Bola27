@@ -152,7 +152,7 @@ func start() -> void:
 	for k in range(1, N + 1): var r := sides[0].men[k]; r.mind.skill = him.mind.skill; r.touch.style = him.touch.style; r.touch.has = him.touch.has; r.touch.prefer = him.touch.prefer # what the owner chose holds for his whole side
 	if main.place.folk: main.place.folk.dress(shirt(), rival.shirt)
 	if main.place.fans: main.place.fans.dress(shirt(), rival.shirt, land(), str(rival.get("nation", "")))
-	_dress(); main.club.against = rival.shirt; _line_up(); _clothes(); main.club.learnt = []; tally = NONE.duplicate(); _gave = []; clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
+	_dress(); main.club.against = rival.shirt; _line_up(); _clothes(); main.club.learnt = []; tally = NONE.duplicate(); off = false; _part = 1.0; _comes = -1.0; _gave = []; clock = 0.0; half = 1; golden = false; main.daily.start(); pressing = false; calling = false; kickoff(0)
 	if contest is Career and not contest.starts(): var so: Array = contest.before(); sides[0].score = so[0]; sides[1].score = so[1]; half = 2; clock = HALF; kickoff(1); main.say("YOU COME ON FOR\nTHE SECOND HALF")
 	late = half == 2
 
@@ -246,13 +246,18 @@ func kickoff(who: int) -> void:
 			r.touch.reset(); r.touch.early = []; r.ball = null; r.pace = 0.0; r.mind.back = false; r.drops = false; r.want = Vector2.ZERO; r.sprint = false; r.watch = ball; _seats[r] = Vector3(p.x * s.dir, 0, p.y * s.dir); r.position = _seats[r] - (Vector3.ZERO if k == 0 or i == who and k == s.men.size() - 1 else Vector3(s.dir * randf_range(0.9, 2.0), 0, randf_range(-0.7, 0.7))); r.facing = PI / 2 * s.dir; r.mind._go("idle", 0.2)
 		if s.keeper.me: s.keeper.stop()
 		s.keeper._goals = s.own.hit; s.hits = s.own.hit; s.kc.man = s.men[-1]; s.keeper.start(s.men[0]); s.keeper.roams = true; s.keeper.area = AREA; s.keeper.hunts = false; s.duel.told = ""; s.press = null; s.dc.man = null
-	if watched: contest.field(all_(0)) # who has been sent on comes on now
+	if watched: contest.waits = false; _comes = -1.0; contest.field(all_(0)) # who has been sent on comes on now
 	_own(sides[who].men[-1], false); var mine_: Runner = all_(0)[contest.place] if contest is Career else sides[0].men[0] if gloved() else sides[0].men[-1]; main.man = mine_ if mine_ in sides[0].men else sides[0].men[-1]; main._look = main.man.position + Vector3.UP; main._hold = ""
 
 ## Everybody of a side by his place in it, also he who has been sent off.
 func all_(i: int) -> Array:
 	var q := sides[i].men.duplicate(); if laws and laws.sent[i]: q.insert(laws.sent[i][1], laws.sent[i][0])
 	return q
+## A substitute waits for a goalkeeper with the ball in his hands, then the picture changes.
+func _change(dt: float) -> void:
+	if _comes > 0.0:
+		_comes -= dt; if _comes <= 0.0: contest.field(all_(0)); contest.waits = false
+	elif contest.waits and sides.any(func(s): return s.keeper.me and s.keeper.holds): _comes = Tv.LONG * Tv.HID + 0.06; main.tv.wipe(Club.bright(shirt()), {"nation": land(), "kit": kit()})
 func _hold_on() -> void: waits = true; _wait = 0.0; _early = []
 ## Is everybody where he has to be?
 func _in_place() -> bool:
@@ -309,7 +314,8 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	if phase == "play" and not opening:
 		if _n % 30 == 0 and led(): # half a second of running flat out, or with the ball at his feet
 			for r in sides[0].men.slice(1): var fast_: float = r.mind.velocity().length(); _did(r, 0, 0.012 if fast_ > 5.2 else 0.0); _did(r, 3, 0.02 if r == holder and fast_ > 1.5 else 0.0)
-		if watched: contest.tick(dt); _mind()
+		if watched: contest.tick(dt); _mind(); _change(dt)
+		if off: _without_him(); return
 		clock += dt; if laws: laws.short(dt)
 		stats.had[last] += 1; if _n % 30 == 0 and led() and not watched: main.daily.count(stats.good[0], stats.won[0])
 		for i in 2:
@@ -377,9 +383,23 @@ func _did(r: Runner, i: int, much: float) -> void:
 	if not led() or r == null or team[r] != 0 or much <= 0.0 or i > 3 and r == sides[0].men[0]: return
 	if not did.has(r.face): did[r.face] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	did[r.face][i] += much
+## He walks away from a match that counts: three goals down at least.
+func give_up() -> void:
+	var c = contest; if c == null or phase in ["over", "done"]: return
+	phase = "done"; var a: int = sides[0].score; c.finish(a, maxi(sides[1].score, a + 3))
+	if c is Career: c.trust = maxf(c.trust - 12.0, 0.0); main.league.store()
+	if "said" in c: c.said = "You walked away: the match is lost."
+## Sent off in his career: he sees no more of it, the others play on without him.
+func _without_him() -> void:
+	off = false; var left := clampf(1.0 - clock / (HALF * 2.0), 0.0, 1.0)
+	for i in 2: for g in main.league._lot(-0.35 if i == 0 else 0.35): if randf() < left: sides[i].score += 1
+	_part = clampf(1.0 - left, 0.1, 1.0); main.say("SENT OFF\nIT ENDS %d - %d" % [sides[0].score, sides[1].score]); _end()
+var off := false
+var _part := 1.0
+var _comes := -1.0 ## the picture is changing: then the substitute stands there
 func _end() -> void:
 	if watched: contest.played(did, sides[0].score, sides[1].score)
-	elif contest is Career: contest.played(tally, did.get(main.man.face, []), sides[0].score, sides[1].score, 0.5 if late else 1.0, level + edge)
+	elif contest is Career: contest.played(tally, did.get(main.man.face, []), sides[0].score, sides[1].score, (0.5 if late else 1.0) * _part, level + edge); _part = 1.0
 	elif led() and not strange(): main.club.learn(did, level + edge)
 	did = {}
 	phase = "over"; _t = 0.0; var a := sides[0].score; var b := sides[1].score; if led() and not watched: main.daily.count(stats.good[0], stats.won[0]); main.daily.over(a, b, level + edge, main.ground(), one)

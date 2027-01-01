@@ -61,10 +61,11 @@ func _best() -> void: # the best four
 		var top: Dictionary = {}
 		for q in squad: if q.face not in plays and (top.is_empty() or today(q, spot) > today(top, spot)): top = q
 		plays.append(top.face)
+var waits := false ## somebody has been sent on and is not there yet
 func put(face: int, spot: int) -> String: ## he plays there; who stood there takes his place, or sits down
 	var q := of(face); if q.is_empty() or (q.spot == 0) != (spot == 0): return "ONLY A KEEPER CAN KEEP GOAL" if spot == 0 else "A KEEPER STAYS IN GOAL"
 	var at := plays.find(face); if at >= 0: plays[at] = plays[spot]
-	plays[spot] = face; return ""
+	plays[spot] = face; waits = true; return ""
 func four() -> Array: return range(4).map(func(i): var q := of(plays[i]); return [q.face, q.name, now_(q, i)])
 ## What he can do today, for the match.
 static func now_(q: Dictionary, spot: int) -> Array: var k := (0.9 + 0.1 * float(q.fresh)) * (1.0 if q.spot == spot else 0.97); return q.can.map(func(v): return v * k)

@@ -65,7 +65,7 @@ func _choose(way: PackedVector3Array) -> Array:
 					var i := _cross(way, p.x); if i < 1: continue
 					var t := i * Mover.TICK; var quick := k / t; if quick > 2.0 + 0.7 * sharp: continue # no longer to be done in time
 					var need: Vector3 = way[i] - p; var far := absf(need.z); if led and leap > 0.0 and guess != 0.0 and (way[i].z - m.pos.z) * guess < -0.3: continue
-					var can: float = c[2] * lerpf(0.75, 1.1, spring) * clampf(t / 0.55 + 0.25 * sharp, 0.35, 1.45 if base == "gk_dive" else 1.0); var high := clampf(need.y, 0.0, 0.5 * lerpf(0.7, 1.1, spring) * smoothstep(0.3, 0.55, t)) if base == "gk_dive" and k < 0.55 else 0.0; need.y -= high; var wide := absf(way[i].z - m.pos.z)
+					var can: float = c[2] * lerpf(0.75, 1.1, spring) * clampf(t / 0.55 + 0.25 * sharp, 0.35, 1.45 if base == "gk_dive" else 1.0) * (1.25 if led and leap > 0.0 else 1.0); var high := clampf(need.y, 0.0, 0.5 * lerpf(0.7, 1.1, spring) * smoothstep(0.3, 0.55, t)) if base == "gk_dive" and k < 0.55 else 0.0; need.y -= high; var wide := absf(way[i].z - m.pos.z)
 					var give := 0.32 if base == "gk_catch" else 0.0 # standing, his arms reach up or down for it
 					var miss := Vector2(maxf(far - can, 0.0), maxf(absf(need.y) - give, 0.0)).length(); var cost := miss + 0.2 * minf(absf(need.y), give) + (0.12 if base == "gk_jump" else 0.0) + 0.1 * far + 0.12 * maxf(quick - 1.15, 0.0) + 0.6 * maxf(quick - 1.5 - 0.5 * sharp, 0.0) + (0.0 if w == 0 else 0.05) + (0.4 * smoothstep(0.75, 0.35, absf(way[i].z - m.pos.z)) if base in ["gk_dive", "gk_leap"] else 0.0) + (0.35 * smoothstep(0.9, 1.3, wide) if base == "gk_low" else 0.0) + (0.45 * smoothstep(1.0, 1.6, wide) if base in ["gk_leap", "gk_jump", "gk_catch"] else 0.0) # what is wide of him he goes for at full stretch
 					if best.is_empty() or cost < best[0]: best = [cost, clip, k, i, signf(need.z) * minf(far, can), w, miss, way[i], quick, high]
@@ -133,7 +133,7 @@ func _tick(dt: float) -> void:
 			elif led and leap <= 0.0 and w.size() > 0 and absf(w[maxi(_cross(w, LINE), 0)].z - me.position.z) > 0.7: _shuffle(); return # he waits for the key
 			else: _late(w)
 			return
-		if led and leap <= 0.0 and p[6] > 0.25: _shuffle(); return # he cannot reach it standing: the key has to be pressed
+		if led and leap <= 0.0 and not _pass and (p[6] > 0.25 or absf(p[7].z - me.position.z) > (0.5 if b.vel.length() > 9.0 else 1.1)): _shuffle(); return # he cannot reach it standing: the key has to be pressed
 		if p[8] >= 0.97 or p[3] <= 4 or led and leap > 0.0 and p[1].begins_with("gk_dive") and p[8] > 0.8: _go(p); return # now, or it will be too late
 		_step(clampf(p[7].z - me.position.z, -1.5, 1.5), 0.45); return # there is time: a quick step to the side first
 	var h := _home(b)

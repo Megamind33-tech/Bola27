@@ -232,3 +232,12 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - `scripts/town.gd` shows it: one draw call for each direction (and one for leaves), all surfaces in one texture array. `seen()` in `pano.gdshaderinc` shows a colour worked out in light as it is, through the film curve.
 - The sun stands behind the side camera, so that the house fronts are lit; nothing tall may stand between it and the roof court (`free`).
 - Stadium and arena still have a photograph far behind their built stands.
+
+## 0.54.0: street clothes, light on the men, and the goalkeeper as the player
+
+- On street courts the men wear hoodies, T-shirts and track suits in their team's colour, with number and badge; goalkeepers, futsal and internationals keep the kit. SETTINGS has "ON THE STREET THEY WEAR". Made by `art/rocket.py ... wear` from Rocketbox Male_Adult_16, 17 and 20.
+- A man in the shade of a house or a tree is in the shade (`Place.sunlit`), cloth swings with his steps, colours are calmer, the ball no longer flickers far away.
+- The thumb can be the goalkeeper: in a friendly (YOU PLAY AS: KEEPER) and for a whole career (IN GOAL: reach, reflexes, hands, kicking). The stick moves him along his line, DIVE throws him to the side of the stick, COME OUT, CALL, THROW, LONG, KICK, THROUGH. While a hard shot is on its way time runs slower. He is seen from inside his own goal. `tools/gloves.gd -- seed level keys [division]`: against 1.25, 24 games each: 2.4 goals let in and 4.5 saves with dives 250 ms after the shot, 4.1 and 2.9 without; the computer's own goalkeeper 2.8 and 4.6 (12 games). Without the key he only takes what comes within half a metre.
+- QUIT in a match that counts asks once more and then the match is lost. A career player who is sent off sees no more of the match. The manager's substitutes come on when a goalkeeper has the ball or play stops.
+- LEAVE THE CUP in the world cup asked for ever and never left: fixed.
+- Left: foot 4.9 cm in the grass in fit_pass; few faces; spectators coarse from close by; nobody walks in the streets.

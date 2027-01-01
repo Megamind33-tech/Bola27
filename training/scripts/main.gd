@@ -469,7 +469,7 @@ func tick(dt: float) -> void:
 	else: _look = _look.lerp(man.position + see + Vector3(0, 0.95, 0), 1.0 - exp(-10.0 * dt))
 	_swing = lerp_angle(_swing, man.facing, 1.0 - exp(-2.2 * dt)) if _stick < 0 else _swing; var f := Vector3(sin(_swing), 0, cos(_swing))
 	if mate and _stick < 0: var d := mate.position - man.position; _line = lerp_angle(_line, atan2(d.x, d.z), 1.0 - exp(-1.3 * dt))
-	var aim := _look
+	var aim := _look; var wide_ := 34.0
 	match view:
 		6: # over his shoulder, with his team mate in the picture
 			var g := Vector3(sin(_line), 0, cos(_line)); var far := clampf(man.position.distance_to(mate.position), 4.0, 16.0) if mate else 9.0; cam.position = _look - g * 4.7 - g.cross(Vector3.UP) * 2.6 + Vector3(0, 0.75, 0); aim = _look + g * far * 0.34 + Vector3(0, -0.3, 0)
@@ -482,8 +482,12 @@ func tick(dt: float) -> void:
 			var him: Runner = fives.who(); var to := (goal.position if fives.mine() else ball.position) - him.position; to.y = 0.0
 			if fives.gloved() and him == man: to = (to.normalized() + Vector3(0.9, 0, 0)).normalized() * to.length() # never with the goal between him and the camera
 			if to.length() > 1.5: _line = lerp_angle(_line, atan2(to.x, to.z), 1.0 - exp(-2.4 * dt))
-			var g := Vector3(sin(_line), 0, cos(_line)); var from := him.position + Vector3(0, 1.0, 0); _near = _near.lerp(from, 1.0 - exp(-9.0 * dt)) if _near.distance_to(from) < 4.0 else _near.lerp(from, 1.0 - exp(-5.0 * dt)); var near_ := 3.7 if fives.gloved() else 5.4; cam.position = _near - g * near_ + Vector3(0, 1.75 if near_ > 5.0 else 1.35, 0); if near_ < 5.0: cam.position.x = maxf(cam.position.x, -Fives.L - 0.2); cam.position.y += 1.15 * smoothstep(1.9, 0.35, cam.position.x + Fives.L) # he stands on his line: over the bar
-			aim = _near + g * (5.0 if near_ > 5.0 else 11.0) + Vector3(0, -0.35, 0)
+			var g := Vector3(sin(_line), 0, cos(_line)); var from := him.position + Vector3(0, 1.0, 0); _near = _near.lerp(from, 1.0 - exp(-9.0 * dt)) if _near.distance_to(from) < 4.0 else _near.lerp(from, 1.0 - exp(-5.0 * dt)); var gk_ := fives.gloved() and him == man
+			cam.position = _near - g * (3.6 if gk_ else 5.4) + Vector3(0, 1.75, 0); aim = _near + g * 5.0 + Vector3(0, -0.35, 0); wide_ = 52.0 if gk_ else 34.0
+			if gk_: # from inside his goal, between the posts
+				var in_ := -Fives.L - 1.05; if cam.position.x < in_: cam.position.x = in_
+				if cam.position.x < -Fives.L + 0.3: cam.position.z = clampf(cam.position.z, -Goal.W + 0.3, Goal.W - 0.3)
+				cam.position.y = 2.35; aim = _near + g * 7.0 + Vector3(0, -0.45, 0)
 		3: cam.position = _look - f * 6.0 + Vector3(0, 1.3, 0)
 		5: cam.position = _look + f.rotated(Vector3.UP, 0.5) * 6.4 + Vector3(0, 0.4, 0)
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
@@ -497,7 +501,8 @@ func tick(dt: float) -> void:
 		if l.kind in ["free", "ten", "penalty"]: from = l.spot - g * 5.6 + side * 1.6 + Vector3(0, 1.9, 0); at = l.spot + g * 4.0 + Vector3(0, 0.8, 0)
 		if u <= 0.0: _look = l.spot + Vector3(0, 0.95, 0)
 		cam.position = from.lerp(cam.position, u); aim = at.lerp(aim, u)
-	if fives.on and fives.back_goal: fives.back_goal.web.visible = not (view == 7 and fives.gloved() and fives.phase == "play" and cam.position.x < -Fives.L + 0.4) # he looks out through the net
+	if not entrance.on: cam.fov = wide_ if fives.phase != "goal" else 34.0
+	if fives.on and fives.back_goal: fives.back_goal.open_(view == 7 and fives.gloved() and fives.phase == "play" and cam.position.x < -Fives.L + 0.4) # he looks out through the net
 	cam.look_at(aim); if entrance.on and entrance.tilt: cam.rotate_object_local(Vector3.BACK, entrance.tilt)
 	if place.folk: place.folk.look(ball.position)
 	man.seen_from(cam); if mate: mate.seen_from(cam)
@@ -508,7 +513,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.53.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.54.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

@@ -149,7 +149,7 @@ func _box(st: SurfaceTool, at: Vector3, big: Vector3, c: Color, cap: Color) -> v
 			st.set_color(k); st.set_uv(Vector2(s, -t) / 1.6); st.add_vertex(o + n * (h * n.abs()).length() + u * s + v * t)
 
 func _cage(p: Dictionary) -> void:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var x := Fives.L + 0.2 + out; var z := Fives.B + 0.2 + out; var top := 3.2; var steel := StandardMaterial3D.new(); steel.albedo_color = p.wire; steel.metallic = 0.3; steel.roughness = 0.5; var posts := SurfaceTool.new(); posts.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var x := Fives.L + 0.2 + out; var z := Fives.B + 0.2 + out; var top := 3.2; var steel := StandardMaterial3D.new(); steel.albedo_color = p.wire; steel.metallic = 0.3; steel.roughness = 0.5; steel.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; steel.distance_fade_min_distance = 1.8; steel.distance_fade_max_distance = 3.6; var posts := SurfaceTool.new(); posts.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for w in [[Vector3(-x, 0, -z), Vector3(x, 0, -z)], [Vector3(x, 0, -z), Vector3(x, 0, z)], [Vector3(-x, 0, z), Vector3(-x, 0, -z)]]:
 		var l: float = w[0].distance_to(w[1]); var low := 1.0
 		for q in [[0, low], [1, low], [0, top], [1, low], [1, top], [0, top]]: st.set_uv(Vector2(q[0] * l, q[1])); st.add_vertex((w[0] as Vector3).lerp(w[1], q[0]) + Vector3(0, q[1], 0))

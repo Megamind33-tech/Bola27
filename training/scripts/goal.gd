@@ -31,7 +31,12 @@ func _bar(at: Vector3, long: Vector3, r: float, mt: Material) -> void:
 	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = long.length(); c.radial_segments = 16; c.rings = 1; m.mesh = c; m.material_override = mt; m.position = at
 	if absf(long.x) > 0.0: m.rotation.z = PI / 2
 	elif absf(long.z) > 0.0: m.rotation.x = PI / 2
-	add_child(m)
+	add_child(m); if long.y == 0.0: _top.append(m)
+## Seen from inside: only the posts stay in the picture.
+func open_(on: bool) -> void:
+	if web.visible != on: return
+	web.visible = not on; for m in _top: m.visible = not on
+var _top := []
 
 func _sheet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, nx: int, ny: int) -> void:
 	var at := func(i: int, j: int) -> void:

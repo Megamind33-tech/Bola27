@@ -7,6 +7,7 @@ func _go() -> void:
 	var dice := RandomNumberGenerator.new(); dice.seed = int(a[0]) * 7; var down := {}; var size: Vector2 = m.get_viewport().get_visible_rect().size; Runner.thrift = int(a[0]) % 2 == 0; var stick: Vector2 = m.hud.stick.position; var n := 0
 	var e0 := InputEventScreenTouch.new(); e0.index = 0; e0.pressed = true; e0.position = stick; m._input(e0)
 	for t in int(a[1]) * 30:
+		if a.size() > 2: m.fives.one = true; m.fives.goalie = true # a third word: the thumb is the goalkeeper
 		if t % 12 == 0: var d := InputEventScreenDrag.new(); d.index = 0; d.position = stick + Vector2.from_angle(dice.randf() * TAU) * 90.0; m._input(d)
 		for i in down.keys():
 			down[i][0] -= 1
