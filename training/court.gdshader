@@ -17,6 +17,7 @@ uniform vec4 border : source_color = vec4(0.0); // a strip inside the lines
 uniform float slab = 0.0; // the floor was cast in squares so big
 uniform sampler2D mark : filter_linear_mipmap, repeat_disable; uniform float mark_ = 0.0; // old white paint in the middle
 uniform float leaves = 0.0; // the shadow of trees
+uniform sampler2D sunmap : source_color, filter_linear, repeat_disable; uniform vec2 sunroom = vec2(32.0, 21.0); uniform float lit = 0.0; // the light of the day on it, shade of houses and trees
 varying vec2 at; varying vec3 all;
 void vertex() { all = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; at = all.xz; }
 void fragment() {
@@ -32,6 +33,7 @@ void fragment() {
 		if (slab > 0.0) { vec2 j = abs(fract(at / slab + 0.5 + 0.004 * (mid_ - 0.5)) - 0.5) * slab; float l = min(j.x, j.y); float thin = max(fwidth(at.x) + fwidth(at.y), 0.012); float crack = smoothstep(thin + 0.012, 0.0, l) * min(1.0, 0.035 / thin + 0.25); c *= 1.0 - 0.42 * crack * in_ * (0.35 + 0.65 * smoothstep(0.35, 0.6, mid_)); vec2 sq = floor(at / slab + 0.5); c *= 0.95 + 0.10 * fract(sin(dot(sq, vec2(12.9, 78.2))) * 43758.5); }
 		if (leaves > 0.0) { float s = texture(wear, at * 0.043 + vec2(0.13, 0.31)).r * 0.65 + texture(wear, at * 0.21).r * 0.35; c *= 1.0 - leaves * smoothstep(0.44, 0.56, s) * smoothstep(3.0, -9.0, at.y + at.x * 0.25); }
 		float foot = min(abs(a.x - half.x - 0.2) + step(half.y + 0.4, a.y) * 9.0, abs(a.y - half.y - 0.2) + step(half.x + 0.4, a.x) * 9.0); c *= 1.0 - 0.32 * exp(-foot * 3.2); // where a wall stands on it less light comes
+		if (lit > 0.0) c *= mix(vec3(1.0), texture(sunmap, at / sunroom * 0.5 + 0.5).rgb / 0.6, 0.72);
 		c = unfilm(c);
 	}
 	ALBEDO = far > 0.0 ? mix(c, around(all), far) : c;

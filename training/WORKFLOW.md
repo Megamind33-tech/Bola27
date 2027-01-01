@@ -225,3 +225,10 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - **Courts** (`_rim`, `_people` in `scripts/place.gd`, `court.gdshader`, `art/street.py`): worn white boards with steel posts, a mural behind the left goal (estate, roof), a painted border, old B27 paint in the middle, joints of the slabs, shade of trees on the estate.
 - Draw calls: street 79 -> 84, beach 84 -> 86, stadium 88 -> 90. Triangles in the match picture 27 000 -> about 85 000. Texture of the movements 19 MB.
 - Left: sixteen people only, so the same one is seen again; faces are coarse from nearer than about 3 m; nobody films with a phone yet.
+
+## 0.53.0: what stands round the street courts is built, not photographed
+
+- `art/parts.py` makes the small things once (windows and doors, leaves, props) from free models; `art/town.py <parts> <downloads> assets sheet|estate|roof|beach|school` builds a place, follows rays for its light (sun, sky, bounce) and writes `assets/town/<place>.bin` (four directions, leaves apart), `<place>.png` (light on large faces), `<place>_court.png` (shade on the court), `<place>_sky.jpg`. About half a minute for a place. The sun in `town.py` and in `Town.LIST` must be the same.
+- `scripts/town.gd` shows it: one draw call for each direction (and one for leaves), all surfaces in one texture array. `seen()` in `pano.gdshaderinc` shows a colour worked out in light as it is, through the film curve.
+- The sun stands behind the side camera, so that the house fronts are lit; nothing tall may stand between it and the roof court (`free`).
+- Stadium and arena still have a photograph far behind their built stands.

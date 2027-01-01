@@ -14,6 +14,7 @@ const COURTS := ["roof", "beach", "estate", "school"]
 const VENUES := ["stadium", "arena"] ## where countries meet: these have stands full of people
 var fans: Fans ## only there
 var folk: Folk ## close round every court
+var town: Town ## the houses, trees, streets or hall round a street court
 var here := ""
 var walls := MeshInstance3D.new()
 var ground := MeshInstance3D.new()
@@ -34,15 +35,20 @@ func _ready() -> void:
 var out := 0.0 ## from the lines to the fence; 0 = the boards stand on them
 func go(where: String, wide := 0.0) -> void:
 	if where == here and wide == out: return
-	here = where; out = wide; var p: Dictionary = LIST[where]; var photo: Texture2D = load("res://assets/places/%s.jpg" % where)
+	here = where; out = wide; var p: Dictionary = LIST[where]; var built := Town.LIST.has(where); var photo: Texture2D = null if built else load("res://assets/places/%s.jpg" % where)
 	for m: ShaderMaterial in [_around, _floor]: m.set_shader_parameter("pano", photo); m.set_shader_parameter("eye", p.eye); m.set_shader_parameter("mid", p.mid); m.set_shader_parameter("lift", p.lift); m.set_shader_parameter("warm", p.get("warm", Color.WHITE))
-	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
+	var turn: float = (p.sun.x - p.mid) * TAU; var up := deg_to_rad(p.sun.y); if built: turn = Town.LIST[where].sun.x; up = deg_to_rad(Town.LIST[where].sun.y)
+	toward = Vector3(sin(turn) * cos(up), sin(up), -cos(turn) * cos(up)); sun.basis = Basis.looking_at(-toward); sun.light_color = p.sunlight; sun.light_energy = p.power; env.ambient_light_color = p.sky; env.ambient_light_energy = p.fill
 	Pitch.shade.set_shader_parameter("sun", -toward); Pitch.shade.set_shader_parameter("dark", p.dark)
-	walls.mesh = _shell(p); ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; if rim: rim.queue_free(); rim = null
+	if town: town.queue_free(); town = null
+	walls.visible = not built; if built: town = Town.new(where); add_child(town); town.sun(turn)
+	if not built: walls.mesh = _shell(p)
+	ground.visible = p.has("floor"); _dust.clear(); fans = null; folk = null; if rim: rim.queue_free(); rim = null
 	if not p.has("floor"): return
-	var pl := PlaneMesh.new(); pl.size = p.floor * 2.0; if p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
+	var pl := PlaneMesh.new(); pl.size = (Town.LIST[where].floor if built else p.floor) * 2.0; if not built and p.room.z < 30.0: pl.size.y += 40.0 - p.floor.y; pl.center_offset = Vector3(0, 0, (40.0 - p.floor.y) / 2.0)
 	ground.mesh = pl
 	for k in ["tile", "tint", "inside", "marked", "photo"]: _floor.set_shader_parameter(k, p[k])
+	_floor.set_shader_parameter("lit", 1.0 if built else 0.0); if built: _floor.set_shader_parameter("photo", Vector2(-1, 0)); _floor.set_shader_parameter("sunmap", load("res://assets/town/%s_court.png" % where)); _floor.set_shader_parameter("sunroom", Town.LIST[where].floor)
 	_floor.set_shader_parameter("half", Vector2(Fives.L, Fives.B)); _floor.set_shader_parameter("round_", p.round); _floor.set_shader_parameter("old", 0.05 if p.has("fans") else 1.0); _floor.set_shader_parameter("tex", load("res://assets/places/%s.jpg" % p.tex)); lines.set_shader_parameter("ink", p.ink)
 	_floor.set_shader_parameter("border", p.get("border", Color(0, 0, 0, 0))); _floor.set_shader_parameter("slab", p.get("slab", 0.0)); _floor.set_shader_parameter("mark_", p.get("mark", 0.0)); _floor.set_shader_parameter("leaves", p.get("leaves", 0.0)); _floor.set_shader_parameter("mark", load("res://assets/places/mark.png")); _rim(p); _people(p)
 

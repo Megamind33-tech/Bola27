@@ -68,3 +68,7 @@ Buildings and trees are models published on Sketchfab under [CC BY 4.0](https://
 - "Oak tree" by greg-l, <https://sketchfab.com/3d-models/3dc59560f2d24345bdbe65c44636453b>
 
 The goal celebrations in `training/assets/joy.glb` were generated with NVIDIA Kimodo (code Apache-2.0, weights NVIDIA Open Model License) and baked onto our own skeleton.
+
+Surroundings of the street courts (0.53.0), all CC0:
+- Poly Haven (polyhaven.com): modular_urban_apartments_facade, jacaranda_tree, searsia_lucida, shrub_04, covered_car, street_lamp_01, utility_box_01, metal_trash_can, exterior_aircon_unit, wooden_picnic_table, modular_fire_escape; wall, ground and roof textures; the skies kloofendal_48d_partly_cloudy_puresky, kloofendal_43d_clear_puresky, belfast_sunset_puresky.
+- ambientCG (ambientcg.com): Facade006, 018A, 019A, 020A, 021A.
