@@ -200,3 +200,12 @@ Not alike: the two thumbs press at different moments and theirs plays against a 
 - A man near whom a rival stands keeps first right to his ball for 0.7 s; balls lost at futsal level 1.25: 27 % before, 21 % now (32 games). Rivals slide, about once in 90 s.
 - Shots from a ball off the foot, hard cases (`tools/late.gd`, 600): later than 1.0 s 21 % before, 10 % now; the rest have the goal behind them. In games over 0.8 s: 6 of 95.
 - Levels, scripted hand, 12 minutes: EASY 5 : 1, STRONG 5 : 4. check.sh: only the known 4.9 cm in fit_pass.
+
+## 0.50.0: a faster, wilder show; living faces
+- Show (`scripts/entrance.gd`): thirteen pictures in 13.7 s, every cut on the beat of `art/drums.py` (140 a minute, `Entrance.BEAT`). New ones: eyes (he stares into the lens), blast (the ball smashed into the lens), keeper (at full stretch), scream. The camera is whipped in and out of every picture, hand held, and shaken by every blow; slow motion only around the blow itself.
+- Faces: `art/faces.py` takes the photographs of the 24 heads (more of the picture is given to the face), the real oil map, and four movements (blink, shout of joy, grin, grit) from the Rocketbox facial shapes, carried over to every head. Order: `shapes`, `make`, `--import`, `tools/heads.gd`, `order`. `assets/men/pores.png` was made by ourselves from noise; its little script was not kept.
+- `scripts/mood.gd`: blinks, eyes that follow the ball (or `mirror`), a face for what he does. It has its own dice: with the game's dice every seeded check played another match.
+- Seen close the movements are worked out in the vertex shader, for near men only. Draw calls are unchanged (stadium 88).
+- Pictures on the pages retaken: `tools/photo.gd`, `art/photos.py` (eyes open, looking at the reader). `art/keyart.py` still cuts heads_color.jpg by the OLD layout: put it right before running it again.
+- Not real yet: short hair has a hard outline, teeth are one strip, the same four movements for everybody.
+- `tools/fives.gd` takes LEVEL as a number (0.97 EASY, 1.5 STRONG), not a name: a name gives the weakest level without a word.

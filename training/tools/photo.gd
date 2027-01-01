@@ -12,7 +12,9 @@ func go() -> void:
 	for k in 22:
 		r.recast(k); r.number = 0; r.paint({"shirt": Vector3(0.012, 0.050, 0.27) if k not in GLOVED else Vector3(0.52, 0.50, 0.05), "second": Vector3(0.012, 0.050, 0.27), "trim": Vector3(0.70, 0.70, 0.70), "design": 0, "worn": 0.0, "number": 0})
 		r.mind._enter("idle", 0.25, 0.0)
-		for i in 14: r.step(1.0 / 60); r.mind.facing = 0.10; r.rotation.y = 0.10; r.position = Vector3.ZERO; r.mind.pos = Vector3.ZERO; r.see(0); await process_frame
+		for i in 14:
+			if r.mood: r.mood.set_ = Vector4.ZERO; r.mood.now = Vector4.ZERO; r.mood._next = 9.0; r.mood._blink = 0.0; r.mood.mirror = Vector3(0, 1.66, 4.0)
+			r.step(1.0 / 60); r.mind.facing = 0.10; r.rotation.y = 0.10; r.position = Vector3.ZERO; r.mind.pos = Vector3.ZERO; r.see(0); await process_frame
 		var n := r.skel.global_transform * r.skel.get_bone_global_pose(neck).origin; var at := Vector3(n.x - 0.008, n.y + 0.012, n.z); st.cam.look_at_from_position(at + Vector3(0, 0, 4.0), at)
 		RenderingServer.render_loop_enabled = true; for i in 3: await process_frame
 		await RenderingServer.frame_post_draw; st.view.get_texture().get_image().save_png("%s/%d.png" % [o, k]); RenderingServer.render_loop_enabled = false

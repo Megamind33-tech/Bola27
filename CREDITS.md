@@ -36,7 +36,7 @@ Clubs, players and sponsors are invented. No PES, GAFFER or club material is use
 
 ## The footballers (`training/assets/men`, made by `training/art/rocket.py`)
 
-- Kit body (Sports_Male_03), 24 heads with their hair, skin of arms and legs, skeleton: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), (c) 2020 Microsoft, MIT, see `training/assets/LICENSE-Rocketbox.txt`. Its printed names, numbers and sponsor were taken out and replaced with our own; the kit is dyed in invented colours.
+- Kit body (Sports_Male_03), 24 heads with their hair, the movements of the face (Sports_Male_02_facial), skin of arms and legs, skeleton: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), (c) 2020 Microsoft, MIT, see `training/assets/LICENSE-Rocketbox.txt`. Its printed names, numbers and sponsor were taken out and replaced with our own; the kit is dyed in invented colours.
 
 ## The streets round the grounds
 

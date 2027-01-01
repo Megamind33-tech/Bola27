@@ -1,6 +1,7 @@
 class_name Entrance extends Control
-## Before a match they show off: step-overs at the lens, the ball kept up, a bicycle kick in slow motion, chests out, and the two best eye to eye, cut to a drum. Countries walk out first. A touch ends it.
+## Before a match they show off, twelve pictures in thirteen seconds, every cut on the drum: eyes, step-overs at the lens, a ball smashed into it, a keeper at full stretch, a bicycle kick in slow motion, a shout, and the two best eye to eye. Countries walk out first. A touch ends it.
 const CINEMA := 30.0 ## where on the clock of the intro it ends; it begins as much earlier as it is long
+const BEAT := 60.0 / 140.0 ## of art/drums.py
 const WALK := 0.24 ## how hard the stick is pushed for a walk
 const JUGGLE := [["thigh", 0.60], ["thigh_m", 1.28], ["head", 2.02], ["thigh", 2.78]] ## with what, and when the ball is there
 var main
@@ -21,18 +22,24 @@ var _cues := {} ## what he begins at which tick
 var _walks := []
 var _eyes := Vector3.ZERO
 var _off := Vector3.ZERO ## the speed of a ball struck away
+var _bang := -9.0 ## when something last hit the lens, or a hand, or a boot
+var _lens := Vector3.ZERO
+var _met := false
 
 func build(m) -> void:
 	main = m; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; _card.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_card)
 func _man(s: int, k: int) -> Runner: return main.fives.sides[s].men[k]
 func call_(u: Dictionary, r: Dictionary, line: String) -> void:
 	_us = u; _them = r; _line = line; var f: Fives = main.fives; var a: int = maxi(f.sides[0].men.find(main.man), 1) if main.man in f.sides[0].men else 3; var b := clampi(int(r.get("star", 3)), 1, 3); var c := a % 3 + 1; var d := b % 3 + 1; var e := d % 3 + 1
-	shots = [["dribble", 0, c, 1.8], ["juggle", 1, d, 2.4], ["bike", 0, a, 2.4], ["pose", 1, b, 1.8], ["dribble", 1, e, 1.8], ["pose", 0, a, 1.8], ["duel", 0, a, 2.4, b]]
-	if u.get("nation", "") or r.get("nation", ""): shots.remove_at(4); shots.push_front(["walk", 0, 0, 3.6])
+	shots = [["eyes", 0, a, 3], ["eyes", 1, b, 2], ["dribble", 0, c, 3], ["blast", 1, d, 3], ["juggle", 0, e0(a, c), 3], ["keeper", 1, 0, 2], ["scream", 0, a, 2], ["dribble", 1, e, 2], ["bike", 0, a, 5], ["scream", 1, b, 2], ["pose", 0, a, 2], ["pose", 1, b, 2], ["duel", 0, a, 4, b]]
+	if u.get("nation", "") or r.get("nation", ""): shots.remove_at(7); shots.push_front(["walk", 0, 0, 7])
+	for q in shots: q[3] *= BEAT
 	long = 0.0; for q in shots: long += q[3]
 	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true); if main.place.fans: main.sounds.roar(-4.0)
+func e0(a: int, c: int) -> int: return 6 - a - c # the third of us
 func leave() -> void:
-	on = false; for m in main.fives.men: m.visible = true
+	on = false; for m in main.fives.men: m.visible = true; if m.mood: m.mood.mirror = null; m.mood.set_ = null
+	main.cam.fov = 34.0; _bang = -9.0
 	_i = -1; tilt = 0.0; main.fives.ball.visible = true; main.sounds.drums(false); _wipe(); queue_redraw()
 func _wipe() -> void: for c in _card.get_children(): _card.remove_child(c); c.queue_free()
 func _from(i: int) -> float:
@@ -41,9 +48,12 @@ func _from(i: int) -> float:
 func _put(r: Runner, p: Vector3, way: float) -> void: r.touch.reset(); r.ball = null; r.want = Vector2.ZERO; r.sprint = false; r.pace = 0.0; r.mind._go("idle", 0.0); r.position = p; r.facing = way; r.mind.t = fmod(r.face * 0.77, 2.5); r._left = 0.0; r.step(0.0, false)
 
 func _next(i: int) -> void:
-	_i = i; _n = 0; _acc = 0.0; _slow = 1.0; _plan = []; _cues = {}; _walks = []; _off = Vector3.ZERO; var q: Array = shots[i]; var f: Fives = main.fives; var b: Ball = f.ball; var r := _man(q[1], q[2]); var n := 0
+	_i = i; _n = 0; _acc = 0.0; _slow = 1.0; _plan = []; _cues = {}; _walks = []; _off = Vector3.ZERO; _met = false; var q: Array = shots[i]; var f: Fives = main.fives; var b: Ball = f.ball; var r := _man(q[1], q[2]); var n := 0
 	b.put(Vector3(0, 0, -30)); b.held = true; b.visible = false; f.mark.visible = false; var back := 0
-	for m in f.men: _put(m, Vector3(-9.0 + 2.1 * back, 0, -8.5), 0.0); m.visible = m == r or q[0] in ["walk", "duel"] or q[0] == "pose" and f.team[m] == q[1]; back += 1 # a trick is shown alone
+	for m in f.men:
+		_put(m, Vector3(-9.0 + 2.1 * back, 0, -8.5), 0.0); back += 1
+		if m.mood == null: m.mood = Mood.new(m)
+		m.mood.mirror = null; m.mood.set_ = null; m.visible = m == r or q[0] in ["walk", "duel"] or q[0] == "pose" and f.team[m] == q[1] # a trick is shown alone
 	match q[0]:
 		"walk": for s in 2: for k in 4: _put(_man(s, k), Vector3(-7.5 - 1.35 * (3 - k), 0, -0.75 if s == 0 else 0.75), PI / 2); _walks.append(_man(s, k))
 		"dribble":
@@ -54,6 +64,10 @@ func _next(i: int) -> void:
 			_put(r, Vector3(0, 0, -2.0), 0.0); b.visible = true
 			for c in JUGGLE: var hit: float = Mover.clips[c[0]].hit; var lead := minf(hit, 0.56); _cues[roundi((c[1] - lead) / Mover.TICK)] = (func(): r.mind._enter(c[0], 0.0 if hit <= lead else 0.0, 0.2, hit / lead))
 			_rehearse(r, JUGGLE)
+		"eyes": _put(r, Vector3(0, 0, 0), 0.0); r.mood.set_ = Vector4(0.0, 0, 0, 1.0); r.mood.now = Vector4(0.9, 0, 0, 0.6); r.mood._next = 9.0; r.mood.mirror = Vector3(0, 1.66, 1.2)
+		"scream": _put(r, Vector3(0, 0, 0), 0.0); r.mood.set_ = Vector4(0, 1.05, 0, 0.5); r.mood.now = Vector4(0, 0.1, 0, 0.5); r.mood._next = 9.0; r.mood.mirror = Vector3(0, 1.5, 1.6); _cues[1] = (func(): r.mind._enter("warm_joy_pump", 0.3, 0.1))
+		"blast": _put(r, Vector3(0.45, 0, -3.2), 0.0); b.visible = true; r.mood.mirror = Vector3(0, 0.6, 4.0); _cues[6] = (func(): r.mind._enter("kick_hard", 0.12, 0.12, 1.0)); _rehearse(r, [["kick_hard", Mover.clips.kick_hard.hit + 0.1]], 0.12)
+		"keeper": _put(r, Vector3(0, 0, -1.2), 0.0); b.visible = true; r.mood.set_ = Vector4(0, 0.35, 0, 1); _cues[1] = (func(): r.mind._enter("gk_leap", 0.25, 0.1, 1.0))
 		"bike":
 			_put(r, Vector3(0, 0, -1.5), PI + 0.25); b.visible = true; var hit: float = Mover.clips.bike.hit; _cues[6] = (func(): r.mind._enter("bike", 0.0, 0.25, 1.0)); _rehearse(r, [["bike", hit + 0.1]])
 		"pose":
@@ -70,17 +84,18 @@ func _next(i: int) -> void:
 ## A step-over from here, with the ball where it belongs for it.
 func _over(r: Runner, b: Ball, with: int) -> void: r.touch.foot = with; b.put(r.touch._middle(r.mind)); b.held = true; r.touch.next = "step"; r.touch._next_side = 1.0; r.touch._begin(r.mind, b)
 ## The whole of it once in his head: where will the ball have to be, and when?
-func _rehearse(r: Runner, what: Array) -> void:
-	var m: Mover = r.mind.copy(); var at := {}; for c in what: at[roundi(c[1] / Mover.TICK)] = c[0]
+func _rehearse(r: Runner, what: Array, start := 0.0) -> void:
+	var m: Mover = r.mind.copy(); var at := {}; for c in what: at[roundi((c[1] - start) / Mover.TICK)] = c[0]
 	for n in 200:
 		if what.size() > 1:
 			for c in what: var hit: float = Mover.clips[c[0]].hit; var lead := minf(hit, 0.56); if n == roundi((c[1] - lead) / Mover.TICK): m._enter(c[0], 0.0, 0.2, hit / lead)
-		elif n == 6: m._enter(what[0][0], 0.0, 0.25, 1.0)
+		elif n == 6: m._enter(what[0][0], start, 0.25 if start == 0.0 else 0.12, 1.0)
 		if at.has(n): var a: Array = Mover.clips[at[n]].spot; _plan.append([n, m.pos + Basis(Vector3.UP, m.facing) * Vector3(a[0], 0, a[2]) + Vector3(0, a[1], 0)])
 		m.tick()
 
 func _fly(n: float) -> Vector3: # a ball that goes from one touch to the next as thrown balls do
-	var g := 9.8; var q: Array = _plan[0]; var w := Basis(Vector3.UP, 0.0)
+	var g := 9.8; var q: Array = _plan[0]; if shots[_i][0] == "blast": var from := Vector3(q[1].x, Ball.R, q[1].z); return from.lerp(_lens, clampf((n - q[0]) * Mover.TICK / 0.30, 0.0, 1.0)) + Vector3(0, 0.5, 0) * sin(PI * clampf((n - q[0]) * Mover.TICK / 0.30, 0.0, 1.0))
+	var w := Basis(Vector3.UP, 0.0)
 	if n <= q[0]: var t: float = (q[0] - n) * Mover.TICK; return q[1] + w * Vector3(0.5 * t, (2.2 if shots[_i][0] == "bike" else 0.6) * t - 0.5 * g * t * t * (0.0 if shots[_i][0] == "bike" else 1.0) + (1.5 * t * t if shots[_i][0] == "bike" else 3.4 * t), 0.7 * t)
 	for k in _plan.size() - 1:
 		var a: Array = _plan[k]; var b: Array = _plan[k + 1]
@@ -102,23 +117,46 @@ func beat(shown: bool) -> void:
 		_n += 1
 	for m in f.men: m._left = maxf(_acc, 0.0); m.step(0.0, shown)
 	var b: Ball = f.ball; var part := clampf(_acc / Mover.TICK, 0.0, 1.0)
-	if _plan: b.visible = true; b.spot = _fly(_n + part); b._was = b.spot; b.vel = Vector3.ZERO; b.position = b.spot; b.rotate_x(0.16 * _slow)
+	if q[0] == "keeper":
+		var hand := Vector3.ZERO; for k in ["Bip01 L Hand", "Bip01 R Hand"]: hand += r.skel.global_transform * r.skel.get_bone_global_pose(r.skel.find_bone(k)).origin * 0.5
+		var u := clampf((_n + part) / 30.0, 0.0, 1.0)
+		if u < 1.0: b.position = Vector3(-1.1, 0.9, 5.2).lerp(hand + Vector3(0, 0.10, 0.10), u); _off = b.position
+		else:
+			if not _met: _met = true; _bang = t
+			var w := (_n + part - 30.0) * Mover.TICK; b.position = _off + Vector3(2.4, 4.5, 2.5) * w + Vector3(0, -4.9 * w * w, 0)
+		b.rotate_x(0.3)
+	elif _plan:
+		b.visible = not _met; b.spot = _fly(_n + part); b._was = b.spot; b.vel = Vector3.ZERO; b.position = b.spot; b.rotate_x(0.16 * _slow)
+		if q[0] in ["blast", "bike"] and _off == Vector3.ZERO and _n >= _plan[0][0]: _off = Vector3.ONE; _bang = t
+		if q[0] == "blast" and not _met and _n + part >= _plan[0][0] + 18.0: _met = true; _bang = t; b.visible = false
 	elif r.ball == b: b.show_at(part)
+	elif q[0] in ["eyes", "scream"]: b.position = Vector3(-0.3 if q[0] == "scream" else 0.25, 1.45, 3.0) # unseen: where they look
 	elif q[0] == "walk": b.position = Vector3(_man(0, 3).position.x + 9.0, 1.0, 0)
 	elif q[0] == "pose": b.position = Vector3(0.4, 1.2, 5.0)
 func _speed(k: String) -> float: # his time against ours
 	if k == "bike": var d := absf(_n - _plan[0][0] - 2.0) if _plan else 99.0; return lerpf(0.22, 1.25, smoothstep(4.0, 20.0, d))
-	if k == "dribble": return 0.5 if _n > 24 and _n < 50 else 1.1
-	return 1.0
-func film(cam: Camera3D) -> Vector3: # where the camera is, and what it looks at
-	var i := maxi(_i, 0); var q: Array = shots[i]; var u := clampf((main.fives._t - _from(i)) / q[3], 0.0, 1.0); var e := smoothstep(0.0, 1.0, u); var r := _man(q[1], q[2]); var p := r.position; var side := 1.0 if q[1] == 0 else -1.0; tilt = 0.0
+	if k == "blast": var d: float = _n - _plan[0][0]; return 0.3 if d > -5.0 and d < 3.0 else 1.5 if d < 0.0 else 1.0
+	if k == "keeper": return 0.35 if absf(_n - 30.0) < 7.0 else 1.25
+	if k == "dribble": return 0.55 if _n > 22 and _n < 36 else 1.45
+	return 1.35 if k == "pose" else 1.15 if k == "juggle" else 1.0
+func film(cam: Camera3D) -> Vector3: # where the camera is, and what it looks at; it is whipped in from the side, held by hand, and it feels every blow
+	var i := maxi(_i, 0); var t: float = main.fives._t; var aim := _film(cam, i, t); var s := t - _from(i); var side := 1.0 if i % 2 == 0 else -1.0; var away := aim - cam.position; var far := away.length()
+	var whip: float = (0.75 * exp(-s / 0.045) if i > 0 else 0.0) * side - 0.55 * side * pow(clampf((s - shots[i][3] + 0.09) / 0.09, 0.0, 1.0), 2.0) * float(i < shots.size() - 1); var blow := 0.055 * exp(-maxf(t - _bang, 0.0) * 8.0) if t >= _bang else 0.0; _lens = cam.position
+	var hand := Vector2(sin(t * 7.1) + 0.6 * sin(t * 12.7 + 1.0), sin(t * 8.3 + 2.0) + 0.5 * sin(t * 15.1)) * 0.0035 + Vector2(sin(t * 83.0), cos(t * 97.0)) * blow; cam.fov = clampf(cam.fov * (1.0 - 0.9 * blow), 8.0, 75.0); tilt += blow * sin(t * 71.0)
+	return cam.position + (Basis(Vector3.UP, whip + hand.x) * away).normalized() * far + Vector3(0, hand.y * far, 0)
+func _film(cam: Camera3D, i: int, t: float) -> Vector3:
+	var q: Array = shots[i]; var u := clampf((t - _from(i)) / q[3], 0.0, 1.0); var e := 1.0 - pow(1.0 - u, 3.0); var r := _man(q[1], q[2]); var p := r.position; var side := 1.0 if q[1] == 0 else -1.0; tilt = 0.0; var h := r.skel.global_transform * r.skel.get_bone_global_pose(r.skel.find_bone("Bip01 Head")).origin + Vector3(0, 0.055, 0)
 	match q[0]:
-		"walk": var x: float = maxf(_man(0, 3).position.x, _man(1, 3).position.x); cam.position = Vector3(x + lerpf(5.4, 3.2, e), lerpf(0.45, 1.1, e), lerpf(2.4, -0.7, e)); return Vector3(x - 1.2, 1.12, 0.0)
-		"dribble": tilt = 0.10 * side * (1.0 - u); cam.position = Vector3(p.x + side * lerpf(1.5, 0.7, e), lerpf(0.22, 0.5, e), p.z + lerpf(3.9, 3.2, e)); return p + Vector3(0, lerpf(0.80, 0.98, e), 0)
-		"juggle": var a := lerpf(-0.75, 0.55, u) * side; cam.position = Vector3(p.x + sin(a) * 4.2, lerpf(0.5, 0.95, e), p.z + cos(a) * 4.2); return Vector3(p.x, 1.12, p.z)
-		"bike": tilt = lerpf(-0.10, 0.06, u); cam.position = Vector3(lerpf(2.6, 1.3, e), lerpf(0.35, 0.6, e), 3.6); return Vector3(0.1, lerpf(1.0, 1.12, e), -1.2)
-		"pose": tilt = -0.07 * side * (1.0 - e); cam.position = Vector3(side * lerpf(1.3, 0.35, e), lerpf(0.4, 0.75, e), lerpf(4.0, 2.5, e)); return Vector3(p.x, lerpf(1.05, 1.25, e), p.z)
-	var a := lerpf(0.55, -0.15, e); var far := lerpf(4.6, 3.3, e); cam.position = Vector3(sin(a) * far, lerpf(0.25, 1.15, e), 0.9 + cos(a) * far); return Vector3(0, lerpf(1.0, 1.32, e), 0.9)
+		"walk": cam.fov = 34; var x: float = maxf(_man(0, 3).position.x, _man(1, 3).position.x); cam.position = Vector3(x + lerpf(5.4, 3.0, u), lerpf(0.35, 1.1, u), lerpf(2.4, -0.7, u)); return Vector3(x - 1.2, 1.12, 0.0)
+		"eyes": cam.fov = lerpf(40, 15.5, e) - 1.5 * u; tilt = 0.16 * side * (1.0 - 0.6 * u); cam.position = h + Vector3(side * 0.30, -0.07, 1.25); return h + Vector3(-side * 0.05, lerpf(-0.03, 0.005, e), 0)
+		"scream": cam.fov = lerpf(62, 40, e) + 5.0 * u; tilt = -0.20 * side; cam.position = h + Vector3(-side * 0.35, -0.42, 1.12); return h + Vector3(side * 0.02, -0.05, 0)
+		"dribble": cam.fov = lerpf(64, 50, e); tilt = 0.20 * side * (1.0 - u); cam.position = Vector3(p.x + side * lerpf(1.4, 0.2, u), lerpf(0.10, 0.35, u), p.z + lerpf(2.7, 2.1, u)); return p + Vector3(0, lerpf(0.55, 0.85, u), 0)
+		"blast": cam.fov = 60; tilt = -0.16 * side; cam.position = Vector3(lerpf(1.1, 0.5, e), 0.32, lerpf(1.2, 0.4, u)); return Vector3(0.35, 0.85, -3.0)
+		"keeper": cam.fov = lerpf(52, 44, u); tilt = 0.22; cam.position = Vector3(lerpf(-1.5, -0.9, u), 0.25, 2.2); return Vector3(p.x, 1.35, p.z)
+		"juggle": cam.fov = 48; tilt = 0.12 * side; var a := lerpf(-1.3, 0.9, u) * side; cam.position = Vector3(p.x + sin(a) * 2.8, lerpf(0.3, 1.0, u), p.z + cos(a) * 2.8); return Vector3(p.x, 1.10, p.z)
+		"bike": cam.fov = lerpf(46, 36, e); tilt = lerpf(-0.24, 0.12, u); var a := lerpf(0.95, 0.25, e); cam.position = Vector3(sin(a) * 4.2, lerpf(0.2, 0.55, u), -1.2 + cos(a) * 4.4); return Vector3(0.1, lerpf(1.0, 1.12, u), -1.2)
+		"pose": cam.fov = lerpf(66, 46, e); tilt = -0.15 * side * (1.0 - u); cam.position = Vector3(side * lerpf(1.3, 0.2, e), lerpf(0.18, 0.6, e), lerpf(3.4, 2.3, e)); return Vector3(p.x, lerpf(0.95, 1.2, e), p.z)
+	var a := lerpf(0.75, -0.12, e); var far := lerpf(3.4, 2.0, u); cam.fov = lerpf(52, 31, e); tilt = 0.10 * (1.0 - e); cam.position = Vector3(sin(a) * far, lerpf(0.5, 1.45, e), 0.9 + cos(a) * far); return Vector3(0, lerpf(1.1, 1.52, e), 0.9)
 
 func _write(q: Array) -> void:
 	_wipe(); var s := size; var low := s.y - 214.0; var left: bool = q[1] == 0; var t := _us if left else _them; var paint := Club.bright(t.shirt) if t else Ui.NAVY
@@ -137,7 +175,13 @@ func _write(q: Array) -> void:
 func _process(_dt: float) -> void:
 	visible = on and main.fives.on and main.fives.phase == "intro" and not main.menu.visible; if not visible or _i < 0: return
 	queue_redraw(); var t: float = main.fives._t - _from(_i)
-	for c: Control in _card.get_children(): var u := clampf((t - 0.06) / 0.22, 0.0, 1.0); u = 1.0 - pow(1.0 - u, 3.0); c.position.x = float(c.get_meta("x")) + float(c.get_meta("way")) * (900.0 * (1.0 - u) - 10.0 * t) # in with a slam, then it drifts
+	for c: Control in _card.get_children(): var u := clampf((t - 0.03) / 0.13, 0.0, 1.0); u = 1.0 - pow(1.0 - u, 3.0); c.position.x = float(c.get_meta("x")) + float(c.get_meta("way")) * (900.0 * (1.0 - u) - 22.0 * t) # in with a slam, then it drifts
 func _draw() -> void:
 	var h := size.y * 0.06; draw_rect(Rect2(0, 0, size.x, h), Color.BLACK); draw_rect(Rect2(0, size.y - h, size.x, h), Color.BLACK)
-	if _i >= 0: var t: float = main.fives._t - _from(_i); if t < 0.14: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.75 * (1.0 - t / 0.14))) # a flash on every cut
+	if _i < 0: return
+	var t: float = main.fives._t - _from(_i); var hit: float = main.fives._t - _bang; var team := Club.bright((_us if shots[_i][1] == 0 else _them).shirt)
+	if t < 0.10: draw_rect(Rect2(Vector2.ZERO, size), Color(Color.WHITE if _i % 3 else team, 0.85 * (1.0 - t / 0.10))) # a flash on every cut
+	if t < 0.16: for k in 5: var y := size.y * fmod(0.137 * (k + 1) * (_i + 2) + 2.3 * t, 1.0); draw_rect(Rect2(size.x * (fmod(0.31 * k * (_i + 1), 1.0) - 0.3), y, size.x * 0.7, 3.0 + 9.0 * (k % 3)), Color(team if k % 2 else Ui.GOLD, 0.8 * (1.0 - t / 0.16)))
+	if _met and hit >= 0.0 and hit < 0.16: draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, 0.95 * (1.0 - hit / 0.16)))
+	if shots[_i][0] in ["blast", "bike"] and hit >= 0.0 and hit < 0.4 or t < 0.18 and _i > 0: # the air tears
+		var m := size * Vector2(0.5, 0.45); for k in 34: var a := k * 2.399 + floorf(main.fives._t * 24.0) * 0.7; var d := Vector2(cos(a), sin(a) * 0.62); var l := size.x * (0.34 + 0.13 * fmod(k * 0.618, 1.0)); draw_line(m + d * l, m + d * size.x * 0.8, Color(1, 1, 1, 0.20), 1.5 + 2.5 * fmod(k * 0.37, 1.0))

@@ -9,7 +9,12 @@ uniform sampler2D kit_relief : filter_linear_mipmap; // x and y of the relief; b
 uniform sampler2D digits : filter_linear_mipmap, repeat_disable;
 uniform sampler2D badge : filter_linear_mipmap, repeat_disable;
 uniform float head = 0.0;
-uniform vec3 face = vec3(1.0); // his head's tint
+uniform sampler2D pores : filter_linear_mipmap, repeat_enable;
+uniform float brown = 0.0; // his eyes
+uniform vec4 mood = vec4(0.0); // eyes shut, shouting for joy, a grin, fierce
+uniform mat3 turn = mat3(1.0); // how his head is held
+uniform vec2 look = vec2(0.0); // where his eyes are turned, in the picture
+uniform float step_ = 0.0;
 uniform vec3 tone = vec3(1.0); // the skin of his arms and legs
 uniform vec3 shirt : source_color = vec3(0.07, 0.15, 0.40);
 uniform vec3 second : source_color = vec3(0.07, 0.15, 0.40);
@@ -29,7 +34,9 @@ uniform float worn = 1.0; // 1 = a club's kit with its print
 uniform int number = 0;
 uniform float lift = 0.0;
 varying float open; varying flat float zone; varying float back; varying vec2 place; varying float hair;
-void vertex() { zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; open = 0.5 + 0.5 * normalize(MODEL_NORMAL_MATRIX * NORMAL).y; }
+void vertex() {
+	if (COLOR.r < 0.1 && step_ > 0.0) VERTEX += turn * (CUSTOM0.xyz * mood.x + CUSTOM1.xyz * mood.y + CUSTOM2.xyz * mood.z + CUSTOM3.xyz * mood.w) * (127.0 * step_);
+	zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; open = 0.5 + 0.5 * normalize(MODEL_NORMAL_MATRIX * NORMAL).y; }
 float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, (p.y * 0.98 + 0.01 + float(font)) / 3.0), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
 float wide_(vec2 p, int n) { float o = 0.0; for (int i = 0; i < 4; i++) { vec2 q = p + vec2(i < 2 ? 0.045 : -0.045, i % 2 == 0 ? 0.028 : -0.028); o = max(o, n < 10 ? figure(q + vec2(0.5, 0.0), n) : max(figure(q + vec2(0.96, 0.0), n / 10), figure(q + vec2(0.04, 0.0), n % 10))); } return o; } // the same, a little fatter: its outline
 float two(vec2 p, int n) { return n < 10 ? figure(p + vec2(0.5, 0.0), n) : max(figure(p + vec2(0.96, 0.0), n / 10), figure(p + vec2(0.04, 0.0), n % 10)); }
@@ -38,12 +45,18 @@ float matt(vec3 c) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return clamp(mix(0
 // Light from the sky comes from above: what looks down gets less of it.
 // A strong colour in strong light would burn out to one flat tone, so it is held back, and most where it is strongest.
 vec3 tame(vec3 c, float keep) { float l = dot(c, vec3(0.3, 0.59, 0.11)); float top = max(c.r, max(c.g, c.b)); return mix(vec3(l), c, keep) / (1.0 + 0.45 * top * top); }
+float lift_(float o) { return smoothstep(0.35, 0.7, o); }
 void fragment() {
 	AO = mix(0.42, 1.16, open); AO_LIGHT_AFFECT = 0.0;
 	if (zone < 0.1) {
-		vec3 c = texture(heads, vec3(UV, head)).rgb; vec2 r = texture(heads_relief, vec3(UV, head)).rg; float eye = step(UV.x, 0.37) * step(0.765, UV.y); float dark = hair;
-		if (face.g < 0.9) c *= mix(vec3(1.0), mix(vec3(0.75), vec3(0.20, 0.12, 0.08), smoothstep(0.42, 0.22, c.r)), eye); // brown eyes with brown skin
-		ALBEDO = c * mix(face, vec3(1.0), eye); ALBEDO = tame(ALBEDO, 0.86); NORMAL_MAP = vec3(r, 1.0); NORMAL_MAP_DEPTH = 1.0; float dull = matt(c * face); ROUGHNESS = mix(mix(dull, 0.85, dark), 0.2, eye); SPECULAR = mix(0.2, 0.02, dark); }
+		vec2 e = UV - vec2(0.181, 0.9512); bool eye = abs(e.x) < 0.0462 && e.y > -0.0713; vec3 c = texture(heads, vec3(eye ? UV - look : UV, head)).rgb; vec3 r = texture(heads_relief, vec3(UV, head)).rgb; float dark = hair;
+		if (eye) { // the lid throws its shade on the ball, the white is never white, the brightest spot is the sky in it
+			float far = length(e - look); float iris = 1.0 - smoothstep(0.0105, 0.0130, far); c *= mix(vec3(0.80, 0.74, 0.71), mix(vec3(0.80), vec3(0.34, 0.20, 0.13) * 1.15, brown) * (1.0 - 0.55 * smoothstep(0.0075, 0.0125, far)), iris); c *= (1.0 - 0.72 * smoothstep(0.001, 0.0125, -e.y)) * (1.0 - 0.45 * smoothstep(0.010, 0.026, abs(e.x))) * (1.0 - 0.3 * smoothstep(0.006, 0.014, e.y));
+			ALBEDO = c; vec2 g = (e - vec2(-0.0042, -0.0046)) / vec2(0.0021, 0.0024); EMISSION = vec3(0.34, 0.36, 0.38) * exp(-dot(g, g)) * lift_(open); ROUGHNESS = 0.25; SPECULAR = 0.3; }
+		else {
+			float near = 1.0 - smoothstep(0.0006, 0.0022, max(fwidth(UV.x), fwidth(UV.y))); vec2 p = (texture(pores, UV * 11.0).rg - 0.5) * near * (1.0 - dark); bool mouth = UV.x < 0.0967 && UV.y > 0.745 || UV.x < 0.155 && UV.y > 0.86; float oil = r.b;
+			if (mouth) c *= 0.62; // it is dark in there
+			ALBEDO = tame(c, 0.90) * vec3(1.0, 0.99, 0.90); NORMAL_MAP = vec3(r.rg + p * 0.55, 1.0); NORMAL_MAP_DEPTH = 1.25; float l = dot(c, vec3(0.3, 0.59, 0.11)); ROUGHNESS = mix(mix(0.72, 0.50, smoothstep(0.02, 0.45, oil)) + (p.x + p.y) * 0.2, 0.85, dark); SPECULAR = mix(0.28, 0.02, dark); AO *= mix(0.9, 1.0, smoothstep(0.0, 0.2, oil)); } }
 	else if (zone > 0.9) { // back = 1 on the palm, 0 on the back of his hand; place.x 0..1 up a finger, over 1 on the cuff
 		vec3 c; float dent = 0.0;
 		if (place.x > 1.05) { float y = place.x - 2.0; c = mix(gloves, strap, step(-0.385, y) * step(y, -0.105)); dent = 2.0 - smoothstep(0.0, 0.03, abs(y + 0.385)) - smoothstep(0.0, 0.03, abs(y + 0.105)); }
@@ -79,6 +92,6 @@ void fragment() {
 	}
 }
 void light() {
-	bool skin = zone < 0.1 || ALBEDO.r > ALBEDO.b * 1.6 && ROUGHNESS < 0.82 && ROUGHNESS > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.13, 0.07, 0.055) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * d;
+	bool skin = zone < 0.1 || ALBEDO.r > ALBEDO.b * 1.6 && ROUGHNESS < 0.82 && ROUGHNESS > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.30, 0.13, 0.085) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * d;
 	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0); }
 }
