@@ -89,7 +89,7 @@ func _next() -> void:
 	_clear(); if list.is_empty(): _stop(); return
 	(list.pop_front() as Callable).call()
 func _stop() -> void:
-	on = false; visible = false; list = []; beats = []; voice.stop(); _then_say = null; main.replay.stop(); main.replay.reel = []; _clear(); _empty(); if view: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	on = false; visible = false; list = []; beats = []; _reel = 99; _room_(true); voice.stop(); _then_say = null; main.replay.stop(); main.replay.reel = []; _clear(); _empty(); if view: view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	main.get_viewport().disable_3d = false; main.hud.visible = true; AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Air"), 0.0); Told.store(); var t := _then; _then = Callable(); if t.is_valid(): t.call()
 func _clear() -> void:
 	for c in over.get_children(): over.remove_child(c); c.queue_free()
@@ -109,7 +109,7 @@ func _line(k: String, cam_ := "", pic := {}, not_ := "") -> Dictionary:
 func _hang(room: String, flip := false, zoom := 1.0, shift := 0.0) -> void: # the picture behind them, and its light
 	_room = room; var s := size; var k := s.y / 720.0 * zoom; back.texture = Pic.of("res://assets/rooms/%s.jpg" % room) if room != "press" else null; var h := 760.0 if not room.begins_with("studio") else 756.0; var w := 1680.0; if w * k < s.x: k = s.x / w
 	back.size = Vector2(w, h) * k; back.position = (s - back.size) / 2.0 + Vector2(shift * s.x, 0); back.position.x = clampf(back.position.x, s.x - back.size.x, 0.0); back.flip_h = flip; frame.size = s; frame.pivot_offset = s / 2.0; people.size = s; people.position = Vector2.ZERO; view.size = Vector2i((s * minf(float(DisplayServer.window_get_size().y) / s.y, 1.25)).max(Vector2(64, 64))); view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var l: Array = LIGHT["studio" if room.begins_with("studio") else room]; sun.rotation_degrees = l[0] * Vector3(1, -1.0 if flip else 1.0, 1); sun.light_color = l[1]; sun.light_energy = l[2]; air.ambient_light_color = l[3]; air.ambient_light_energy = l[4]; fill.rotation_degrees = Vector3(-18, 180.0 + l[0].y, 0); fill.light_color = l[3]; fill.light_energy = l[2] * 0.55; desk.visible = false; visible = true; main.get_viewport().disable_3d = true; _push = 0.0
+	var l: Array = LIGHT["studio" if room.begins_with("studio") else room]; sun.rotation_degrees = l[0] * Vector3(1, -1.0 if flip else 1.0, 1); sun.light_color = l[1]; sun.light_energy = l[2]; air.ambient_light_color = l[3]; air.ambient_light_energy = l[4]; fill.rotation_degrees = Vector3(-18, 180.0 + l[0].y, 0); fill.light_color = l[3]; fill.light_energy = l[2] * 0.55; desk.visible = false; visible = true; _room_(true); main.get_viewport().disable_3d = true; _push = 0.0
 func _call(letter: String, k := -1) -> Cast:
 	if cast_.has(letter): return cast_[letter]
 	var c := Cast.new(); world.add_child(c); cast_[letter] = c; return c.cast(WHO[letter] if k < 0 else k)
@@ -216,13 +216,15 @@ func _answer(i: int, a: Dictionary) -> void:
 	_go_on(); if a.has("note"): var s := size; var n := Ui.font("Bold").get_string_size(a.note, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 60.0; var p := Ui.bar(over, Rect2(40, 96, n, 50), Ui.GREEN if i < 2 else Ui.RED, Ui.GREEN if i < 2 else Ui.RED, 0.0, 14.0); Ui.text(p, a.note, Rect2(22, 0, n, 50), 27, Color.WHITE, "Bold")
 
 # --- the best of it again
-func _highlights() -> void: _reel = 0; _style = Told.n; beats = []; main.get_viewport().disable_3d = false; visible = true; frame.visible = false; _play()
+## The room is there, or the court behind it is seen. Whoever presses SKIP during the highlights must find the room again the next time: it stayed away, and the next studio was only an empty court.
+func _room_(yes: bool) -> void: get_child(0).visible = yes; frame.visible = yes
+func _highlights() -> void: _reel = 0; _style = Told.n; beats = []; main.get_viewport().disable_3d = false; visible = true; _room_(false); _play()
 func _play() -> void:
-	_clear(); get_child(0).visible = false; var r: Replay = main.replay
+	_clear(); var r: Replay = main.replay
 	while _reel < r.reel.size():
 		var q: Dictionary = r.reel[_reel]; _reel += 1; if q.what == "CLOSE" and r.reel.size() > 6: continue
 		_style += 1; if r.again(q, [1, 2, 3, 4, 0][_style % 5]): _tag(q); return
-	get_child(0).visible = true; frame.visible = true; main.tv.cut(Ui.GOLD); _next()
+	_room_(true); main.tv.cut(Ui.GOLD); _next()
 func _tag(q: Dictionary) -> void:
 	var s := size; var g: Dictionary = q.of; _skip(); var p := Ui.bar(over, Rect2(40, 28, 258, 48), Ui.RED, Ui.RED, 0.0, 14.0); Ui.text(p, "HIGHLIGHTS", Rect2(20, 0, 230, 48), 31, Color.WHITE, "Bold"); var n: String = Tale.title(g) if q.what == "GOAL" else "SAVED!" if q.what == "SAVED" else "SO CLOSE"; var f := Ui.font("Bold"); var x := 40.0; var y := s.y - 118.0
 	var line := "%s   %s" % [Tale.at_(g.clock), g.name]; var w := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 60.0; var a := Ui.bar(over, Rect2(x, y, w, 62), Color(Ui.NAVY, 0.94), Color(Ui.NAVY, 0.94), 0.0, 18.0); Ui.text(a, line, Rect2(24, 0, w, 62), 40, Color.WHITE, "Bold"); var v := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 56.0; var b := Ui.bar(over, Rect2(x + w - 12, y, v, 62), Ui.GOLD, Color(1.0, 0.70, 0.05), 18.0, 18.0); Ui.text(b, n, Rect2(28, 0, v, 62), 34, Ui.NAVY, "Bold")

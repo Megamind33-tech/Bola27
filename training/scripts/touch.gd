@@ -214,7 +214,7 @@ func _hurry() -> void:
 
 func mine() -> bool: return away < 0.0 and not coming
 
-func reset() -> void: _pulls = 0; blast = false; _blast_then = false; still = false; _runs = 0; _stride = false; next = ""; _ease = -1; man.plant.over = false; _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; straight = Vector2.ZERO; away = -1.0; coming = false; trap = -99; high = false; _then = []; to = null; into = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
+func reset() -> void: man.mind.cap = 99.0; _pulls = 0; blast = false; _blast_then = false; still = false; _runs = 0; _stride = false; next = ""; _ease = -1; man.plant.over = false; _pull = -1; _set = -1; man.mind.brake = false; man.mind.hurry = false; man.plant.sole = false; left = -1; asked = ""; straight = Vector2.ZERO; away = -1.0; coming = false; trap = -99; high = false; _then = []; to = null; into = null; passed = null; man.plant.trap_on = false; _due = -1; man.plant.kick_in = 9.0; man.mind.calm = false
 
 var foe := Vector2.ZERO ## in a match: from him to the opponent next to him, zero if there is none
 ## 0..1: how much he has to keep his body between that man and the ball.
@@ -699,8 +699,8 @@ func _chase() -> void:
 	lost += 1; var near := gap.length() < 1.0 and pushing
 	if not _calmly() and near and gap.length() > 0.7 and b.vel.dot(gap) > 0.0 and Vector2(b.vel.x, b.vel.z).length() > 2.5 and absf(Vector2(b.vel.x, b.vel.z).angle_to(_wish())) > 0.9: near = false
 	var lead := gap + b.vel * 0.4; var side := absf(wrapf(atan2(lead.x, lead.z) - m.facing, -PI, PI)); var fetch := Vector2(lead.x, lead.z).normalized() * (0.35 if side > 0.6 and gap.length() < (1.6 if _calmly() else 2.6) else clampf(gap.length() / 1.5, 0.45, 1.0))
-	if _look_at > 0: m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or b.vel.length() > 3.6)) and (_calmly() or side < 0.7); return
-	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn and not (asked == "hard" and not _calmly() and gap.length() > 0.55) and (_calmly() or gap.length() < 0.75) else fetch; m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or b.vel.length() > 3.6)) and (_calmly() or side < 0.7)
+	if _look_at > 0: m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or man.keen_ or b.vel.length() > 3.6)) and (_calmly() or side < 0.7); return
+	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn and not (asked == "hard" and not _calmly() and gap.length() > 0.55) and (_calmly() or gap.length() < 0.75) else fetch; m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or man.keen_ or b.vel.length() > 3.6)) and (_calmly() or side < 0.7)
 	if not _calmly() and side > 1.3 and m.pace > 2.2 and not (near and _turn): _go = Vector2(lead.x, lead.z).normalized() * 0.65; m.want = _go; m.sprint = false # it has got behind him: one hard step and round, no wide bow
 	var c := m.copy(); var p := b.spot; var v := b.vel; var least := 9.0; var got := []; var quick_: bool = not _calmly() and v.length() > 2.2; var late := 0.0 if _calmly() else 0.012; var arm := 0.6 if quick_ else 0.42 # in a match he stretches for a ball that runs across him
 	for i in 60:
@@ -1004,6 +1004,7 @@ func _meet(m: Mover, b: Ball) -> void:
 		if over < least: least = over; t = when; d = to_
 		if over <= 0.0: break
 		if u.length() < 0.3: t = when; d = to_; break # it will lie there
+	if man.keen_ and d.length() > 0.9: m.want = d.normalized(); m.sprint = d.length() > 1.7 and absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI)) < 1.1; return # not in time, but first
 	var w := (d - v * minf(0.2, t * 0.5)) / maxf(t - minf(0.2, t * 0.5), 0.12); var s := w.length()
 	if d.length() < 0.3 and s < 1.0 or s < 0.5: m.want = Vector2.ZERO; m.sprint = false; return
 	m.want = w / s * clampf(0.25 + 0.7 * clampf((s - 1.2) / 3.0, 0.0, 1.0), 0.25, 1.0); m.sprint = s > 4.4
@@ -1018,7 +1019,7 @@ func _on_time(m: Mover, b: Ball) -> bool:
 
 ## With time and nobody near he does what a player does: slows down, sets himself half turned to the game, lets it come and kills it.
 func _calm(m: Mover, b: Ball) -> bool:
-	if _plain() or not man.at_leisure or man.want.length() > 0.12: return false
+	if _plain() or man.keen_ or not man.at_leisure or man.want.length() > 0.12: return false
 	var q := b.spot; var u := b.vel; var g := b.skid
 	for i in 170:
 		u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK; if u.length() < 1.5: return false

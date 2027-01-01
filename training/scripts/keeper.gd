@@ -39,7 +39,7 @@ static func _s(u: float) -> float: return u * u * (3.0 - 2.0 * u)
 func start(r: Runner, runs := false) -> void: me = r; me.mind.gloves = true; _saw = -1; _plan = []; holds = false; _task = ""; _goals = main.goal.hit; if not runs: me.mind.keep("gk_ready", 0.0, 0.3)
 func stop() -> void:
 	if me == null: return
-	if holds: _has.held = false; holds = false; _has = null; _send = ""
+	brings = false; if holds: _has.held = false; holds = false; _has = null; _send = ""
 	me.mind.gloves = false; me.plant.crouch = 0.0; me.grab.hands = [0.0, 0.0]; me.grab.empty = 0.0; me = null; _task = ""
 
 ## Where he stands for a ball at p: on the line from it to the middle of the goal, further out the further away it is, but never so far that it can go over him.
@@ -273,6 +273,7 @@ func _tip(b: Ball, v: float) -> void:
 	main._free = 0.0; var side := signf(b.spot.z - me.position.z); var out := randf_range(0.5, 1.0) + (0.55 * me.able.of("handling") if roams else 0.0); var keep := randf_range(0.35, 0.6); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = randf_range(0.5, 2.5) + (2.0 if b.spot.y > 1.5 else 0.0); b.vel = Vector3(v * keep * cos(out), 0, side * v * keep * sin(out)); b.skid = 1.0
 
 ## A ball he has, or goes to get: he stands up with it, comes forward if there is room, looks for his man and plays it out to him: thrown, or out of his hands with the boot.
+const PULL := 3.0 ## m/s: so fast he draws it to him; his hands stay on it and the ball never jumps into them
 func _hold(dt: float) -> void:
 	var b := _has; var m := me.mind; var face := Basis(Vector3.UP, m.facing); var clip: Dictionary = Mover.clips[m.act] if Mover.clips.has(m.act) else {}
 	var low: bool = m.act != "gk_ready" and m.state.begins_with("gk") and m.state != "gk_side" and clip.has("hand") # down with it, or throwing: where the recording has his hands. Else against his chest.
@@ -281,7 +282,7 @@ func _hold(dt: float) -> void:
 	if m.state == "gk_pick": mid = mid.lerp(m.pos + face * chest, smoothstep(1.3, 2.0, m.t))
 	me.grab.hug = 0.0 if low and not (m.state == "gk_pick" and m.t > 1.3) else 1.0
 	mid.y = maxf(mid.y, Ball.R); if _mid != Vector3.ZERO and _mid.distance_to(mid) < 0.3: _at += mid - _mid # it goes where his hands go
-	_mid = mid; _at = _at.lerp(mid, 1.0 - exp(-(30.0 if arm else 16.0 if _send else 11.0) * dt)); b._was = b.spot; b.spot = _at; b.vel = Vector3.ZERO; b._hop = 0.0; me.grab.at = b.spot; me.grab.hands = [0.0 if arm else 1.0, 1.0]
+	_mid = mid; var near := _at.lerp(mid, 1.0 - exp(-(30.0 if arm else 16.0 if _send else 11.0) * dt)); _at = near if arm or _send else _at.move_toward(near, PULL * dt);  b._was = b.spot; b.spot = _at; b.vel = Vector3.ZERO; b._hop = 0.0; me.grab.at = b.spot; me.grab.hands = [0.0 if arm else 1.0, 1.0]
 	if _send == "volley": # out of his hands: he lets it drop and strikes it before it lands
 		var hit: float = clip.get("hit", 0.0); if m.state != "volley" or m.struck: _let_go(b); return
 		var a: Array = Mover.clips[m.act].spot; var end := m.pos + face * Vector3(a[0], a[1], a[2]); var u := clampf((m.t - 0.14) / maxf(hit - 0.14, 0.05), 0.0, 1.0); if u == 0.0: _drop = _at; return
@@ -354,8 +355,10 @@ func _gives(b: Ball, man: Runner) -> void:
 ## Is this ball his to fetch? In his net, lying about near his goal, or gone past it, and nobody else nearer.
 var on_line := false ## a penalty: he stays on his line until it is struck (law 14)
 var rests := false ## the ball is out of play: it is not his to fetch
+var brings := false ## a goal clearance: the ball lies there for him
 func _mine(b: Ball) -> bool:
 	if rests: return false
+	if brings: return not b.held
 	if claims and not b.held and b.vel.length() < (9.0 if roams else 6.0) and b.spot.x < LINE - 0.1: return true
 	var man: Runner = main.man; if b.held or not b.visible or man.ball == b and (man.touch.mine() or man.touch.coming or man.touch.away < 0.5): return false
 	if b.spot.x > LINE - 0.1: return b.vel.length() < 7.0

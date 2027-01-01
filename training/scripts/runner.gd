@@ -14,6 +14,7 @@ var meets: Runner ## the man he looks in the face just now
 var watch: Ball ## the ball in play, which he keeps an eye on when it is not at his feet
 var want := Vector2.ZERO ## where the stick points, length 0..1 (x = right, y = toward the camera)
 var sprint := false
+var keen_ := false ## somebody else wants this ball too: he runs for it as fast as he can
 var pace: float: ## m/s over the ground
 	get: return mind.pace
 	set(v): mind.pace = v
@@ -190,7 +191,7 @@ func step(dt: float, show := true) -> void:
 	while _left >= Mover.TICK - 0.00001:
 		_left -= Mover.TICK; _was_pos = mind.pos; _was_facing = mind.facing
 		if ball: touch.tick()
-		else: mind.want = want if not mind.back or mind.gloves or drops else Vector2.ZERO; mind.sprint = sprint; mind.tick()
+		else: mind.cap = 99.0; mind.want = want if not mind.back or mind.gloves or drops else Vector2.ZERO; mind.sprint = sprint; mind.tick()
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
 	if not show: _fair += dt; return

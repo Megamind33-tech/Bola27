@@ -173,7 +173,7 @@ func _scene() -> void:
 	b.held = false; var l := _look(); var set_ := func(r: Runner, p: Vector2, to: Vector2) -> void: r.touch.reset(); r.pace = 0.0; r.want = Vector2.ZERO; r.sprint = false; r.position = Fives.up(p); r.facing = atan2(to.x, to.y); r.mind._go("idle", 0.01)
 	if kind == "clear":
 		var k := s.keeper; if k.me: k.stop()
-		set_.call(taker, Vector2((-Fives.L + 2.4) * s.dir, clampf(spot.z, -1.5, 1.5)), Vector2(s.dir, 0)); k.start(taker); k.roams = true; k.rests = false; k._dull = 9.0; b.put(taker.position + Vector3(0.35 * s.dir, 1.0, 0)); taker.grab.at = b.spot; k._take(b)
+		var z := clampf(spot.z, -2.2, 2.2); set_.call(taker, Vector2((-Fives.L + 1.3) * s.dir, z * 0.6), Vector2(2.2 * s.dir, z * 0.4)); k.start(taker); k.roams = true; k.rests = false; b.put(Vector3((-Fives.L + 3.6) * s.dir, 0, z)); k.brings = true; k._task = "fetch" # it lies in front of his goal: he goes to it, bends and picks it up. It never comes into his hands by itself
 	else: b.put(spot); set_.call(taker, Fives.flat(spot) - l * (1.8 if kind in ["in", "corner"] else 2.9 if not shot() else 3.6), l)
 	for r in f.men:
 		if r == taker or r == f.of(r).men[0]: continue
@@ -184,7 +184,7 @@ func _ready_up() -> void:
 	var b := f.ball; var s := f.sides[side]
 	if not placed and t > (1.5 if leaves or shown and shown[2] < 1.6 else 1.5 if street else 0.9): _scene()
 	if kind == "clear":
-		if placed and f.cut_ > 1.5: _live()
+		if placed and f.cut_ > 1.5 and (s.keeper.holds or t > 9.0): _live()
 		return
 	if taker.state not in Fives.READY:
 		if t > 2.0 and taker.state != "rise": taker = f._nearest(spot, side, taker); if side == 0 and f.led() and not f.one: f._lead(taker)
@@ -215,7 +215,7 @@ func _clear() -> bool:
 	return kind != "penalty" or absf(f.sides[1 - side].men[0].position.x) > Fives.L - 0.7
 func _live() -> void:
 	f.phase = "play"; f._t = 0.0; f.opening = true; f._from = f.ball.spot; f._since = 9.0; f._kicker = null; count = 0.0
-	if kind == "clear": f.opening = false; kind = ""; for q in f.sides: q.keeper.rests = false
+	if kind == "clear": f.sides[side].keeper.brings = false; f.opening = false; kind = ""; for q in f.sides: q.keeper.rests = false
 	if kind == "": f.sides[1 - side].keeper.rests = false; taker = null; return
 	for s in f.sides: s.keeper.rests = false
 	f._own(taker, false)

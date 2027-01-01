@@ -25,10 +25,11 @@ func put(p: Vector3) -> void:
 	out = false; spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
 	if _mesh: _mesh.position = Vector3.ZERO
 
+const GRIP := 0.33 ## how hard the court holds on to it
 static var HOP := 0.55 ## what is left of its speed when it bounces
 ## On a hard court: the small, heavy ball of futsal (size 4, 62 to 64 cm round; dropped from 2 m it comes up 50 to 65 cm), which rolls much further. Or back to the big one on grass.
 static func court(on: bool, sand := false) -> void:
-	R = 0.1 if on else 0.11; ROLL = 0.7 if on else 1.2; GRASS = 0.024 if on else 0.04; HOP = 0.53 if on else 0.55
+	R = 0.1 if on else 0.11; ROLL = 0.62 if on else 1.2; GRASS = 0.018 if on else 0.04; HOP = 0.55 if on else 0.55
 	if sand: ROLL = 1.7; GRASS = 0.034; HOP = 0.36 # it digs in
 func size() -> void: _mesh.scale = Vector3.ONE * R / 0.11
 static func _loses(v: float) -> float: return minf(ROLL + GRASS * v * v, 13.0)
@@ -72,7 +73,8 @@ func _move() -> void:
 			if spot.y > tops.z or gap and absf(spot.z) < Goal.W + 0.12: out = true
 			else: vel.x *= -0.35 if not boards else -0.55
 	_was = spot; var v := vel.length(); var up := spot.y > deep + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
-	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0)
+	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0) if skid >= 0.0 else minf(skid + 3.5 * SLIDE * Mover.TICK, 0.0)
+	else: skid -= v - n # in the air nothing slows its spin
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
 	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= (0.995 if trail > 0.0 else 0.985) if up else 0.93
 	if sway != 0.0: vel = vel.rotated(Vector3.UP, sway * sin(_sways * 0.16) * Mover.TICK); _sways += 1; if not up: sway = 0.0
@@ -81,7 +83,9 @@ func _move() -> void:
 		if deep > R + 0.3 and _was.y > deep - 0.3: vel *= 0.3 # into the people
 		elif spot.y < deep - 0.3: vel *= -0.2 # against the wall of a stand
 		spot.y = deep
-		if _hop < -1.2: _hop *= -HOP; vel *= 0.84; skid = vel.length() * 0.2
+		if _hop < -0.6: # the ground grips it: what slides is slowed and begins to roll, what rolls already keeps its speed, backspin holds it up
+			var w := vel.length(); var grip := clampf(0.4 * skid, -GRIP * (1.0 + HOP) * -_hop, GRIP * (1.0 + HOP) * -_hop); if w > 0.01: vel *= maxf(w - grip, 0.1) / w * 0.97
+			skid -= 2.5 * grip; _hop *= -HOP
 		else: _hop = 0.0
 
 ## Where it will be in each of the next n ticks if nobody touches it.
@@ -114,7 +118,7 @@ func rise(speed: float, far: float, h: float) -> float:
 	_as(was); return a
 
 ## A real kick: speed along the ground way, and lift.
-func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * 0.4; curl = bend; sway = 0.0; sly = 0; trail = 0.0; spot.y = maxf(spot.y, R)
+func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * (0.4 + 0.7 * smoothstep(0.15, 0.5, lift)); curl = bend; sway = 0.0; sly = 0; trail = 0.0; spot.y = maxf(spot.y, R)
 
 ## The whole pitch turned half round, for whoever works things out at one end only.
 func about() -> void: var h := Vector3(-1, 1, -1); spot *= h; vel *= h; _was *= h
@@ -155,4 +159,5 @@ func show_at(k: float) -> void:
 	var p := _was.lerp(spot, k); var d := p - position; position = p; d.y = 0.0
 	if trail > 0.0 and not held: _streak()
 	elif _past: _past = []; (_line.mesh as ImmediateMesh).clear_surfaces()
-	if d.length() > 0.0005 and d.length() < 1.0: _mesh.basis = Basis(Vector3.UP.cross(d).normalized(), d.length() / R) * _mesh.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * R / 0.11)
+	var fast := vel.length(); var roll := clampf((fast - skid) / fast, -0.6, 1.5) if fast > 0.5 else 1.0; if spot.y > R + 0.12: roll = clampf((fast - skid) / maxf(fast, 0.5), -0.6, 1.0) # it turns as its spin has it, not as if it rolled on the air
+	if d.length() > 0.0005 and d.length() < 1.0 and not held: _mesh.basis = Basis(Vector3.UP, clampf(curl * 50.0, -40.0, 40.0) * d.length() / maxf(fast, 1.0)) * Basis(Vector3.UP.cross(d).normalized(), d.length() / R * roll) * _mesh.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * R / 0.11)

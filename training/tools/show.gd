@@ -30,4 +30,5 @@ func go() -> void:
 			if not h.on: print("  match not over: ", f.phase, " ", f.clock, " half ", f.half, " guard ", guard, " ", f.sides[0].score, "-", f.sides[1].score)
 			reels += m.replay.reel.size(); t = 0.0; scenes.append(h.list.size())
 		longest = maxf(longest, t)
+	h._stage(); h.on = true; h._room_(false); h._stop(); if not h.frame.visible or not h.get_child(0).visible: bad += 1; print("  SKIP in the highlights leaves the next studio empty")
 	print("show seed %s: %d matches, %d sentences, %d different, said again within two matches %d, without a voice %d, highlights %d, longest show %d s, not ended %d" % [a[0], many, beats, heard.size(), twice, mute, reels, int(longest), bad]); print("ok" if bad == 0 and mute == 0 and twice <= 1 else "FAILED"); quit(int(bad + mute > 0 or twice > 1))
