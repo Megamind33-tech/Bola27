@@ -220,7 +220,7 @@ var foe := Vector2.ZERO ## in a match: from him to the opponent next to him, zer
 ## 0..1: how much he has to keep his body between that man and the ball.
 func shield() -> float: return smoothstep(2.6, 1.3, foe.length()) if foe.length() > 0.1 else 0.0
 func _wish() -> Vector2:
-	if asked == "" and next == "" and man.want.length() <= 0.12 and foe.length() > 0.1 and foe.length() < 2.3 and not _plain(): # nobody tells him where to go and somebody is at him: he turns his back on him and keeps the ball in front of himself
+	if asked == "" and next == "" and man.want.length() <= 0.12 and foe.length() > 0.1 and foe.length() < 2.3 and not _calmly(): # nobody tells him where to go and somebody is at him: he turns his back on him and keeps the ball in front of himself
 		var back_ := foe.normalized().dot(Vector2(sin(man.mind.facing), cos(man.mind.facing))); return -foe.normalized() * (0.38 if back_ > -0.75 or foe.length() < 1.3 else 0.0)
 	if asked == "": return man.want if next == "" else _line * (0.95 if man.mind.pace > 4.0 else 0.75 if man.mind.pace > 2.0 else 0.4)
 	if straight != Vector2.ZERO: return straight * (0.45 if man.mind.pace < 1.9 and _near() else 0.7)
@@ -597,7 +597,7 @@ func _strike() -> void:
 		var p := m.pos + Vector3(sin(a), 0, cos(a)) * 0.5; var f := 0 if m.toe(0).distance_to(p) < m.toe(1).distance_to(p) else 1; b.strike(b.strike_for(p, 26)); _plan(26, f, m.toe(f), p, "roll"); return
 	if bend < 0.3: man.mind.timing = 0.0; m.timing = 0.0; heavy = 0.0
 	var swing := (now_toe - was_toe) / Mover.TICK # the ball has to leave faster than the boot that struck it, or he would tread on it
-	var guard := shield() if not _plain() and asked == "" and next == "" else 0.0
+	var guard := shield() if not _calmly() and asked == "" and next == "" else 0.0
 	var need := _need(); var often := 0.36 + 0.4 * heavy if stop or next != "" or bend > 0.3 else (lerpf(0.5, 1.0 - 0.45 * m.skill if m.pace < 4.6 else 0.85, clampf((m.pace - 2.0) / 2.2, 0.0, 1.0)) + (0.66 - 0.26 * m.skill) * smoothstep(4.3, 5.6, m.pace)) * (randf_range(0.72, 1.32) if m.pace > 2.4 else 1.0)
 	if not _calmly() and not stop and next == "" and bend <= 0.3: often = (lerpf(0.36, 0.56 - 0.16 * m.skill, clampf((m.pace - 2.0) / 2.2, 0.0, 1.0)) + (0.36 - 0.16 * m.skill) * smoothstep(4.3, 5.6, m.pace)) * randf_range(0.88, 1.14) # in a match it stays with him: a touch at nearly every step, two steps apart when he sprints
 	var other := randf() < 0.4 and m.pace > 2.4; var best := 9.0; var pick := []; var boots := PackedVector3Array()
@@ -689,7 +689,7 @@ func _gathering(m: Mover, b: Ball) -> void:
 	last = foot; count += 1; b.skid = 0.0; b.curl = 0.0; b._hop = 0.0; m.want = w; m.sprint = man.sprint; _was_want = w; _was_sprint = man.sprint; m.cap = 99.0; _go = w
 	var c := m.copy(); var k := 24
 	for i in k: c.tick()
-	var on := c.pos + _front(c) * (0.42 + 0.05 * c.pace) + Vector3(cos(c.facing), 0, -sin(c.facing)) * (0.1 if foot == 0 else -0.1); var hit := b.strike_for(on, k); hit.y = 0.0; b.vel = hit.limit_length(7.0)
+	var on := c.pos + _front(c) * (0.42 + 0.05 * c.pace) + Vector3(cos(c.facing), 0, -sin(c.facing)) * (0.1 if foot == 0 else -0.1); var hit := b.strike_for(on, k); hit.y = 0.0; b.vel = hit.limit_length(clampf(c.pace + 0.8, 2.5, 7.0)) # no faster than he comes out of his turn, or he would have to run after it
 
 ## No touch planned: find the first moment a boot can get to the ball on the way he wants to go; failing that, turn to it and fetch it.
 func _chase() -> void:
@@ -1065,7 +1065,7 @@ func _in_stride(m: Mover, b: Ball) -> void:
 			if man.want.length() > 0.12: _going = man.want
 			var c := m.copy(); c.want = _going; var k := 27
 			for i in k: c.tick()
-			var on := c.pos + _front(c) * (0.42 + 0.05 * c.pace); var hit := b.strike_for(on, k); hit.y = 0.0; b.vel = hit.limit_length(7.0) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * poor * 2.5
+			var on := c.pos + _front(c) * (0.42 + 0.05 * c.pace); var hit := b.strike_for(on, k); hit.y = 0.0; b.vel = hit.limit_length(clampf(c.pace + 0.8, 2.5, 7.0)) # no faster than he comes out of his turn, or he would have to run after it + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * poor * 2.5
 		if poor > 0.3: graded = "HEAVY TOUCH"; grades += 1
 	b.tick(); var p := b.spot
 	if trap > 0: p += Vector3(b.vel.x, 0, b.vel.z) * trap * Mover.TICK

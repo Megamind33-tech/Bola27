@@ -401,6 +401,8 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	if laws and laws.kind != "": pass
 	elif opening and (flat(ball.spot - _from).length() > 0.7 or _t > 9.0 and not (led() and not watched and holder == main.man)): opening = false
 	_think(dt)
+	for r in men: r.touch.foe = _at_him(r) if r == holder and phase == "play" else Vector2.ZERO
+	_leans(dt)
 	for r in men: r.step(theirs, shown); var gk: bool = r == of(r).men[0]; var o := wide(); var xx := L + maxf(1.7 if gk else -0.25, o - 0.3); r.position.x = clampf(r.position.x, -xx, xx); r.position.z = clampf(r.position.z, -B - o + 0.3, B + o - 0.3); _within(r)
 	_apart(); _ball(dt)
 	if _n % 6 == 0: (mark.material_override as StandardMaterial3D).albedo_color = Color(0.25, 0.95, 0.35) if one and ours() and holder and holder != main.man and _open(ball.spot, main.man.position, sides[1]) > 0.6 else Color(1.0, 0.85, 0.15) # green: he is free, now is the time to call
@@ -477,6 +479,24 @@ func _end() -> void:
 func who() -> Runner: return hero if phase == "goal" and hero and _t > 0.5 else hands() if hands() else _seen() if watched else main.man # whom the thumb leads
 
 func _seen() -> Runner: return holder if holder else sides[last].men[0] if ball.held and sides[last].keeper.holds else _nearest(ball.spot, last) ## and whom the camera follows if it leads nobody
+## From the man with the ball to the nearest opponent, goalkeepers left out: whom he keeps his body against, and before whom a trick counts.
+func _at_him(r: Runner) -> Vector2:
+	var o := Vector2.ZERO; var least := 4.0
+	for q in foes(r).men:
+		var d := flat(q.position - r.position); if q != foes(r).men[0] and d.length() < least: least = d.length(); o = d
+	return o
+## Standing with his back to a man costs strength: after 4 to 8 seconds he is leant off it, and has to play it or move.
+var _leant := 0.0
+var _spent := false ## until he has had four seconds without a man at him, or has run with it
+var _leans_on: Runner = null
+func _leans(dt: float) -> void:
+	var h := holder if has(holder) else null; if h and h != _leans_on: _leans_on = h; _leant = 0.0; _spent = false
+	if h == null: return
+	var on: bool = h.touch.foe.length() > 0.1 and h.touch.foe.length() < 3.0 and h.want.length() <= 0.12; var most: float = 4.0 + 4.0 * (h.able.of("strength") if h.able else 0.5)
+	_leant = minf(_leant + dt, most) if on else maxf(_leant - dt * 0.5, 0.0)
+	if _leant >= most: _spent = true
+	elif _leant < most - 2.0: _spent = false
+	if _spent: h.touch.foe = Vector2.ZERO
 func _apart() -> void:
 	for i in men.size():
 		for k in range(i + 1, men.size()):
