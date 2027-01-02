@@ -340,6 +340,18 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - Gates in `check.sh`: `spin`, `lobs` (half of them arrive), `reb` (he has a third of what he stops, they at most 42 %), shoes in the ball.
 - [x] LEGENDS let in only about 10 to 18 % of placed shots: see 0.67.0.
 
+## 0.68.0: boots that glide
+- [x] BOOTS (`scripts/plant.gd` and its twin in `native/body.cpp`; both libraries built again): a boot that is down and slides, by `tools/skate.gd`, over eight matches of 30 s: 9.5 -> 4.0 % of pictures, 173 -> 76 m. Most of it was the last pictures of a boot lifting off, and the right one more than the left. What changed:
+  - the standing foot for a trap (`sole_foot`, nearly always the right) was never lifted clear of the floor, not even with no ball near: now only while it is busy with the ball;
+  - the same for the foot he plans to kick with: now only just before and after the kick (0.2 and 0.3 s);
+  - a boot in the air clears the floor by its heel as well as its toe, by up to 5 cm (2.8), the faster he goes the more (`0.5` to `2 m/s`), and not at all next to the ball, so dribbling stays as it was;
+  - a boot that is held may begin to rise (1.5 m/s, 0.7 before) without letting go of its place.
+- [x] Nothing else moved: boots jump up, down or sideways no more often than before (8.6 % of pictures over 20 mm, 8.1 before), dribbling over twelve runs the same, one of 110 movements beyond an ankle as before.
+- [x] `tools/native.gd` never gave the native code the ball close by (`any`), so the two seemed to differ by up to 9 degrees: they are the same to 0.6.
+- [x] The gate in `check.sh` for gliding is 7 % (13 before); it reads 4.6 and 3.5.
+- [x] A RARE CRASH since 0.67.0, where a man is made on several threads (`Men._each`): the script engine settles how an untyped sum is done when it first runs, and two threads at it together crash. All numbers in `Men.grown` and `Men.shape` are typed now. `tools/race.gd` runs them for the first time over and over: untyped it crashed 4 times out of 4, typed 30,000 first runs went well. It is in `check.sh`. The men are the same to the last corner.
+- [ ] Open: about 4 % still glide, mostly in sharp turns and when a boot lands faster than it can take hold. Not measured on a phone.
+
 ## 0.67.0: what was still not right
 - [x] HEADS (`Men.LOOK`, `Men.shape`, `art/heads.py`): every man has a head of his own: jaw, length, nose, cheekbones, chin, brow, ears, lips. The two most alike were 0.3 mm apart, now 2.1; each man and his nearest 2.0 -> 3.3 mm on average. His hair goes with it.
 - [x] TEETH (`man.gdshader`, `Men.BITE`): drawn one by one, in a dark mouth. On about half the men the upper row hid behind the lip when they cheered; it comes down or forward then, and only then.
@@ -350,7 +362,7 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - [x] LOADING: making a man 33 ms with the new heads, now 21 (22 before them): the sums are shared out over the cores (`Men._each`), the same to a thousandth of a millimetre for all 48 men in all clothes.
 - [x] SLOW PHONES (`Runner.plain`, `Quality`): in the rain and at night the likeness in the floor and the three extra shadows go first, before the picture gets blurred.
 - Portraits and posters taken again (`tools/photo.gd`). New tools: `tools/faces.gd` (faces near, calm or cheering), `tools/load.gd`, `tools/plain.gd`. New gates in `check.sh`: no two heads alike, arms belong to the face.
-- [ ] Open: faces and bodies like those of EA FC need bought or commissioned scans. Nothing of this was measured on a phone. Boots still glide in about 9 % of the time.
+- [ ] Open: faces and bodies like those of EA FC need bought or commissioned scans. Nothing of this was measured on a phone. Boots glide: see 0.68.0.
 
 ## 0.66.0: the look of the men (step 8 of the audit)
 - [x] SKIN (`assets/men/man.gdshader`, `Men.TONES`, `art/skin.py`): arms and legs were pinker or paler than the face: 7.1 apart on average, 6.3 of it hue (2 can just be seen); now 4.3, 2.7 of it hue. Skin had next to no highlight, which made it look like wax: now a soft one, broken by the pores, that gets wetter as the match goes on, as he tires (`Runner.heat`, `Able.wind`) and in the rain. Short hair thins out at its edge instead of ending like a cap (`locks.gdshader`). No seam is seen at the neck any more.

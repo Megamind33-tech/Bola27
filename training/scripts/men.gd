@@ -12,7 +12,7 @@ const LOOK := [[-0.007, -0.024, -0.001, 0.007, 1.021, 0.517, 0.802, -0.696, 0.58
 const BITE := {0: [4, 0, -70], 2: [3, 0, 70], 3: [3, 0, -70], 5: [0, 8, 0], 7: [0, 8, 0], 8: [0, 8, 0], 13: [0, 8, -70], 16: [3, 0, 0], 18: [0, 8, 0], 19: [3, 0, -70], 24: [6, 3, 70], 26: [3, 0, 70], 27: [0, 3, 0], 28: [6, 0, -70], 29: [0, 8, 0], 32: [6, 3, 70], 33: [6, 0, -70], 34: [6, 0, -70], 36: [0, 3, 60], 37: [6, 0, 70], 41: [6, 0, -70], 42: [4, 0, -70], 43: [9, 0, 70], 44: [6, 0, -70], 45: [3, 0, 70], 46: [3, 0, -70]}
 ## A corner of a head, moved as his shape asks. The neck stays where the shirt expects it. The same sums as in art/heads.py.
 static func _g(at: float, c: float, w: float) -> float: var d := (at - c) / w; return exp(-d * d)
-static func shape(p: Vector3, q: Array) -> Vector3:
+static func shape(p: Vector3, q: PackedFloat64Array) -> Vector3:
 	var on := smoothstep(1.545, 1.60, p.y); if on <= 0.0: return p
 	var front := smoothstep(-0.03, 0.06, p.z); var low := 1.0 - smoothstep(1.60, 1.665, p.y); var n := _g(p.x, 0.0, 0.021) * _g(p.y, 1.643, 0.016) * smoothstep(0.085, 0.115, p.z) if p.z > 0.085 else 0.0
 	var s := signf(p.x); var x := absf(p.x); var o := Vector3.ZERO
@@ -36,7 +36,7 @@ static func form(l: int) -> Array:
 	return o
 ## One corner of head or kit as he is built, standing as he was modelled, arms half out. By its place alone, so that two sides of a seam go together.
 const ALONG := Vector3(0.681, -0.732, 0.0)
-static func grown(p: Vector3, f: Array) -> Vector3:
+static func grown(p: Vector3, f: PackedFloat64Array) -> Vector3:
 	var s := 1.0 if p.x >= 0.0 else -1.0; var q := Vector3(absf(p.x), p.y, p.z)
 	var a := q - Vector3(0.185, 1.43, -0.02); var t := a.dot(ALONG); var off := a - ALONG * t; var arm := smoothstep(-0.03, 0.04, t) * smoothstep(0.15, 0.10, off.length()) * smoothstep(0.17, 0.21, q.x + 0.25 * t) # on his arm
 	var move := Vector3.ZERO
@@ -85,7 +85,7 @@ static func body(k: int, n: int, keeps := false, wear := -1) -> Mesh:
 	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0) + 2000 * (wear + 1); if _made.has(key): return _made[key]
 	var a: Array = _raw["Wear_%s_%d" % [WEAR[wear], n] if wear >= 0 else ("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[of(l)], n]].surface_get_arrays(0); _bend(h, l); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: var q = a[i].duplicate(); q.append_array(h[i]); o[i] = q
-	var v_: PackedVector3Array = o[Mesh.ARRAY_VERTEX]; var f_ := form(l); v_ = _each(v_, func(p: Vector3) -> Vector3: return grown(p, f_) if p.y < 1.62 else p); o[Mesh.ARRAY_VERTEX] = v_
+	var v_: PackedVector3Array = o[Mesh.ARRAY_VERTEX]; var f_ := PackedFloat64Array(form(l)); v_ = _each(v_, func(p: Vector3) -> Vector3: return grown(p, f_) if p.y < 1.62 else p); o[Mesh.ARRAY_VERTEX] = v_
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2].duplicate(); u.resize(many + more); o[Mesh.ARRAY_TEX_UV2] = u; var c: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); c.append_array(h[Mesh.ARRAY_COLOR])
 	o[Mesh.ARRAY_COLOR] = c; var t: PackedInt32Array = h[Mesh.ARRAY_INDEX].duplicate(); for i in t.size(): t[i] += many
 	var x: PackedInt32Array = a[Mesh.ARRAY_INDEX].duplicate(); x.append_array(t); o[Mesh.ARRAY_INDEX] = x; var f := 0
@@ -101,18 +101,19 @@ static func _bite(c: PackedByteArray, v: PackedVector3Array, u: PackedVector2Arr
 		if u[i].x < 0.060 or u[i].x > 0.0967 or u[i].y < 0.812 or u[i].y > 0.924: continue
 		var at := (from + i) * 4; c.encode_s8(at + 1, clampi(c.decode_s8(at + 1) + roundi((v[i].x * b[2] - b[0]) * 0.001 / step), -127, 127)); c.encode_s8(at + 2, clampi(c.decode_s8(at + 2) + roundi(b[1] * 0.001 / step), -127, 127))
 ## The same sum for every corner, shared out over the cores of the phone: a man is made while the match loads.
+## All numbers in it have to be typed: how an untyped sum is done is settled when it first runs, and two threads at that together crash (tools/race.gd).
 static func _each(v: PackedVector3Array, what: Callable) -> PackedVector3Array:
 	var n := v.size(); if n < 400:
 		for i in n: v[i] = what.call(v[i])
 		return v
 	var w := 4; var got := []; got.resize(w)
 	var job := func(k: int) -> void:
-		var p := v.slice(n * k / w, n * (k + 1) / w); for i in p.size(): p[i] = what.call(p[i])
+		var p: PackedVector3Array = v.slice(n * k / w, n * (k + 1) / w); for i in p.size(): p[i] = what.call(p[i])
 		got[k] = p
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(job, w, w, true)); var o := PackedVector3Array(); for p in got: o.append_array(p)
 	return o
 static func _bend(a: Array, l: int) -> void:
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q: Array = LOOK[l]; a[Mesh.ARRAY_VERTEX] = _each(v, func(p: Vector3) -> Vector3: return shape(p, q))
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q := PackedFloat64Array(LOOK[l]); a[Mesh.ARRAY_VERTEX] = _each(v, func(p: Vector3) -> Vector3: return shape(p, q))
 static var _face := [{}, {}]
 ## assets/men/faces.bin (more.bin for the last sixteen), made by art/faces.py: for every corner of every head, where four faces would put it.
 static func _faces(late := false) -> Dictionary:

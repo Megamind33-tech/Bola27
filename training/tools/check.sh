@@ -46,6 +46,7 @@ edge edge
 warms warms 110
 dm dm 1 60 r 0.88
 ankles ankles
+race race 6
 inball inball play 2 45
 inball2 inball play 3 45
 show show 2 3
@@ -95,6 +96,7 @@ for n,x in t.items():
     for m in re.finditer(r'^\S+\s+under.*stretch\s+([\d.]+) cm (.*)',x,re.M):most('stretched, cm',float(m[1]),m[0].split()[0]+' '+m[2],16)
     for m in re.finditer(r'extra jump deg\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('joint jump, degrees',float(m[1]),n+' '+m[2],30)
     for m in re.finditer(r'^SQ\s+(\d+)% (.*)',x,re.M):most('squeezed to, %',int(m[1]),n+' '+m[2],70,True)
+if 'none tripped' not in t.get('race',''):bad.append('threads that trip over each other while a man is made (tools/race.gd)')
 m=re.search(r'ANKLES: (\d+) of',t.get('ankles',''))
 if not m or int(m[1])>1:bad.append('ankles beyond what an ankle can do: '+(m[1] if m else 'no answer'))
 m=[x for k in('inball','inball2') for x in re.findall(r'IN THE BALL: (\d+) of (\d+)',t.get(k,''))]
@@ -111,7 +113,7 @@ if len(m)<3 or sum(map(int,m))/3>18:bad.append(f'nobody runs for the ball: {m}')
 m=re.search(r'PACE (\d+) m a minute, sprint (\d+) %',t.get('pace',''))
 if not m or int(m[1])>205 or int(m[2])>18:bad.append('men run too much: '+(m[0] if m else 'no answer'))
 m=[float(x) for k in('skate1','skate2') for x in re.findall(r'SKATE ([\d.]+) %',t.get(k,''))]
-if len(m)<2 or sum(m)/2>13:bad.append(f'boots that glide: {m}')
+if len(m)<2 or sum(m)/2>7:bad.append(f'boots that glide: {m}')
 import json
 m=[json.loads(x) for k in('team1','team2','team3') for x in re.findall(r'^TEAM (\{.*?\})',t.get(k,''),re.M)];g=lambda k:sum(x[k] for x in m)
 if len(m)<3 or not g('thr') or g('good')<0.55*g('passes') or g('free')>0.6*g('def'):bad.append('no team play: '+(f"passes {g('good'):.0f} of {g('passes'):.0f}, through balls {g('thr'):.0f}, free in front of goal {g('free'):.0f} of {g('def'):.0f}" if m else 'no answer'))

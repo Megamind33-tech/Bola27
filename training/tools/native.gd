@@ -37,7 +37,7 @@ func _go() -> void:
 	for r in m.men:
 		for k in KINDS:
 			var g = r.wear if k == "twist" else r.get(k); var n = ClassDB.instantiate("Body" + k.capitalize()); n.active = false; r.skel.add_child(n); var s := Side.new(); var e := Side.new()
-			for v in g.get_property_list(): if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and v.name not in ["toes", "down"] or v.name == "down" and k == "gaze": if n.get(v.name) != null or v.name == "ball": s.props.append(v.name)
+			for v in g.get_property_list(): if v.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and v.name not in ["toes", "down"] or v.name == "down" and k == "gaze": if n.get(v.name) != null or v.name in ["ball", "any"]: s.props.append(v.name)
 			s.man = r; if k == "settle": Runner._learn(n, r.body.find_children("*", "AnimationPlayer", true, false)[0])
 			s.g = g; s.n = n; s.kind = k; e.g = g; e.kind = k; e.after = true; e.other = s; e.worst = W[k]; r.skel.add_child(s); r.skel.move_child(s, g.get_index()); r.skel.add_child(e); r.skel.move_child(e, g.get_index() + 1)
 			if r == m.men[0]: print(k, " ", s.props)
