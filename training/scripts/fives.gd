@@ -154,8 +154,20 @@ func _sand(foot: int, hard: float, r: Runner) -> void: # on the beach it flies u
 	if _soles[0] < 0: _soles = [r.skel.find_bone("Bip01 L Toe0"), r.skel.find_bone("Bip01 R Toe0")]
 	main.place.kick_up(r.skel.global_transform * r.skel.get_bone_global_pose(_soles[foot]).origin, r.mind.velocity(), hard)
 
+## While he reads the line-ups the men are made (k = 0), then the ground (k = 1): start() finds both there and has little left to do.
+func ahead(k: int, c, foe: Dictionary) -> void:
+	if on: return
+	if k == 0:
+		if yard: return
+		Goal.court(true, main.law() == "futsal"); Ball.court(true); _build(); yard.visible = false; yard.process_mode = Node.PROCESS_MODE_DISABLED
+		for r in men: r.position = Vector3(0, 0, -36)
+		Goal.court(false); Ball.court(false); return
+	var was := [contest, rival]; contest = c; rival = foe; early = true
+	main.place.mood = main.weather(); main.place.go(main.ground(), Futsal.OUT if main.law() == "futsal" else 0.0); contest = was[0]; rival = was[1]
+var early := false ## the ground of a match is there, but there is no match: a drill has to put its own back
 func start() -> void:
 	if on: return
+	early = false
 	on = true; _was = [main.man, main.mate, main.goal, main.view, main.ball]; Keeper.LINE = L; Goal.court(true, main.law() == "futsal"); Ball.court(true)
 	if yard == null: _build()
 	elif front_goal.wide != Goal.W: _goals()

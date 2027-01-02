@@ -23,5 +23,7 @@ func go() -> void:
 			m._process(1.0 / how[1]); m.tv._process(1.0 / how[1]); m.entrance._process(1.0 / how[1]); if i % 30 == 0: await process_frame
 			if f.phase == "play": over = true; stays = m.tv.title.visible or m.entrance.on or m.tv.busy() and m.tv._t < Tv.LONG * Tv.HID; break
 		ok("the ball rolls, and no graphic lies over it (%d pictures a second)" % how[1], over and not stays)
+	m.go_home(); m.menu.open("match"); m.menu.open("lineups"); for i in 90: m.menu._process(1.0 / 60)
+	ok("the ground is there while he reads the line-ups, and no match yet", m.place.here == m.where and not f.on and not f.yard.visible); m._start(0); ok("a drill has its own field", m.place.here == "field" and not m.show_off)
 	m.menu.contest = null; m.go_home(); m.menu.open("match"); m.menu.open("lineups"); m.menu._go(); m.go_home(); ok("left behind the curtain: home, and it is gone", not c.visible and m.menu.page == "home")
 	print("CURTAIN all right" if bad == 0 else "CURTAIN %d WRONG" % bad); quit(int(bad > 0))

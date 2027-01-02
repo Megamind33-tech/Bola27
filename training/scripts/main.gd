@@ -284,6 +284,7 @@ func _start(i: int) -> void:
 	if i == 6: cup.open(); return
 	if i == 5: league.open(); return # the match itself starts from its page
 	if show_off: _on_with_it()
+	if fives.early: fives.early = false; place.go("field")
 	_leave(); if i != _which(): fives.stop(); _balls(false); _duel(false); _keep(false)
 	if i == 1: _balls(true)
 	elif i == 2: _duel(true)

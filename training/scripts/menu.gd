@@ -10,6 +10,7 @@ var chosen := -1 ## the man looked at there
 var told := "" ## what the last touch there brought
 var _from := "home"
 var _run: Control ## the words that run along the bottom
+var _ahead := 2 ## what of the match has been got ready behind the line-ups
 var _wait := 0.0 ## the line-ups go by themselves
 const LEVELS := [["EASY", 0.97], ["FAIR", 1.25], ["STRONG", 1.5], ["TOP", 1.75], ["LEGENDS", 2.0]] ## the easiest is what used to be the top
 const RIVALS := [11, 13, 15, 17] ## the others' faces
@@ -30,6 +31,7 @@ func _process(dt: float) -> void:
 	_age += minf(dt, 0.05); if _age < 1.6 and visible: _move()
 	if visible: studio.tick(minf(dt, 0.05))
 	if page == "lineups" and visible:
+		if _ahead < 2 and _age > [0.9, 1.2][_ahead] and main.curtain.wanted(): main.fives.ahead(_ahead, contest, _them()); _ahead += 1 # the men have stepped up by now: a short stop is not seen
 		_wait -= dt; if _wait <= 0.0: _go()
 
 ## A page comes in: it lights up; in the line-ups one man after the other steps up.
@@ -162,7 +164,7 @@ func _match(s: Vector2) -> void:
 		for q in [["YOU ARE", u_, "land"], ["AGAINST", r, "guest"]]: var p := Ui.bar(self, Rect2(x + e * i, s.y - 84, e - (8 if i < 3 else 0), 56), Color(Ui.NAVY, 0.92), Color(Ui.NAVY, 0.92), 10.0, 10.0); Ui.text(p, "%s:  %s" % [q[0], q[1].name], Rect2(22, 0, e - 70, 56), 25 if e > 300 or str(q[1].name).length() < 10 else 21, Color.WHITE, "Bold"); Ui.text(p, ">", Rect2(e - 50, 0, 24, 56), 30, Ui.GOLD, "Bold"); _hit(q[0], p, func(): _whose = q[2]; open("lands")); i += 1
 
 func _lineups(s: Vector2) -> void:
-	_wait = 5.0; var u_ := _us(); var r := _them(); _ground(s, _where(), 0.55); var m := s.x / 2.0; Ui.bar(self, Rect2(m - 80, 66, 160, 44), Ui.RED, Ui.RED); Ui.text(self, "LINE-UPS", Rect2(m - 80, 66, 160, 44), 29, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(self, "%s   ·   %s" % [contest.title() if contest else "FRIENDLY MATCH", Place.LIST[_where()].name], Rect2(0, 116, s.x, 44), 29, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
+	_ahead = 0; _wait = 5.0; var u_ := _us(); var r := _them(); _ground(s, _where(), 0.55); var m := s.x / 2.0; Ui.bar(self, Rect2(m - 80, 66, 160, 44), Ui.RED, Ui.RED); Ui.text(self, "LINE-UPS", Rect2(m - 80, 66, 160, 44), 29, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.text(self, "%s   ·   %s" % [contest.title() if contest else "FRIENDLY MATCH", Place.LIST[_where()].name], Rect2(0, 116, s.x, 44), 29, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
 	var w := m - 76.0; var each := (w - 24.0) / 4.0
 	for side in 2:
 		var x := 48.0 if side == 0 else m + 28.0; var shirt: Color = u_.shirt if side == 0 else r.shirt; var p := Club.bright(shirt); _in(Ui.bar(self, Rect2(x, 186, w, 62), p.darkened(0.1), p.darkened(0.3)), Vector2(-260 if side == 0 else 260, 0), 0.12); Ui.text(self, str(u_.name) if side == 0 else str(r.name), Rect2(x + 20, 186, w - 40, 62), 46, Color.WHITE if p.get_luminance() < 0.6 else Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_LEFT if side == 0 else HORIZONTAL_ALIGNMENT_RIGHT)
