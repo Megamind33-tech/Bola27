@@ -99,7 +99,7 @@ void fragment() {
 					float big = street >= 0 ? 0.060 : own ? 0.076 : 0.062; p = street >= 0 ? vec2((place.x - 0.080) / big + 0.5, (1.345 - place.y) / big) : vec2((place.x - 0.088) / big + 0.5, (own ? 1.402 - place.y : 1.395 - place.y) / big); if (sleeve < 0.5 && p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0) if (own) { vec4 b = texture(crest, vec2(4.0 + 248.0 * p.x, 132.0 + 248.0 * p.y) / vec2(512.0, 384.0)); d = mix(d, b.rgb * 0.85, b.a); } else { vec2 b = texture(badge, vec2(p.x * 0.234, 0.508 + p.y * 0.468)).gb; d = mix(d, mix(print, trim * 0.6 + shirt * 0.25, b.y), b.x); }
 				}
 			}
-			else if (street >= 0 && zone < 0.5) { if (street == 1) d = shirt * 0.72 + 0.004; d = dot(d, vec3(0.3, 0.59, 0.11)) > 0.20 ? mix(vec3(0.20), d, 0.12) : d * 1.15 + 0.010; }
+			else if (street >= 0 && zone < 0.5) { if (street == 1) d = shirt * 0.72 + 0.004; d = dot(d, vec3(0.3, 0.59, 0.11)) > 0.20 ? mix(vec3(mix(0.20, 0.36, sky.x)), d, 0.12) : d * 1.15 + 0.010; }
 			else if (zone < 0.5 && back < 0.5 && number > 0) d = mix(d, print, two(vec2((place.x + 0.125) / 0.05, (0.735 - place.y) / 0.085), number));
 			else if (zone > 0.5) d = mix(d, trim, step(0.427, place.y) * step(place.y, 0.445));
 			d = mix(d, trim, r.b);

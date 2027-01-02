@@ -1,5 +1,12 @@
 # Development log
 
+## 2 January 2027: 0.72.0, a calmer match (P5)
+- Owner: "the speed does not look like normal speed, our game feels very busy". Found: time runs true (`pace_` 1.00 at every picture rate); the men ran 157 to 208 m a minute and sprinted 5 to 15 % of the time, about twice the walking a match should have.
+- Changed in `fives.gd`: a man already near his place walks or trots to it; the presser runs at a settled ball and sprints only after a loss or near his goal; the man on the ball jogs when he has time and bursts after winning it, near goal or when pressed. Full effort back towards the own goal is kept: without it too many were free there (a check caught it).
+- Measured, game led by itself, 4 x 70 s: 149 m a minute, sprint 9 %, walk or stand 40 %. Passes arriving 89 % of 129 (before 76 %).
+- The check `people` failed in rain (6 to 7 % of the men nearly lost, before 5): grey joggers on a wet green court. They are lighter under a grey sky (`man.gdshader`): 1 %.
+- Next: the event ledger (S1 to S7), then C1 to C4.
+
 ## 2 January 2027: 0.71.0, the first phone report (P1 to P4)
 - **Loading:** `scripts/curtain.gd`. KICK OFF shows a curtain at once; pictures are unpacked on the other cores from the match page on; court, shots of the show and studio are each drawn once behind it; clock and sound start only when pictures come evenly, or after 4 s. Title and wipes run on the match's clock.
 - **Loading, measured** with the packed pictures, no screen, fast processor: behind the curtain 0.94 s, longest stop 0.74 s; with the men and the ground made while the line-ups are read (`fives.ahead`) 0.30 to 0.41 s, longest stop 0.12 to 0.21 s. The line-ups page itself stops once for 0.3 to 0.5 s. A phone takes several times longer.

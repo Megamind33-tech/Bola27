@@ -812,7 +812,7 @@ func _go(r: Runner, p: Vector3, near := 0.6, fast := false, quick := false) -> v
 	if laws and laws.kind != "": # while a kick is waited for nobody hurries, and nobody goes where the laws do not let him
 		p = laws.keep_off(r, p); near = maxf(near, 1.0); fast = false
 	p.x = clampf(p.x, -L + 1.0, L - 1.0); p.z = clampf(p.z, -B + 1.0, B - 1.0); var d := flat(p - r.position); var l := d.length(); r.mind.still = 0.0
-	if l < near or r.want.length() < 0.25 and l < near + (0.3 if _tight(r) else 1.5 if flat(r.position - ball.spot).length() < 7.0 else 2.4) and not quick: # there: he faces the ball
+	if l < near or r.want.length() < 0.25 and l < near + (0.3 if _tight(r) else 1.8 if flat(r.position - ball.spot).length() < 7.0 else 3.2) and not quick: # there: he faces the ball
 		var o := flat(ball.spot - r.position); r.sprint = false; r.want = o.normalized() * 0.2 if absf(wrapf(atan2(o.x, o.y) - r.facing, -PI, PI)) > (0.35 if r.state == "turn" else 0.8) else Vector2.ZERO; return
 	var hot: bool = pressing and led() and team[r] == 0 and (r == main.man or r == sides[0].press); hot = hot or hungry(r); var had := r.want.length(); r.want = d / l * (1.0 if hot and l > 1.0 else lerpf(had, clampf(0.35 + l * 0.12, 0.4, 1.0), 0.08) if had > 0.3 else clampf(0.35 + l * 0.12, 0.4, 1.0)); r.sprint = fast and l > (2.2 if hot or quick else 2.6 if r.sprint else 5.0)
 	var ease_ := _eases(r, l, hot or quick); if ease_ < 1.0: r.sprint = false; r.want = r.want.limit_length(ease_) # he saves his legs for when they are needed
@@ -822,20 +822,20 @@ func _go(r: Runner, p: Vector3, near := 0.6, fast := false, quick := false) -> v
 	var off := wrapf(atan2(d.x, d.y) - r.facing, -PI, PI) # men off the ball bend their runs: only to go right back do they plant a boot and turn
 	if absf(off) > 0.7 and (absf(off) < 2.2 or l < 2.5): var w := r.facing + signf(off) * 0.7; r.want = Vector2(sin(w), cos(w)) * lerpf(had, minf(r.want.length(), 0.4 if l < 2.0 or absf(off) > 1.6 else 0.7), 0.1); r.sprint = r.sprint and absf(off) < 1.2
 ## It is his ball to win: nobody else has to tell him to run.
-func hungry(r: Runner) -> bool: return phase == "play" and not opening and not ball.held and r == of(r).press and (laws == null or laws.kind == "") and (holder == null or team[holder] != team[r]) and (holder == null or of(r).lost < 5.0 or flat(r.position - ball.spot).length() > 2.6)
+func hungry(r: Runner) -> bool: return phase == "play" and not opening and not ball.held and r == of(r).press and (laws == null or laws.kind == "") and (holder == null or team[holder] != team[r]) and (holder == null or of(r).lost < 2.5 or flat(ball.spot - of(r).own.position).length() < 12.0)
 ## The game is settled and far from him, and so is no danger: he moves with it at a walk or a jog, as men do for most of a match. When the ball has just changed sides everybody runs.
 func _eases(r: Runner, l: float, hot: bool) -> float: ## how fast he may go, 1 = as fast as he can
 	if hot or phase != "play" or by_ball(r) or _mine(r): return 1.0
 	if r == of(r).run or r == of(r).show: return 1.0
-	var s := of(r); var b := flat(ball.spot); var far := flat(r.position).distance_to(b); var home := flat(s.own.position); var jog := 0.36 if l < 2.5 else 0.44 if l < 5.0 else 0.53 if l < 9.0 else 0.64
+	var s := of(r); var b := flat(ball.spot); var far := flat(r.position).distance_to(b); var home := flat(s.own.position); var jog := 0.24 if l < 2.5 else 0.30 if l < 5.0 else 0.42 if l < 9.0 else 0.56
 	if s.lost == 0.0: # we have it: whoever can get away in front sprints for the first seconds, or now and then into a gap; the others walk into place
-		if clock - s.got < 2.2 and l > 4.0 and (s.spots.get(r, r.position).x - r.position.x) * s.dir > 2.0: return 1.0
-		return jog if far > 4.0 or l < 4.0 else 0.62
-	if r == s.press: return 1.0 if far > 3.0 or holder == null else 0.8
+		if clock - s.got < 1.5 and l > 5.0 and (s.spots.get(r, r.position).x - r.position.x) * s.dir > 2.0: return 1.0
+		return jog if far > 4.0 or l < 4.0 else 0.55
+	if r == s.press: return 1.0 if holder == null or s.lost < 2.5 or b.distance_to(home) < 12.0 else 0.62 if far > 4.0 else 0.5 # the game is settled: he goes to him at a run, not at a sprint, and holds him up
 	var behind := flat(r.position).distance_to(home) < b.distance_to(home) # is he between the ball and his goal?
 	if not behind and l > 2.5 and (s.lost < 4.0 or b.distance_to(home) < 15.0): return 1.0 # back, as fast as he can
-	if b.distance_to(home) < 10.0 and l > 2.0: return 1.0 if l > 4.0 else 0.8 # it burns
-	if l > 0.9 and _tight(r): return 1.0 if l > 3.0 else 0.72 # his man is where it hurts: he stays with him
+	if b.distance_to(home) < 13.0 and l > 1.5: return 1.0 if l > 4.0 else 0.8 # it burns
+	if l > 0.9 and _tight(r): return 1.0 if l > 2.5 else 0.75 # his man is where it hurts: he stays with him
 	return jog
 ## His man is in front of the goal: he stays with him, step for step.
 func _tight(r: Runner) -> bool: var s := of(r); return s.lost > 0.0 and r != s.press and s.marks.get(r) != null and flat((s.marks[r] as Runner).position - s.own.position).length() < 14.0
@@ -1168,12 +1168,13 @@ func _play(r: Runner) -> void:
 			if up_ and up_.position.distance_to(r.position) > 7.0: r.touch.ask("lob", 0.6, up_, true); return
 		if hard and not gk and _held > 1.2 - 0.8 * _more(r) and s.men[0].state in READY + ["gk_ready", "gk_side"] and r.position.distance_to(s.own.position) < 14.0 and _open(ball.spot, s.men[0].position, them) > 0.8 and s.keeper.me and not _past_him(team[r], s.men[0].position): r.touch.ask("side", 0.3, s.men[0], true); return # back to his goalkeeper
 	if opening: r.want = Vector2.ZERO; return
+	var go_ := clock - s.got < 3.0 or _more(r) > 0.0 and d < 20.0 # they have just won it, or a good man sees the goal: he goes. Else he has time and looks up
 	var way := g.normalized(); if s.habit == "wings" and not hard and g.x * s.dir > 9.0 and r.position.x * s.dir > -12.0: way = (Vector2((L - 6.0) * s.dir, (B - 2.6) * (signf(r.position.z) if absf(r.position.z) > 1.0 else s.side)) - flat(r.position)).normalized() # along the line, until he can cross it
 	var more := _more(r); if o.length() < 4.5 + 1.5 * more and o.dot(way) > -0.3: var side := way.orthogonal(); way += (-side if side.dot(o) > 0.0 else side) * smoothstep(4.5 + 1.5 * more, 1.2, o.length()) * (1.3 + 0.9 * more)
 	if absf(r.position.z) > B - 2.0 and way.y * r.position.z > 0.0: way.y = -way.y * 0.4
 	var mate: bool = one and led() and team[r] == 0 and not watched; var now := atan2(r.want.x, r.want.y) if r.want.length() > 0.2 else r.facing # he bends his run, so that the ball stays with him
 	var most_ := 0.22 + 0.16 * more; if r.position.x * s.dir < 9.0 - L and sin(now) * s.dir < 0.3: most_ = PI; way = Vector2(0.45 * s.dir, signf(r.position.z) if absf(r.position.z) > 0.8 else signf(cos(now))).normalized() # facing his own goal, near it: round with it at once, and away to the side
-	var bend := clampf(wrapf(atan2(way.x, way.y) - now, -PI, PI), -most_, most_); r.want = Vector2(sin(now + bend), cos(now + bend)) * (0.5 if called else 0.7 if mate and o.length() > 2.0 else 0.9); r.sprint = not mate and o.length() > (3.2 if off_ else 5.0) - 2.4 * _more(r) and d > 10.0 - 3.0 * _more(r) and turned < 0.5 + 0.3 * _more(r)
+	var bend := clampf(wrapf(atan2(way.x, way.y) - now, -PI, PI), -most_, most_); r.want = Vector2(sin(now + bend), cos(now + bend)) * (0.5 if called else 0.7 if mate and o.length() > 2.0 else 0.9 if go_ or o.length() < 2.2 or d < 12.0 else 0.6); r.sprint = not mate and go_ and o.length() > (3.2 if off_ else 5.0) - 2.4 * _more(r) and d > 10.0 - 3.0 * _more(r) and turned < 0.5 + 0.3 * _more(r)
 
 # --- the thumb
 ## The ball is loose, or on its way to one of theirs, and runs where he can get to it: the thumb only has to point roughly there. He goes to where he meets it, and does not run past it.

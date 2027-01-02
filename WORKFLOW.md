@@ -209,6 +209,9 @@ Every frame of play in three PES 2021 clips (1,820 usable ones) was read off its
 - [x] PRESS, TEAM PRESS and KEEPER to hold down; without the thumb the led man defends by himself
 - [ ] A defender who backs off sideways with his eyes on the man; pointing and calling for the ball; chips over the goalkeeper; offside trap; tactics to choose
 
+## 0.72.0: a calmer match
+Men walk and trot when nothing is at stake and sprint when something is. Aim: about 150 m a minute, sprint near 9 %. Measure with `tools/pace.gd`. Details in `docs/DEVLOG.md`.
+
 ## 0.71.0: loading, bodies, ball (first report from the phone)
 - [x] A curtain from KICK OFF until everything is there; sound, graphics and match on one clock (`tools/curtain.gd`)
 - [x] Bodies take room, collisions cost pace, men steer round each other (`tools/bodies.gd`)
