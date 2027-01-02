@@ -423,7 +423,8 @@ func start_at(b: Ball, to_: float, back := BACK) -> Vector3: # where his run beg
 func heading(to_: float) -> float: return to_ - (0.4 if able().foot == 1 else -0.4)
 func _run_up(m: Mover, b: Ball) -> void:
 	b.vel = Vector3.ZERO; b._hop = 0.0; left = -1; man.plant.kick_in = 9.0; m.sprint = false; m.want = Vector2.ZERO; m.calm = false; m.hurry = false; _run_for += 1
-	if asked == "": _runs = 0; _run_for = 0; if m.state == "idle" or m.state == "turn": _look_there(m, heading(way) if _was_set else m.facing)
+	if asked == "":
+		_runs = 0; _run_for = 0; if m.state == "idle" or m.state == "turn": _look_there(m, heading(way) if _was_set else m.facing)
 	elif to: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
 	if asked != "" and _runs == 0: # first to the place from which he can hit it that way
 		var at := start_at(b, way, _back); var d := Vector2(at.x - m.pos.x, at.z - m.pos.z); var h := heading(way); var off := absf(wrapf(h - m.facing, -PI, PI))
@@ -1026,8 +1027,8 @@ func _meet(m: Mover, b: Ball) -> void:
 		if (q - road[i - 1]).length() < 0.005: t = when; d = to_; break # it will lie there
 	if least > 98.0 or man.says and least > 1.5: man.lets = true; m.want = man.want; m.sprint = man.sprint; return # not that way: he leaves it and goes where he is sent
 	if man.says and d.length() > 0.4: m.want = d.normalized() * clampf(0.3 + d.length() * 0.35, 0.5, 1.0); m.sprint = d.length() > 3.0; return # turned back to the ball: straight at it
-	if man.keen_ and d.length() > 0.9: m.want = d.normalized(); m.sprint = d.length() > 1.7 and absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI)) < 1.1; return # not in time, but first
 	var w := (d - v * minf(0.2, t * 0.5)) / maxf(t - minf(0.2, t * 0.5), 0.12); var s := w.length()
+	if man.keen_ and d.length() > 0.9 and (s > m.pace - 0.6 or v.dot(d) < 0.0): m.want = d.normalized(); m.sprint = d.length() > 1.7 and absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI)) < 1.1; return # not in time, but first; but who would be there long before the ball does not run away from it
 	if d.length() < 0.3 and s < 1.0 or s < 0.5: m.want = Vector2.ZERO; m.sprint = false; return
 	m.want = w / s * clampf(0.25 + 0.7 * clampf((s - 1.2) / 3.0, 0.0, 1.0), 0.25, 1.0); m.sprint = s > 4.4
 

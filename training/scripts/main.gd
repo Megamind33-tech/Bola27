@@ -59,6 +59,7 @@ var cup: Cup = Cup.new(self)
 var career: Career = Career.new(self)
 var manager: Manager = Manager.new(self)
 var world: WorldCup = WorldCup.new(self)
+var globe: Globe = Globe.new(self) ## the one football world
 var land := "" ## a friendly as this country; "" = with his own club
 var guest := "" ## and against this one
 var replay := Replay.new(self)
@@ -531,13 +532,14 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.73.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.75.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
 func _note(what: String) -> void: if OS.has_feature("mobile"): var f := FileAccess.open(NOTE, FileAccess.WRITE); if f: f.store_string(what)
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]: _note("")
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE] and globe: globe.stop()
 	if what == NOTIFICATION_APPLICATION_PAUSED and is_node_ready(): pause()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST: # the phone's own key: one page back, and out of the first one
 		if curtain.on: pass
@@ -548,6 +550,7 @@ func _notification(what: int) -> void:
 		elif menu.page == "pause": menu.close()
 func _process(dt: float) -> void:
 	_noted += dt; if _noted > 2.0: _noted = 0.0; _note("%s %s %s, %s, %d fps, slowest %d ms" % [DRILLS[_which()], fives.board.text if fives.on else "", fives.phase, man.state, Engine.get_frames_per_second(), int(_worst * 1000)])
+	if not globe.on and league.file != "" and not curtain.on and Engine.get_process_frames() > 40: globe.start() # the pictures come first
 	if curtain.on: return # nothing moves and nothing is heard until all of it is there
 	if show_off: pass
 	elif _paused(): pass

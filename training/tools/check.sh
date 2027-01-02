@@ -88,13 +88,28 @@ meets meets 1 24
 turnback turnback 1 18
 switch switch 1 30
 tricks tricks
+ledger1 ledger 1 draws 130
+ledger2 ledger 2 draws 130
+ledger3 ledger 3 draws 130
+ledger4 ledger 4 draws 130
+ledger5 ledger 5 play 1
+ledger6 ledger 6 play 2
+cards ledger 7 cards 2
+slow1 slow 1 60
+slow2 slow 2 60
+slow3 slow 3 60
+slow4 slow 4 60
+universe1 universe 1 10
+universe2 universe 2 4
+globe1 globe 1 8
+globe2 globe 2 8
 start_a start roof beach
 start_b start estate school
 start_c start stadium arena
 L
 wait
 python3 -I - "$O" <<'P'
-import glob,re,sys
+import glob,re,subprocess,sys
 O=sys.argv[1];bad=[];t={f.split('/')[-1][:-4]:open(f,errors='ignore').read() for f in glob.glob(O+'/*.txt')}
 for l in open(O+'/ends'):
     c,n=l.split()
@@ -162,6 +177,15 @@ if not all(m) or not 0.14<=sum(int(x[1]) for x in m)/sum(int(x[2]) for x in m)<=
 if 'ROAD: 0 of' not in t.get('road',''):bad.append('the way of the ball from memory is not its way: '+t.get('road','no answer')[-200:])
 for k,w in(('back1','BACK'),('back2','BACK'),('meets','MEETS'),('turnback','TURNBACK'),('switch','SWITCH'),('tricks','TRICKS')):
     if w not in t.get(k,''):bad.append(k+': no answer')
+q=[re.search(r'SLOW passes (\d+) got (\d+) mate \d+ theirs \d+ nobody (\d+)',t.get(k,'')) for k in('slow1','slow2','slow3','slow4')]
+if not all(q):bad.append('slow: no answer')
+else:
+    n,g,o=[sum(int(x[i]) for x in q) for i in(1,2,3)]
+    print('passes along the ground %d, had by the man they were meant for %d, by nobody %d'%(n,g,o))
+    if g<0.75*n or o>1:bad.append('slow: %d of %d passes had, %d by nobody'%(g,n,o))
+for k in('ledger1','ledger2','ledger3','ledger4','ledger5','ledger6','cards','universe1','universe2','globe1','globe2'):
+    if not re.search(r'^(LEDGER|UNIVERSE|GLOBE) all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
+if subprocess.run(['python3','tools/traps.py'],capture_output=True).returncode:bad.append('an else that belongs to the wrong if: python3 tools/traps.py')
 for k in('lift','final','words','world','duty','desk'):
     if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 d=t.get('drawn','')

@@ -56,7 +56,7 @@ func _book(a: int, b: int, x: int, y: int) -> void:
 func _round(mine: int, theirs: int) -> void:
 	results = []; _book(0, rival(), mine, theirs); var p := pairs(round_)
 	for k in [1, 2]: var a: int = p[k][0]; var b: int = p[k][1]; _book(a, b, main.league._lot(level(a) - level(b)), main.league._lot(level(b) - level(a)))
-	round_ += 1
+	round_ += 1; if main.globe: main.globe.round_(self, round_ - 1)
 ## The season is over in every league.
 func _turn() -> void: world = Pyramid.turn(world, [division, order().map(id_)], dice); division = Pyramid.tier(world, me); season += 1
 func move() -> int: var at := place_(); return 1 if at <= 2 and division < 5 else -1 if at >= 5 and division > 0 else 0 ## his club goes up, or down

@@ -22,6 +22,7 @@
 | Sports mesh of the kit (`game/assets/athlete/knit.png`) | [ambientCG Fabric070](https://ambientcg.com/view?id=Fabric070) | CC0 1.0 |
 | Barlow (menus) | Google Fonts | SIL OFL 1.1, see `game/assets/ui/OFL-Barlow.txt` |
 | Club and player facts behind the invented names (`game/data/clubs.json`, built by `art/clubs.py`): age, position, height, appearances, value | [transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets) | Repository states CC0 1.0. Ratings are our own. The African clubs have invented squads; only their grounds' sizes follow real ones |
+| Names that must not appear (`art/names.py`: 51,073 real players' names; only which pairs to leave out is stored, as numbers) | [transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets) | Repository states CC0 1.0. No name or fact from it is in the game |
 | Godot Engine 4.8 | godotengine.org | MIT |
 
 Night sky is recoloured from the same Poly Haven sky.

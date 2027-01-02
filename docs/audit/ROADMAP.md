@@ -10,19 +10,19 @@ States: Not started, In discovery, In development, Implemented, Testing, Passed,
 | Ball flight, pass, shot, keeper | full | Testing (owner reports poor ball physics) |
 | Loading and broadcast in step | present | Testing (owner reports faults) |
 | Clock, halves, golden goal | 2 x 150 s | Implemented |
-| Event ledger | five separate books | Not started |
-| Substitutions | owner's club and injuries | In development (C1 to C4) |
+| Event ledger | `ledger.gd`, one for each match | Testing (checks in `check.sh`) |
+| Substitutions | owner's club and injuries | Testing |
 | Injuries | length only | Implemented, thin |
-| Cards, bans | yellow, red, bans, man short in futsal | Implemented, C1 open |
+| Cards, bans | yellow, red, bans, man short in futsal | Testing |
 | Offside, advantage, handball, video review | none; offside Old | Not started |
 | Skills | tricks, special shots, traits | Implemented, few |
-| Leagues | 6 x 6, up and down | Implemented; 20 leagues Old |
-| Cups, continental, world, qualifiers | 4 cups, 5 country contests | Implemented; 20 more Old |
-| Calendar, windows, contracts, loans | none | Not started; Old has them |
+| Leagues | 6 x 6 on the street, played; 20 leagues of 15 countries beside them, simulated | Passed (`tools/universe.gd`); playing in the 20 is Phase 4 |
+| Cups, continental, world, qualifiers | 4 cups, 5 country contests | Implemented; 16 cups of clubs simulated: Passed; countries Old |
+| Calendar, windows, contracts, loans | among the simulated clubs | Passed there; not yet for the owner's two careers |
 | Player career, country call-up | yes | Implemented |
 | Owner career | yes, own world | Implemented; coach, founder Old |
-| One shared world with IDs | none | Not started; Old shares by name |
-| Profiles | pages | Implemented, plain |
+| One shared world with IDs | `universe.gd`, `globe.gd` | Passed (ten seasons, save and load; both careers write into it); on a phone: Testing |
+| Profiles | pages, every man and club of the world | Implemented, plain |
 | Face and body making | choice of faces, builds | Implemented, shallow |
 | Stadiums | 2 big places, 5 courts | Implemented; 116 grounds Old |
 | Ceremony, lift, studio, press | yes | Implemented |

@@ -6,10 +6,10 @@ const REST := 0.75 ## so much of what he has lost comes back before the next mat
 const ROUGH := 0.10 ## how likely a foul is to hurt the man who was fouled
 var f: Fives
 var book := {} ## whose men -> {face: {fresh, out, why, cards}}
-var fouls := {} ## in this match, by man
-var cards := {} ## by man: 1 yellow, 2 off
+var fouls := {} ## in this match, by who he is (Fives.id_of), not by the body he has: who comes on for him has done nothing
+var cards := {} ## the same: 1 yellow, 2 off
 var hurts := {} ## by man: for how many matches he is out after this one
-var wait := [] ## who has to come off as soon as the ball is dead: [who, why, seconds since]
+var wait := [] ## who has to come off as soon as the ball is dead: [his body, why, seconds since, his face]
 var shown := [] ## a card on the street, for the picture: as Futsal.shown
 var changes := 0 ## how often somebody came on, and how often somebody was hurt: for the checks
 var knocks := 0
@@ -65,22 +65,22 @@ func tick(dt: float) -> void:
 	for q in wait: q[2] += dt
 	if _wipe > 0.0:
 		_wipe -= dt; if _wipe <= 0.0: change()
-	elif wait.any(func(q): return q[0] != f.holder) and (f.sides.any(func(s): return s.keeper.me and s.keeper.holds) or f.waits or wait[0][2] > 18.0 and not f.ours()): _wipe = Tv.LONG * Tv.HID + 0.06; f.main.tv.wipe(Club.bright(f.shirt()), {"nation": f.land(), "kit": f.kit()})
+	elif wait.any(func(q): return q[0] != f.holder) and f.may_change(wait.map(func(q): return q[0]), wait[0][2]): _wipe = Tv.LONG * Tv.HID + 0.06; f.main.tv.wipe(Club.bright(f.shirt()), {"nation": f.land(), "kit": f.kit()})
 
 ## bad: he cannot go on. Otherwise it may be only a knock, and he runs it off.
 func hurt(r: Runner, bad := false) -> void:
 	if r.able.hurt > 0.0 or r == f.of(r).men[0]: return
 	knocks += 1; if not bad and _dice.randf() < 0.55: r.able.hurt = _dice.randf_range(10.0, 22.0); f.main.say("%s HAS TAKEN A KNOCK" % f.named(r)); return
-	r.able.hurt = INF; hurts[r.face] = 1 + int(_dice.randf() < 0.45) + int(_dice.randf() < 0.2); wait.append([r, "INJURED", 0.0]); f.main.say("%s IS HURT" % f.named(r))
+	r.able.hurt = INF; hurts[r.face] = 1 + int(_dice.randf() < 0.45) + int(_dice.randf() < 0.2); wait.append([r, "INJURED", 0.0, r.face]); f.ledger.add("injury", f.team[r], f.tale._who(r).merged({"out": hurts[r.face]})); f.main.say("%s IS HURT" % f.named(r))
 ## He has been fouled by this one.
 func fouled(him: Runner, by: Runner) -> void:
 	if him and _dice.randf() < ROUGH * him.able.brittle * (1.8 if by and by.state == "slide" else 1.0): hurt(him)
 ## On the street there is no referee with a whistle for every touch, but three fouls are enough for anybody.
 func street(by: Runner) -> void:
 	if by == null or by == f.of(by).men[0]: return
-	fouls[by] = fouls.get(by, 0) + 1; if fouls[by] < 3 and _dice.randf() > 0.10 * by.able.temper + (0.18 if by.state == "slide" else 0.0): return
-	fouls[by] = 0; card(by, "RED" if cards.get(by, 0) == 1 else "YELLOW"); shown = [by, "RED" if cards[by] == 2 else "YELLOW", 0.0]; if cards[by] == 2: wait.append([by, "SENT OFF", 0.0])
-func card(r: Runner, what: String) -> void: f.tale.cards.append({"clock": f.clock, "side": f.team[r], "name": f.named(r), "face": r.face, "red": what == "RED"}); cards[r] = 2 if what == "RED" else 1; _note(r, what); if f.main and f.led(): f.main.sounds.air.booked(f.team[r], f.named(r), what == "RED")
+	var k := f.id_of(by); fouls[k] = fouls.get(k, 0) + 1; if fouls[k] < 3 and _dice.randf() > 0.10 * by.able.temper + (0.18 if by.state == "slide" else 0.0): return
+	fouls[k] = 0; card(by, "RED" if cards.get(k, 0) == 1 else "YELLOW"); shown = [by, "RED" if cards[k] == 2 else "YELLOW", 0.0]; if cards[k] == 2: wait.append([by, "SENT OFF", 0.0, by.face])
+func card(r: Runner, what: String) -> void: f.ledger.add("card", f.team[r], f.tale._who(r).merged({"red": what == "RED"})); cards[f.id_of(r)] = 2 if what == "RED" else 1; _note(r, what); if f.main and f.led(): f.main.sounds.air.booked(f.team[r], f.named(r), what == "RED")
 var _noted := [] ## [whose men, face, what]
 func _note(r: Runner, what: String) -> void: var k := key(f.team[r]); if k and (k != "me" or r.face == f.contest.face): _noted.append([k, r.face, what])
 
@@ -89,22 +89,32 @@ func change() -> void:
 	_wipe = -1.0; var still := []
 	for q in wait:
 		var r: Runner = q[0]; if r == f.holder: still.append(q); continue
-		var i: int = f.team[r]; if q[1] == "INJURED": _hurt_out(i, r)
-		if f.solo() and i == 0 and r.get_meta("seat") == f.contest.place: f.off = true; f.why_off = q[1]; if q[1] == "SENT OFF": f.tally.reds = 1
-		else: another(r, i); f.main.say("%s COMES ON" % f.named(r)); changes += 1
+		var i: int = f.team[r]; if r.face != q[3]: continue # the manager was quicker
+		if q[1] == "INJURED": _hurt_out(i, q[3])
+		if f.solo() and i == 0 and r.get_meta("seat") == f.contest.place:
+			f.off = true; f.why_off = q[1]; if q[1] == "SENT OFF": f.tally.reds = 1
+		else: f.goes_off(r, q[1]); another(r, i); f.comes_on(r); f.main.say("%s COMES ON" % f.named(r)); changes += 1
 	wait = still
-func _hurt_out(i: int, r: Runner) -> void:
-	var k := key(i); if k and (k != "me" or r.face == f.contest.face): var q := _rec(k, r.face); q.out = hurts.get(r.face, 1) + 1; q.why = "INJURED" # one of them is this match itself
+## Somebody else is sent on for him before his turn has come: what has happened to him stays with him.
+func leaves(r: Runner) -> void:
+	for q in wait: if q[0] == r and q[1] == "INJURED": _hurt_out(f.team[r], q[3])
+	wait = wait.filter(func(q): return q[0] != r)
+## Has he been sent off in this match? Then he does not come on again.
+func off_(face: int) -> bool: return f.on and cards.get("%s#%d" % [key(0), face], 0) == 2
+func _hurt_out(i: int, face: int) -> void:
+	var k := key(i); if k and (k != "me" or face == f.contest.face): var q := _rec(k, face); q.out = hurts.get(face, 1) + 1; q.why = "INJURED" # one of them is this match itself
 
 ## Another man in his place: from the bench, or if there is nobody, somebody they know.
 func another(r: Runner, i: int) -> void:
 	var seat: int = r.get_meta("seat"); var k := key(i); var here := f.men.map(func(q): return q.face); var c: Club = f.main.club; r.touch.reset(); r.ball = null; if f.holder == r: f.holder = null
 	if r.has_meta("sub"): r.remove_meta("sub")
 	var own: bool = i == 0 and f.land() == "" and not f.contest is Career; var list := []
-	if own: list = (f.contest.squad.map(func(q): return q.face) if f.contest is Manager else c.squad).filter(func(n): return n not in here and not (k and out_(k, n)) and not hurts.has(n))
-	if f.contest is Manager and i == 0: list = list.filter(func(n): return (f.contest.of(n).spot == 0) == (seat == 0)); list.sort_custom(func(a, b): return Manager.today(f.contest.of(a), seat) > Manager.today(f.contest.of(b), seat))
+	if own: list = (f.contest.squad.map(func(q): return q.face) if f.contest is Manager else c.squad).filter(func(n): return n not in here and not (k and out_(k, n)) and not hurts.has(n) and not off_(n))
+	if f.contest is Manager and i == 0: # who is to come on here anyway comes on; who waits for another place keeps waiting for that
+		var next: int = f.contest.plays[seat]; list = list.filter(func(n): return (f.contest.of(n).spot == 0) == (seat == 0) and (n == next or n not in f.contest.plays)); if next in list: list = [next]
+	if f.contest is Manager and i == 0: list.sort_custom(func(a, b): return Manager.today(f.contest.of(a), seat) > Manager.today(f.contest.of(b), seat))
 	elif own: list = list.filter(func(n): return (Club.spot(n) == 0) == (seat == 0)); list.sort_custom(func(a, b): return c.worth(a) - 4 * absi(Club.spot(a) - seat) > c.worth(b) - 4 * absi(Club.spot(b) - seat))
-	if list and f.contest is Manager: f.contest.put(list[0], seat); f.contest.waits = false; var q: Dictionary = f.contest.of(list[0]); c.wear(r, seat, list[0], Manager.now_(q, seat), f.kit()); r.able.wind = q.fresh
+	if list and f.contest is Manager: f.contest.put(list[0], seat); f.contest.waits = f.sides[0].men.any(func(m): return m != r and m.face != f.contest.plays[m.get_meta("seat")]); var q: Dictionary = f.contest.of(list[0]); c.wear(r, seat, list[0], Manager.now_(q, seat), f.kit()); r.able.wind = q.fresh
 	elif list: c.wear(r, seat, list[0], c.can(list[0]), f.kit()); r.able.wind = of(k, list[0]).fresh if k else 1.0
 	else:
 		var pool := (Career.KEEPERS if seat == 0 else Career.FACES).filter(func(n): return n not in here); var n: int = pool[(r.face + seat * 5 + int(f.clock)) % pool.size()]; var names := Career.MATES.filter(func(q): return f.men.all(func(m): return f.named(m) != q)); var can := r.able.can.duplicate()
@@ -114,17 +124,18 @@ func another(r: Runner, i: int) -> void:
 		else:
 			r.recast(n); r.paint(Kit.paint(r, Kit.side(f.rival))) if seat else Kit.keeper(r, Kit.side(f.rival)); for q in can: r.able.can[q] = can[q] * 0.95
 		r.set_meta("sub", names[n % names.size()]); r.able.wind = 1.0
-	r.able.breath = 1.0; r.able.hurt = 0.0; r.mind.legs = r.able.legs(); f.dress_(r, i); r.touch.has = Trait.moves(r.able, f.main.owner_().touch.has) if i == 0 else r.touch.has; fouls.erase(r); cards.erase(r)
+	r.able.breath = 1.0; r.able.hurt = 0.0; r.mind.legs = r.able.legs(); f.dress_(r, i); r.touch.has = Trait.moves(r.able, f.main.owner_().touch.has) if i == 0 else r.touch.has
 
 ## The last whistle of a match that counts.
 func over() -> void:
-	for q in wait: if q[1] == "INJURED": _hurt_out(f.team[q[0]], q[0])
+	for q in wait: if q[1] == "INJURED": _hurt_out(f.team[q[0]], q[3])
 	wait = []
 	for i in 2:
 		var k := key(i); if k == "": continue
 		for r: Runner in f.sides[i].men:
 			if r.has_meta("sub") or k == "me" and r.face != f.contest.face: continue
-			if k == "owner": var q: Dictionary = f.contest.of(r.face); if q: q.fresh = r.able.wind
+			if k == "owner":
+				var q: Dictionary = f.contest.of(r.face); if q: q.fresh = r.able.wind
 			else: _rec(k, r.face).fresh = r.able.wind
 		rest(k)
 	for q in _noted:

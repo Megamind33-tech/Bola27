@@ -23,7 +23,8 @@ func go() -> void:
 				var top := 0.0 # does any of the two nearest close it down?
 				for r in f.sides[0].men: if r != f.sides[0].men[0] and Fives.flat(r.position).distance_to(b) < gap + 3.0: top = maxf(top, 9.0 if r.state not in ["idle", "rest", "move"] else Fives.flat(r.mind.velocity()).dot((b - Fives.flat(r.position)).normalized()))
 				walk += 1; if not f.has(h): loose += 1
-				if top < 2.0: slow += 1; spell += 1; if not f.has(h): loose_slow += 1
+				if top < 2.0:
+					slow += 1; spell += 1; if not f.has(h): loose_slow += 1
 				elif spell: spells.append(spell / 60.0); spell = 0
 			m.queue_free(); await process_frame
 		spells.sort(); print("LAZY %-16s ball not ours %4d s, nearest man %.1f m from it; further than 2.5 m: %3d s, nobody running for it %2d %% of that (loose ball %2d %%), longest %.1f s; run by each %d m a minute" % [how, t / 60, gaps / t, walk / 60, 100 * slow / maxi(walk, 1), 100 * loose_slow / maxi(loose, 1), spells[-1] if spells else 0.0, int(far / n * 3600)])

@@ -15,7 +15,8 @@ const GLASS := Color(0.030, 0.050, 0.110, 0.94)
 const PLACE := ["GK", "DF", "MF", "FW"]
 const SAYS := {"START": "YOU START", "BENCH": "YOU START ON THE BENCH", "OUT": "NOT IN THE SQUAD", "INJURED": "INJURED", "BANNED": "BANNED"}
 
-func _init(menu: Menu) -> void: m = menu
+var atlas: Atlas
+func _init(menu: Menu) -> void: m = menu; atlas = Atlas.new(self)
 func glass(r: Rect2) -> Panel: var p := Ui.box(m, r, GLASS, 4); p.clip_contents = true; return p
 func t(on: Control, s: String, r: Rect2, high: int, c := Color.WHITE, w := "Bold", side := HORIZONTAL_ALIGNMENT_LEFT) -> Label: return Ui.text(on, s, r, high, c, w, side)
 func right(on: Control, s: String, r: Rect2, high: int, c := Color.WHITE, w := "Bold") -> Label: return Ui.text(on, s, r, high, c, w, HORIZONTAL_ALIGNMENT_RIGHT)

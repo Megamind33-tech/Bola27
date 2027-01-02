@@ -1,28 +1,42 @@
 class_name Tale extends RefCounted
-## What happened in one match, written down while it is played: the goals with who set them up, the shots, the cards. The cards on the screen, the highlights, the studio and the press all read from here, so that they speak of this match and of no other.
+## What happened in one match, written down while it is played: the goals with who set them up, the shots, the cards. The cards on the screen, the highlights, the studio and the press all read from here, so that they speak of this match and of no other. The entries themselves stand in the Ledger.
 const NTH := ["", "GOAL!", "2ND GOAL!", "HAT-TRICK!", "4TH GOAL!", "5TH GOAL!", "6TH GOAL!", "7TH GOAL!", "8TH GOAL!"]
 var f: Fives
-var goals := [] ## {clock, half, side, name, face, number, by (who set it up: {name, face, number} or nothing), nth, own, how, kmh, far, a, b, at}
-var shots := [] ## {clock, side, name, face, at, far, kmh, end: GOAL, SAVED, WIDE, BLOCKED}
-var cards := [] ## {clock, side, name, face, red}
-var hurt := [] ## {clock, side, name}
-var _mine := [] ## the last shot, not ended yet
+var goals: Array: ## what is in them: see Ledger
+	get: return f.ledger.of("goal")
+var shots: Array: ## end: GOAL, SAVED, WIDE
+	get: return f.ledger.of("shot")
+var cards: Array:
+	get: return f.ledger.of("card")
+var _mine := {} ## the last shot, not ended yet
 
 func _init(x: Fives) -> void: f = x
-func wipe() -> void: goals = []; shots = []; cards = []; hurt = []; _mine = []
-func _who(r: Runner) -> Dictionary: return {"name": f.named(r), "face": r.face, "number": r.number}
+func wipe() -> void: _mine = {}
+func _who(r: Runner) -> Dictionary: return {"id": f.id_of(r), "name": f.named(r), "face": r.face, "number": r.number}
 func shot(r: Runner) -> void:
-	_mine = [shots.size(), r]; var w := _who(r); w.merge({"clock": f.clock, "side": f.team[r], "at": Vector2(f._shot.x * f.of(r).dir, f._shot.z * f.of(r).dir), "far": Fives.flat(f.of(r).goal.position - f._shot).length(), "kmh": roundi(f.fast * 3.6), "end": "WIDE"}); shots.append(w); f.main.replay.soon("CLOSE", 10.0 + w.kmh * 0.2, w, 1.4)
+	var w := _who(r); w.merge({"at": Vector2(f._shot.x * f.of(r).dir, f._shot.z * f.of(r).dir), "far": Fives.flat(f.of(r).goal.position - f._shot).length(), "kmh": roundi(f.fast * 3.6), "end": "WIDE"}); w = f.ledger.add("shot", f.team[r], w); _mine = w; f.main.replay.soon("CLOSE", 10.0 + w.kmh * 0.2, w, 1.4)
 func saved(side: int) -> void: ## the goalkeeper of this side has stopped one
-	if _mine and shots[_mine[0]].side != side and shots[_mine[0]].end == "WIDE" and f.clock - shots[_mine[0]].clock < 3.5: shots[_mine[0]].end = "SAVED"; f.main.replay.soon("SAVED", 40.0 + shots[_mine[0]].kmh * 0.3, shots[_mine[0]])
-## side: who gets the goal. kicker: who touched it last, by: who passed to him just before.
-func goal(side: int, kicker: Runner, by: Runner) -> void:
-	var own: bool = kicker != null and f.team[kicker] != side; var g := _who(kicker if kicker else f.hero); var at: Vector3 = f._shot if kicker else f.ball.spot; var s: Fives.Five = f.sides[side]
-	g.merge({"clock": f.clock, "half": f.half, "side": side, "own": own, "how": f.how if not own else "", "kmh": roundi(f.fast * 3.6), "far": Fives.flat(s.goal.position - at).length(), "at": Vector2(at.x * s.dir, at.z * s.dir), "a": f.sides[0].score, "b": f.sides[1].score, "golden": f.golden, "by": _who(by) if by and not own else {}})
-	g.nth = 0 if own else 1 + goals.filter(func(q): return q.side == side and not q.own and q.name == g.name).size(); goals.append(g)
-	if _mine and shots[_mine[0]].side == side and f.clock - shots[_mine[0]].clock < 5.0: shots[_mine[0]].end = "GOAL"
-	elif not own: shots.append(g.duplicate()); shots[-1].end = "GOAL"
-	_mine = []
+	f.ledger.add("save", side, _who(f.sides[side].men[0])); if _mine and _mine.side != side and _mine.end == "WIDE" and f.clock - _mine.clock < 3.5: _mine.end = "SAVED"; f.main.replay.soon("SAVED", 40.0 + _mine.kmh * 0.3, _mine)
+## side: who gets the goal. man: whose goal it is, by: who passed to him just before. from: where it came from. See Fives.author.
+func goal(side: int, man: Runner, by: Runner, at: Vector3) -> void:
+	var own: bool = f.team[man] != side; var g := _who(man); var s: Fives.Five = f.sides[side]
+	g.merge({"own": own, "how": f.how if not own else "", "kmh": roundi(f.fast * 3.6), "far": Fives.flat(s.goal.position - at).length(), "at": Vector2(at.x * s.dir, at.z * s.dir), "a": f.sides[0].score + int(side == 0), "b": f.sides[1].score + int(side == 1), "golden": f.golden, "by": _who(by) if by and not own else {}})
+	g.nth = 0 if own else 1 + f.ledger.count("goal", g.id); f.ledger.add("goal", side, g)
+	if _mine and _mine.side == side and f.clock - _mine.clock < 5.0: _mine.end = "GOAL"
+	elif not own: f.ledger.add("shot", side, _who(man).merged({"at": g.at, "far": g.far, "kmh": g.kmh, "end": "GOAL"}))
+	_mine = {}
+## Goals nobody watched: he was not on the court. n: how many for each side, at: when, from a to b. They are drawn by lot, but each has its man, and he is one who played.
+func unseen(n: Array, a: float, b: float, halves: int) -> void:
+	var all := []; for i in 2: for k in n[i]: all.append([randf_range(a, b), i])
+	all.sort(); for q in all:
+		var m: Array = f.ledger.played(q[1]).filter(func(e): return e.seat > 0 and not f.ledger.of("off").any(func(x): return x.id == e.id) and not (q[1] == 0 and f.solo() and e.face == f.contest.face)); if m.is_empty(): m = f.ledger.played(q[1]).slice(0, 1)
+		var lot := []; for e in m: for k in [1, 1, 2, 3][e.seat]: lot.append(e)
+		var who := _of(lot.pick_random()); var mates := m.filter(func(e): return e.id != who.id); var by: Dictionary = _of(mates.pick_random()) if mates and randf() < 0.6 else {}
+		var g := who.merged({"clock": q[0], "half": halves, "own": false, "how": "", "kmh": 0, "far": 0.0, "at": Vector2.ZERO, "a": f.sides[0].score + int(q[1] == 0), "b": f.sides[1].score + int(q[1] == 1), "golden": false, "by": by, "nth": 1 + f.ledger.count("goal", who.id), "unseen": true})
+		f.ledger.add("goal", q[1], g); f.stats.shots[q[1]] += 1; f.ledger.add("shot", q[1], who.merged({"clock": q[0], "half": halves, "at": Vector2.ZERO, "far": 0.0, "kmh": 0, "end": "GOAL", "unseen": true}))
+static func _of(e: Dictionary) -> Dictionary: return {"id": e.id, "name": e.name, "face": e.face, "number": e.number}
+## Is this the same man? By who he is; only somebody who stands in no book is known by his name.
+static func same(a: Dictionary, b: Dictionary) -> bool: return a.id == b.id if a.has("id") and b.has("id") else a.name == b.name
 func last() -> Dictionary: return goals[-1] if goals else {}
 static func title(g: Dictionary) -> String: return "OWN GOAL" if g.own else NTH[mini(g.nth, 8)]
 static func at_(clock: float) -> String: return "%d:%02d" % [int(clock) / 60, int(clock) % 60]
@@ -31,8 +45,8 @@ func scorers(side: int) -> Array:
 	var o := []; var at := {}
 	for g in goals:
 		if g.side != side: continue
-		var k: String = g.name + (" (OG)" if g.own else ""); if at.has(k): o[at[k]][1].append(at_(g.clock))
-		else: at[k] = o.size(); o.append([k, [at_(g.clock)]])
+		var k: String = g.id + (" (OG)" if g.own else ""); if at.has(k): o[at[k]][1].append(at_(g.clock))
+		else: at[k] = o.size(); o.append([g.name + (" (OG)" if g.own else ""), [at_(g.clock)]])
 	return o.map(func(q): return "%s  %s" % [q[0], ", ".join(q[1])])
 
 # --- what there is to say about it
@@ -49,7 +63,7 @@ func most(side: int) -> Dictionary: ## who scored most for them: the last goal o
 func maker(side: int) -> Array: ## who set up most: [him, how many]
 	var c := {}; var best := []
 	for g in goals:
-		if g.side == side and g.by: c[g.by.name] = c.get(g.by.name, 0) + 1; if best.is_empty() or c[g.by.name] >= best[1]: best = [g.by, c[g.by.name]]
+		if g.side == side and g.by: c[g.by.id] = c.get(g.by.id, 0) + 1; if best.is_empty() or c[g.by.id] >= best[1]: best = [g.by, c[g.by.id]]
 	return best
 ## What the evening was about, the strongest first: [key, how strong, what is shown with it]. Seen from his side.
 func stories() -> Array:
@@ -65,8 +79,8 @@ func stories() -> Array:
 	if absi(a - b) <= 1: add.call("even", 40.0, facts)
 	if win and low < 0: add.call("comeback", 90.0, {"kind": "course"})
 	if not win and high > 0: add.call("threw", 80.0, {"kind": "course"})
-	if end and end.golden and win: add.call("golden", 96.0, {"kind": "goal", "g": end})
-	elif end and end.side == 0 and not end.own and end.clock > total - 20.0 and a - b in [0, 1]: add.call("late", 88.0, {"kind": "goal", "g": end})
+	if end and end.golden and win: add.call("golden", 96.0, {"kind": "course"} if end.get("unseen", false) else {"kind": "goal", "g": end})
+	elif end and end.side == 0 and not end.own and end.clock > total - 20.0 and a - b in [0, 1]: add.call("late", 88.0, {"kind": "course"} if end.get("unseen", false) else {"kind": "goal", "g": end})
 	var who := most(0); var m := maker(0)
 	if who and who.nth >= 3: add.call("hat", 93.0, {"kind": "man", "g": who, "big": str(who.nth), "what": "GOALS"})
 	elif who and who.nth == 2: add.call("two", 62.0, {"kind": "man", "g": who, "big": "2", "what": "GOALS"})
@@ -86,7 +100,7 @@ func stories() -> Array:
 	if win and had < 0.42: add.call("without", 48.0, facts)
 	if a + b >= 7: add.call("many", 56.0, {"kind": "shots"})
 	if a + b <= 2 and s.won[0] + s.won[1] >= 24: add.call("fight", 46.0, facts)
-	if win and goals and goals[0].side == 0 and goals[0].clock < 20.0: add.call("early", 44.0, {"kind": "goal", "g": goals[0]})
+	if win and goals and goals[0].side == 0 and goals[0].clock < 20.0: add.call("early", 44.0, {"kind": "course"} if goals[0].get("unseen", false) else {"kind": "goal", "g": goals[0]})
 	var run := Told.streak(t, "W"); if run >= 3: add.call("run", 58.0 + run * 2.0, {"kind": "form", "title": t})
 	if win and run == 1 and str(Told.form.get(t, "")).length() >= 4 and str(Told.form[t]).right(4).left(3).count("W") == 0: add.call("ends_cold", 72.0, {"kind": "form", "title": t})
 	if not win and Told.streak(t, "DL") >= 3: add.call("cold", 60.0, {"kind": "form", "title": t})
@@ -148,19 +162,19 @@ static func before(fives: Fives) -> Array:
 	o.sort_custom(func(x, y): return x[1] > y[1]); return o
 ## What they want to know of him: the key of the question, and which answers go with it.
 func asked(him: Dictionary) -> Array:
-	var a: int = f.sides[0].score; var b: int = f.sides[1].score; var mine := goals.filter(func(g): return g.side == 0 and not g.own and g.name == him.name); var c = f.contest; var o := []; var add := func(k: String, w: float, ans: String) -> void: o.append([k, w - (22.0 if Told.ago(k) <= 1 else 9.0 if Told.ago(k) <= 3 else 0.0) + randf() * 6.0, ans])
+	var a: int = f.sides[0].score; var b: int = f.sides[1].score; var mine := goals.filter(func(g): return g.side == 0 and not g.own and same(g, him)); var c = f.contest; var o := []; var add := func(k: String, w: float, ans: String) -> void: o.append([k, w - (22.0 if Told.ago(k) <= 1 else 9.0 if Told.ago(k) <= 3 else 0.0) + randf() * 6.0, ans])
 	if (c is Cup or c is WorldCup) and c.state == "won": add.call("q_world" if c is WorldCup and c.kind == "world" else "q_cup", 99.0, "cup")
 	elif second(c): add.call("q_second", 98.0, "second")
 	elif c is WorldCup and c.road() and c.state == "in": add.call("q_in", 97.0, "land")
 	elif c is WorldCup and c.road() and c.state == "out": add.call("q_notin", 96.0, "lost")
 	elif (c is Cup or c is WorldCup) and c.state == "out": add.call("q_out", 90.0, "lost")
-	if cards.any(func(q): return q.red and q.name == him.name): add.call("q_red", 95.0, "red")
+	if cards.any(func(q): return q.red and same(q, him)): add.call("q_red", 95.0, "red")
 	if mine.size() >= 3: add.call("q_hat", 92.0, "star")
 	elif mine.size() == 2: add.call("q_goals", 66.0, "star")
 	elif mine: add.call("q_goal", 58.0, "star")
 	if mine.any(func(g): return g.how != ""): add.call("q_trick", 80.0, "trick")
 	if mine and mine[-1] == last() and last().clock > Fives.HALF * 2.0 - 20.0 and a - b == 1: add.call("q_late", 86.0, "star")
-	var m := maker(0); if m and m[0].name == him.name and m[1] >= 2: add.call("q_maker", 72.0, "win")
+	var m := maker(0); if m and same(m[0], him) and m[1] >= 2: add.call("q_maker", 72.0, "win")
 	if a > b and goals.any(func(g): return g.a < g.b): add.call("q_comeback", 74.0, "win")
 	if f.stats.saves[0] >= 5 and a >= b: add.call("q_wall", 54.0, "win" if a > b else "draw")
 	if c is Duty and c.caps == 1: add.call("q_debut", 93.0, "land")
@@ -202,7 +216,7 @@ static func life(c: Career, w: Dictionary, t: Tale) -> Array:
 	if c.mark >= 7.4 and new.is_empty():
 		if Told.ago("scout_goals") <= 4 and Told.ago("scout_goals") > 1 or Told.ago("scout_passes") <= 4 and Told.ago("scout_passes") > 1: add.call("scout_keeps", 62.0 if Told.ago("scout_keeps") > 8 else 0.0)
 		elif g >= 2: add.call("scout_goals", 60.0 if Told.ago("scout_goals") > 5 else 0.0)
-		elif t.maker(0) and t.maker(0)[0].name == c.name_: add.call("scout_passes", 58.0 if Told.ago("scout_passes") > 5 else 0.0)
+		elif t.maker(0) and t.maker(0)[0].face == c.face: add.call("scout_passes", 58.0 if Told.ago("scout_passes") > 5 else 0.0)
 		elif c.parts.get("DEFENCE", 0.0) >= 7.0: add.call("scout_work", 56.0 if Told.ago("scout_work") > 5 else 0.0)
 	if w.week == "NIGHT" and c.mark < 6.2: add.call("night", 74.0)
 	if c.team < 5.7 and Told.ago("coach_selfish") > 5: add.call("coach_selfish", 54.0)

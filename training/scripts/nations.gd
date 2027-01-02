@@ -43,10 +43,17 @@ static func faces(k: String, but := []) -> Array:
 	var kind: String = ALL[k][5]; var n: int = ALL.keys().find(k); var out := []
 	for i in KEEPERS[kind].size(): var q: int = KEEPERS[kind][(n + i) % KEEPERS[kind].size()]; if q not in but: out.append(q); break
 	if out.is_empty(): out.append(([0, 46, 5] if kind in ["a", "b", "n"] else [8, 19, 11] if kind == "k" else [0, 5, 11, 24]).filter(func(q): return q not in but)[0])
+	var four: Array = Globe.now.get("land", {}).get(k, {}).get("faces", []) # the men of the world; where the other side has somebody with the same head already, another one
+	if four: out = []; for i in 4: out.append(four[i] if four[i] not in but else -1)
+	if four and out[0] < 0: out[0] = (KEEPERS[kind] + KEEPERS.m + [0, 5, 8, 11, 19, 24, 36, 46]).filter(func(q): return q not in but and q not in out)[0]
 	var pool: Array = FIELD[kind]
+	for i in range(1, out.size()): if out[i] < 0: var left: Array = (pool + FIELD.m + FIELD.b + FIELD.a + FIELD.e).filter(func(q): return q not in but and q not in out); out[i] = left[0]
+	if four: return out
 	for i in pool.size(): var q: int = pool[(n + n / 10 + i * (3 if pool.size() % 3 else 1)) % pool.size()]; if q not in but and q not in out and out.size() < 4: out.append(q)
 	for q in ([6, 26, 1, 16] if kind == "a" else [2, 9, 26, 32, 18, 10] if kind in ["b", "n"] else [2, 7, 12, 18, 20, 21, 10, 13, 17, 3]): if out.size() < 4 and q not in but and q not in out: out.append(q)
 	return out
+## Who they are: the best four its men in the world make (see Universe), or the names it has always had.
+static func names(k: String) -> Array: return Globe.now.get("land", {}).get(k, {}).get("names", ALL[k][6])
 ## What one of its men can do: as good as his country, each a little stronger in what his place asks for.
 static func can(k: String, i: int) -> Array:
 	var g := good(k); var n: int = ALL.keys().find(k) * 7 + i * 13; var out := []; var more: Array = [[0, 1, 1, -2], [0, -4, 0, -1, 5], [-1, -1, 4, 3, -4], [3, 5, -2, 1, -4]][i]
@@ -57,4 +64,4 @@ static func away(a: Color, b: Color) -> Color:
 	if Club._off(a, b) > 0.42: return b
 	return _WHITE if Club._off(a, _WHITE) > 0.5 else _NAVY if Club._off(a, _NAVY) > 0.5 else _RED
 ## As a rival (see Fives.rival).
-static func side(k: String, ours: Color, but := [], more := 0.0) -> Dictionary: var q: Array = ALL[k]; var c := away(ours, q[3]); return {"name": q[0], "short": q[1], "shirt": c, "shorts": q[4] if c == q[3] else (_NAVY if c == _WHITE else _WHITE), "level": clampf(q[2] + more, 0.0, 2.0), "faces": faces(k, but), "names": q[6], "nation": k}
+static func side(k: String, ours: Color, but := [], more := 0.0) -> Dictionary: var q: Array = ALL[k]; var c := away(ours, q[3]); return {"name": q[0], "short": q[1], "shirt": c, "shorts": q[4] if c == q[3] else (_NAVY if c == _WHITE else _WHITE), "level": clampf(q[2] + more, 0.0, 2.0), "faces": faces(k, but), "names": names(k), "ids": Globe.now.get("land", {}).get(k, {}).get("ids", []), "nation": k}

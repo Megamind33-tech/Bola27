@@ -50,8 +50,11 @@ func _init(m) -> void: main = m; dice.randomize(); fetch(); duty = Duty.new(m, s
 static func none() -> Dictionary: return {"matches": 0, "goals": 0, "assists": 0, "marks": 0.0, "titles": 0, "awards": 0}
 func begin(who: String, f: int, p: int, left := false) -> void:
 	on = true; name_ = who; face = f; place = clampi(p, 0, 3); foot = 0 if left else 1; can = BEGIN[p].map(func(v): return float(v)); peak = can.duplicate(); world = Pyramid.fresh(); division = 0; me = world[0][1 + dice.randi() % 5]; season = 1; all = none(); now = none(); past = []; offers = []; marks = []; team = 6.3; mood = 60.0; fans = 120; deals = []; pitch = []; own_ = {"home": 0, "table": 0, "body": 0, "ride": 0}; week = ""; mark = 0.0; parts = {}; learnt = []; lost = []; since = 5; task = "won"
-	main.fives.fit.book.erase("me"); duty.leave_(); _rows(); _mate(-1.0); wage = _wage(); _ask(); said = "Welcome to %s. Show what you can do." % own().capitalize(); main.league.store()
-func quit() -> void: on = false; main.league.store()
+	main.fives.fit.book.erase("me"); duty.leave_(); _rows(); _mate(-1.0); wage = _wage(); _ask(); said = "Welcome to %s. Show what you can do." % own().capitalize(); if main.globe: main.globe.began(self)
+	main.league.store()
+func quit() -> void:
+	on = false; if main.globe: main.globe.quit(self)
+	main.league.store()
 
 static func total(c: Array) -> int:
 	var s := 0.0; for v in c: s += int(float(v) + 0.0001)
@@ -63,10 +66,12 @@ func traits() -> Dictionary: return Trait.of(face, able(), foot)
 # --- his team
 ## The four, goalkeeper first: [face, name, what he can do].
 func four() -> Array:
-	var d := RandomNumberGenerator.new(); d.seed = hash(me) + season; var left := FACES.filter(func(k): return k != face and k != mate.get("face", -1)); var names := MATES.filter(func(n): return n != mate.get("name", "")); var o := []; var at := Pyramid.good(level(0))
+	var d := RandomNumberGenerator.new(); d.seed = hash(me) + season; var left := FACES.filter(func(k): return k != face and k != mate.get("face", -1)); var names := MATES.filter(func(n): return n != mate.get("name", "") and n != name_); var o := []; var at := Pyramid.good(level(0)); var his: Dictionary = Globe.now.get("street", {}).get(me, {}) if me != "@" else {}
 	for i in 4:
 		if i == place: o.append([face, name_, able()]); continue
 		var k: int = KEEPERS[d.randi() % KEEPERS.size()] if i == 0 else left.pop_at(d.randi() % left.size()); var n: String = names.pop_at(d.randi() % names.size()); var c := []; for q in (4 if i == 0 else 5): c.append(clampi(at + d.randi_range(-4, 4) + (4 if q == [9, 4, 2, 1][i] else 0), 45, 97))
+		if his and his.faces[i] != face and his.faces[i] != mate.get("face", -1) and his.names[i] != name_ and his.names[i] != mate.get("name", ""): k = his.faces[i]; n = his.names[i] # the same man who plays for this club everywhere else
+		if o.any(func(q): return q[0] == k): k = left.pop_back()
 		o.append([k, n, c])
 	return o
 func field(men: Array) -> void:
@@ -80,6 +85,7 @@ func called(k: int) -> String:
 # --- does he play?
 func _mate(by := 0.0) -> void:
 	var t := four().map(func(q): return q[0]); var fs := (KEEPERS if place == 0 else FACES).filter(func(k): return k not in t); var ns := MATES.filter(func(n): return n not in four().map(func(q): return q[1])); mate = {"face": fs[dice.randi() % fs.size()], "name": ns[dice.randi() % ns.size()], "skill": float(Pyramid.good(level(0))) + by + dice.randf_range(-1.5, 1.5), "form": 6.3}
+	var his: Dictionary = Globe.now.get("street", {}).get(me, {}) if me != "@" else {}; if his and his.faces[place] != face and his.faces[place] not in t and his.names[place] != name_: mate.face = his.faces[place]; mate.name = his.names[place]
 ## What he has been worth lately: the last match counts as much as the two before it.
 var waits := 0 ## matches outside the squad, one after the other
 func form() -> float:
@@ -133,6 +139,11 @@ func played(m: Dictionary, did: Array, mine: int, theirs: int, part: float, hard
 	var crowd: float = [40, 90, 250, 700, 2000, 6000][division]; fans += roundi(crowd * (0.2 + 0.8 * maxf(mark - 6.0, -0.2) + 0.35 * m.goals) * (1.0 + 0.12 * own_.ride)); mood = clampf(mood + (mark - 6.3) * 5.0 + (4.0 if mine > theirs else -4.0 if mine < theirs else 0.0), 0.0, 100.0)
 	for q in [now, all]: q.matches += 1; q.goals += m.goals; q.assists += m.assists; q.marks += mark
 	said = "%s\nMark %.1f, %s\n+%d coins%s" % ["The coach got what he asked for." if done else "The coach wanted more.", mark, "%d save%s, %d let in" % [m.get("saves", 0), "" if m.get("saves", 0) == 1 else "s", theirs] if place == 0 else "%d goal%s, %d set up" % [m.goals, "" if m.goals == 1 else "s", m.assists], got + more, ", %d from sponsors" % more if more else ""]
+## He has walked away from it: it counts as a match, with the worst of marks, and teaches him nothing.
+func walked(m: Dictionary, _shares := {}, _scored := {}) -> void:
+	if ended or round_ >= ROUNDS: return
+	waits = 0; learnt = []; lost = []; parts = {}; mark = 4.0; marks.append(mark); if marks.size() > 5: marks.pop_front()
+	for q in [now, all]: q.matches += 1; q.goals += m.goals; q.assists += m.assists; q.marks += mark
 func finish(mine: int, theirs: int) -> void:
 	if ended or round_ >= ROUNDS: return
 	_round(mine, theirs); _after(); if round_ == ROUNDS: _over()
