@@ -336,6 +336,7 @@ func tick(dt: float) -> void:
 		if main.replay.on: break # the goal is shown again from this very moment: on a slow phone a second step in the same picture already took the ball to the middle
 	if n == 0 and not main.entrance.on and not main.lift.on: for r in men: r.step(dt)
 	if holder == null and not ball.held: ball.show_at(main.part if main.part > 0.001 else 1.0)
+	Runner.heat = clampf(clock / 150.0, 0.0, 1.0)
 	for r in men: r.seen_from(main.cam); r.shine(main.place.sunlit(r.position)); r.sway(dt)
 
 ## The match is booked; who has won a cup with it lifts it, and who has lost a final sees the others do it.

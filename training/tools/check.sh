@@ -4,6 +4,8 @@ export WORK=${WORK:-/tmp/bola27}; cd "$(dirname "$0")/.."; export G="$WORK/godot
 [ -x "$G" ] || { echo "run tools/setup.sh first"; exit 1; }
 o=$(timeout 40 "$G" --headless --path . --quit-after 60 2>&1 | grep -A3 "SCRIPT ERROR"); [ -z "$o" ] || { echo "$o" | head -20; exit 1; }
 one(){ n=$1; s=$2; shift 2; timeout 150 "$G" --headless --fixed-fps 60 --path . -s "res://tools/$s.gd" -- "$@" > "$O/$n.txt" 2>&1; echo "$? $n" >> "$O/ends"; }; export -f one
+drawn(){ command -v xvfb-run > /dev/null || { echo "SHADERS not drawn: no screen here"; return; }; mkdir -p "$O/seen"; timeout 110 xvfb-run -a -s "-screen 0 640x288x24" "$G" --rendering-method gl_compatibility --fixed-fps 60 --resolution 640x288 --path . -s res://tools/people.gd -- "$O/seen" estate $1 4 7 2>&1 | grep -E "men against|SHADER ERROR|SCRIPT ERROR"; }; export -f drawn # without a screen no shader is ever compiled, and a broken one would pass
+(drawn rain; drawn night) > "$O/drawn.txt" &
 xargs -P4 -I{} bash -c 'one {}' <<'L'
 acts0 acts_all 0 4
 acts1 acts_all 1 4
@@ -74,6 +76,7 @@ start_a start roof beach
 start_b start estate school
 start_c start stadium arena
 L
+wait
 python3 -I - "$O" <<'P'
 import glob,re,sys
 O=sys.argv[1];bad=[];t={f.split('/')[-1][:-4]:open(f,errors='ignore').read() for f in glob.glob(O+'/*.txt')}
@@ -129,6 +132,11 @@ m=[re.search(r'^  all .*\((\d+)/(\d+)\)',t.get(k,''),re.M) for k in('shots1','sh
 if not all(m) or not 0.14<=sum(int(x[1]) for x in m)/sum(int(x[2]) for x in m)<=0.34:bad.append('placed shots that go in: '+str([x and x[0] for x in m]))
 for k in('lift','final','words','world','duty'):
     if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
+d=t.get('drawn','')
+if 'ERROR' in d:bad.append('drawing: '+str(re.findall(r'.*ERROR.*',d)[:3]))
+elif 'not drawn' not in d:
+    m=re.findall(r'men against the ground ([\d.]+).*?(\d+) % of them',d)
+    if len(m)<2 or any(float(a)<38 or int(b)>5 for a,b in m):bad.append('men do not stand out from the ground: '+str(m))
 if moves<94:bad.append(f'only {moves} recordings were checked')
 for k in('in the grass, cm','in the grass in play, cm','stretched, cm','joint jump, degrees','squeezed to, %'):
     if k not in top:bad.append(k+': not measured')

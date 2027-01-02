@@ -37,7 +37,7 @@ void fragment() {
 		if (day.x > 0.0) c *= mix(vec3(1.0), vec3(0.86, 0.89, 0.92), day.x);
 		if (day.y > 0.0) c *= mix(vec3(1.0), vec3(1.04, 0.90, 0.73), day.y);
 		if (day.z > 0.0) c *= mix(vec3(1.0), mix(vec3(0.16, 0.19, 0.27), vec3(1.26, 1.29, 1.34) - 0.16 * smoothstep(2.0, 10.0, length(at * vec2(0.5, 1.0))), exp(-out_ * 0.16)), day.z); // the lamps reach the court and not much further
-		if (day.w > 0.0) { vec3 v = CAMERA_POSITION_WORLD - all; float f = pow(1.0 - clamp(v.y / length(v), 0.0, 1.0), 3.0); float pool = smoothstep(0.50, 0.68, mid_ * 0.6 + big * 0.4); c = mix(c * mix(1.0, 0.70, day.w), vec3(0.62, 0.66, 0.70), day.w * (0.10 + 0.55 * pool) * (0.15 + f)); } // wet, with water standing where it is low
+		if (day.w > 0.0) { vec3 v = CAMERA_POSITION_WORLD - all; float f = pow(1.0 - clamp(v.y / length(v), 0.0, 1.0), 3.0); float pool = smoothstep(0.50, 0.68, mid_ * 0.6 + big * 0.4); c = mix(c * mix(1.0, 0.90, day.w), vec3(0.62, 0.66, 0.70), day.w * (0.20 + 0.62 * pool) * (0.24 + f)); } // wet, with water standing where it is low
 		c = unfilm(c);
 	}
 	ALBEDO = far > 0.0 ? mix(c, around(all), far) : c;

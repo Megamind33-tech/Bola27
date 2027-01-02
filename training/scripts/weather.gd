@@ -3,6 +3,7 @@ class_name Weather extends Node3D
 ## Everything round the court is drawn by shaders that read one number of the whole game, `day` (grey, golden, night, wet); players and people get their light from the place as before, which `on` changes.
 const CHANCE := { ## how often, by place
 	"estate": {"clear": 32, "golden": 18, "grey": 14, "rain": 14, "night": 22}, "roof": {"clear": 42, "grey": 12, "rain": 12, "night": 34}, "beach": {"clear": 52, "golden": 32, "grey": 16}}
+const HIGH := 7.4 ## the lamps
 const SAYS := {"clear": "", "golden": "LATE SUN", "grey": "CLOUDY", "rain": "RAIN", "night": "UNDER THE LAMPS"}
 const DAY := {"clear": Vector4(0, 0, 0, 0), "golden": Vector4(0, 1, 0, 0), "grey": Vector4(1, 0, 0, 0), "rain": Vector4(1, 0, 0, 1), "night": Vector4(0, 0, 1, 0)}
 
@@ -18,8 +19,8 @@ static func on(p: Dictionary, kind: String) -> Dictionary:
 	var q := p.duplicate(); var i: Vector3 = p.ink
 	match kind:
 		"golden": q.sunlight = Color(1.0, 0.74, 0.48); q.sky = Color(0.84, 0.76, 0.80); q.ink = i * Vector3(1.0, 0.92, 0.80)
-		"grey", "rain": q.sunlight = Color(0.88, 0.92, 0.97); q.power = p.power * 0.22; q.sky = Color(0.80, 0.85, 0.92); q.fill = p.fill * 1.12; q.dark = p.dark * 0.35; q.ink = i * Vector3(0.84, 0.87, 0.90)
-		"night": q.sunlight = Color(0.94, 0.97, 1.0); q.power = 0.72; q.sky = Color(0.66, 0.74, 0.96); q.fill = 0.42; q.dark = 0.32
+		"grey", "rain": q.sunlight = Color(0.88, 0.92, 0.97); q.power = p.power * 0.22; q.sky = Color(0.80, 0.85, 0.92); q.fill = p.fill * (2.0 if kind == "rain" else 1.5); q.dark = p.dark * 0.35; q.ink = i * Vector3(0.84, 0.87, 0.90)
+		"night": q.sunlight = Color(0.94, 0.97, 1.0); q.power = 0.48; q.sky = Color(0.66, 0.74, 0.96); q.fill = 0.42; q.dark = 0.32
 	return q
 static func tell(kind: String) -> void: RenderingServer.global_shader_parameter_set("day", DAY[kind])
 ## A colour far from the lamps, as the shaders make it.
@@ -36,7 +37,7 @@ func _init(kind: String, place: Place, wide: Vector2) -> void:
 	if kind == "rain": _rain()
 ## Four posts behind the corners, each with two lamps that look at the court.
 func _lamps(place: Place, wide: Vector2) -> void:
-	var posts := Place._new(); var light := Place._new(); var high := 7.4
+	var posts := Place._new(); var light := Place._new(); var high := HIGH
 	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 		var at := Vector3(c.x * wide.x, 0, c.y * wide.y); place._pole(posts, at, Vector3(0, high, 0), 0.07); var to := (Vector3(c.x * 5.0, 0, 0) - at - Vector3(0, high, 0)).normalized(); var side := to.cross(Vector3.UP).normalized(); var up := side.cross(to); place._pole(posts, at + Vector3(0, high, 0) - side * 0.75, side * 1.5, 0.05)
 		for s in [-0.45, 0.45]:

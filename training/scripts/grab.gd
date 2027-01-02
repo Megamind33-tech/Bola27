@@ -4,6 +4,10 @@ var at := Vector3.ZERO ## the middle of the ball, in the world
 var hands := [0.0, 0.0] ## which hands go to it, 0..1: left, right
 var hug := 0.0 ## 1 = he carries it against his chest: a hand on each side, fingers forward, elbows in
 var empty := 0.0 ## 1 = he went for it and has nothing: his hands do not close on the air, they come apart
+var close := [0.0, 0.0] ## how far he closes each hand when there is nothing in it: every joint of his fingers, in radians; under 0 he opens it
+var wide := 0.0 ## and how far he spreads his fingers
+var _close := [0.0, 0.0]
+var _wide := 0.0
 var easy := 0.0 ## 1 = no hand of his bends at the wrist further than an easy arm lets it
 var _easy := 0.0
 var _empty := 0.0
@@ -18,7 +22,7 @@ var above_ := 0.0 ## 1 = he holds it over his head: his fingers point up
 var REACH := 44.0 ## a throw-in asks for more
 
 ## Has he anything to do with his hands? Most men never have.
-func busy() -> bool: return hands[0] + hands[1] + _w[0] + _w[1] + empty + _empty + _drop + hug + _hug + easy + _easy > 0.0
+func busy() -> bool: return hands[0] + hands[1] + _w[0] + _w[1] + empty + _empty + _drop + hug + _hug + easy + _easy > 0.0 or absf(close[0]) + absf(close[1]) + absf(_close[0]) + absf(_close[1]) + wide + _wide > 0.01
 
 func _frame(a: Vector3, c: Vector3) -> Basis: a = a.normalized(); c = (c - a * c.dot(a)).normalized(); return Basis(a, c, a.cross(c))
 
@@ -27,6 +31,10 @@ func _process_modification_with_delta(dt: float) -> void:
 	_empty = move_toward(_empty, empty, dt * (5.0 if empty > _empty else 2.5)); _drop = move_toward(_drop, empty, dt * 1.7); if _empty > 0.0: _part(sk)
 	_easy = move_toward(_easy, easy, dt * 6.0); if _easy > 0.0: _wrists(sk)
 	for i in 2: _w[i] = move_toward(_w[i], hands[i], dt * (9.0 if hands[i] > _w[i] else 4.0))
+	_wide = move_toward(_wide, wide, dt * 1.2)
+	for i in 2:
+		_close[i] = lerpf(_close[i], close[i], 1.0 - exp(-11.0 * dt)); var free := (1.0 - maxf(_w[i], _easy)) * (1.0 - _empty); if free * (absf(_close[i]) + _wide) < 0.01: continue
+		var s: String = ["Bip01 L ", "Bip01 R "][i]; _fingers(sk, s, i, sk.get_bone_global_pose(sk.find_bone(s + "Hand")), _close[i], _wide, free)
 	_hug = move_toward(_hug, hug, dt * 4.0); if maxf(_w[0], _w[1]) <= 0.0: return
 	var home := sk.global_transform.affine_inverse(); if maxf(hands[0], hands[1]) > 0.0: _in = home * at
 	var across := (sk.get_bone_global_pose(sk.find_bone("Bip01 L UpperArm")).origin - sk.get_bone_global_pose(sk.find_bone("Bip01 R UpperArm")).origin).normalized(); var above := (home.basis * Vector3.UP).normalized(); var ahead := across.cross(above).normalized(); var k := _hug * _hug * (3.0 - 2.0 * _hug)

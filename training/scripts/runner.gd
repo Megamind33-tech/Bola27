@@ -79,7 +79,7 @@ func _ready() -> void:
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	_chest = skel.find_bone("Bip01 Spine2")
 	for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false): m.free() # the training man only moves; who is seen comes from Men
-	_parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)] if face >= 0 else 76.0; form = skel
+	_parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)] if face >= 0 else 76.0; tall = Men.BUILDS[Men.build(face)][6] if face >= 0 else 1.0; form = skel
 	var player: AnimationPlayer = body.find_children("*", "AnimationPlayer", true, false)[0]
 	if _joys.is_empty() and ResourceLoader.exists("res://assets/joy.glb"):
 		var g: Node = load("res://assets/joy.glb").instantiate(); var p: AnimationPlayer = g.find_children("*", "AnimationPlayer", true, false)[0]; for c in p.get_animation_list(): _joys[c] = p.get_animation(c)
@@ -150,20 +150,41 @@ func see(n: int) -> void:
 ## Another man takes his place: head, build, skin and weight.
 func recast(k: int) -> void:
 	for m in _parts: skel.remove_child(m); m.queue_free()
-	face = k; _parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)]; var n := maxi(near, 0); near = -1; see(n); if outfit >= 0: clothe(outfit)
+	if mirror: mirror.queue_free(); mirror = null
+	_sky.x = -1.0; _sweat = -1.0
+	face = k; _parts = Looks.make(skel, looks, number, face); mind.mass = Men.KILOS[Men.build(face)]; tall = Men.BUILDS[Men.build(face)][6]; var n := maxi(near, 0); near = -1; see(n); if outfit >= 0: clothe(outfit)
 ## -1 his kit, 0 a T-shirt, 1 a track top, 2 a hoodie (with joggers and trainers).
 var outfit := -1
+const FLESH := [Vector3(1.134, 1.27, 1.306), Vector3(1.023, 1.031, 1.076), Vector3(1.023, 1.047, 1.056)] ## art/skin.py
 func clothe(o: int) -> void:
 	outfit = o; if face < 0 or mind.gloves: outfit = -1; return
 	for i in 3: (_parts[i] as MeshInstance3D).mesh = Men.body(face, i, false, o)
-	(_parts[3] as MeshInstance3D).mesh = Men.outline(face, false, o)
-	paint({"street": o, "kit": Pic.of("res://assets/men/" + ("wear%d_color.png" % o if o >= 0 else "kit_color.png")), "kit_relief": Pic.of("res://assets/men/" + ("wear%d_normal.png" % o if o >= 0 else "kit_normal.png"))})
+	(_parts[3] as MeshInstance3D).mesh = Men.outline(face, false, o); _sky.x = -1.0
+	paint({"street": o, "flesh": FLESH[o] if o >= 0 else Vector3.ONE, "kit": Pic.of("res://assets/men/" + ("wear%d_color.png" % o if o >= 0 else "kit_color.png")), "kit_relief": Pic.of("res://assets/men/" + ("wear%d_normal.png" % o if o >= 0 else "kit_normal.png"))})
 var _sun := 1.0
 var _flap := 0.0
 func sway(dt: float) -> void: # the wind of his own running in loose clothes
 	if outfit < 0 or near > 1: return
 	var v := mind.velocity().length(); _flap = fmod(_flap + dt * (4.0 + 3.2 * v), TAU * 10.0); ((_parts[0] as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("flap", Vector2(_flap, 0.011 * smoothstep(0.5, 7.0, v)))
+static var sky := Vector4.ZERO ## the day over the court, and where its lamps stand (Place.go)
+static var mast := Vector3.ZERO
+static var heat := 0.0 ## how long they have been at it, 0..1
+var _sky := Vector4(-1, 0, 0, 0)
+var _sweat := -1.0
+var tall := 1.0 ## how tall he stands beside the man who was recorded
+var mirror: MeshInstance3D ## himself in the wet court, only in the rain
+func _air() -> void:
+	_sky = sky; paint({"sky": sky, "mast": mast}); var s: MeshInstance3D = _parts[3]; var four := sky.z > 0.5 and Pitch.masts != null; s.mesh = Men.outline(face if face >= 0 else 0 if looks == "mate" else 13, Looks.KITS[looks].has("gloves"), outfit, four); s.material_override = Pitch.masts if four else Pitch.shade
+	if sky.w < 0.5:
+		if mirror: mirror.queue_free(); mirror = null
+		return
+	if mirror == null:
+		mirror = MeshInstance3D.new(); mirror.name = "Mirror"; var m := ShaderMaterial.new(); m.shader = load("res://mirror.gdshader"); m.render_priority = 1; m.set_shader_parameter("wear", Pic.of("res://assets/places/wear.jpg")); mirror.material_override = m; mirror.skin = s.skin; mirror.set_meta("small", true); mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; skel.add_child(mirror); mirror.skeleton = NodePath(".."); Looks._loose(mirror)
+	mirror.mesh = s.mesh; var c: ShaderMaterial = (_parts[0] as MeshInstance3D).get_surface_override_material(0); var q: ShaderMaterial = mirror.material_override; for n in ["shirt", "shorts", "socks"]: q.set_shader_parameter(n, c.get_shader_parameter(n))
+	var skin_: Vector3 = (c.get_shader_parameter("tone") as Vector3) * Vector3(0.50, 0.25, 0.16); q.set_shader_parameter("skin_", skin_); var g = c.get_shader_parameter("gloves"); q.set_shader_parameter("hands", Vector3(g.r, g.g, g.b) if g is Color else skin_)
 func shine(v: float) -> void: # how much of the sun reaches him where he runs
+	if _sky != sky: _air()
+	var w := clampf(0.7 * heat + 0.5 * (1.0 - able.wind), 0.0, 1.0); if absf(w - _sweat) > 0.06: _sweat = w; paint({"sweat": w})
 	if absf(v - _sun) < 0.02: return
 	_sun = move_toward(_sun, v, 0.14); paint({"sunlit": _sun})
 	for i in 3:
@@ -172,6 +193,19 @@ func paint(what: Dictionary) -> void:
 	for m: MeshInstance3D in _parts:
 		var c: ShaderMaterial = null if m.name == "Shade" else m.get_surface_override_material(0) as ShaderMaterial
 		if c: for q in what: c.set_shader_parameter(q, what[q])
+	if mirror and what.has("shirt"): _sky.x = -1.0
+
+## What his hands do while they have no ball: half closed when he runs, shut when he sprints or cheers, wide open when he falls, tackles or is about to jump. Only seen from near.
+func _hands() -> void:
+	var c := 0.10; var w := 0.0; var a := mind.act
+	if state in ["slide", "down", "flail", "flailb", "hop", "poke", "block", "duel", "hook"] or a.begins_with("flail") or a.begins_with("down"): c = -0.34; w = 0.10
+	elif a.begins_with("warm_joy"): c = 0.34
+	elif state in ["kick", "cut", "drag", "chest", "head", "nod", "volley", "thigh", "bike"]: c = -0.20; w = 0.07
+	elif mind.gloves and state in ["gk_ready", "gk_side"]: c = -0.05; w = 0.07
+	elif state.begins_with("gk"): c = 0.0
+	elif pace > 1.0: c = lerpf(0.14, 0.33, smoothstep(2.5, 6.5, pace))
+	else: c = 0.12 + 0.04 * sin(_peek * 2.17) # nobody holds them still
+	var own := 0.05 * sin(maxi(face, 0) * 2.4); grab.close = [c + own, c - own]; grab.wide = w
 
 func chest() -> Vector3: return skel.global_transform * skel.get_bone_global_pose(_chest).origin
 func _go(to: String, fade: float) -> void: mind._go(to, fade)
@@ -216,6 +250,8 @@ func step(dt: float, show := true) -> void:
 	wear.far = near == 2 and state in PLAIN; solid.active = (near < 2 or not thrift and state not in PLAIN) and grab.sure <= 0.0; # what he holds keeps his hands apart
 	arms.active = near < 2 or not thrift or state not in PLAIN # far away and only running, his hands need no watching
 	grab.easy = 1.0 if state in ["gk_hurl", "gk_bowl", "gk_low", "gk_scoop"] else 0.0
+	if near == 0 and not taped: _hands() 
+	else: grab.close = [0.0, 0.0]; grab.wide = 0.0
 	grab.active = not taped and grab.busy()
 	settle.low = 1.0 if mind.state == "slide" else 0.0
 	if mind.serial != _serial: _serial = mind.serial; settle.change(mind.fade); _idle = -_owed - dt; if not native: tree.set("parameters/pick/transition_request", mind.act)
@@ -229,7 +265,7 @@ func step(dt: float, show := true) -> void:
 	hard *= smoothstep(1.7, 1.2, Vector2(ball.spot.x - mind.pos.x, ball.spot.z - mind.pos.z).length()) if hard > 0.0 else 0.0
 	_round = move_toward(_round, hard, dt * (6.0 if hard > _round else 2.8)); swing.round = smoothstep(0.0, 1.0, _round)
 	if hard > 0.0: _side = lerpf(_side, signf(mind.off) if absf(mind.off) > 0.2 else _side, 1.0 - exp(-14.0 * dt))
-	_pitch = lerpf(_pitch, gain * 0.036, 1.0 - exp(-7.0 * dt)); _pushes = lerpf(_pushes, push, 1.0 - exp(-9.0 * dt)); body.basis = Basis(Vector3(0, 0, 1), -clampf(lean + 0.2 * swing.round * _side, -0.48, 0.48) - _pushes) * Basis(Vector3(1, 0, 0), _pitch)
+	_pitch = lerpf(_pitch, gain * 0.036, 1.0 - exp(-7.0 * dt)); _pushes = lerpf(_pushes, push, 1.0 - exp(-9.0 * dt)); body.basis = Basis.from_scale(Vector3.ONE * tall) * Basis(Vector3(0, 0, 1), -clampf(lean + 0.2 * swing.round * _side, -0.48, 0.48) - _pushes) * Basis(Vector3(1, 0, 0), _pitch)
 	var off := wrapf(atan2(want.x, want.y) - facing, -PI, PI) if want.length() > 0.12 else 0.0
 	var down := touch.look() if ball else 0.0; var see := clampf(off, -1.0, 1.0) if state not in ["rest", "kick", "warm", "bike", "rise", "thigh", "chest", "head", "nod", "volley"] else 0.0
 	if watch and not (ball and touch.mine()) and state != "warm" and state != "bike" and (state != "rise" or mind.t > 3.0) and (state != "kick" or mind.run_up == 0) and not (state in ["chest", "head", "nod"] and mind.t < Mover.clips[mind.act].hit + 0.12):

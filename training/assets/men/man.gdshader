@@ -38,12 +38,20 @@ uniform vec2 flap = vec2(0.0); // loose cloth moves as he runs: where in the mov
 uniform float worn = 1.0; // 1 = a club's kit with its print
 uniform int number = 0;
 uniform float lift = 0.0;
+uniform vec3 flesh = vec3(1.0); // the arms in the picture of these clothes beside those of the kit's
+uniform vec4 sky = vec4(0.0); // the day over a street court, as Weather.DAY: grey, golden, night, wet; all nothing in the menus
+uniform vec3 mast = vec3(0.0); // where the lamps stand at night: this far from the middle, behind all four corners
+uniform float sweat = 0.0;
+varying vec3 kick; varying vec3 lamps; varying float flesh_; varying float moist;
 varying float open; varying flat float zone; varying float back; varying vec2 place; varying float hair;
 void vertex() {
 	if (COLOR.r < 0.1 && step_ > 0.0) VERTEX += turn * (CUSTOM0.xyz * mood.x + CUSTOM1.xyz * mood.y + CUSTOM2.xyz * mood.z + CUSTOM3.xyz * mood.w) * (127.0 * step_);
 	if (street >= 0 && flap.y > 0.0 && COLOR.r > 0.1 && COLOR.r < 0.5) { float shin = smoothstep(0.62, 0.34, UV2.y) * smoothstep(0.10, 0.20, UV2.y); float belly = smoothstep(1.34, 1.12, UV2.y) * step(0.84, UV2.y) * step(abs(UV2.x), 0.26); float arm = smoothstep(0.22, 0.34, abs(UV2.x)) * 0.5;
 		float a = sin(flap.x + UV2.y * 21.0 + UV2.x * 13.0 + COLOR.g * 2.1); float b = sin(flap.x * 1.7 - UV2.y * 34.0 + UV2.x * 25.0); VERTEX += NORMAL * flap.y * (0.55 + 0.3 * a + 0.3 * b) * max(max(shin, belly), arm * step(0.84, UV2.y)); }
-	zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; open = 0.5 + 0.5 * normalize(MODEL_NORMAL_MATRIX * NORMAL).y; }
+	zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; 
+	vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL); open = 0.5 + 0.5 * n.y; lamps = vec3(0.0);
+	kick = mix(mix(vec3(0.55, 0.62, 0.70), vec3(1.15, 0.80, 0.50), sky.y), vec3(0.95, 1.02, 1.10), sky.x) * smoothstep(0.25, 0.85, open) * (1.0 - sky.z) * step(0.001, mast.y); // the sky on his edges
+	if (sky.z > 0.5) { vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; for (int i = 0; i < 4; i++) { vec3 d = mast * vec3(i % 2 == 0 ? 1.0 : -1.0, 1.0, i < 2 ? 1.0 : -1.0) - p; float l = length(d); float a = dot(n, d) / l; float k = 1.0 / (1.0 + l * l * 0.0042); lamps += vec3(0.94, 0.97, 1.0) * k * max((a + 0.12) / 1.12, 0.0); kick += vec3(1.0, 1.04, 1.12) * 2.3 * k * max(a + 0.25, 0.0); } } }
 float figure(vec2 p, int d) { return p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0 ? 0.0 : textureLod(digits, vec2((float(d) + p.x) / 10.0, (p.y * 0.98 + 0.01 + float(font)) / 3.0), clamp(log2(max(fwidth(p.x) * 51.0, 1.0)), 0.0, 5.0)).r; }
 float wide_(vec2 p, int n) { float o = 0.0; for (int i = 0; i < 4; i++) { vec2 q = p + vec2(i < 2 ? 0.045 : -0.045, i % 2 == 0 ? 0.028 : -0.028); o = max(o, n < 10 ? figure(q + vec2(0.5, 0.0), n) : max(figure(q + vec2(0.96, 0.0), n / 10), figure(q + vec2(0.04, 0.0), n % 10))); } return o; } // the same, a little fatter: its outline
 float two(vec2 p, int n) { return n < 10 ? figure(p + vec2(0.5, 0.0), n) : max(figure(p + vec2(0.96, 0.0), n / 10), figure(p + vec2(0.04, 0.0), n % 10)); }
@@ -54,8 +62,8 @@ float matt(vec3 c) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return clamp(mix(0
 vec3 tame(vec3 c, float keep) { float l = dot(c, vec3(0.3, 0.59, 0.11)); float top = max(c.r, max(c.g, c.b)); return mix(vec3(l), c, keep) / (1.0 + 0.45 * top * top); }
 float lift_(float o) { return smoothstep(0.35, 0.7, o); }
 void fragment() {
-	AO = mix(0.42, 1.16, open); AO_LIGHT_AFFECT = 0.0;
-	if (zone < 0.1) {
+	AO = mix(0.42, 1.16, open); AO_LIGHT_AFFECT = 0.0; flesh_ = 0.0; moist = sky.w; float edge_ = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	if (zone < 0.1) { // painted hair is no skin
 		vec2 e = UV - vec2(0.181, 0.9512); bool eye = abs(e.x) < 0.0462 && e.y > -0.0713; vec3 c = texture(heads, vec3(eye ? UV - look : UV, head)).rgb; vec3 r = texture(heads_relief, vec3(UV, head)).rgb; float grow = r.b;
 		if (eye) { // the lid throws its shade on the ball, the white is never white, the brightest spot is the sky in it
 			float far = length(e - look); float iris = 1.0 - smoothstep(0.0105, 0.0130, far); c *= mix(vec3(0.80, 0.74, 0.71), mix(vec3(0.80), vec3(0.34, 0.20, 0.13) * 1.15, brown) * (1.0 - 0.55 * smoothstep(0.0075, 0.0125, far)), iris); c *= (1.0 - 0.72 * smoothstep(0.001, 0.0125, -e.y)) * (1.0 - 0.45 * smoothstep(0.010, 0.026, abs(e.x))) * (1.0 - 0.3 * smoothstep(0.006, 0.014, e.y));
@@ -63,7 +71,7 @@ void fragment() {
 		else {
 			float near = 1.0 - smoothstep(0.0006, 0.0022, max(fwidth(UV.x), fwidth(UV.y))); vec2 p = (texture(pores, UV * 11.0).rg - 0.5) * near * (1.0 - grow); bool mouth = UV.x < 0.0967 && UV.y > 0.745 || UV.x < 0.155 && UV.y > 0.86;
 			c *= mouth ? vec3(0.62) : deep; // it is dark in there
-			ALBEDO = tame(c, 0.90) * vec3(1.0, 0.99, 0.90); NORMAL_MAP = vec3(r.rg + p * 0.40, 1.0); NORMAL_MAP_DEPTH = 1.25; float l = dot(c, vec3(0.3, 0.59, 0.11)); ROUGHNESS = mix(0.82, 0.88, grow) + (p.x + p.y) * 0.2; SPECULAR = mix(0.05, 0.02, grow); AO *= 1.0 - 0.15 * grow; } }
+			ALBEDO = tame(c, 0.90) * vec3(1.0, 0.99, 0.90); NORMAL_MAP = vec3(r.rg + p * 0.40, 1.0); NORMAL_MAP_DEPTH = 1.25; float l = dot(c, vec3(0.3, 0.59, 0.11)); ROUGHNESS = mix(0.72, 0.88, grow) + (p.x + p.y) * 0.5; SPECULAR = mix(0.05, 0.02, grow); AO *= 1.0 - 0.15 * grow; flesh_ = mouth ? 0.0 : (1.0 - grow) * smoothstep(0.25, 0.65, l / max(dot(tone, vec3(0.175, 0.165, 0.020)), 0.01)); } }
 	else if (zone > 0.9) { // back = 1 on the palm, 0 on the back of his hand; place.x 0..1 up a finger, over 1 on the cuff
 		vec3 c; float dent = 0.0;
 		if (place.x > 1.05) { float y = place.x - 2.0; c = mix(gloves, strap, step(-0.385, y) * step(y, -0.105)); dent = 2.0 - smoothstep(0.0, 0.03, abs(y + 0.385)) - smoothstep(0.0, 0.03, abs(y + 0.105)); }
@@ -92,16 +100,19 @@ void fragment() {
 			else if (zone < 0.5 && back < 0.5 && number > 0) d = mix(d, print, two(vec2((place.x + 0.125) / 0.05, (0.735 - place.y) / 0.085), number));
 			else if (zone > 0.5) d = mix(d, trim, step(0.427, place.y) * step(place.y, 0.445));
 			d = mix(d, trim, r.b);
-			float fold = pow(k.g / 0.40, street < 0 ? 1.45 : zone < 0.3 ? 1.15 : 0.95); vec3 cloth = mix(vec3(dot(d, vec3(0.3, 0.59, 0.11))), d, 0.80) * fold * mix(0.80, 1.0, smoothstep(0.72, 1.0, place.y)); ALBEDO = mix(cloth, k.rgb * tone, s); ROUGHNESS = mix(0.9, matt(k.rgb * tone), s); SPECULAR = mix(0.02, 0.18, s);
+			float fold = pow(k.g / 0.40, street < 0 ? 1.45 : zone < 0.3 ? 1.15 : 0.95); vec3 cloth = mix(vec3(dot(d, vec3(0.3, 0.59, 0.11))), d, 0.80) * fold * mix(0.80, 1.0, smoothstep(0.72, 1.0, place.y)); vec3 bare = k.rgb * flesh * tone * mix(vec3(1.0), vec3(1.28, 1.42, 1.55), step(place.y, 0.8) * step(float(street), -0.5)); ALBEDO = mix(cloth, tame(bare, 0.90) * vec3(1.0, 0.99, 0.90), s); flesh_ = s; ROUGHNESS = mix(0.9, matt(k.rgb * tone), s); SPECULAR = mix(0.02, 0.18, s);
 			if (band.a > 0.5 && zone < 0.3) { float u = dot(vec2(abs(place.x) - 0.5876, place.y - 1.047), vec2(0.681, -0.732)); float on = smoothstep(-0.062, -0.060, u) * smoothstep(-0.012, -0.014, u) * step(0.5, abs(place.x)); float rib = 0.86 + 0.14 * sin(u * 2400.0) * (1.0 - smoothstep(0.0008, 0.0022, fwidth(u))); float rim = 0.72 + 0.28 * smoothstep(0.0, 0.004, min(u + 0.061, -0.013 - u)); ALBEDO = mix(ALBEDO, band.rgb * rib * rim, on); ROUGHNESS = mix(ROUGHNESS, 0.95, on); SPECULAR = mix(SPECULAR, 0.02, on); s *= 1.0 - on; }
 			if (!FRONT_FACING) ALBEDO *= 0.3; else ALBEDO *= 1.0 + lift;
 		}
-		if (zone < 0.7) ALBEDO = tame(ALBEDO, mix(street < 0 ? 0.84 : 0.76, 0.80, s));
+		if (zone < 0.7) ALBEDO = mix(tame(ALBEDO, street < 0 ? 0.84 : 0.76), ALBEDO, s);
 		NORMAL_MAP = vec3(r.rg, 1.0); NORMAL_MAP_DEPTH = mix(street < 0 ? 2.6 : zone < 0.3 ? 1.9 : 1.5, 1.2, s);
 	}
+	if (sky.w > 0.0 && zone > 0.1 && zone < 0.7) { float soaked = sky.w * (1.0 - flesh_) * (0.45 + 0.55 * smoothstep(0.45, 0.8, open)); ALBEDO *= 1.0 - 0.10 * soaked; ROUGHNESS = mix(ROUGHNESS, 0.58, soaked); }
+	if (mast.y > 0.0) { EMISSION += ALBEDO * lamps + kick * edge_ * mix(0.20, 0.13, flesh_) * (0.55 + 0.9 * sqrt(ALBEDO)) * mix(1.0, 1.8, sky.w); }
 }
 void light() {
 	float ATT = ATTENUATION * sunlit;
-	bool skin = zone < 0.1 || ALBEDO.r > ALBEDO.b * 1.6 && ROUGHNESS < 0.82 && ROUGHNESS > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.30, 0.13, 0.085) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * d;
-	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0); }
+	bool skin = flesh_ > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.30, 0.13, 0.085) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * d;
+	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0);
+		if (flesh_ > 0.0) { float w_ = max(sweat, moist); float b = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(13.0, 46.0, w_)); float f = 0.028 + 0.5 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * flesh_ * f * b * mix(0.55, 1.7, w_) * (1.0 + 4.0 * (0.72 - ROUGHNESS)); } } // the grease of skin, and the water on it when he sweats
 }
