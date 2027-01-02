@@ -346,7 +346,7 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - [x] MAN 31 wore a woollen cap in his photograph: he has the scalp of man 6 in his own skin colour, curls, and a clean face (`art/scalp.py`, done to the picture, costs nothing). After `art/more.py` it has to run again.
 - [x] SKIN: face and arms 4.4 -> 1.8 apart (2 can just be seen). No more red blotches where light turns into shadow; the neck no longer shines.
 - [x] NIGHT: more of the lamps reaches the men. Against the ground: estate 48 -> 51, roof 41 -> 44. Ball and goals throw four shadows too (`Pitch.lamps`).
-- [x] KEEPERS: EASY let in no more than FAIR. Placed shots that go in (288 each): EASY 27 -> 40 %, LEGENDS 12 -> 21 %; FAIR is as it was (28 %).
+- [x] KEEPERS: EASY let in no more than FAIR. Placed shots that go in: EASY 27 -> 40 %, FAIR 26 % (28 before), STRONG 26, TOP 21, LEGENDS 12 -> 21 % (288 shots each, STRONG and TOP 144, so a few points either way).
 - [x] LOADING: making a man 33 ms with the new heads, now 21 (22 before them): the sums are shared out over the cores (`Men._each`), the same to a thousandth of a millimetre for all 48 men in all clothes.
 - [x] SLOW PHONES (`Runner.plain`, `Quality`): in the rain and at night the likeness in the floor and the three extra shadows go first, before the picture gets blurred.
 - Portraits and posters taken again (`tools/photo.gd`). New tools: `tools/faces.gd` (faces near, calm or cheering), `tools/load.gd`, `tools/plain.gd`. New gates in `check.sh`: no two heads alike, arms belong to the face.
