@@ -511,7 +511,7 @@ func _line_up() -> void:
 func named(r: Runner) -> String:
 	if r.has_meta("sub"): return r.get_meta("sub")
 	if team[r] == 1: return str(rival.names[r.get_meta("seat")]) if rival.has("names") else str(rival.name)
-	if land(): return (contest.names() if contest is WorldCup else Nations.ALL[land()][6])[r.get_meta("seat")]
+	if land(): return (contest.names() if contest is WorldCup else Nations.names(land()))[r.get_meta("seat")]
 	return contest.called(r.face) if contest is Season else Club.called(r.face)
 ## What the full-time card says of who has got better.
 func better() -> Array:
@@ -525,8 +525,8 @@ func _did(r: Runner, i: int, much: float) -> void:
 ## He walks away from a match that counts: three goals down at least.
 func give_up() -> void:
 	var c = contest; if c == null or phase in ["over", "done"]: return
-	fit.over(); phase = "done"; var a: int = sides[0].score; ledger.add("award", 1, {"a": a, "b": maxi(sides[1].score, a + 3)}); ledger.add("end", 1, {"a": a, "b": sides[1].score}); c.finish(a, sides[1].score)
-	if c is Career: c.marks.append(4.0); main.league.store()
+	fit.over(); phase = "done"; var a: int = sides[0].score; ledger.add("award", 1, {"a": a, "b": maxi(sides[1].score, a + 3)}); ledger.add("end", 1, {"a": a, "b": sides[1].score}); if c.has_method("walked"): c.walked(tally, _shares(), _scored()) # he was there, and what he did until then stays his
+	c.finish(a, sides[1].score)
 	if "said" in c: c.said = "You walked away: the match is given to %s, %d - %d." % [str(rival.name).capitalize(), a, sides[1].score]
 ## Sent off in his career: he sees no more of it, the others play on without him.
 func _without_him() -> void:

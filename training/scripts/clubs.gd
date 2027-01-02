@@ -25,8 +25,13 @@ static func fill(f: Dictionary, taken := []) -> Dictionary:
 	var fs := []; var d := RandomNumberGenerator.new(); d.seed = 77 + at
 	for i in 4:
 		var all: Array = Career.KEEPERS if i == 0 else Career.FACES; var k := (at + d.randi() % 3) % all.size() if i == 0 else d.randi() % all.size(); var free := range(all.size()).map(func(n): return all[(k + n) % all.size()]).filter(func(v): return v not in fs and v not in taken); fs.append(free[0] if free else all[k])
+	var his: Dictionary = Globe.now.get("street", {}).get(f.name, {}) if f.name in ALL else {} # the men of the world
 	f.faces = fs; if c: f.names = c[1]; f.home = c[0]; f.star = c[2]; f.plan = {"style": c[3][0], "press": c[3][1], "ball": c[3][2]}
 	else: f.plan = {"style": d.randi() % 3, "press": d.randi() % 3, "ball": d.randi() % 3}
+	if his:
+		f.names = his.names; f.ids = his.ids; f.star = his.star; fs = []
+		for i in 4: var k: int = his.faces[i]; fs.append(k if k not in taken and k not in fs else (Career.KEEPERS if i == 0 else Career.FACES).filter(func(v): return v not in taken and v not in fs and v not in his.faces)[0])
+		f.faces = fs
 	f.habit = HABITS.keys()[at * 3 % HABITS.size()]; var o: Array = HABITS[f.habit][2]; var i := 0
 	for k in ["style", "press", "ball"]:
 		if o[i] >= 0: f.plan[k] = o[i]

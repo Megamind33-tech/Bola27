@@ -20,7 +20,7 @@
 | S2 | The same when he comes on at half-time | Reproduced 40 of 40 (3-3, no goal listed) | `fives.start` sets the score, no goals written. **Fixed in 0.74.0:** the same | 1 |
 | S3 | Goal given to a man who never touched it | Reproduced | Nobody has kicked since a keeper held it: the nearest man of that side is named. **Fixed in 0.74.0:** the last who touched it is named, never the nearest | 1 |
 | S4 | Deflections: a shot or clearance that goes in off another man | Reproduced: a clearance off our man became an own goal of the man who cleared | `_kicker` is the last who kicked, not who touched; no rule for deflections. **Fixed in 0.74.0:** rule in `fives.author` | 1 |
-| S5 | Goals, assists and nth goals are matched by name, not by identity | Read | no player IDs. **Fixed in 0.74.0:** by identity within a match; one identity over the whole world comes with Phase 2 | 1, 2 |
+| S5 | Goals, assists and nth goals are matched by name, not by identity | Read | no player IDs. **Fixed in 0.74.0:** by identity within a match; **0.75.0:** and over the whole world | 1, 2 |
 | S6 | Giving up books another result than the one shown | Read | `give_up` writes at least three goals down. **Fixed in 0.74.0:** books and says what it shows | 1 |
 | S7 | Studio card shows four scorers a side at most | Read | `board.gd` cuts the list. **Fixed in 0.74.0:** all scorers, smaller if many | 1 |
 | C1 | A card stays with the shirt: the substitute counts as booked | Reproduced 3 of 3 | `fit.cards` is keyed by body; `manager.field` does not clear it. **Fixed in 0.74.0:** by man, not by body | 1 |
@@ -28,7 +28,8 @@
 | C3 | A change takes long: 2 to 46 s, one of nine not within 50 s (a half is 150 s) | Reproduced | waits for a keeper to hold the ball or a kick-off. **Fixed in 0.74.0:** after 5 to 9 s also in midfield | 1 |
 | C4 | A man who was taken off gets no match and learns nothing | Reproduced | `manager.played` looks only at the last four. **Fixed in 0.74.0:** everybody who was on the court, by his share of it | 1 |
 | C5 | A man hurt or sent off on the street is never replaced outside the player career; the wind of a club's men is not carried over | Reproduced; found with the ledger | `else` bound to the inner `if`. **Fixed in 0.74.0** (`tools/traps.py`) | 1 |
-| W1 | Old world: goals in tables 17,800, credited to scorers 6,500 to 7,000 | Reproduced, all 20 leagues | clubs without men score without scorers; leavers take goals along | 2 |
+| W1 | Old world: goals in tables 17,800, credited to scorers 6,500 to 7,000 | Reproduced, all 20 leagues | clubs without men score without scorers; leavers take goals along. **Fixed in 0.75.0** in the world of `training/` (`tools/universe.gd`); `game/` is left as it is | 2 |
+| W2 | Walking away from a match: neither the match nor the goals until then are in the career's own book | Reproduced with `tools/globe.gd` | `give_up` only booked the table. **Fixed in 0.75.0** | 2 |
 
 Checked and right: ten ordinary goals in one match gave ledger 10, score 5-5, all names. In one hour of simulated play (32 goals) score and list never differed; 4 goals had another last touch than the man named.
 

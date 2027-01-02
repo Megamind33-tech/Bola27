@@ -32,6 +32,15 @@ saved: league.cfg (one file, sections by contest), player.cfg, last.txt
 
 Scripts by how many others lean on them: runner 29, club 21, fives 20, pic 19, ball 18, kit 16, ui 14, league 14, season 13. 51 of 85 scripts sit in a circle of references; `fives` uses 34 others. A change to `fives` or `runner` can reach almost everything, which is why `tools/check.sh` runs after every step.
 
+## The world (since 0.75.0)
+
+```
+universe.gd   clubs, men, competitions, matches, calendar, market; no pictures, no nodes; world.sav
+globe.gd      the thread it runs in; notes from the careers to it; who plays for a street club or a country
+atlas.gd      its pages
+```
+Look at `globe.u` only while `globe.idle()`. On the court use `Globe.now` (names, heads, numbers of the fours), which is always there. Write into the world only with a note.
+
 ## Where one fact is kept several times
 
 | Fact | Kept in |

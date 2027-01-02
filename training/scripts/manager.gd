@@ -31,8 +31,11 @@ static func none() -> Dictionary: return {"matches": 0, "won": 0, "titles": 0, "
 func begin() -> void:
 	on = true; me = "@"; world = Pyramid.fresh(); division = 0; season = 1; all = none(); past = []; squad = []; market = []; bids = []; plays = []; trust = 50.0; money = 120; built = {"ground": 0, "school": 0, "doctor": 0}; plan = {"style": 1, "press": 1, "ball": 1}; work = 0; word = false; boss = 0; main.fives.fit.book.erase("owner")
 	for spot in [0, 0, 1, 1, 2, 2, 3, 3]: squad.append(_man(spot, 59))
-	_rows(); _best_(); _market(); said = "%s enters the %s." % [own().capitalize(), title().capitalize()]; main.league.store()
-func quit() -> void: on = false; main.league.store()
+	_rows(); _best_(); _market(); said = "%s enters the %s." % [own().capitalize(), title().capitalize()]; if main.globe: main.globe.began(self)
+	main.league.store()
+func quit() -> void:
+	on = false; if main.globe: main.globe.quit(self)
+	main.league.store()
 func shirt() -> Color: return main.club.shirt()
 
 # --- his men
@@ -90,6 +93,10 @@ func played(did: Dictionary, mine: int, theirs: int, shares := {}, scored := {})
 	if shares.is_empty(): for k in plays: shares[k] = 1.0
 	for k in shares: var q := of(k); if q: q.played += 1; grow(q.can, did.get(k, []), x * _young(q) * lerpf(0.5, 1.0, shares[k]), Career.TOP)
 	for k in scored: var q := of(k); if q: q.goals += scored[k]
+func walked(_m: Dictionary, shares: Dictionary, scored: Dictionary) -> void:
+	if ended or round_ >= ROUNDS: return
+	for k in shares: var q := of(k); if q: q.played += 1
+	for k in scored: var q := of(k); if q: q.goals += scored[k]
 static func _young(q: Dictionary) -> float: return clampf((32.0 - q.age) / 8.0, 0.1, 1.6)
 ## Without playing it: by how good both are, and by how he lets them play.
 func lot() -> Array:
@@ -97,7 +104,8 @@ func lot() -> Array:
 	var by: float = as_level() - level(rival()); var up: float = (int(plan.style) - 1) * 0.09; var a: int = main.league._lot(by + up); var b: int = main.league._lot(-by + up); var scored := {}
 	for i in a: var who: int = plays[[1, 2, 2, 3, 3, 3][dice.randi() % 6]]; scored[who] = scored.get(who, 0) + 1
 	for k in plays: var q := of(k); q.fresh = maxf(q.fresh - [0.34, 0.38, 0.46][plan.press] * (0.5 if q.spot == 0 else 1.0), 0.1)
-	main.fives.fit.rest("owner"); played({}, a, b, {}, scored); finish(a, b); return [a, b]
+	main.fives.fit.rest("owner"); played({}, a, b, {}, scored); drawn = {"who": plays.duplicate(), "scored": scored}; finish(a, b); drawn = {}; return [a, b]
+var drawn := {} ## of a match that was not played: who was there, and who scored
 func crowd() -> int: return roundi([40, 90, 250, 700, 2000, 6000][division] * (0.5 + trust / 100.0) * (1.0 + 0.35 * built.ground))
 func finish(mine: int, theirs: int) -> void:
 	if ended or round_ >= ROUNDS: return
@@ -148,6 +156,7 @@ func back_for(q: Dictionary) -> int: var b := bid_for(q.face); return b[2] if b 
 func sell(face: int) -> String:
 	var q := of(face); if q.is_empty(): return ""
 	if squad.size() <= LEAST or squad.filter(func(k): return (k.spot == 0) == (q.spot == 0)).size() <= (1 if q.spot == 0 else 3): return "YOU NEED HIM: THE SQUAD IS TOO SMALL"
+	if main.globe: var b := bid_for(face); main.globe.sold(q, str(b[1]) if b else "")
 	money += back_for(q); all.sold += 1; squad.erase(q); bids = bids.filter(func(b): return b[0] != face); if face in plays: _best_()
 	main.league.store(); return ""
 func build(k: String) -> String:

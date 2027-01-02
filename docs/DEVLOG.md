@@ -1,5 +1,20 @@
 # Development log
 
+## 2 January 2027: 0.75.0, one football world (Phase 2, W1)
+- Owner: "go ahead with the slow passes, then Phase 2".
+- **`scripts/universe.gd`**, brought over from `game/scripts/world.gd`: the same leagues (15 countries, 5 of them with two divisions), cups, super cups, two cups of Europe, the champions of Africa, the Intercontinental Cup, market, contracts, loans, injuries, bans, growth, farewells and academies. New is what it stands on: every man, club, competition and match has a number; a man stands in one club or is free; who scored and who set it up is written into the match and everything else is counted from that.
+- **W1 repaired.** Every club has 24 men for every place (482 clubs, 11,568 men at the start), so no goal is without a scorer; goals belong to the competition and stay there when a man is sold.
+- **All of it is made up.** `game/data/clubs.json` (made from the squads of real clubs) was *not* brought over. Names are put together by chance from `assets/names.txt`; 304 of 16,763 pairs would be the name of a real player and are never made (`art/names.py`, checked against 51,073 names).
+- **The street belongs to it.** The 36 clubs of the two careers are clubs of this world with eight men each (the four known names and four more). Who plays for a street club, and for each of the 32 countries, comes from there, also the team mates and the rival for the place in the player's career. The player's own man and the owner's squad have numbers too. Men grow old and are followed by new ones.
+- **`scripts/globe.gd`** joins the two: after each round a note goes to the world (who played, who scored, who set up, cards, his mark; the other two matches of the round get scorers there). The world plays on in a thread of its own, 36.4 days for each round of the career that is furthest. Notes are stored with the career and numbered: none is lost when the game is closed, none counts twice.
+- **Old saves** come along by themselves at the first start: career man with all he has done, the owner's squad, both where they stand.
+- **Pages** (`scripts/atlas.gd`, THE WORLD on the first page): leagues and tables, cups, scorers, news, transfers, every club and every man.
+- **Found on the way:** who walked away from a match in the player's career did not have that match, nor the goals he had scored until then, in his own book; the same for the owner's men and for caps. Put right (`walked`).
+- Checks: `tools/universe.gd` (ten seasons of 6,905 matches: every table, scorers' list, man's book, squad and calendar counted again from the matches; then stored, read, and both played on for 60 days: byte for byte the same world), `tools/globe.gd` (both careers, matches on the court and by lot, sales, purchases, changes of club, walking away, closing in the middle; careers and world say the same after every round). Both in `check.sh`.
+- Measured here: made in 0.4 s, a season about 6 s, a round about 0.6 s, stored in 0.3 s, file 1.6 to 2.5 MB. Not measured on a phone.
+- **Not yet, on purpose:** the two careers still have a league pyramid and a clock each (Phase 4 puts them into one); nobody in the big leagues can be signed yet (Phase 4); how good a street club or a country is on the court still comes from its league or its country and not from the numbers of its men; single matches, the street league and the cups outside the careers are not written into the world; the 121 to 169 national teams and their competitions of the old world come with Phase 3.
+- Seen and left: over ten seasons goals a match creep up from 2.9 to 3.1 and the best club from 87 to 91.
+
 ## 2 January 2027: 0.74.1, a pass is met (P12)
 - Cause: with an opponent near, the man a pass was meant for sprinted to the meeting place at full speed, could not stop there, the place moved on in front of him, and he ran away from his own ball for two to three seconds while it died.
 - `touch._meet`: he goes flat out only if he would otherwise be late; if he would be there long before the ball he brakes.

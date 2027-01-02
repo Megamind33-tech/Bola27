@@ -102,7 +102,7 @@ func _home(s: Vector2) -> void:
 	_bar("PLAYER CAREER", Rect2(x, y, 296, 74), main.career.line(), func(): pages.tell = ""; main.career.open()); _bar("CLUB OWNER", Rect2(x + 302, y, 298, 74), main.manager.line(), func(): main.manager.open()); y += 80
 	_bar("LEAGUE", Rect2(x, y, 296, 74), "%s  ·  %s" % [str(League.DIVISIONS[l.division]).capitalize(), Manager.TH[l.order().find(0)]], func(): l.open()); _bar("MY TEAM", Rect2(x + 302, y, 298, 74), "Squad, shirt, emblem", func(): tab = "SQUAD"; chosen = -1; open("club")); y += 80
 	_bar("TRAINING", Rect2(x, y, 296, 74), "Pass, tackle, save", open.bind("training")); _bar("STORE", Rect2(x + 302, y, 298, 74), "Boots, balls, trails", func(): pages.tell = ""; open("goods")); var z := s.x - 390.0
-	for q in [["SETTINGS", 166.0, "settings"], ["TROPHIES", 166.0, "trophies"]]: var b := Ui.bar(self, Rect2(z, 32, q[1], 46), Color.WHITE, Color.WHITE); Ui.text(b, q[0], Rect2(0, 0, q[1], 46), 28, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER); _hit(q[0], b, open.bind(q[2])); z -= q[1] + 8.0
+	for q in [["SETTINGS", 166.0, "settings"], ["TROPHIES", 166.0, "trophies"], ["THE WORLD", 166.0, "globe"]]: var b := Ui.bar(self, Rect2(z, 32, q[1], 46), Color.WHITE, Color.WHITE); Ui.text(b, q[0], Rect2(0, 0, q[1], 46), 28, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER); _hit(q[0], b, open.bind(q[2])); z -= q[1] + 8.0
 	Ui.bar(self, Rect2(0, s.y - 48, s.x, 48), Ui.NAVY, Ui.NAVY); var t := "        ".join(l.results) if l.results else "WELCOME TO THE STREET LEAGUE"; if not l.ended: t += "        NEXT: %s, AT THE %s" % [l.name_of(l.rival()), Place.LIST[l.ground_()].name]
 	if c.news: t += "        SCOUT " + c.news
 	_run = Control.new(); _run.position = Vector2(180, s.y - 48); _run.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_run); var long := Ui.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x + 20.0; _run.size = Vector2(long, 48); Ui.text(_run, t, Rect2(0, 0, long, 48), 25, Color.WHITE)
@@ -131,7 +131,7 @@ func _them() -> Dictionary: return contest.foe() if contest else main.visitors(L
 func _us() -> Dictionary:
 	var c: Club = main.club; if contest is Season: var t: Array = contest.four(); return {"name": contest.name_of(0), "shirt": contest.shirt(), "kit": contest.kit(), "faces": t.map(func(q): return q[0]), "names": t.map(func(q): return q[1]), "skill": contest.team_skill()}
 	var n: String = contest.me if contest is WorldCup else main.land if contest == null else ""
-	if n: var w: bool = contest is WorldCup; return {"name": Nations.name_of(n), "shirt": Nations.ALL[n][3], "shorts": Nations.ALL[n][4], "faces": contest.men() if w else Nations.faces(n), "names": contest.names() if w else Nations.ALL[n][6], "skill": Nations.good(n), "nation": n}
+	if n: var w: bool = contest is WorldCup; return {"name": Nations.name_of(n), "shirt": Nations.ALL[n][3], "shorts": Nations.ALL[n][4], "faces": contest.men() if w else Nations.faces(n), "names": contest.names() if w else Nations.names(n), "skill": Nations.good(n), "nation": n}
 	var sum := 0; for k in c.plays: sum += c.worth(k)
 	return {"name": League.YOU, "shirt": c.shirt(), "kit": c.look(), "faces": c.plays, "names": c.plays.map(func(k): return Club.called(k)), "skill": roundi(sum / 4.0)}
 func _where() -> String: return contest.ground_() if contest else main.big if main.international() else main.where
@@ -391,6 +391,7 @@ func _trophies(s: Vector2) -> void: pages.trophies(s)
 var _next_ := ""
 func _won(s: Vector2) -> void: var q: Array = main.league.fresh_cup; main.league.fresh_cup = []; main.sounds.roar(0.0); pages.won(s, q, _next_)
 func _pyramid(s: Vector2) -> void: pages.pyramid(s)
+func _globe(s: Vector2) -> void: pages.atlas.draw(s)
 
 # --- the owner of a club
 var _who := -1 ## the man he has touched

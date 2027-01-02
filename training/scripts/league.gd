@@ -87,6 +87,7 @@ func store() -> void:
 	if main.career: main.career.write(c)
 	if main.manager: main.manager.write(c)
 	if main.world: main.world.write(c)
+	if main.globe: main.globe.write(c)
 	if main.daily: main.daily.write(c)
 	if main.fives and main.fives.fit: main.fives.fit.write(c)
 	if c.save(file + ".new") == OK: DirAccess.rename_absolute(file + ".new", file) # never half a file

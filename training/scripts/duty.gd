@@ -19,7 +19,7 @@ func _init(m, c: Career) -> void: man = c; part = "duty"; super(m)
 func _alone() -> bool: return true
 func men() -> Array: var f := Nations.faces(me, [man.face]); f[man.place] = man.face; return f
 func names() -> Array:
-	var n: Array = Nations.ALL[me][6].duplicate(); var spare: String = n[man.place]; n[man.place] = man.name_
+	var n: Array = Nations.names(me).duplicate(); var spare: String = n[man.place]; n[man.place] = man.name_
 	for i in 4: if i != man.place and n[i] == man.name_: n[i] = spare # nobody else there is called what he is called
 	return n
 func field(them: Array) -> void:
@@ -76,6 +76,7 @@ func rated(m: Dictionary, did: Array, mine: int, theirs: int, share: float, hard
 	c.marks.append(mark); if c.marks.size() > 5: c.marks.pop_front()
 	var x := clampf((mark - 4.0) / 2.3 if mark > 6.3 else (mark - 4.9) / 1.4, 0.0, 2.0); learnt = Season.grow(c.can, did, x * c._learns(hard), Career.TOP); for i in c.can.size(): c.peak[i] = maxf(c.peak[i], c.can[i])
 	c.fans += roundi((400.0 if road() else 1500.0 + 1500.0 * stage()) * maxf(0.3 + mark - 6.0 + 0.4 * m.goals, 0.1)); c.mood = clampf(c.mood + (mark - 6.3) * 4.0 + (6.0 if mine > theirs else -3.0 if mine < theirs else 0.0), 0.0, 100.0)
+func walked(m: Dictionary, _shares := {}, _scored := {}) -> void: mark = 4.0; caps += 1; goals += int(m.goals); trust = clampf(trust - 2.6, -4.0, 5.0)
 func open() -> void: main.menu.pages.tab = "COUNTRY"; main.menu.pages.tell = ""; main.menu.open("career")
 func write(c: ConfigFile) -> void: super.write(c); for k in ["due", "caps", "goals", "trust", "mark", "news"]: c.set_value(part, k, get(k))
 func fetch() -> void:

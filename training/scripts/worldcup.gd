@@ -91,7 +91,7 @@ func more_() -> float: return HARD[kind][stage()] + (0.02 * day() if grouped() e
 func against() -> float: return clampf(level(rival()) + more_(), 0.0, 2.0) ## how good they are on this day
 func shirt() -> Color: return Nations.ALL[me][3]
 func men() -> Array: return Nations.faces(me) ## his four, goalkeeper first
-func names() -> Array: return Nations.ALL[me][6]
+func names() -> Array: return Nations.names(me)
 func called(k: int) -> String: var i := men().find(k); return names()[i] if i >= 0 else ""
 func foe() -> Dictionary:
 	var q := Nations.side(teams[rival()], shirt(), men(), more_()); q.mood = NERVE[stage()]; if stage() >= 2: q.plan = {"style": 1, "press": 2, "ball": 1} # from the semi-final on they come at you
@@ -110,6 +110,7 @@ func table(g: int) -> Array:
 
 func finish(mine: int, theirs: int, there := true) -> void:
 	if state != "on": return
+	if there and main.globe: main.globe.abroad(self, mine, theirs)
 	var at := stage(); var foe_ := name_of(rival()); var beat := mine > theirs; var got: int = PAYS[kind][at] if beat else 1 if at == 0 and mine == theirs and not road() else 0; var head := "A WIN" if beat else "A DRAW" if mine == theirs else "BEATEN"
 	if grouped():
 		var d := day(); for g in groups_(): for q in DAYS[d % 3]:
