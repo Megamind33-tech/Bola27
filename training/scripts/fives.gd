@@ -1184,6 +1184,21 @@ func order(what: String) -> void:
 	if k.order == "long" and main._stick < 0: for r in sides[0].men: if r != k.me and r.position.x * sides[0].dir > s_x(): sides[0].sent = r
 func s_x() -> float: return sides[0].sent.position.x * sides[0].dir if sides[0].sent else -99.0
 
+## THROUGH: for whom, and where in front of him? The way the thumb points counts, how long the key was held says how far; of what is left, where nobody else is first. [who, where]
+func _gap(m: Runner, way: Vector2, p: float) -> Array:
+	var s := sides[0]; var them := sides[1]; var most := -9.0; var got := []; var k := flat(them.men[0].position)
+	for r in s.men:
+		if r == m or r == s.men[0] or r.state not in READY: continue
+		var gone := flat(r.position + r.mind.velocity() * 0.45)
+		for turn: float in [-0.9, -0.45, 0.0, 0.45, 0.9]:
+			for far: float in [2.0, 3.5, 5.0, 6.5]:
+				var q := gone + Vector2(s.dir, 0).rotated(turn) * far; if absf(q.x) > L - 2.0 or absf(q.y) > B - 1.2: continue
+				var e := q - flat(ball.spot); if e.length() < 3.0 or e.length() > 22.0 or k.distance_to(q) < far + 0.5: continue
+				var a := absf(way.angle_to(e)); if a > 1.0: continue
+				var x := _nearest(up(q), 1); var w := minf(minf(_race_to(ball.spot, up(q), 4.0, them), (flat(x.position + x.mind.velocity() * 0.4).distance_to(q) - far) / 5.4 + 0.25), 0.3)
+				w += -0.5 * a - 0.05 * absf(far - (2.0 + 4.5 * clampf(p, 0.0, 1.0))); if w > most: most = w; got = [r, q]
+	return got
+
 func kick(kind: String, p: float, rush: bool, blast := false) -> void:
 	var m: Runner = main.man; if m.ball != ball: return
 	if waits: _early = [kind, p, rush, blast]; return # as soon as the whistle goes
@@ -1193,7 +1208,10 @@ func kick(kind: String, p: float, rush: bool, blast := false) -> void:
 	if kind == "lob" and st.length() <= 0.12 and m.position.x * s.dir > 4.0: way = flat(s.goal.position - Vector3(4.0 * s.dir, 0, 0) - m.position) # from the side, with no way given: into the middle
 	if kind == "through": # not to his feet but in front of him, for him to run on to
 		var to := aim(way); if to == null: m.touch.ask("side", p, null, rush); return
-		var at := flat(to.position + to.mind.velocity() * 0.4) + (Vector2(s.dir, 0) + way.normalized() * 0.5).normalized() * (2.5 + 4.0 * p); at.x = clampf(at.x * s.dir, -L + 2.0, L - 3.0) * s.dir; at.y = clampf(at.y, -B + 1.5, B - 1.5); m.touch.ask("side", p, to, rush, up(at)); return
+		var best := _gap(m, way, p); if best.is_empty(): m.touch.ask("side", p, to, rush); return # no room in front of anybody: to his feet
+		var on: Runner = best[0]; var at: Vector2 = best[1]; m.touch.ask("side", p, on, rush, up(at))
+		if m.touch.asked == "side": stats.through[0] += 1; s.run = on; s.run_for = 3.0; s.run_to = up((at + (at - flat(on.position)).normalized() * 3.0).clamp(Vector2(1.5 - L, 1.5 - B), Vector2(L - 1.5, B - 1.5))) # and he goes
+		return
 	if kind != "hard": m.touch.ask(kind, p, aim(way), rush); return
 	var g := sides[0].goal.position; var e := flat(g - m.position); if st.length() <= 0.12 or absf(way.angle_to(e)) > 1.2: way = e # SHOOT is at goal
 	var x := maxf(e.x * s.dir, 0.5); var z := clampf(m.position.z + way.y / maxf(way.x * s.dir, 0.1) * x, -Goal.W, Goal.W); var gap := signf(-sides[1].men[0].position.z + 0.001)

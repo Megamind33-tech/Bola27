@@ -491,7 +491,7 @@ func _fit(m: Mover, clip: String, at: float) -> float:
 
 ## He gets no time to set himself: sprinting when he is told, or half a second gone and still not facing it. Then he hits it as he stands.
 ## In a match he answers at once: the longer the key is down the less he minds how it looks. 0..1
-func _urge() -> float: return clampf((_asked_for - 2) / 14.0, 0.0, 1.0) if not _calmly() else 0.0
+func _urge() -> float: return clampf((_asked_for + 1) / 7.0, 0.0, 1.0) if not _calmly() else 0.0
 func _hasty(m: Mover) -> bool: return asked != "" and not _calmly() and _asked_for > 2 or asked != "" and asked != "lob" and (rushed and _asked_for > 6 or _asked_for > 30 and absf(wrapf(way - m.facing, -PI, PI)) > 0.6)
 
 ## The kicks that can send it the way it has to go from how he is facing: straight on he turns his body to it, to the side he opens his leg, behind him he uses his heel.
@@ -506,7 +506,7 @@ func _best(m: Mover) -> Array:
 	var got := []; var least := 9.0
 	for clip: String in _ways(m):
 		var at := 0.0; var hit: float = Mover.clips[clip].hit
-		while at < hit - (WIND if blast else lerpf(0.36, 0.27, _urge())):
+		while at < hit - (WIND if blast else lerpf(0.36, 0.24, _urge())):
 			var e := _fit(m, clip, at) + (hit - at) * 1.2; if e < least: least = e; got = [clip, at, least]
 			at += 1.0 / 32.0
 	return got

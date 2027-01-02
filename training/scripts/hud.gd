@@ -128,7 +128,7 @@ class Plate extends Control:
 
 func build(m) -> void:
 	main = m; set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; add_child(stick); add_child(score); add_child(chart); add_child(plate); plate.mouse_filter = MOUSE_FILTER_IGNORE; add_child(special); special.mouse_filter = MOUSE_FILTER_IGNORE; chart.fives = m.fives
-	for d: Array in [["SHOOT", Vector2(-462, -276), 128], ["PASS", Vector2(-319, -152), 128], ["LOB", Vector2(-176, -276), 128], ["THROUGH", Vector2(-319, -400), 128], ["SPRINT", Vector2(-160, -136), 112], ["TRICK", Vector2(-462, -136), 112]]:
+	for d: Array in [["SHOOT", Vector2(-420, -262), 124], ["PASS", Vector2(-288, -142), 124], ["LOB", Vector2(-156, -262), 124], ["THROUGH", Vector2(-288, -376), 124], ["SPRINT", Vector2(-142, -126), 108], ["TRICK", Vector2(-424, -126), 108]]:
 		var k := Key.new(); k.kind = d[0]; k.word = d[0]; k.size = Vector2(d[2], d[2]); k.set_meta("at", d[1]); k.mouse_filter = MOUSE_FILTER_IGNORE; add_child(k); keys[d[0]] = k; k.set_meta("by", -1)
 	pause = Ui.box(self, Rect2(0, 0, 64, 52), Color(0.02, 0.03, 0.05, 0.42), 8); for i in 2: Ui.box(pause, Rect2(22 + 13 * i, 14, 7, 24), Color.WHITE, 2)
 	add_child(rate); rate.add_theme_font_override("font", Ui.font()); rate.add_theme_font_size_override("font_size", 20); rate.modulate.a = 0.8; add_child(sums); sums.visible = false; add_child(strip); strip.visible = false; add_child(toast); toast.visible = false; for q: Control in [sums, strip, toast]: q.mouse_filter = MOUSE_FILTER_IGNORE
@@ -137,7 +137,7 @@ func build(m) -> void:
 	place_()
 
 func place_() -> void:
-	var s := get_viewport().get_visible_rect().size; stick.position = Vector2(206, s.y - 178); score.position = Vector2(44, 26); chart.position = Vector2(s.x / 2.0 - 40.0, s.y - 62); pause.position = Vector2(s.x - 108, 22); rate.position = Vector2(44, 76); plate.position = Vector2(44, s.y - 50); special.position = s + Vector2(-462 - 20 - 148, -276 - 12 - 44)
+	var s := get_viewport().get_visible_rect().size; stick.position = Vector2(206, s.y - 178); score.position = Vector2(44, 26); chart.position = Vector2(s.x / 2.0 - 40.0, s.y - 62); pause.position = Vector2(s.x - 108, 22); rate.position = Vector2(44, 76); plate.position = Vector2(44, s.y - 50); special.position = s + Vector2(-420 - 20 - 148, -262 - 12 - 44)
 	for k: String in keys: keys[k].position = s + (keys[k].get_meta("at") as Vector2) + Vector2(-20, -12)
 
 func show_() -> void:
@@ -161,6 +161,7 @@ func show_() -> void:
 	_aids(f)
 	var bare: bool = over or again or f.on and (f.phase in ["goal", "intro"] or f.laws and f.laws.taker and f.cut_ < Fives.CUT) # the glass is cleared for the pictures
 	score.visible = f.on and f.phase != "intro"; stick.visible = not bare; pause.visible = not again and not over and not (f.on and f.phase == "intro"); chart.visible = f.on and not bare; plate.visible = plate.visible and not bare; special.visible = special.visible and not bare; for k: String in keys: keys[k].visible = not bare and (keys[k].word != "" or k in ["SPRINT", "TRICK"])
+	if f.on and not bare: _clears(f)
 	if f.on and f.watched:
 		stick.visible = false; for k: String in keys: keys[k].visible = false
 		chart.position = Vector2(get_viewport().get_visible_rect().size.x - 150.0, 150.0)
@@ -170,6 +171,18 @@ func show_() -> void:
 	elif not see: _booked = null
 	booked.visible = see; if see: booked.position.x = -760.0 * (1.0 - Tv.ease_((bk[2] - 0.35) / 0.4)) - 760.0 * Tv.ease_((bk[2] - 3.0) / 0.4)
 	if over or goal or again: main.word.modulate.a = 0.0 # the picture says it
+
+## A man or the ball behind a key: it goes thin, so that he is seen through it.
+func _clears(f: Fives) -> void:
+	var at := PackedVector2Array(); var cam: Camera3D = main.cam; var dt := minf(get_process_delta_time(), 0.05)
+	for s in f.sides: for r in s.men:
+		if not cam.is_position_behind(r.position): for h: float in [0.2, 0.9, 1.6]: at.append(cam.unproject_position(r.position + Vector3(0, h, 0)))
+	if not cam.is_position_behind(f.ball.position): at.append(cam.unproject_position(f.ball.position))
+	for k: String in keys:
+		var c: Control = keys[k]; if not c.visible: continue
+		var mid := c.position + c.size / 2.0; var near := 999.0
+		for p in at: near = minf(near, p.distance_to(mid))
+		c.modulate.a = move_toward(c.modulate.a, 0.32 if near < c.size.x * 0.5 + 8.0 and not keys[k].down else 1.0, dt * 5.0)
 
 ## His name and his breath, and how near his special shot is.
 var plate := Plate.new()
