@@ -112,13 +112,52 @@ def even(x,w,F,n): # a value for each welded corner, spread over its neighbours
     for _ in range(n):s=np.zeros_like(o);np.add.at(s,E[:,0],o[E[:,1]]);o=.5*o+.5*(s.T/k).T
     return o
 
+def sleeves(body,old): # a goalkeeper: the footballer's shirt, its short sleeves opened above the hem and grown on from those very corners down into his gloves; the gloves are those of art/keeper.py
+    names=[J['nodes'][i]['name'] for i in J['skins'][0]['joints']];IB=acc(J['skins'][0]['inverseBindMatrices']).reshape(-1,4,4).transpose(0,2,1);at={k:np.linalg.inv(q)[:3,3] for k,q in zip(names,IB)}
+    e=np.minimum(body['U'][:,0],1-body['U'][:,0]);v=body['U'][:,1];shirt=np.round(body['C'][:,0],1)==.2;cut=shirt&((v>.30)&(v<.66)&(e<.285)|(v>=.57)&(e<.25));gone=cut[body['I']].any(1)
+    from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_components
+    f,w=weld(body['P']);P=body['P'][f];F=w[body['I'][~gone]];k=connected_components(coo_matrix((np.ones(len(F)*2),(np.r_[F[:,0],F[:,1]],np.r_[F[:,1],F[:,2]])),(len(P),)*2),directed=False)[1];main=np.bincount(k[F[:,0]]).argmax();gone[np.nonzero(~gone)[0][k[F[:,0]]!=main]]=True;arm=body['I'][gone];parts=[]
+    def pick(m,I):u,i=np.unique(I,return_inverse=True);return {k:m[k][u] for k in 'PUVCWB'}|{'I':i.reshape(-1,3)}
+    parts.append(pick(body,body['I'][~gone]));glove=old['C'][:,0]>.9;parts.append(pick(old,old['I'][glove[old['I']].all(1)]));F=w[body['I'][~gone]];E={}
+    for a,b in np.r_[F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]:E[a,b]=1
+    nxt={b:a for a,b in E if (b,a) not in E and abs(P[a][0])>.2} # round each opening, the way the new cloth has to run
+    low=np.unique(arm[(body['U'][arm][...,1]>=.60).all(1)]);skin=body['P'][low] # his arm as it is under the cloth
+    for side,sign in(('L',1),('R',-1)):
+        S,El,H=(at[f'Bip01 {side} {q}'] for q in('UpperArm','Forearm','Hand'));sign=np.sign(S[0]);go=[i for i in nxt if P[i][0]*sign>0];print('opening',len(go),'x',sorted(set(round(abs(P[i][0]),2) for i in go)));ring=[go[0]]
+        while nxt[ring[-1]]!=ring[0]:ring.append(nxt[ring[-1]])
+        assert len(ring)==len(go),(len(ring),len(go));u,q_=unit(El-S),unit(H-El);l1,l2=np.linalg.norm(El-S),np.linalg.norm(H-El);t=np.linspace(0,1,40)[:,None];k=.05;c=np.concatenate([S+u*np.linspace(0,l1-k,30)[:,None],(1-t)**2*(El-u*k)+2*t*(1-t)*El+t*t*(El+q_*k),El+q_*np.linspace(k,l2+.1,40)[:,None]]);keep=np.r_[True,np.linalg.norm(np.diff(c,axis=0),axis=1)>1e-6];c=c[keep];d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(c,axis=0),axis=1))];X=lambda x:np.stack([np.interp(x,d,c[:,z]) for z in range(3)],-1);wrist=d[np.argmin(np.linalg.norm(c-H,axis=1))];elbow=l1-.01
+        def frame(x):t=unit(X(x+.004)-X(x-.004));a=unit(np.array([0,1.,0])-t[...,1:2]*t);return t,a,np.cross(t,a)
+        def polar(p):
+            x=d[cKDTree(c).query(p)[1]]
+            for _ in range(4):t,a,b=frame(x);x=x+((p-X(x))*t).sum(-1)
+            t,a,b=frame(x);q=p-X(x);return x,np.arctan2((q*b).sum(-1),(q*a).sum(-1)),np.linalg.norm(q,axis=-1)
+        mine=skin[skin[:,0]*sign>0];sx,sa,sr=polar(mine);Q=P[ring];x0,a0,r0=polar(Q);turn=np.unwrap(a0);assert abs(abs(turn[-1]-turn[0]+((a0[0]-turn[-1]+np.pi)%(2*np.pi)-np.pi))-2*np.pi)<.01,'the opening does not go round once'
+        def flesh(x,a): # how far out his skin is, evened over a few centimetres
+            o=np.zeros(len(x))
+            for i in range(len(x)):
+                da=(sa-a[i]+np.pi)%(2*np.pi)-np.pi;g_=np.exp(-((sx-max(x[i],.235))/.016)**2-(da/.34)**2)+1e-12;o[i]=(g_*sr).sum()/g_.sum()
+            return o
+        K=38;M=len(ring);end=wrist-.012;n0=len(ring)+1;cols=np.r_[0:M,0];R=[];U=[];G=[];par=np.r_[0,np.cumsum(abs((np.diff(np.r_[a0,a0[0]])+np.pi)%(2*np.pi)-np.pi))]/(2*np.pi)
+        for k in range(K+1):
+            f_=k/K;x=x0+(end-x0)*f_;s=x-x0;z=st(0,.14,s);h=flesh(x,a0);loose=.013-.0065*st(.5,1.,f_)+.004*np.exp(-((x-elbow)/.05)**2);h=h+loose
+            fold=(.0028*np.sin(x*150+1.6*np.sin(a0+1)+sign)*np.exp(-((x-elbow)/.07)**2)+.0020*np.sin(x*118-1.3*np.cos(a0))*st(.74,.86,f_)*(1-st(.95,1.,f_))+.0016*np.sin(2*a0+x*46))*st(.0,.05,s)
+            r=r0*(1-z)+h*z+fold;t,a,b=frame(x);p=X(x)+(np.cos(a0)[:,None]*a+np.sin(a0)[:,None]*b)*r[:,None]
+            if k==0:p=Q.copy()
+            R.append(p[cols]);U.append(np.c_[.355+.29*(1-abs(2*par-1)),np.full(M+1,.63+.205*f_)]);G.append(np.r_[s,s[0]])
+        R,U,G=(np.concatenate(q) for q in(R,U,G));full=np.zeros((len(low),len(names)));full[np.arange(len(low))[:,None],body['B'][low]]=0;np.add.at(full,(np.arange(len(low))[:,None],body['B'][low]),body['W'][low]);hemw=np.zeros((M,len(names)));np.add.at(hemw,(np.arange(M)[:,None],body['B'][f[ring]]),body['W'][f[ring]])
+        d2=((skin[None]-R[:,None])**2).sum(-1);k_=np.exp(-(d2-d2.min(1,keepdims=True))/(2*.018**2));W=(k_@full)/k_.sum(1,keepdims=True);z=st(0,.07,G)[:,None];W=hemw[np.tile(cols,K+1)]*(1-z)+W*z;B=np.argsort(-W,1)[:,:4];W=np.take_along_axis(W,B,1);W/=W.sum(1,keepdims=True)
+        I=[]
+        for k in range(K):
+            for i in range(M):a=k*(M+1)+i;I+=[(a,a+1,a+M+1),(a+1,a+M+2,a+M+1)]
+        I=np.array(I);ax=X(polar(R)[0]);n=np.cross(R[I[:,1]]-R[I[:,0]],R[I[:,2]]-R[I[:,0]]);
+        if ((R[I[:,0]]-ax[I[:,0]])*n).sum()<0:I=I[:,::-1]
+        parts.append(dict(P=R,U=U,V=np.tile([9.,-.3],(len(R),1)),C=np.tile([.2,0,0,1.],(len(R),1)),W=W,B=B,I=I));print('sleeve',side,M,'round, from',x0.min().round(3),'to',round(end,3))
+    o=0;I=[]
+    for q in parts:I.append(q['I']+o);o+=len(q['P'])
+    return {k:np.concatenate([q[k] for q in parts]) for k in 'PUVCWB'}|{'I':np.concatenate(I)}
 def dense(name):
-    m=mesh(name)
-    if name.startswith('Keeper'): # what is left of the short sleeves stuck out through the long ones
-        from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_components
-        _,w=weld(m['P']);F=w[m['I']];n=w.max()+1;k=connected_components(coo_matrix((np.ones(len(F)*2),(np.r_[F[:,0],F[:,1]],np.r_[F[:,1],F[:,2]])),(n,n)),directed=False)[1];trunk=np.bincount(k).argmax();gone=(k[F[:,0]]==trunk)&(abs(m['P'][m['I']][...,0]).min(1)>.285)&(m['P'][m['I']][...,1].min(1)>1.1);m['I']=m['I'][~gone];print('hidden sleeve taken out:',int(gone.sum()),'triangles')
-    glove=m['C'][:,0]>.9;m=rounder(m,glove);f,w=weld(m['P']);P=m['P'][f];F=w[m['I']];F=F[(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2])]
-    leg,arm,hand=[q[f] for q in regions(m)];zone=m['C'][f,0];cloth=np.where((zone<.5),1.,.35);bare=(abs(P[:,0])>.30)&(zone<.3)&(P[:,1]<1.30)|(zone<.5)&(P[:,1]<.62);cloth[bare]=0
+    m=mesh(name);glove=m['C'][:,0]>.9;m=sleeves(rounder(mesh('Body_0'),np.zeros(len(mesh('Body_0')['P']),bool)),rounder(m,glove)) if name.startswith('Keeper') else rounder(m,glove);f,w=weld(m['P']);P=m['P'][f];F=w[m['I']];F=F[(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2])]
+    leg,arm,hand=[q[f] for q in regions(m)];zone=m['C'][f,0];cloth=np.where((zone<.5),1.,.35);bare=(abs(P[:,0])>.30)&(zone<.3)&(P[:,1]<1.30)&(not name.startswith('Keeper'))|(zone<.5)&(P[:,1]<.62);cloth[bare]=0
     still=(zone>.7)|(np.isin(f,np.nonzero(m['C'][:,0]>.9)[0]))
     # what the modeller left angular: a little evening out that keeps the volume, not on hands, boots, collar and hems
     hard={v for e in creases(P,F) for v in e};keep=np.zeros(len(P));keep[list(hard)]=1;keep=np.maximum(keep,np.maximum(hand>.3,still));free=(1-np.minimum(even(keep,w,F,1)*1.6,1))[:,None]
@@ -169,6 +208,9 @@ def pictures(m):
     leg=skin&(Y<.75);calm=nd.gaussian_filter(r,(5,5,0));r[leg]=r[leg]*.45+calm[leg]*.55 # the photographed knee was pressed in like a bruise
     f,wl=weld(m['P']);F=wl[m['I']];E=np.array(list(creases(m['P'][f],F,-2)));q=m['P'][f];ring=np.concatenate([q[E[:,0]]*(1-k)+q[E[:,1]]*k for k in np.linspace(0,1,24)]);ring=ring[ring[:,1]>1.45];dc=cKDTree(ring).query(L[...,:3].reshape(-1,3))[0].reshape(N,N)*1000;cloth=on&~skin&(zone<.5);shirt=cloth&(zone<.3);cuff=shirt&old&(side>534)&(side<562)&(yy>650)&(yy<1180);up=nd.distance_transform_edt(~cuff)*mm;hemd=nd.distance_transform_edt(~(skin&(zone<.5)&(zone>.3)))*mm;hem=cloth&(zone>.3)&old;hemd=nd.distance_transform_edt(~hem)*mm
     print('collar',int((shirt&(dc<15)).sum()),'cuffs',int(cuff.sum()),'hem',int(hem.sum()));trim=nd.gaussian_filter(((shirt&(dc<15))|cuff|hem).astype(np.float32),.8)
+    # the creases pressed into the old shirt were so steep that a light one (the goalkeeper's yellow) had dark blots on its chest: they stay, but shallower, and no steeper than cloth hangs
+    calm=nd.gaussian_filter((shirt).astype(np.float32),2)[...,None];v=r[...,:2]-.5;big=np.linalg.norm(v,axis=-1,keepdims=True);print('creases, steepest 1 %% of the shirt %.3f'%np.percentile(big[shirt],99));v=v*.075*np.tanh(big/.11)/np.maximum(big,1e-4);r[...,:2]=r[...,:2]*(1-calm)+(v+.5)*calm
+    l_=c.mean(-1);wide=nd.gaussian_filter(l_*shirt,40)/np.maximum(nd.gaussian_filter(shirt.astype(np.float32),40),1e-3);c=c*(1+calm*((wide*(1+.16*np.tanh((l_/np.maximum(wide,.02)-1)/.16))/np.maximum(l_,.02))[...,None]-1))
     # seams: two rows of thread, 3 mm stitches
     H=np.zeros((N,N),np.float32);dash=st(-.35,.35,np.sin((xx+yy)*mm*2*np.pi/3.4))
     def row(d,at,where):return np.where(where,g(d,at,.75)*dash,0)
