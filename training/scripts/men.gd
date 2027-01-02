@@ -6,13 +6,26 @@ const HEADS := ["m007", "m301", "m016", "m019", "m300", "m026", "m006", "m027", 
 const KIN := {40: [4, -1, 0.46, [0.01, 0.04, 0.03, 0.24]], 41: [34, -1, 0.72, [0.05, 0.10, -0.02, 0.16]], 42: [0, -1, 0.74, [-0.05, -0.08, 0.06, 0.04]], 43: [28, -1, 0.66, [0.055, 0.07, -0.05, 0.10]], 44: [34, -1, 1.18, [-0.05, -0.03, 0.08, -0.08]], 45: [26, -1, 0.50, [0.02, 0.05, 0.03, 0.20]], 46: [0, -1, 0.78, [0.06, 0.09, 0.03, 0.10]], 47: [6, -1, 0.50, [-0.01, 0.03, 0.02, 0.22]]}
 const MANY := 48
 static func of(l: int) -> int: return KIN[l][0] if KIN.has(l) else l
-## A corner of a head, moved as his shape asks. The neck stays where the shirt expects it.
+## The shape of every man's head, so that no two are alike (art/heads.py finds them and measures it): wide, jaw, long, how broad the nose; then in millimetres nose out, nose down, cheekbones, chin, brow, ears, lips.
+const LOOK := [[-0.007, -0.024, -0.001, 0.007, 1.021, 0.517, 0.802, -0.696, 0.585, -0.812, 0.258], [-0.028, -0.062, -0.003, 0.069, 2.034, -0.469, 0.077, 0.078, -1.338, -2.62, 0.057], [0.024, 0.066, 0.024, -0.119, -2.016, -0.68, -1.434, -2.637, 1.376, 2.154, 0.641], [0.022, -0.047, -0.018, 0.101, 1.77, 1.534, 0.093, 1.046, 1.428, 0.84, -0.99], [0.027, -0.026, -0.009, 0.114, 1.495, -0.523, -1.508, -0.656, -0.419, 2.072, 0.094], [-0.025, -0.066, 0.029, -0.084, 1.913, -0.377, -1.98, 1.974, 0.708, 2.613, 0.1], [0.026, -0.04, 0.04, 0.042, -1.576, -1.819, 1.929, 1.053, 0.734, -0.455, -0.989], [0.03, 0.007, 0.018, -0.008, -1.6, 0.627, -1.164, -0.289, -0.957, 2.142, -0.255], [-0.028, 0.067, -0.02, 0.114, -1.267, -0.548, 2.167, -1.453, 1.056, 1.774, -0.245], [0.019, -0.032, 0.008, -0.098, -1.85, 1.767, 1.675, -1.96, 0.505, 1.108, 0.072], [0.014, 0.007, 0.035, -0.049, 1.068, -0.681, 1.926, -1.168, -1.511, -0.074, 0.491], [-0.029, 0.058, 0.022, 0.047, -2.343, 0.749, 0.983, -0.965, 1.019, 2.61, -0.604], [0.012, 0.043, 0.006, -0.096, 1.691, 0.612, 1.482, 1.536, -0.982, 2.448, 0.679], [-0.027, 0.058, 0.008, -0.043, -1.331, -1.858, -2.112, 0.876, -0.07, -0.96, -0.078], [-0.03, 0.039, -0.011, 0.022, 0.793, 1.368, 2.157, 0.925, -0.172, 1.315, 0.509], [0.027, 0.061, 0.011, -0.004, 1.811, 0.116, 1.72, 0.707, 1.162, 1.695, -0.239], [-0.02, -0.062, -0.035, 0.023, -0.233, 0.459, -0.687, -2.34, -1.026, 2.475, 0.65], [-0.02, -0.063, -0.034, 0.014, -2.278, 1.233, 1.373, 2.453, 1.273, 0.648, -0.883], [0.016, -0.052, -0.012, -0.118, -1.293, -1.765, 0.561, 1.233, 0.865, 2.552, 1.142], [0.017, -0.066, -0.012, 0.046, -0.985, 0.356, 0.67, -2.423, 1.535, 0.534, -0.362], [0.007, 0.008, -0.012, -0.071, 0.64, -0.031, 1.428, 1.711, 0.037, 1.938, -0.46], [0.012, -0.031, -0.035, 0.03, 1.95, 0.974, -0.153, -0.638, 0.154, -2.527, 0.636], [-0.028, -0.023, -0.016, 0.098, 2.352, 0.332, -1.279, 1.577, -0.071, 0.705, -0.131], [-0.007, 0.052, -0.021, 0.071, 0.048, 1.357, 1.827, 2.309, -1.496, 2.101, -0.243], [-0.035, 0.077, -0.051, 0.071, 2.141, -1.931, -1.16, -1.55, -0.967, 1.062, -0.223], [-0.015, 0.085, 0.005, 0.116, 0.613, -0.113, -2.623, 2.308, -0.363, -2.52, -1.289], [-0.034, -0.021, -0.052, -0.14, 0.663, -0.224, -1.278, 1.186, -1.722, 2.711, -0.663], [-0.037, 0.021, 0.037, 0.151, -3.477, 2.066, -2.744, 1.544, 1.92, -1.156, -1.272], [0.033, 0.078, -0.041, -0.086, -2.053, -0.529, 1.508, -3.608, 1.276, -2.959, 0.642], [-0.02, 0.079, 0.008, 0.079, 3.135, -1.271, -2.802, 0.962, 0.436, 2.636, 0.239], [0.035, 0.08, -0.008, 0.079, 1.143, 1.007, -1.826, -3.426, -1.857, 0.981, 0.245], [0.031, 0.062, -0.002, 0.041, 0.795, -0.402, -2.168, -3.981, 1.266, -2.512, -0.708], [0.011, -0.086, -0.044, 0.018, 0.916, -1.071, -0.166, -2.946, -0.892, 0.593, -0.54], [-0.022, 0.069, 0.024, -0.041, 3.026, 0.007, -2.696, 2.36, -0.704, -2.653, 1.423], [0.035, -0.036, -0.036, -0.078, 2.685, -1.518, 2.524, -0.802, 0.761, 0.08, 0.026], [-0.035, -0.085, -0.017, -0.152, 3.139, 0.001, -0.909, 3.717, 1.437, 2.939, -0.077], [-0.022, 0.081, -0.052, 0.093, 0.666, -1.843, 0.457, 2.258, 1.748, 0.76, 1.394], [0.034, 0.082, 0, 0.137, -0.997, 0.702, 1.175, 0.409, -0.169, -0.91, -0.023], [0.032, -0.082, 0.044, 0.11, -1.152, -0.343, 0.945, 1.368, -1.73, 1.515, -0.3], [0.04, 0.089, -0.025, -0.082, 0.384, 1.376, -0.819, -3.764, 0.956, 2.559, -1.498], [0.001, 0.05, 0.042, 0.192, -1.363, -1.708, 0.884, 1.745, 1.935, -3.209, 0.911], [0.052, 0.127, -0.024, 0.183, 1.424, 1.703, 1.568, 3.245, 1.625, -1.638, -0.791], [-0.06, -0.08, 0.072, -0.006, -1.726, -0.136, 2.277, 3.356, -1.626, 0.04, 0.414], [0.066, 0.086, -0.058, 0.072, -2.331, 1.55, 2.922, 0.783, 0.177, 3.247, -0.247], [-0.054, -0.038, 0.068, -0.08, 2.988, -1.525, -2.085, -0.935, 2.102, 1.851, 0.401], [0.01, 0.027, 0.036, 0.224, -3.075, -1.301, -1.226, 0.802, 1.95, -2.984, 0.758], [0.056, 0.1, 0.033, 0.1, -0.94, 0.664, -1.563, 3.89, -2.037, 1.915, -1.295], [-0.018, 0.045, 0.03, 0.24, -1.376, -1.436, -2.922, -2.985, -2.174, -3.356, -1.249]]
+## With his mouth open the upper teeth of some hid behind the lip: how far they come down and forward then, in millimetres, and how much the row turns (a thousandth of a metre for every metre from the middle).
+const BITE := {0: [4, 0, -70], 2: [3, 0, 70], 3: [3, 0, -70], 5: [0, 8, 0], 7: [0, 8, 0], 8: [0, 8, 0], 13: [0, 8, -70], 16: [3, 0, 0], 18: [0, 8, 0], 19: [3, 0, -70], 24: [6, 3, 70], 26: [3, 0, 70], 27: [0, 3, 0], 28: [6, 0, -70], 29: [0, 8, 0], 32: [6, 3, 70], 33: [6, 0, -70], 34: [6, 0, -70], 36: [0, 3, 60], 37: [6, 0, 70], 41: [6, 0, -70], 42: [4, 0, -70], 43: [9, 0, 70], 44: [6, 0, -70], 45: [3, 0, 70], 46: [3, 0, -70]}
+## A corner of a head, moved as his shape asks. The neck stays where the shirt expects it. The same sums as in art/heads.py.
+static func _g(at: float, c: float, w: float) -> float: var d := (at - c) / w; return exp(-d * d)
 static func shape(p: Vector3, q: Array) -> Vector3:
 	var on := smoothstep(1.545, 1.60, p.y); if on <= 0.0: return p
-	var front := smoothstep(-0.03, 0.06, p.z); var low := 1.0 - smoothstep(1.60, 1.665, p.y); var n := exp(-pow(p.x / 0.021, 2.0) - pow((p.y - 1.643) / 0.016, 2.0)) * smoothstep(0.085, 0.115, p.z)
-	return Vector3(p.x * (1.0 + on * (q[0] + q[1] * low * (0.35 + 0.65 * front) + q[3] * n * 1.6)), p.y - on * q[2] * front * maxf(1.668 - p.y, 0.0) + on * q[2] * 0.3 * maxf(p.y - 1.70, 0.0), p.z + on * front * low * q[1] * 0.02 - n * q[3] * 0.008)
+	var front := smoothstep(-0.03, 0.06, p.z); var low := 1.0 - smoothstep(1.60, 1.665, p.y); var n := _g(p.x, 0.0, 0.021) * _g(p.y, 1.643, 0.016) * smoothstep(0.085, 0.115, p.z) if p.z > 0.085 else 0.0
+	var s := signf(p.x); var x := absf(p.x); var o := Vector3.ZERO
+	if p.z < 0.06: # behind the cheeks only his ears
+		if x > 0.066: o.x = s * q[9] * _g(p.y, 1.665, 0.03) * smoothstep(0.066, 0.082, x) * _g(p.z, -0.005, 0.035)
+		if p.z > -0.03: var b := _g(p.y, 1.655, 0.018) * front; o.z = q[6] * _g(x, 0.055, 0.022) * b + q[7] * _g(x, 0.0, 0.03) * _g(p.y, 1.583, 0.016) * front; o.x += s * q[6] * 0.7 * _g(x, 0.06, 0.02) * b
+	elif p.y < 1.76 and p.y > 1.54:
+		var tip: float = _g(x, 0.0, 0.016) * smoothstep(0.10, 0.125, p.z); var bone: float = _g(p.y, 1.655, 0.018) * front
+		o.z = q[4] * tip * _g(p.y, 1.645, 0.016) + q[6] * _g(x, 0.055, 0.022) * bone + q[7] * _g(x, 0.0, 0.03) * _g(p.y, 1.583, 0.016) * front + q[8] * _g(p.y, 1.708, 0.014) * smoothstep(0.06, 0.10, p.z) + q[10] * _g(x, 0.0, 0.024) * _g(p.y, 1.617, 0.012) * smoothstep(0.08, 0.11, p.z)
+		o.y = -q[5] * tip * _g(p.y, 1.638, 0.012); o.x = s * (q[6] * 0.7 * _g(x, 0.06, 0.02) * bone + q[9] * _g(p.y, 1.665, 0.03) * smoothstep(0.066, 0.082, x) * _g(p.z, -0.005, 0.035))
+	return o * 0.001 + Vector3(p.x * (1.0 + on * (q[0] + q[1] * low * (0.35 + 0.65 * front) + q[3] * n * 1.6)), p.y - on * q[2] * front * maxf(1.668 - p.y, 0.0) + on * q[2] * 0.3 * maxf(p.y - 1.70, 0.0), p.z + on * front * low * q[1] * 0.02 - n * q[3] * 0.008)
 ## The skin of each face beside the arms of the kit's picture (art/skin.py measures it: the two lightest of neck, cheeks, under the eyes and forehead, so that no beard counts).
-const TONES := [Vector3(0.192, 0.189, 0.174), Vector3(0.297, 0.268, 0.233), Vector3(0.614, 0.595, 0.524), Vector3(1.037, 1.168, 1.178), Vector3(0.663, 0.608, 0.535), Vector3(0.362, 0.326, 0.286), Vector3(0.419, 0.399, 0.319), Vector3(0.885, 0.871, 0.981), Vector3(0.987, 1.149, 1.072), Vector3(0.446, 0.434, 0.393), Vector3(0.916, 0.867, 0.763), Vector3(0.493, 0.52, 0.458), Vector3(0.831, 0.71, 0.648), Vector3(0.938, 1.016, 0.98), Vector3(1.135, 1.2, 1.196), Vector3(1.004, 1.007, 0.886), Vector3(0.219, 0.213, 0.199), Vector3(0.874, 0.849, 0.793), Vector3(0.853, 0.866, 0.87), Vector3(0.81, 0.923, 0.85), Vector3(1.07, 1.103, 1.125), Vector3(0.932, 1.05, 1.036), Vector3(0.805, 0.914, 0.931), Vector3(0.932, 0.982, 0.989), Vector3(0.765, 0.672, 0.647), Vector3(0.954, 0.876, 0.866), Vector3(0.497, 0.395, 0.316), Vector3(0.883, 0.779, 0.686), Vector3(0.181, 0.135, 0.109), Vector3(0.978, 0.918, 0.907), Vector3(0.458, 0.408, 0.326), Vector3(0.679, 0.697, 0.701), Vector3(0.484, 0.438, 0.35), Vector3(0.636, 0.607, 0.534), Vector3(0.192, 0.135, 0.108), Vector3(0.733, 0.755, 0.664), Vector3(0.481, 0.455, 0.364), Vector3(0.192, 0.17, 0.141), Vector3(0.293, 0.272, 0.232), Vector3(0.775, 0.865, 0.88)]
+const TONES := [Vector3(0.213, 0.211, 0.19), Vector3(0.329, 0.299, 0.253), Vector3(0.681, 0.662, 0.531), Vector3(1.139, 1.31, 1.307), Vector3(0.741, 0.671, 0.504), Vector3(0.403, 0.361, 0.312), Vector3(0.466, 0.443, 0.341), Vector3(0.972, 0.978, 1.083), Vector3(1.097, 1.279, 1.159), Vector3(0.496, 0.482, 0.423), Vector3(1.004, 0.978, 0.803), Vector3(0.547, 0.579, 0.491), Vector3(0.912, 0.801, 0.709), Vector3(1.044, 1.128, 1.065), Vector3(1.25, 1.348, 1.285), Vector3(1.117, 1.116, 0.822), Vector3(0.244, 0.236, 0.213), Vector3(0.97, 0.946, 0.851), Vector3(0.943, 0.968, 0.941), Vector3(0.902, 1.024, 0.924), Vector3(1.191, 1.226, 1.217), Vector3(1.026, 1.177, 1.133), Vector3(0.895, 1.016, 1.012), Vector3(1.03, 1.098, 1.067), Vector3(0.848, 0.754, 0.693), Vector3(1.058, 0.979, 0.924), Vector3(0.547, 0.443, 0.323), Vector3(0.969, 0.878, 0.747), Vector3(0.199, 0.152, 0.123), Vector3(1.081, 1.027, 0.993), Vector3(0.506, 0.456, 0.335), Vector3(0.827, 0.836, 0.782), Vector3(0.53, 0.496, 0.329), Vector3(0.698, 0.685, 0.481), Vector3(0.213, 0.151, 0.116), Vector3(0.823, 0.831, 0.61), Vector3(0.538, 0.504, 0.385), Vector3(0.215, 0.187, 0.152), Vector3(0.326, 0.301, 0.252), Vector3(0.867, 0.957, 0.951)]
 const BROWN := [0, 1, 2, 4, 5, 6, 9, 11, 15, 16, 26, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38] ## brown eyes
 ## lean, standard, strong, compact, tall: how wide chest (across, deep), waist, thighs, calves, arms are
 const BUILDS := [[0.96, 0.94, 0.93, 0.94, 0.95, 0.92, 0.975], [1.02, 1.01, 0.99, 1.04, 1.03, 1.04, 1.0], [1.12, 1.10, 1.05, 1.15, 1.11, 1.20, 1.035], [1.07, 1.07, 1.05, 1.15, 1.14, 1.11, 0.955], [1.02, 1.00, 0.97, 1.01, 1.00, 1.01, 1.02]]
@@ -24,18 +37,18 @@ static func form(l: int) -> Array:
 ## One corner of head or kit as he is built, standing as he was modelled, arms half out. By its place alone, so that two sides of a seam go together.
 const ALONG := Vector3(0.681, -0.732, 0.0)
 static func grown(p: Vector3, f: Array) -> Vector3:
-	var s := 1.0 if p.x >= 0.0 else -1.0; var q := Vector3(absf(p.x), p.y, p.z); var h := func(at: float, c: float, w: float) -> float: return exp(-pow((at - c) / w, 2.0))
+	var s := 1.0 if p.x >= 0.0 else -1.0; var q := Vector3(absf(p.x), p.y, p.z)
 	var a := q - Vector3(0.185, 1.43, -0.02); var t := a.dot(ALONG); var off := a - ALONG * t; var arm := smoothstep(-0.03, 0.04, t) * smoothstep(0.15, 0.10, off.length()) * smoothstep(0.17, 0.21, q.x + 0.25 * t) # on his arm
 	var move := Vector3.ZERO
-	if arm > 0.0 and t < 0.56: move += off.normalized() * arm * (f[0] * h.call(t, 0.04, 0.07) + f[6] * h.call(t, 0.17, 0.08) + f[7] * h.call(t, 0.36, 0.07))
+	if arm > 0.0 and t < 0.56: move += off.normalized() * arm * (f[0] * _g(t, 0.04, 0.07) + f[6] * _g(t, 0.17, 0.08) + f[7] * _g(t, 0.36, 0.07))
 	var trunk := 1.0 - arm
 	if trunk > 0.0 and q.x < 0.30:
 		var front := smoothstep(0.0, 0.08, q.z); var back := smoothstep(0.0, -0.07, q.z)
-		if q.y > 0.80: move += trunk * Vector3(0, 0, front * (f[1] * h.call(q.y, 1.33, 0.08) * h.call(q.x, 0.08, 0.08) + f[2] * h.call(q.y, 1.07, 0.11) * h.call(q.x, 0.0, 0.13)))
-		if q.y > 0.80: move.x += trunk * (f[1] * 0.45 * h.call(q.y, 1.32, 0.10) + f[2] * 0.6 * h.call(q.y, 1.06, 0.09)) * smoothstep(0.06, 0.14, q.x)
-		move.z -= trunk * back * f[3] * h.call(q.y, 0.93, 0.08) * h.call(q.x, 0.08, 0.07)
+		if q.y > 0.80: move += trunk * Vector3(0, 0, front * (f[1] * _g(q.y, 1.33, 0.08) * _g(q.x, 0.08, 0.08) + f[2] * _g(q.y, 1.07, 0.11) * _g(q.x, 0.0, 0.13)))
+		if q.y > 0.80: move.x += trunk * (f[1] * 0.45 * _g(q.y, 1.32, 0.10) + f[2] * 0.6 * _g(q.y, 1.06, 0.09)) * smoothstep(0.06, 0.14, q.x)
+		move.z -= trunk * back * f[3] * _g(q.y, 0.93, 0.08) * _g(q.x, 0.08, 0.07)
 		if q.y < 0.95:
-			var leg := Vector2(q.x - 0.10, q.z - 0.01); var out := leg / maxf(leg.length(), 0.02); var th: float = f[4] * h.call(q.y, 0.68, 0.11) * (0.55 + 0.45 * front); var ca: float = f[5] * h.call(q.y, 0.34, 0.07) * (0.35 + 0.65 * back); move.x += out.x * (th + ca); move.z += out.y * (th + ca)
+			var leg := Vector2(q.x - 0.10, q.z - 0.01); var out := leg / maxf(leg.length(), 0.02); var th: float = f[4] * _g(q.y, 0.68, 0.11) * (0.55 + 0.45 * front); var ca: float = f[5] * _g(q.y, 0.34, 0.07) * (0.35 + 0.65 * back); move.x += out.x * (th + ca); move.z += out.y * (th + ca)
 		if q.y > 1.44: var neck := Vector2(q.x, q.z + 0.015); var r := neck.length(); if r < 0.13: var k: float = f[8] * smoothstep(1.45, 1.50, q.y) * smoothstep(1.60, 1.54, q.y) * smoothstep(0.13, 0.08, r); neck /= maxf(r, 0.02); move.x += neck.x * k; move.z += neck.y * k
 	return Vector3((q.x + move.x) * s, q.y + move.y, q.z + move.z)
 const KILOS := [69.0, 76.0, 88.0, 75.0, 84.0] ## what each build weighs
@@ -72,19 +85,34 @@ static func body(k: int, n: int, keeps := false, wear := -1) -> Mesh:
 	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0) + 2000 * (wear + 1); if _made.has(key): return _made[key]
 	var a: Array = _raw["Wear_%s_%d" % [WEAR[wear], n] if wear >= 0 else ("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[of(l)], n]].surface_get_arrays(0); _bend(h, l); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: var q = a[i].duplicate(); q.append_array(h[i]); o[i] = q
-	var v_: PackedVector3Array = o[Mesh.ARRAY_VERTEX]; var f_ := form(l); for i in v_.size(): if v_[i].y < 1.62: v_[i] = grown(v_[i], f_)
-	o[Mesh.ARRAY_VERTEX] = v_
+	var v_: PackedVector3Array = o[Mesh.ARRAY_VERTEX]; var f_ := form(l); v_ = _each(v_, func(p: Vector3) -> Vector3: return grown(p, f_) if p.y < 1.62 else p); o[Mesh.ARRAY_VERTEX] = v_
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2].duplicate(); u.resize(many + more); o[Mesh.ARRAY_TEX_UV2] = u; var c: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); c.append_array(h[Mesh.ARRAY_COLOR])
 	o[Mesh.ARRAY_COLOR] = c; var t: PackedInt32Array = h[Mesh.ARRAY_INDEX].duplicate(); for i in t.size(): t[i] += many
 	var x: PackedInt32Array = a[Mesh.ARRAY_INDEX].duplicate(); x.append_array(t); o[Mesh.ARRAY_INDEX] = x; var f := 0
 	var name_ := "Head_%s_%d" % [HEADS[of(l)], n]; var can := _faces(of(l) > 23)
 	if n < 2 and can.heads.has(name_) and can.many[name_] == more: # what his face can do
-		for q in 4: var c_ := PackedByteArray(); c_.resize(many * 4); c_.append_array((can.data as PackedByteArray).slice(can.heads[name_] + q * more * 4, can.heads[name_] + (q + 1) * more * 4)); o[Mesh.ARRAY_CUSTOM0 + q] = c_; f |= Mesh.ARRAY_CUSTOM_RGBA8_SNORM << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + q * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
+		for q in 4:
+			var c_ := PackedByteArray(); c_.resize(many * 4); c_.append_array((can.data as PackedByteArray).slice(can.heads[name_] + q * more * 4, can.heads[name_] + (q + 1) * more * 4))
+			if q == 1 and BITE.has(l): _bite(c_, h[Mesh.ARRAY_VERTEX], h[Mesh.ARRAY_TEX_UV], BITE[l], many, can.step)
+			o[Mesh.ARRAY_CUSTOM0 + q] = c_; f |= Mesh.ARRAY_CUSTOM_RGBA8_SNORM << (Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT + q * Mesh.ARRAY_FORMAT_CUSTOM_BITS)
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, f); _made[key] = m; return m
+static func _bite(c: PackedByteArray, v: PackedVector3Array, u: PackedVector2Array, b: Array, from: int, step: float) -> void:
+	for i in v.size():
+		if u[i].x < 0.060 or u[i].x > 0.0967 or u[i].y < 0.812 or u[i].y > 0.924: continue
+		var at := (from + i) * 4; c.encode_s8(at + 1, clampi(c.decode_s8(at + 1) + roundi((v[i].x * b[2] - b[0]) * 0.001 / step), -127, 127)); c.encode_s8(at + 2, clampi(c.decode_s8(at + 2) + roundi(b[1] * 0.001 / step), -127, 127))
+## The same sum for every corner, shared out over the cores of the phone: a man is made while the match loads.
+static func _each(v: PackedVector3Array, what: Callable) -> PackedVector3Array:
+	var n := v.size(); if n < 400:
+		for i in n: v[i] = what.call(v[i])
+		return v
+	var w := 4; var got := []; got.resize(w)
+	var job := func(k: int) -> void:
+		var p := v.slice(n * k / w, n * (k + 1) / w); for i in p.size(): p[i] = what.call(p[i])
+		got[k] = p
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(job, w, w, true)); var o := PackedVector3Array(); for p in got: o.append_array(p)
+	return o
 static func _bend(a: Array, l: int) -> void:
-	if not KIN.has(l): return
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q: Array = KIN[l][3]; for i in v.size(): v[i] = shape(v[i], q)
-	a[Mesh.ARRAY_VERTEX] = v
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q: Array = LOOK[l]; a[Mesh.ARRAY_VERTEX] = _each(v, func(p: Vector3) -> Vector3: return shape(p, q))
 static var _face := [{}, {}]
 ## assets/men/faces.bin (more.bin for the last sixteen), made by art/faces.py: for every corner of every head, where four faces would put it.
 static func _faces(late := false) -> Dictionary:
@@ -120,8 +148,11 @@ static func outline(k: int, keeps := false, wear := -1, four := false) -> Mesh:
 	o[Mesh.ARRAY_VERTEX] = sum; o[Mesh.ARRAY_COLOR] = c_; o[Mesh.ARRAY_BONES] = bo; o[Mesh.ARRAY_WEIGHTS] = we; o[Mesh.ARRAY_INDEX] = x; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0); _made[key] = m; return m
 
 ## Whose hair he wears, if it is made of locks.
-const WIG := {29: 18, 32: 8, 35: 10, 38: 4}
-static func hair(k: int) -> Mesh: _read(); return _raw.get("Hair_" + HEADS[_wig(k)])
+const WIG := {29: 18, 31: 6, 32: 8, 35: 10, 38: 4}
+static func hair(k: int) -> Mesh: # it goes with the shape of his head
+	_read(); var l := layer(k); var of_: String = "Hair_" + HEADS[_wig(k)]; if not _raw.has(of_): return null
+	if _made.has(30000 + l): return _made[30000 + l]
+	var a: Array = (_raw[of_] as Mesh).surface_get_arrays(0); _bend(a, l); var per: int = a[Mesh.ARRAY_BONES].size() / a[Mesh.ARRAY_VERTEX].size(); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if per == 8 else 0); _made[30000 + l] = m; return m
 static func _wig(k: int) -> int: var l := layer(k); return KIN[l][1] if KIN.has(l) and KIN[l][1] >= 0 else WIG.get(of(l), of(l))
 ## Short hair: how long in millimetres, and whether it curls. The scalp of his head six times over, drawn by locks.gdshader, for a man who is seen from near.
 const DYE := [Color(0.056, 0.037, 0.026), Color(0.062, 0.031, 0.015), Color(0.124, 0.085, 0.059), Color(0.618, 0.469, 0.328), Color(0.023, 0.017, 0.011), Color(0.067, 0.034, 0.021), Color(0.096, 0.066, 0.049), Color(0.145, 0.081, 0.056), Color(0.061, 0.051, 0.039), Color(0.039, 0.023, 0.013), Color(0.090, 0.050, 0.029), Color(0.155, 0.095, 0.055), Color(0.074, 0.060, 0.042), Color(0.162, 0.101, 0.064), Color(0.237, 0.170, 0.111), Color(0.051, 0.027, 0.009), Color(0.042, 0.021, 0.012), Color(0.169, 0.111, 0.074), Color(0.114, 0.071, 0.047), Color(0.127, 0.113, 0.099), Color(0.087, 0.068, 0.054), Color(0.090, 0.063, 0.045), Color(0.117, 0.067, 0.038), Color(0.030, 0.021, 0.013), Color(0.060, 0.040, 0.030), Color(0.194, 0.120, 0.078), Color(0.007, 0.005, 0.003), Color(0.044, 0.020, 0.008), Color(0.062, 0.038, 0.025), Color(0.115, 0.071, 0.048), Color(0.037, 0.017, 0.005), Color(0.125, 0.110, 0.089), Color(0.044, 0.036, 0.028), Color(0.059, 0.042, 0.028), Color(0.062, 0.038, 0.023), Color(0.082, 0.047, 0.024), Color(0.060, 0.040, 0.030), Color(0.060, 0.040, 0.030), Color(0.021, 0.014, 0.010), Color(0.163, 0.098, 0.057)] ## the colour of his hair

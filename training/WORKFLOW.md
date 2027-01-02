@@ -338,7 +338,19 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - Tried and left out: the goalkeeper coming out earlier (14, 17 m) or less far (0.36 of the way): 35 to 41 goals of 120 against 32. Most shots come from about 9 m, before he can be there: he is right to stay. Calmer runs off the ball and with it: 196 -> 194 m a minute, nothing.
 - PACE: 110 to 121 m a minute are measured for five a side on 40 by 20 m. Three outfield men on 50 by 26 m have more ground each, and the ball changes sides every few seconds, when everybody has to run. So about 190 in play stays; slower would be the lazy men of 0.61 again.
 - Gates in `check.sh`: `spin`, `lobs` (half of them arrive), `reb` (he has a third of what he stops, they at most 42 %), shoes in the ball.
-- [ ] Open: LEGENDS lets in only about 10 to 18 % of placed shots. (The look of the men: see 0.66.0.)
+- [x] LEGENDS let in only about 10 to 18 % of placed shots: see 0.67.0.
+
+## 0.67.0: what was still not right
+- [x] HEADS (`Men.LOOK`, `Men.shape`, `art/heads.py`): every man has a head of his own: jaw, length, nose, cheekbones, chin, brow, ears, lips. The two most alike were 0.3 mm apart, now 2.1; each man and his nearest 2.0 -> 3.3 mm on average. His hair goes with it.
+- [x] TEETH (`man.gdshader`, `Men.BITE`): drawn one by one, in a dark mouth. On about half the men the upper row hid behind the lip when they cheered; it comes down or forward then, and only then.
+- [x] MAN 31 wore a woollen cap in his photograph: he has the scalp of man 6 in his own skin colour, curls, and a clean face (`art/scalp.py`, done to the picture, costs nothing). After `art/more.py` it has to run again.
+- [x] SKIN: face and arms 4.4 -> 1.8 apart (2 can just be seen). No more red blotches where light turns into shadow; the neck no longer shines.
+- [x] NIGHT: more of the lamps reaches the men. Against the ground: estate 48 -> 51, roof 41 -> 44. Ball and goals throw four shadows too (`Pitch.lamps`).
+- [x] KEEPERS: EASY let in no more than FAIR. Placed shots that go in (288 each): EASY 27 -> 40 %, LEGENDS 12 -> 21 %; FAIR is as it was (28 %).
+- [x] LOADING: making a man 33 ms with the new heads, now 21 (22 before them): the sums are shared out over the cores (`Men._each`), the same to a thousandth of a millimetre for all 48 men in all clothes.
+- [x] SLOW PHONES (`Runner.plain`, `Quality`): in the rain and at night the likeness in the floor and the three extra shadows go first, before the picture gets blurred.
+- Portraits and posters taken again (`tools/photo.gd`). New tools: `tools/faces.gd` (faces near, calm or cheering), `tools/load.gd`, `tools/plain.gd`. New gates in `check.sh`: no two heads alike, arms belong to the face.
+- [ ] Open: faces and bodies like those of EA FC need bought or commissioned scans. Nothing of this was measured on a phone. Boots still glide in about 9 % of the time.
 
 ## 0.66.0: the look of the men (step 8 of the audit)
 - [x] SKIN (`assets/men/man.gdshader`, `Men.TONES`, `art/skin.py`): arms and legs were pinker or paler than the face: 7.1 apart on average, 6.3 of it hue (2 can just be seen); now 4.3, 2.7 of it hue. Skin had next to no highlight, which made it look like wax: now a soft one, broken by the pores, that gets wetter as the match goes on, as he tires (`Runner.heat`, `Able.wind`) and in the rain. Short hair thins out at its edge instead of ending like a cap (`locks.gdshader`). No seam is seen at the neck any more.
@@ -348,4 +360,4 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - [x] RAIN: a lighter court and lighter men, wet cloth, and everybody mirrored in the floor, clearer in puddles (`mirror.gdshader`, one more drawing for each man, in the rain alone).
 - Contrast of the men against the ground (`tools/people.gd`, Lab distance): rain 38 -> 41, night 49 -> 47, clear day 53 -> 53. The gain in the rain is real but small; the night looks different, it does not stand out more.
 - New tools: `tools/people.gd` (match, face, neck, hands, body, with the contrast), `tools/lineup.gd` (eight men side by side), `art/skin.py`. New gate in `check.sh`: two matches are drawn (needs xvfb), because without a screen no shader is compiled and a broken one passed.
-- [ ] Open: one head shape in several men, teeth one strip, face 31's hair is a modelled cap. Really lifelike bodies and faces need bought or commissioned scans. Frame rate on the phone not measured.
+- [x] One head shape in several men, teeth one strip, face 31's cap: see 0.67.0.

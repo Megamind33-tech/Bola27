@@ -19,7 +19,7 @@ func go() -> void:
 		var n := r.skel.global_transform * r.skel.get_bone_global_pose(neck).origin; var at := Vector3(n.x - 0.008, n.y + 0.012, n.z); st.cam.look_at_from_position(at + Vector3(0, 0, 4.0), at)
 		RenderingServer.render_loop_enabled = true; for i in 3: await process_frame
 		await RenderingServer.frame_post_draw; st.view.get_texture().get_image().save_png("%s/%d.png" % [o, k]); RenderingServer.render_loop_enabled = false
-	if to < Men.MANY or from > 0: quit(); return
+	if from < to and (to < Men.MANY or from > 0): quit(); return # 48 48: the big ones alone
 	for q in [["blue", 1, 2, m.club.look(), ["kick_side", -0.10, 0.45]], ["red", 2, 17, Kit.side(Fives.RIVAL), ["kick_wide", -0.12, -0.5]], ["keep", 0, 5, m.club.look(), ["gk_catch", 0.0, 0.35]]]:
 		var h := Hero.new(); root.add_child(h); var was: int = m.club.plays[q[1]]; m.club.plays[q[1]] = q[2]; h.pose(m.club, q[1], q[3], q[4]); m.club.plays[q[1]] = was; RenderingServer.render_loop_enabled = true; for i in 18: await process_frame
 		await RenderingServer.frame_post_draw; h.get_texture().get_image().save_png("%s/%s.png" % [o, q[0]]); RenderingServer.render_loop_enabled = false; h.queue_free()

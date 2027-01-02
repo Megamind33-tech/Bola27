@@ -31,4 +31,23 @@ func _path(st: SurfaceTool, p: Array, closed: bool) -> void:
 
 ## Everything under this node throws its shadow on the ground.
 static func cast(on: Node) -> void:
-	for m: MeshInstance3D in on.find_children("*", "MeshInstance3D", true, false): if m.visible and not m.has_meta("small") and (m.material_override != null or m.skin != null): m.material_overlay = shade
+	for m: MeshInstance3D in on.find_children("*", "MeshInstance3D", true, false): if m.visible and not m.has_meta("small") and (m.material_override != null or m.skin != null): _casts.append(m); _throw(m)
+## Under lamps the ball and the goals throw four shadows as well: the same shape four times, COLOR.r 0, 0.25, 0.5, 0.75 (see shade.gdshader).
+static var _casts := []
+static var _lit := false
+static func lamps(on: bool) -> void:
+	_lit = on; _casts = _casts.filter(func(m): return is_instance_valid(m)); for m in _casts: _throw(m)
+static func _throw(m: MeshInstance3D) -> void:
+	var f: MeshInstance3D = m.get_node_or_null("Lamps"); m.material_overlay = null if _lit else shade
+	if _lit and f == null and m.mesh: f = MeshInstance3D.new(); f.name = "Lamps"; f.mesh = _four(m.mesh); f.material_override = masts; f.set_meta("small", true); f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; f.custom_aabb = m.mesh.get_aabb().grow(8.0); m.add_child(f)
+	if f: f.visible = _lit
+static func _four(from: Mesh) -> Mesh:
+	var box := from.get_aabb(); if absf(box.size.x - box.size.y) < 0.02 * box.size.x and absf(box.size.x - box.size.z) < 0.02 * box.size.x: var s := SphereMesh.new(); s.radius = box.size.x * 0.5; s.height = box.size.x; s.radial_segments = 14; s.rings = 7; from = s
+	var v := PackedVector3Array(); var c := PackedColorArray(); var x := PackedInt32Array()
+	for i in from.get_surface_count():
+		var a := from.surface_get_arrays(i); var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix := PackedInt32Array() if a[Mesh.ARRAY_INDEX] == null else a[Mesh.ARRAY_INDEX] as PackedInt32Array
+		if ix.is_empty(): ix = PackedInt32Array(range(p.size()))
+		for k in 4:
+			var at := v.size(); v.append_array(p); for q in p.size(): c.append(Color(k * 0.25, 0, 0))
+			for q in ix: x.append(at + q)
+	var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_VERTEX] = v; o[Mesh.ARRAY_COLOR] = c; o[Mesh.ARRAY_INDEX] = x; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o); return m

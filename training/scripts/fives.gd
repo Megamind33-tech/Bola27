@@ -974,7 +974,7 @@ func _foul(by: int) -> void:
 
 func _keep(i: int, dt: float) -> void:
 	var s := sides[i]; var k := s.keeper; if k.me == null: return
-	k.crowd = men; k.foes = sides[1 - i].men; k.loose = not has(holder); k.barred = kicked == i; k.mild = 0.0 if by_itself or i == 0 else 0.7 * (1.0 - level); k.sharp = _more(k.me) if k.me else 0.0; s.kc.man = holder if holder else _nearest(ball.spot, 1 - i)
+	k.crowd = men; k.foes = sides[1 - i].men; k.loose = not has(holder); k.barred = kicked == i; k.mild = 0.0 if by_itself or i == 0 else 0.7 * (1.0 - level) + 0.45 * clampf(1.0 - 4.0 * edge, 0.0, 1.0) + 0.3 * edge * edge; k.sharp = (_more(k.me) * (1.0 if by_itself or i == 0 else 0.35)) if k.me else 0.0; s.kc.man = holder if holder else _nearest(ball.spot, 1 - i)
 	if k.holds:
 		if k._send == "" and (s.sent == null or _n % 12 == 0 and not (i == 0 and throws())): # the man in the best place: free, the way to him clear, and up the pitch; never one behind him or in front of his own goal
 			var most := -99.0; s.sent = null

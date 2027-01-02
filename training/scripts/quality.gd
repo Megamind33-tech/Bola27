@@ -21,7 +21,8 @@ func _process(dt: float) -> void:
 	if fps < 52.0:
 		_good = 0
 		if _since < 4: _top = maxf(s - 0.06, LOW) # that was too large: never again
-		if s > LOW + 0.01: v.scaling_3d_scale = maxf(s * clampf(sqrt(fps / 58.0), 0.7, 0.94), LOW)
+		if s < 0.56 and not Runner.plain and Runner.sky.z + Runner.sky.w > 0.5: Runner.plain = true; Pitch.lamps(false) # before the picture gets blurred: what the rain and the lamps add
+		elif s > LOW + 0.01: v.scaling_3d_scale = maxf(s * clampf(sqrt(fps / 58.0), 0.7, 0.94), LOW)
 		elif _sun.shadow_enabled and fps < 40.0: _sun.shadow_enabled = false
 		elif v.msaa_3d != Viewport.MSAA_DISABLED and fps < 40.0: v.msaa_3d = Viewport.MSAA_DISABLED
 		else: _low += 1; _sum += fps; if _low == 4: _tried = 1; _small = _sum / 4.0; _low = 0; _sum = 0.0; v.scaling_3d_scale = STEPS[0]

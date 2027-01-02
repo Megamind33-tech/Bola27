@@ -168,14 +168,16 @@ func sway(dt: float) -> void: # the wind of his own running in loose clothes
 	var v := mind.velocity().length(); _flap = fmod(_flap + dt * (4.0 + 3.2 * v), TAU * 10.0); ((_parts[0] as MeshInstance3D).get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("flap", Vector2(_flap, 0.011 * smoothstep(0.5, 7.0, v)))
 static var sky := Vector4.ZERO ## the day over the court, and where its lamps stand (Place.go)
 static var mast := Vector3.ZERO
+static var plain := false ## the phone cannot keep up: no likeness in the wet court, one shadow at night (Quality)
+var _plain := false
 static var heat := 0.0 ## how long they have been at it, 0..1
 var _sky := Vector4(-1, 0, 0, 0)
 var _sweat := -1.0
 var tall := 1.0 ## how tall he stands beside the man who was recorded
 var mirror: MeshInstance3D ## himself in the wet court, only in the rain
 func _air() -> void:
-	_sky = sky; paint({"sky": sky, "mast": mast}); var s: MeshInstance3D = _parts[3]; var four := sky.z > 0.5 and Pitch.masts != null; s.mesh = Men.outline(face if face >= 0 else 0 if looks == "mate" else 13, Looks.KITS[looks].has("gloves"), outfit, four); s.material_override = Pitch.masts if four else Pitch.shade
-	if sky.w < 0.5:
+	_sky = sky; _plain = plain; paint({"sky": sky, "mast": mast}); var s: MeshInstance3D = _parts[3]; var four := sky.z > 0.5 and Pitch.masts != null and not plain; s.mesh = Men.outline(face if face >= 0 else 0 if looks == "mate" else 13, Looks.KITS[looks].has("gloves"), outfit, four); s.material_override = Pitch.masts if four else Pitch.shade
+	if sky.w < 0.5 or plain:
 		if mirror: mirror.queue_free(); mirror = null
 		return
 	if mirror == null:
@@ -183,7 +185,7 @@ func _air() -> void:
 	mirror.mesh = s.mesh; var c: ShaderMaterial = (_parts[0] as MeshInstance3D).get_surface_override_material(0); var q: ShaderMaterial = mirror.material_override; for n in ["shirt", "shorts", "socks"]: q.set_shader_parameter(n, c.get_shader_parameter(n))
 	var skin_: Vector3 = (c.get_shader_parameter("tone") as Vector3) * Vector3(0.50, 0.25, 0.16); q.set_shader_parameter("skin_", skin_); var g = c.get_shader_parameter("gloves"); q.set_shader_parameter("hands", Vector3(g.r, g.g, g.b) if g is Color else skin_)
 func shine(v: float) -> void: # how much of the sun reaches him where he runs
-	if _sky != sky: _air()
+	if _sky != sky or _plain != plain: _air()
 	var w := clampf(0.7 * heat + 0.5 * (1.0 - able.wind), 0.0, 1.0); if absf(w - _sweat) > 0.06: _sweat = w; paint({"sweat": w})
 	if absf(v - _sun) < 0.02: return
 	_sun = move_toward(_sun, v, 0.14); paint({"sunlit": _sun})

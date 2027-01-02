@@ -156,5 +156,10 @@ open(O+'/play.txt','w').write('\n'.join(play)+'\n')
 try:
     old=open('tools/play.txt').read().splitlines();ch=[l for l in play if l not in old];print('play:',len(play),'results,',len(ch),'changed since the last version');[print('  now',l[:230]) for l in ch[:12]]
 except FileNotFoundError:print('play:',len(play),'results; copy',O+'/play.txt','to tools/play.txt to compare the next version with this one')
+import subprocess
+h=subprocess.run(['python3','art/heads.py'],capture_output=True,text=True).stdout;k=subprocess.run(['python3','art/skin.py'],capture_output=True,text=True).stdout;n_=re.search(r'nearest two ([\d.]+)',h);a_=re.search(r'SKIN apart ([\d.]+)',k)
+print('heads: the two most alike %s mm apart; face and arms %s apart'%(n_ and n_[1],a_ and a_[1]))
+if not n_ or float(n_[1])<1.5:bad.append('two men have the same head')
+if not a_ or float(a_[1])>3:bad.append('arms do not belong to the face')
 print('FAILS' if bad else 'ALL PASS');[print(' ',b) for b in bad[:30]]
 P

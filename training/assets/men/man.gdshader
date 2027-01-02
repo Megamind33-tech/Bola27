@@ -42,7 +42,7 @@ uniform vec3 flesh = vec3(1.0); // the arms in the picture of these clothes besi
 uniform vec4 sky = vec4(0.0); // the day over a street court, as Weather.DAY: grey, golden, night, wet; all nothing in the menus
 uniform vec3 mast = vec3(0.0); // where the lamps stand at night: this far from the middle, behind all four corners
 uniform float sweat = 0.0;
-varying vec3 kick; varying vec3 lamps; varying float flesh_; varying float moist;
+varying vec3 kick; varying vec3 lamps; varying float flesh_; varying float gloss; varying float moist;
 varying float open; varying flat float zone; varying float back; varying vec2 place; varying float hair;
 void vertex() {
 	if (COLOR.r < 0.1 && step_ > 0.0) VERTEX += turn * (CUSTOM0.xyz * mood.x + CUSTOM1.xyz * mood.y + CUSTOM2.xyz * mood.z + CUSTOM3.xyz * mood.w) * (127.0 * step_);
@@ -62,7 +62,7 @@ float matt(vec3 c) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return clamp(mix(0
 vec3 tame(vec3 c, float keep) { float l = dot(c, vec3(0.3, 0.59, 0.11)); float top = max(c.r, max(c.g, c.b)); return mix(vec3(l), c, keep) / (1.0 + 0.45 * top * top); }
 float lift_(float o) { return smoothstep(0.35, 0.7, o); }
 void fragment() {
-	AO = mix(0.42, 1.16, open); AO_LIGHT_AFFECT = 0.0; flesh_ = 0.0; moist = sky.w; float edge_ = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	AO = mix(0.42, 1.16, open); AO_LIGHT_AFFECT = 0.0; flesh_ = 0.0; gloss = 1.0; moist = sky.w; float edge_ = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
 	if (zone < 0.1) { // painted hair is no skin
 		vec2 e = UV - vec2(0.181, 0.9512); bool eye = abs(e.x) < 0.0462 && e.y > -0.0713; vec3 c = texture(heads, vec3(eye ? UV - look : UV, head)).rgb; vec3 r = texture(heads_relief, vec3(UV, head)).rgb; float grow = r.b;
 		if (eye) { // the lid throws its shade on the ball, the white is never white, the brightest spot is the sky in it
@@ -70,7 +70,10 @@ void fragment() {
 			ALBEDO = c; vec2 g = (e - vec2(-0.0042, -0.0046)) / vec2(0.0021, 0.0024); EMISSION = vec3(0.34, 0.36, 0.38) * exp(-dot(g, g)) * lift_(open); ROUGHNESS = 0.25; SPECULAR = 0.3; }
 		else {
 			float near = 1.0 - smoothstep(0.0006, 0.0022, max(fwidth(UV.x), fwidth(UV.y))); vec2 p = (texture(pores, UV * 11.0).rg - 0.5) * near * (1.0 - grow); bool mouth = UV.x < 0.0967 && UV.y > 0.745 || UV.x < 0.155 && UV.y > 0.86;
-			c *= mouth ? vec3(0.62) : deep; // it is dark in there
+			if (mouth) { // it is dark in there, but teeth are white, and each is one: what the picture has lost in size is drawn a little harder
+				vec3 blur = textureLod(heads, vec3(UV, head), 3.0).rgb; float l_ = dot(c, vec3(0.3, 0.59, 0.11)); float tooth = smoothstep(0.45, 0.72, min(c.g, c.b) / max(c.r, 0.02)) * smoothstep(0.06, 0.20, l_); c = mix(c * 0.55, clamp(vec3(0.70, 0.665, 0.59) * (0.28 + 1.05 * l_ + 1.6 * (l_ - dot(blur, vec3(0.3, 0.59, 0.11)))), 0.0, 0.85), tooth); }
+			else c *= deep;
+			gloss = 1.0 - 0.75 * smoothstep(0.58, 0.66, UV.y);
 			ALBEDO = tame(c, 0.90) * vec3(1.0, 0.99, 0.90); NORMAL_MAP = vec3(r.rg + p * 0.40, 1.0); NORMAL_MAP_DEPTH = 1.25; float l = dot(c, vec3(0.3, 0.59, 0.11)); ROUGHNESS = mix(0.72, 0.88, grow) + (p.x + p.y) * 0.5; SPECULAR = mix(0.05, 0.02, grow); AO *= 1.0 - 0.15 * grow; flesh_ = mouth ? 0.0 : (1.0 - grow) * smoothstep(0.25, 0.65, l / max(dot(tone, vec3(0.175, 0.165, 0.020)), 0.01)); } }
 	else if (zone > 0.9) { // back = 1 on the palm, 0 on the back of his hand; place.x 0..1 up a finger, over 1 on the cuff
 		vec3 c; float dent = 0.0;
@@ -108,11 +111,11 @@ void fragment() {
 		NORMAL_MAP = vec3(r.rg, 1.0); NORMAL_MAP_DEPTH = mix(street < 0 ? 2.6 : zone < 0.3 ? 1.9 : 1.5, 1.2, s);
 	}
 	if (sky.w > 0.0 && zone > 0.1 && zone < 0.7) { float soaked = sky.w * (1.0 - flesh_) * (0.45 + 0.55 * smoothstep(0.45, 0.8, open)); ALBEDO *= 1.0 - 0.10 * soaked; ROUGHNESS = mix(ROUGHNESS, 0.58, soaked); }
-	if (mast.y > 0.0) { EMISSION += ALBEDO * lamps + kick * edge_ * mix(0.20, 0.13, flesh_) * (0.55 + 0.9 * sqrt(ALBEDO)) * mix(1.0, 1.8, sky.w); }
+	if (mast.y > 0.0) { EMISSION += ALBEDO * lamps * 1.7 + kick * edge_ * mix(0.28, 0.17, flesh_) * (0.55 + 0.9 * sqrt(ALBEDO)) * mix(1.0, 1.8, sky.w); }
 }
 void light() {
 	float ATT = ATTENUATION * sunlit;
-	bool skin = flesh_ > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.30, 0.13, 0.085) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * d;
+	bool skin = flesh_ > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.19, 0.125, 0.10) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * d;
 	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0);
-		if (flesh_ > 0.0) { float w_ = max(sweat, moist); float b = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(13.0, 46.0, w_)); float f = 0.028 + 0.5 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * flesh_ * f * b * mix(0.55, 1.7, w_) * (1.0 + 4.0 * (0.72 - ROUGHNESS)); } } // the grease of skin, and the water on it when he sweats
+		if (flesh_ > 0.0) { float w_ = max(sweat, moist); float b = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(13.0, 46.0, w_)); float f = 0.028 + 0.5 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * flesh_ * gloss * f * b * mix(0.55, 1.7, w_) * (1.0 + 4.0 * (0.72 - ROUGHNESS)); } } // the grease of skin, and the water on it when he sweats
 }
