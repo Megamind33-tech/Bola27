@@ -28,12 +28,12 @@ func cut(paint := Ui.GOLD) -> void:
 func busy() -> bool: return _t < LONG
 static func ease_(u: float) -> float: u = clampf(u, 0.0, 1.0); return 1.0 - pow(1.0 - u, 3.0)
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05)
+	dt = minf(dt, 0.125) # the same as the game's own clock: with another one the graphics stayed while the match had begun
 	if _t < LONG:
 		_t += dt; queue_redraw(); if _t > LONG * HID and _old.visible: _old.visible = false; _old.texture = null
 	if _title >= 0.0:
 		var f: Fives = main.fives
-		if f._t >= Entrance.CINEMA: _title += dt
+		if f._t >= Entrance.CINEMA: _title = f._t - Entrance.CINEMA
 		var on: bool = f.on and f.phase == "intro" and not main.menu.visible; var u := minf(ease_((_title - 0.55) / 0.5), ease_((Fives.INTRO - f._t) / 0.35)); title.visible = on and not main.entrance.on; title.modulate.a = u; var i := 0
 		for c: Control in title.get_children(): c.position.x = float(c.get_meta("x")) - (1.0 - minf(ease_((_title - 0.55 - 0.1 * i) / 0.5), 1.0)) * 900.0; i += 1
 		if not on: _title = -1.0

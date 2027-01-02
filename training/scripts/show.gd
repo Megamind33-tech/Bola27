@@ -53,6 +53,14 @@ func _stage() -> void: # the small world they stand in, made when it is first ne
 	view = SubViewport.new(); view.own_world_3d = true; view.transparent_bg = true; view.msaa_3d = Viewport.MSAA_4X; view.render_target_update_mode = SubViewport.UPDATE_DISABLED; main.add_child(view); world = Node3D.new(); view.add_child(world); air = Environment.new(); air.background_mode = Environment.BG_COLOR; air.background_color = Color(0, 0, 0, 0); air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; air.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new(); we.environment = air; view.add_child(we); sun = DirectionalLight3D.new(); fill = DirectionalLight3D.new(); view.add_child(sun); view.add_child(fill); cam = Camera3D.new(); view.add_child(cam); cam.current = true; people.texture = view.get_texture()
 
+## Behind the curtain: the studio and its people are drawn once.
+func warm() -> void:
+	_stage(); _empty(); var x := -1.34; for k in ["A", "H", "B"]: var c := _call(k); c.position = Vector3(x, 0.0, 0.1); c.act("sit0", 0.0); x += 1.34
+	_hang("studio_wide"); _look(Vector3(0, 1.42, 6.4), Vector3(0, 1.16, 0), 22.0); desk.texture = Pic.of("res://assets/rooms/studio_desk.png"); desk.visible = true; desk.size = back.size; desk.position = back.position
+func cool() -> void:
+	if on or not view: return
+	visible = false; main.get_viewport().disable_3d = false; view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
 # --- what comes, and when
 ## Before a match: only when there is something to talk about.
 func before() -> void:
@@ -63,7 +71,7 @@ func before() -> void:
 	var first := [_studio.bind(b)]; if f.contest is Duty and Lift.last(f.contest): first.append(_life.bind("final_talk", {"land": f.contest.me}, main.career)) # the last words before a final
 	_begin(first, _to_the_court)
 func _to_the_court() -> void:
-	if main.entrance.on: main.fives._t = main.entrance._from(0) # the intro's clock begins as much before its end as it is long, not at nought
+	if main.entrance.on: main.fives._t = main.entrance._from(0); main.sounds.drums(true) # the intro's clock begins as much before its end as it is long, not at nought
 	main.tv.cut(Club.bright(main.fives.shirt()))
 ## After it. The result has been booked already: whoever goes away now loses nothing.
 func after(then: Callable) -> void:

@@ -67,6 +67,7 @@ var menu := Menu.new()
 var contact: Contact
 var tv := Tv.new()
 var entrance := Entrance.new()
+var curtain := Curtain.new()
 var lift := Lift.new()
 var kits := false ## the kit on the street courts too, not what they came in
 var short := false ## only the camera flying in before a match, not the whole entrance
@@ -185,11 +186,11 @@ func _names() -> void:
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
 	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
-	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(lift); lift.build(self); full.add_child(show_); show_.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
+	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(lift); lift.build(self); full.add_child(show_); show_.build(self); full.add_child(tv); tv.build(self); full.add_child(curtain); curtain.build(self); _rate(); _hush()
 
 # --- in and out of the pages
-func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")
-func _hush() -> void: AudioServer.set_bus_mute(0, quiet or show_off)
+func go_home() -> void: curtain.stop(); _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")
+func _hush() -> void: AudioServer.set_bus_mute(0, quiet or show_off or curtain.on)
 func _on_with_it() -> void: menu.close(); fives.stop(); fives.by_itself = false; show_off = false; get_viewport().disable_3d = false; _hush(); _let_go()
 func _let_go() -> void: # no finger counts any more
 	_stick = -1; _thumb = Vector2.ZERO; _hold = ""; _charge = 0.0; blast = false; man.want = Vector2.ZERO; man.sprint = false; fives.pressing = false; fives.calling = false; for k in hud.keys: hud.keys[k].set_meta("by", -1)
@@ -216,6 +217,7 @@ func _paused() -> bool: return menu.visible and not show_off
 func pause() -> void: if not menu.visible: _let_go(); menu.open("pause")
 
 func _input(e: InputEvent) -> void:
+	if curtain.on: return
 	if e is InputEventScreenTouch:
 		_idle = 0.0
 		if e.pressed:
@@ -536,13 +538,15 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]: _note("")
 	if what == NOTIFICATION_APPLICATION_PAUSED and is_node_ready(): pause()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST: # the phone's own key: one page back, and out of the first one
-		if not menu.visible: pause()
+		if curtain.on: pass
+		elif not menu.visible: pause()
 		elif menu.page == "home": _note(""); get_tree().quit()
 		elif menu.page == "ended": go_home()
 		elif menu.hits.has("BACK"): (menu.hits["BACK"][1] as Callable).call()
 		elif menu.page == "pause": menu.close()
 func _process(dt: float) -> void:
 	_noted += dt; if _noted > 2.0: _noted = 0.0; _note("%s %s %s, %s, %d fps, slowest %d ms" % [DRILLS[_which()], fives.board.text if fives.on else "", fives.phase, man.state, Engine.get_frames_per_second(), int(_worst * 1000)])
+	if curtain.on: return # nothing moves and nothing is heard until all of it is there
 	if show_off: pass
 	elif _paused(): pass
 	elif show_.on: show_.tick(minf(dt, 0.125))

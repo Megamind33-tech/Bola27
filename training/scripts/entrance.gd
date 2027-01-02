@@ -46,7 +46,7 @@ func call_(u: Dictionary, r: Dictionary, line: String) -> void:
 		shots.insert(at, ["cup", 0, a, 9, b])
 	for q in shots: q[3] *= BEAT
 	long = 0.0; for q in shots: long += q[3]
-	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true)
+	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0) # the drums begin with the first picture of it, not behind the studio: Menu._begin, Show._to_the_court
 func e0(a: int, c: int) -> int: return 6 - a - c # the third of us
 var ar := Ar.new() ## what television puts into the ground
 ## The cup this match is about, as art/ar.py calls it.

@@ -8,9 +8,20 @@ static func of(path: String) -> Texture:
 		var old: Texture = (_out[path] as WeakRef).get_ref()
 		if old: return old
 	var t: Texture
-	if FileAccess.file_exists(box(path)): t = made(unpack(FileAccess.get_file_as_bytes(box(path))))
+	if _soon.has(path): WorkerThreadPool.wait_for_task_completion(_soon[path][0]); var got: Array[Image] = _soon[path][1]; _soon.erase(path); t = made(got)
+	elif FileAccess.file_exists(box(path)): t = made(unpack(FileAccess.get_file_as_bytes(box(path))))
 	else: t = load(path)
 	_out[path] = weakref(t); return t
+## Unpacked beside the game, on the other cores, before they are wanted.
+static var _soon := {} ## path -> [task, its pictures]
+static func ahead(paths: Array) -> void:
+	for p: String in paths:
+		if _soon.has(p) or _out.has(p) and (_out[p] as WeakRef).get_ref() or not FileAccess.file_exists(box(p)): continue
+		var got: Array[Image] = []; _soon[p] = [WorkerThreadPool.add_task(func(): got.append_array(unpack(FileAccess.get_file_as_bytes(box(p))))), got]
+## What was unpacked and never used.
+static func forget() -> void:
+	for p in _soon: WorkerThreadPool.wait_for_task_completion(_soon[p][0])
+	_soon.clear()
 static func made(all: Array[Image]) -> Texture:
 	if all.size() == 1: return ImageTexture.create_from_image(all[0])
 	var a := Texture2DArray.new(); a.create_from_images(all); return a

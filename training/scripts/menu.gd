@@ -135,6 +135,7 @@ func _us() -> Dictionary:
 func _where() -> String: return contest.ground_() if contest else main.big if main.international() else main.where
 func _four(r: Dictionary) -> int: var v: float = r.level; return r.good if r.has("good") else League.skill(v)
 func _match(s: Vector2) -> void:
+	Curtain.ahead(_where())
 	var u_ := _us(); var r := _them(); var a: Color = u_.shirt; var b: Color = r.shirt; var pa := Club.bright(a); var pb := Club.bright(b); var m := s.x / 2.0; var low := s.y - 238.0
 	_ground(s, _where()); Ui.shade(self, Rect2(0, 0, m, s.y), Color(pa.darkened(0.3), 0.86), Color(pa.darkened(0.3), 0.05), true); Ui.shade(self, Rect2(m, 0, m, s.y), Color(pb.darkened(0.3), 0.05), Color(pb.darkened(0.3), 0.86), true)
 	var u := s.x / 1600.0
@@ -246,14 +247,27 @@ func _tree(u: WorldCup, w: float, top := 104.0, high := 490.0) -> void:
 				var me: bool = t != [] and t[k] == 0; var done: bool = t != [] and t[2] >= 0; var lost: bool = done and WorldCup._through(t) != t[k]; var p := Ui.box(self, Rect2(x, y + 55 * k, each, 52), Ui.GOLD if me and not lost else Color(Ui.NAVY, 0.70 if lost else 0.95), 0); if t == []: continue
 				var ink := Ui.NAVY if me and not lost else Ui.DIM if lost else Color.WHITE; _flag(p, u.teams[t[k]], Rect2(12, 11, 40, 30)); Ui.text(p, u.name_of(t[k]), Rect2(64, 0, each - 110, 52), 25, ink, "Bold"); if done: Ui.text(p, str(t[2 + k]), Rect2(each - 52, 0, 40, 52), 30, ink, "Bold", HORIZONTAL_ALIGNMENT_RIGHT)
 func _go() -> void:
-	var u := _us(); var r := _them(); var line := "%s  ·  %s" % ["%s  ·  %s" % [contest.title(), contest.when_()] if contest else "FRIENDLY MATCH", Place.LIST[_where()].name]; main.tv.cut(Club.bright(u.shirt))
+	var u := _us(); var r := _them(); var line := "%s  ·  %s" % ["%s  ·  %s" % [contest.title(), contest.when_()] if contest else "FRIENDLY MATCH", Place.LIST[_where()].name]; if main.curtain.on: return
+	if not main.curtain.wanted(): main.tv.cut(Club.bright(u.shirt)); _make(u, r); _begin(u, r, line); return
+	var s := [_make.bind(u, r)]; var e: Entrance = main.entrance; var f: Fives = main.fives
+	s.append(func(): if f.half == 1: f.phase = "intro"; f._t = Entrance.CINEMA; main.tick(Mover.TICK)) # the court, as the game shows it
+	s.append(func():
+		if f.half != 1 or main.short: return
+		e.call_(u, r, line); for i in e.shots.size(): main.curtain.todo.append(func(): f._t = e._from(i) + 0.4 * e.shots[i][3]; for k in 2: main.tick(Mover.TICK)))
+	s.append(func(): main.curtain.todo.append(func(): if main.show_.wants == 2 and f.half == 1 and f.led(): main.show_.warm())) # after the shots: they have just been put at the end
+	main.curtain.run(u, r, line, s, _begin.bind(u, r, line))
+## Everything a match needs, all at once: on a phone this takes seconds.
+func _make(u: Dictionary, r: Dictionary) -> void:
 	if contest: close(); main.play_contest(contest)
 	else: main.play_friendly(LEVELS[strong][1])
+## And from here its clock runs.
+func _begin(u: Dictionary, r: Dictionary, line: String) -> void:
+	main.show_.cool(); if main.place.blaze: main.place.blaze.rest()
 	main.place.led.call_(u, r, contest.deals[0].name if contest is Career and contest.deals else "")
 	if main.fives.half != 1: main.fives.tale.begins()
 	else:
 		main.fives.phase = "intro"; main.fives._t = Entrance.CINEMA; main.place.led.sides(); main.tv.call_(u, r, line); if not main.short: main.entrance.call_(u, r, line)
-		main.show_.before()
+		main.show_.before(); if not main.show_.on and main.entrance.on: main.sounds.drums(true)
 
 # --- the club: white tiles, his men in them
 func _club(s: Vector2) -> void:
