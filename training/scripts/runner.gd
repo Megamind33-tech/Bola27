@@ -160,7 +160,7 @@ func clothe(o: int) -> void:
 	outfit = o; if face < 0 or mind.gloves: outfit = -1; return
 	for i in 3: (_parts[i] as MeshInstance3D).mesh = Men.body(face, i, false, o)
 	(_parts[3] as MeshInstance3D).mesh = Men.outline(face, false, o); _sky.x = -1.0
-	paint({"street": o, "flesh": FLESH[o] if o >= 0 else Vector3.ONE, "kit": Pic.of("res://assets/men/" + ("wear%d_color.png" % o if o >= 0 else "kit_color.png")), "kit_relief": Pic.of("res://assets/men/" + ("wear%d_normal.png" % o if o >= 0 else "kit_normal.png"))})
+	paint({"street": o, "flesh": FLESH[o] if o >= 0 else Vector3.ONE, "kit": Pic.of("res://assets/men/" + ("wear%d_color.png" % o if o >= 0 else "athlete_color.png")), "kit_relief": Pic.of("res://assets/men/" + ("wear%d_normal.png" % o if o >= 0 else "athlete_relief.png"))})
 var _sun := 1.0
 var _flap := 0.0
 func sway(dt: float) -> void: # the wind of his own running in loose clothes

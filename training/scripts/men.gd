@@ -12,6 +12,12 @@ const LOOK := [[-0.007, -0.024, -0.001, 0.007, 1.021, 0.517, 0.802, -0.696, 0.58
 const BITE := {0: [4, 0, -70], 2: [3, 0, 70], 3: [3, 0, -70], 5: [0, 8, 0], 7: [0, 8, 0], 8: [0, 8, 0], 13: [0, 8, -70], 16: [3, 0, 0], 18: [0, 8, 0], 19: [3, 0, -70], 24: [6, 3, 70], 26: [3, 0, 70], 27: [0, 3, 0], 28: [6, 0, -70], 29: [0, 8, 0], 32: [6, 3, 70], 33: [6, 0, -70], 34: [6, 0, -70], 36: [0, 3, 60], 37: [6, 0, 70], 41: [6, 0, -70], 42: [4, 0, -70], 43: [9, 0, 70], 44: [6, 0, -70], 45: [3, 0, 70], 46: [3, 0, -70]}
 ## A corner of a head, moved as his shape asks. The neck stays where the shirt expects it. The same sums as in art/heads.py.
 static func _g(at: float, c: float, w: float) -> float: var d := (at - c) / w; return exp(-d * d)
+## No face is the same left and right: nose and jaw a little to one side, one brow, one corner of the mouth and one ear a little higher. Up to 2 mm, his own, and the eyes stay where they are.
+static func _uneven(p: Vector3, q: PackedFloat64Array, on: float, front: float) -> Vector3:
+	var a := sin(q[4] * 7.1 + q[7] * 3.3); var b := sin(q[5] * 9.7 + q[8] * 5.1); var c := sin(q[6] * 6.3 + q[9] * 4.7); var o := Vector3.ZERO; var x := absf(p.x); var s := signf(p.x)
+	if p.z > 0.05: o.x = 1.5 * a * _g(p.y, 1.640, 0.018) * _g(x, 0.0, 0.020) * smoothstep(0.095, 0.125, p.z) + 1.9 * b * _g(p.y, 1.580, 0.022) * front; o.y = 1.5 * c * s * _g(p.y, 1.712, 0.010) * _g(x, 0.035, 0.022) * front + 1.3 * a * s * _g(p.y, 1.617, 0.011) * _g(x, 0.026, 0.014) * front
+	elif x > 0.064: o.y = 1.8 * b * s * _g(p.y, 1.665, 0.035) * smoothstep(0.064, 0.078, x)
+	return o * on * 0.001
 static func shape(p: Vector3, q: PackedFloat64Array) -> Vector3:
 	var on := smoothstep(1.545, 1.60, p.y); if on <= 0.0: return p
 	var front := smoothstep(-0.03, 0.06, p.z); var low := 1.0 - smoothstep(1.60, 1.665, p.y); var n := _g(p.x, 0.0, 0.021) * _g(p.y, 1.643, 0.016) * smoothstep(0.085, 0.115, p.z) if p.z > 0.085 else 0.0
@@ -23,12 +29,12 @@ static func shape(p: Vector3, q: PackedFloat64Array) -> Vector3:
 		var tip: float = _g(x, 0.0, 0.016) * smoothstep(0.10, 0.125, p.z); var bone: float = _g(p.y, 1.655, 0.018) * front
 		o.z = q[4] * tip * _g(p.y, 1.645, 0.016) + q[6] * _g(x, 0.055, 0.022) * bone + q[7] * _g(x, 0.0, 0.03) * _g(p.y, 1.583, 0.016) * front + q[8] * _g(p.y, 1.708, 0.014) * smoothstep(0.06, 0.10, p.z) + q[10] * _g(x, 0.0, 0.024) * _g(p.y, 1.617, 0.012) * smoothstep(0.08, 0.11, p.z)
 		o.y = -q[5] * tip * _g(p.y, 1.638, 0.012); o.x = s * (q[6] * 0.7 * _g(x, 0.06, 0.02) * bone + q[9] * _g(p.y, 1.665, 0.03) * smoothstep(0.066, 0.082, x) * _g(p.z, -0.005, 0.035))
-	return o * 0.001 + Vector3(p.x * (1.0 + on * (q[0] + q[1] * low * (0.35 + 0.65 * front) + q[3] * n * 1.6)), p.y - on * q[2] * front * maxf(1.668 - p.y, 0.0) + on * q[2] * 0.3 * maxf(p.y - 1.70, 0.0), p.z + on * front * low * q[1] * 0.02 - n * q[3] * 0.008)
+	return o * 0.001 + _uneven(p, q, on, front) + Vector3(p.x * (1.0 + on * (q[0] + q[1] * low * (0.35 + 0.65 * front) + q[3] * n * 1.6)), p.y - on * q[2] * front * maxf(1.668 - p.y, 0.0) + on * q[2] * 0.3 * maxf(p.y - 1.70, 0.0), p.z + on * front * low * q[1] * 0.02 - n * q[3] * 0.008)
 ## The skin of each face beside the arms of the kit's picture (art/skin.py measures it: the two lightest of neck, cheeks, under the eyes and forehead, so that no beard counts).
 const TONES := [Vector3(0.213, 0.211, 0.19), Vector3(0.329, 0.299, 0.253), Vector3(0.681, 0.662, 0.531), Vector3(1.139, 1.31, 1.307), Vector3(0.741, 0.671, 0.504), Vector3(0.403, 0.361, 0.312), Vector3(0.466, 0.443, 0.341), Vector3(0.972, 0.978, 1.083), Vector3(1.097, 1.279, 1.159), Vector3(0.496, 0.482, 0.423), Vector3(1.004, 0.978, 0.803), Vector3(0.547, 0.579, 0.491), Vector3(0.912, 0.801, 0.709), Vector3(1.044, 1.128, 1.065), Vector3(1.25, 1.348, 1.285), Vector3(1.117, 1.116, 0.822), Vector3(0.244, 0.236, 0.213), Vector3(0.97, 0.946, 0.851), Vector3(0.943, 0.968, 0.941), Vector3(0.902, 1.024, 0.924), Vector3(1.191, 1.226, 1.217), Vector3(1.026, 1.177, 1.133), Vector3(0.895, 1.016, 1.012), Vector3(1.03, 1.098, 1.067), Vector3(0.848, 0.754, 0.693), Vector3(1.058, 0.979, 0.924), Vector3(0.547, 0.443, 0.323), Vector3(0.969, 0.878, 0.747), Vector3(0.199, 0.152, 0.123), Vector3(1.081, 1.027, 0.993), Vector3(0.506, 0.456, 0.335), Vector3(0.827, 0.836, 0.782), Vector3(0.53, 0.496, 0.329), Vector3(0.698, 0.685, 0.481), Vector3(0.213, 0.151, 0.116), Vector3(0.823, 0.831, 0.61), Vector3(0.538, 0.504, 0.385), Vector3(0.215, 0.187, 0.152), Vector3(0.326, 0.301, 0.252), Vector3(0.867, 0.957, 0.951)]
 const BROWN := [0, 1, 2, 4, 5, 6, 9, 11, 15, 16, 26, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38] ## brown eyes
 ## lean, standard, strong, compact, tall: how wide chest (across, deep), waist, thighs, calves, arms are
-const BUILDS := [[0.96, 0.94, 0.93, 0.94, 0.95, 0.92, 0.975], [1.02, 1.01, 0.99, 1.04, 1.03, 1.04, 1.0], [1.12, 1.10, 1.05, 1.15, 1.11, 1.20, 1.035], [1.07, 1.07, 1.05, 1.15, 1.14, 1.11, 0.955], [1.02, 1.00, 0.97, 1.01, 1.00, 1.01, 1.02]]
+const BUILDS := [[0.97, 0.96, 0.95, 0.96, 0.97, 0.94, 0.975], [1.02, 1.01, 0.99, 1.03, 1.02, 1.03, 1.0], [1.08, 1.07, 1.04, 1.09, 1.06, 1.12, 1.035], [1.05, 1.05, 1.04, 1.09, 1.08, 1.07, 0.955], [1.02, 1.00, 0.97, 1.01, 1.00, 1.01, 1.02]] # frame only: the muscles are sculpted (athlete.glb), not scaled
 ## And how he is shaped beyond that, in millimetres: shoulders, chest, belly, seat, thighs in front, calves, upper arms, forearms, neck. `own` gives each man of a build something of his own.
 const FORM := [[-3, -4, -4, -3, -3, 0, -3, -1, -3], [2, 3, 0, 2, 3, 3, 2, 1, 0], [13, 14, 6, 9, 11, 7, 10, 5, 8], [6, 8, 15, 10, 13, 11, 6, 4, 6], [4, 2, -3, 1, 3, 4, 1, 1, -1]]
 static func form(l: int) -> Array:
@@ -61,6 +67,8 @@ static func _read() -> void:
 	if not _raw.is_empty(): return
 	var g: Node = (load("res://assets/men/men.glb") as PackedScene).instantiate()
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = m.mesh; _skin = m.skin
+	g.free(); g = (load("res://assets/men/athlete.glb") as PackedScene).instantiate() # the same bodies, rounded and with muscles (art/athlete.py)
+	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = m.mesh; if _same(m.mesh, m.skin) != m.mesh: push_error("athlete.glb: other bones than men.glb")
 	g.free(); g = (load("res://assets/men/more.glb") as PackedScene).instantiate()
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = _same(m.mesh, m.skin)
 	g.free(); g = (load("res://assets/men/wear.glb") as PackedScene).instantiate()
@@ -84,6 +92,7 @@ const WEAR := ["m019", "m022", "m027"]
 static func body(k: int, n: int, keeps := false, wear := -1) -> Mesh:
 	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0) + 2000 * (wear + 1); if _made.has(key): return _made[key]
 	var a: Array = _raw["Wear_%s_%d" % [WEAR[wear], n] if wear >= 0 else ("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[of(l)], n]].surface_get_arrays(0); _bend(h, l); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
+	if wear < 0: _trained(a, _raw[("Keeper_%d" if keeps else "Body_%d") % n], PROFILE[build(l)])
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: var q = a[i].duplicate(); q.append_array(h[i]); o[i] = q
 	var v_: PackedVector3Array = o[Mesh.ARRAY_VERTEX]; var f_ := PackedFloat64Array(form(l)); v_ = _each(v_, func(p: Vector3) -> Vector3: return grown(p, f_) if p.y < 1.62 else p); o[Mesh.ARRAY_VERTEX] = v_
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2].duplicate(); u.resize(many + more); o[Mesh.ARRAY_TEX_UV2] = u; var c: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); c.append_array(h[Mesh.ARRAY_COLOR])
@@ -112,6 +121,11 @@ static func _each(v: PackedVector3Array, what: Callable) -> PackedVector3Array:
 		got[k] = p
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(job, w, w, true)); var o := PackedVector3Array(); for p in got: o.append_array(p)
 	return o
+## Which of the sculpted bodies of athlete.glb a build has; -1 is the standard one, the mesh itself. They are shapes of their own, muscle by muscle, not the same man made wider.
+const PROFILE := [0, -1, 1, 2, 3]
+static func _trained(a: Array, m: ArrayMesh, s: int) -> void:
+	if s < 0 or m.get_blend_shape_count() <= s: return
+	var b: Array = m.surface_get_blend_shape_arrays(0)[s]; a[Mesh.ARRAY_VERTEX] = b[Mesh.ARRAY_VERTEX]; a[Mesh.ARRAY_NORMAL] = b[Mesh.ARRAY_NORMAL]
 static func _bend(a: Array, l: int) -> void:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q := PackedFloat64Array(LOOK[l]); a[Mesh.ARRAY_VERTEX] = _each(v, func(p: Vector3) -> Vector3: return shape(p, q))
 static var _face := [{}, {}]
@@ -200,7 +214,7 @@ static func skin(kind: int) -> Skin:
 
 static func coat(who: Dictionary, k: int, number: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://assets/men/man.gdshader"); var l := layer(k)
-	var deep: float = KIN[l][2] if KIN.has(l) else 1.0; l = of(l); var his := _pictures(l); m.set_shader_parameter("deep", Vector3(deep, deep * lerpf(1.0, deep, 0.12), deep * lerpf(1.0, deep, 0.22))); m.set_shader_parameter("heads", his[0]); m.set_shader_parameter("heads_relief", his[1]); for q in [["kit", "kit_color.png"], ["kit_relief", "kit_normal.png"], ["badge", "print.png"]]: m.set_shader_parameter(q[0], Pic.of("res://assets/men/" + q[1]))
+	var deep: float = KIN[l][2] if KIN.has(l) else 1.0; l = of(l); var his := _pictures(l); m.set_shader_parameter("deep", Vector3(deep, deep * lerpf(1.0, deep, 0.12), deep * lerpf(1.0, deep, 0.22))); m.set_shader_parameter("heads", his[0]); m.set_shader_parameter("heads_relief", his[1]); for q in [["kit", "athlete_color.png"], ["kit_relief", "athlete_relief.png"], ["weave", "weave.png"], ["badge", "print.png"]]: m.set_shader_parameter(q[0], Pic.of("res://assets/men/" + q[1]))
 	m.set_shader_parameter("digits", Pic.of("res://assets/men/digits.png")); m.set_shader_parameter("head", float(his[2])); m.set_shader_parameter("number", number); m.set_shader_parameter("brown", 1.0 if l in BROWN else 0.0); m.set_shader_parameter("pores", Pic.of("res://assets/men/pores.png")); m.set_shader_parameter("step_", _faces(l > 23).step); m.set_shader_parameter("tone", (TONES[l] as Vector3) * Vector3(deep, deep * lerpf(1.0, deep, 0.12), deep * lerpf(1.0, deep, 0.22)))
 	for q in ["shirt", "shorts", "socks", "boots"]: m.set_shader_parameter(q, who[q])
 	for q in ["gloves", "palms", "strap"]: if who.has(q): m.set_shader_parameter(q, who[q])

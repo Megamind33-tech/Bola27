@@ -1,6 +1,7 @@
 # The footballers of a match, from Microsoft Rocketbox (MIT): one man in full kit, and twenty-four heads with photographed skin and hair, each set into the same collar.
 # The printed design is taken off the kit; what stays is cloth: weave, seams, hems, folds. The game dyes it.
-# <python with bpy> rocket.py <Microsoft-Rocketbox folder> <output folder> [mesh|pictures|wear]
+# <python with bpy> rocket.py <Microsoft-Rocketbox folder> <output folder> [mesh|pictures|wear|kit]
+# kit: only the two pictures of the kit, at their full 2048, for art/athlete.py
 # wear: what they have on in the street (T-shirt, track top, hoodie, each with joggers and trainers) -> wear.glb, wear0..2_color.png, wear0..2_normal.png; kit_color.png must be there already
 import sys,os,glob,re,numpy as np
 from PIL import Image
@@ -12,7 +13,7 @@ def folder(h):return os.path.dirname(os.path.dirname(sorted(glob.glob(R+f'/Asset
 def pic(p,mode='RGB'):return np.asarray(Image.open(p).convert(mode)).astype(np.float32)/255
 def save(n,x):Image.fromarray((np.clip(x,0,1)*255+.5).astype(np.uint8)).save(OUT+'/'+n,quality=93)
 def half(x,k=2):h=x.shape[0]//k;return x.reshape(h,k,h,k,-1).mean((1,3))
-def pictures():
+def kit(down=2): # down: how much smaller than the original 2048
     B=folder('m300')+'/Textures/m300_body_';c=pic(B+'color.tga');n=pic(B+'normal.tga')
     r,g,b=c[...,0],c[...,1],c[...,2];trim=(r>.3)&(r>g*2.6)&(b<g*1.2);trim[1190:1380,740:1310]=False;trim=nd.binary_closing(trim,iterations=2);skin=(r>.22)&(r>b*1.32)&(g>r*.36)&(r>g*1.08)&~trim;skin=nd.binary_opening(nd.binary_closing(skin,iterations=3),iterations=2);y,x=np.mgrid[:2048,:2048];wide=np.minimum(x,2047-x);skin&=wide<606
     # its boots are kept as they are, in grey
@@ -25,10 +26,12 @@ def pictures():
     f=np.stack(f+[np.ones_like(nx)],-1);l=c.mean(-1);white=nd.binary_erosion((l>.42)&(np.ptp(c,axis=-1)<.05)&~boot,iterations=7);L=np.log(np.maximum(l,.02));k=np.linalg.lstsq(f[white][::7],L[white][::7],rcond=None)[0];sh=f@k;print('folds: explains',round(float(np.corrcoef(sh[white],L[white])[0,1]),2),'of the photographed shading')
     sh=np.exp((sh-np.median(sh[white]))*3.2);sh=np.clip(sh,.4,1.4)*.62
     out=np.repeat(sh[...,None],3,-1);bl=l.copy();out[boot]=np.clip(bl[boot]**.8*1.05+.05,0,1)[:,None]
-    c3=pic(folder('m301')+'/Textures/m301_body_color.tga');r3,g3,b3=c3[...,0],c3[...,1],c3[...,2];good=nd.binary_erosion(skin&(r3>.35)&(r3>b3*1.15)&(g3>r3*.5)&(r3>g3*1.08),iterations=4);far,ix=nd.distance_transform_edt(~good,return_indices=True);c=c3[tuple(ix)];skin=skin|((far<16)&(l<.012));s=nd.gaussian_filter(skin.astype(np.float32),.8)[...,None];out=out*(1-s)+c*s;save('kit_color.png',half(out))
-    N=half(n);t=half(nd.gaussian_filter(trim.astype(np.float32),.7)[...,None]);N[...,2]=t[...,0];save('kit_normal.png',N);print('skin',c[skin].mean(0).round(3),'trim',trim.mean().round(4))
+    c3=pic(folder('m301')+'/Textures/m301_body_color.tga');r3,g3,b3=c3[...,0],c3[...,1],c3[...,2];good=nd.binary_erosion(skin&(r3>.35)&(r3>b3*1.15)&(g3>r3*.5)&(r3>g3*1.08),iterations=4);far,ix=nd.distance_transform_edt(~good,return_indices=True);c=c3[tuple(ix)];skin=skin|((far<16)&(l<.012));s=nd.gaussian_filter(skin.astype(np.float32),.8)[...,None];out=out*(1-s)+c*s;save('kit_color.png',half(out,down))
+    N=half(n,down);t=half(nd.gaussian_filter(trim.astype(np.float32),.7)[...,None],down);N[...,2]=t[...,0];save('kit_normal.png',N);print('skin',c[skin].mean(0).round(3),'trim',trim.mean().round(4))
     to=lambda x:np.where(x<.04045,x/12.92,((x+.055)/1.055)**2.4)
-    base=np.median(to(c[skin]),0);cols=[];nors=[];hairs=[];tones=[]
+    return np.median(to(c[skin]),0),to
+def pictures():
+    base,to=kit();cols=[];nors=[];hairs=[];tones=[]
     for h in HEADS:
         T=folder(h)+'/Textures/'+h;c1=pic(T+'_head_color.tga');n1=pic(T+'_head_normal.tga');neck=np.concatenate([c1[int(.335*c1.shape[0]):int(.365*c1.shape[0]),int(a*c1.shape[1]):int((a+.035)*c1.shape[1])] for a in(.42,.545)]);tones.append((np.median(to(neck.reshape(-1,3)),0)/base).round(3).tolist())
         if h=='m011': # no chain round a footballer's neck
@@ -266,5 +269,6 @@ def mesh():
     bpy.ops.export_scene.gltf(filepath=OUT+('/wear.glb' if ONLY=='wear' else '/men.glb'),export_format='GLB',export_animations=False,export_materials='NONE',export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=True)
     print('MB %.1f'%(os.path.getsize(OUT+('/wear.glb' if ONLY=='wear' else '/men.glb'))/1e6))
 if ONLY=='wear':worn()
+elif ONLY=='kit':kit(1)
 elif ONLY!='mesh':pictures()
-if ONLY!='pictures':mesh()
+if ONLY not in('pictures','kit'):mesh()
