@@ -30,6 +30,8 @@ Sources: J. Trouvain, "Between Excitement and Triumph: Live Football Commentarie
 | 4 | Kept back for lines that came out badly | at most 1,500 |
 | | **Together, at most** | **9,920** |
 
+**Step 2a, first part** (owner: "go ahead with Mark's 22 shouted lines"): the 8 goal shouts, 244 credits, `test/4-mark-goals.mp3`. The goal of 330 Hz was **not reached**: measured with a proper pitch tracker (WORLD) 281 Hz in the first shout, 228 to 275 in the others; the first test 263. He starts at 400 Hz like a real one and falls at once. The other 14 lines were not generated. `art/hold.py` makes the fall smaller, without credits: 336 in the first, 280 to 341 in the others. Whether it still sounds like a man is for the owner's ear. The pitches in the table above come from a simpler measure and are up to about 10 Hz too high for the test recordings.
+
 **How nothing is wasted**
 - The script (`SCRIPT.txt`) is fixed before step 2. Changing a word afterwards costs again.
 - Lines spoken in the same manner are generated together in groups and cut apart here, so the direction ("shouting") is paid once.
