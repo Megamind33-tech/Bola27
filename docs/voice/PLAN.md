@@ -38,6 +38,8 @@ Sources: J. Trouvain, "Between Excitement and Triumph: Live Football Commentarie
 
     [calmly] Patient, this. Side to side, looking for the gap... [excited] and now he's slipped it through! He's in here! He must score... [shouting] and he DOES! Oh, what a finish! The keeper had no chance! [pause] [calmly] So. Just him and the goalkeeper now. He waits for the whistle... [excited] up he comes... [shouting] SAVED! Oh, what a save!
 
+**2b done.** Owner chose Nathaniel for the match and Mark beside him ("Nathaniel and mark"). To keep to the 345 credits both share one passage: Nathaniel up to the goal (203, `test/5-nathaniel-match.mp3`), Mark on it (138, `test/6-mark-beside.mp3`); the penalty was left out. Measured: 144 Hz calm, 243 "slipped it through", 275 at the goal: a steady climb, still below the 337 and more of the commentators in the study. Used in all: 1,632 credits. The owner's ear decides; script 2 has the two men the other way round and is written anew as passages only after their yes.
+
 **How nothing is wasted**
 - The script (`SCRIPT.txt`) is fixed before step 2. Changing a word afterwards costs again.
 - Lines spoken in the same manner are generated together in groups and cut apart here, so the direction ("shouting") is paid once.
