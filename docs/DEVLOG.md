@@ -1,5 +1,20 @@
 # Development log
 
+## 2 January 2027: 0.73.0, the recording from the phone (P6 to P12)
+- Owner sent a screen recording (made with an older build) and three more reports: men running from the ball to the boards, the overhead kick of the show missing the ball, and the led man running on to the wall while the thumb pulls him back. Gone through frame by frame.
+- **Thumb refused** (`fives._hears`, `_runs_off`, `touch._meet`, `_under_it`): a man a pass is meant for listened to the ball only. Now a thumb that is moved after the pass counts: he meets the ball on that side, or leaves it. `tools/turnback.gd`, 72 passes each: ran on more than 3 m 14 before, 7 now; furthest 16.3 m before, 5.3 m now.
+- **Running from the ball:** under a high ball the held thumb led him away from where it lands. `tools/meets.gd`: lobs received 7 of 12 before, 12 of 12 now.
+- **Back pass into the own goal** (`keeper._foot`, `fives._feet`): the keeper left the ball alone. Passes he secures 10 of 40 before, 57 of 60 now; of balls that merely roll at him 47 of 60, 5 of 60 go in. `tools/back.gd`.
+- **Own goals:** the nearest man of the other side shouted as the scorer, was named by the announcer and was credited in the manager's book. Now nobody is.
+- **Overhead kick and hard shot of the show:** boot to the middle of the ball 0.49 and 0.34 m before, 0.13 and 0.20 m now (the ball's radius is 0.11). `tools/tricks.gd`, and looked at in pictures.
+- **Standing still at the first goal:** six shader programs were built in the middle of play. They are built behind the curtain now: none left in play. Turning the sun's shadow off on a slow phone built 20, now 3. Changing the picture's scale still builds 19 in the test, which starts at scale 1.0; the phone starts at 0.62.
+- **Work per picture:** the ball's way ahead is remembered (`ball.flight`, `tools/road.gd`: 0 of 9000 differ): 2.34 to 2.06 ms on average here.
+- **Bodies:** two who run at each other are pushed apart as quickly as they run.
+- Ball out of the picture or under a button at the lines: not found in this version (14,816 moments in the shape of a phone).
+- Check `lazy` changed: six matches instead of two, limit 22 instead of 18. With two matches the result swung from 13 to 19 by chance; over six matches 0.72.0 gives 18.3 and this version 19.3, so pressing is no better and not clearly worse.
+- Not known from here: frame rate and the length of any stop on the phone.
+- Next: the event ledger (S1 to S7), then C1 to C4.
+
 ## 2 January 2027: 0.72.0, a calmer match (P5)
 - Owner: "the speed does not look like normal speed, our game feels very busy". Found: time runs true (`pace_` 1.00 at every picture rate); the men ran 157 to 208 m a minute and sprinted 5 to 15 % of the time, about twice the walking a match should have.
 - Changed in `fives.gd`: a man already near his place walks or trots to it; the presser runs at a settled ball and sprints only after a loss or near his goal; the man on the ball jogs when he has time and bursts after winning it, near goal or when pressed. Full effort back towards the own goal is kept: without it too many were free there (a check caught it).

@@ -448,7 +448,8 @@ func _heard(n: String, loud: float, high: float) -> void: sounds.air.once(n, lou
 func tick(dt: float) -> void:
 	part_was = part; var due := part * Mover.TICK + dt; beats = int((due + 0.00001) / Mover.TICK); part = clampf(due / Mover.TICK - beats, 0.0, 1.0)
 	_idle += dt if _idle < 90.0 or not warm.on else 0.0
-	if _stick >= 0: man.want = _thumb.rotated(_view_turn()); _idle = 0.0
+	if _stick >= 0:
+		_idle = 0.0; if not (fives.on and fives.blind): man.want = _thumb.rotated(_view_turn())
 	elif fives.on: pass
 	elif drill == "warm" and _idle > 20.0 and not warm.on and _idle < 90.0: _idle = 100.0; _warm_up()
 	elif duelling: pass
@@ -530,7 +531,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.72.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.73.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""
