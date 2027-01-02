@@ -145,7 +145,10 @@ func _rehearse(r: Runner, what: Array, start := 0.0) -> void:
 		if what.size() > 1:
 			for c in what: var hit: float = Mover.clips[c[0]].hit; var lead := minf(hit, 0.56); if n == roundi((c[1] - lead) / Mover.TICK): m._enter(c[0], 0.0, 0.2, hit / lead)
 		elif n == 6: m._enter(what[0][0], start, 0.25 if start == 0.0 else 0.12, 1.0)
-		if at.has(n): var a: Array = Mover.clips[at[n]].spot; _plan.append([n, m.pos + Basis(Vector3.UP, m.facing) * Vector3(a[0], 0, a[2]) + Vector3(0, a[1], 0)])
+		if what.size() == 1: # the clip may run quicker than the clock: the ball is there when his own movement has come to the touch
+			if m.t >= Mover.clips[what[0][0]].hit and n > 6 and _plan.is_empty(): at = {n: what[0][0]}
+			elif n > 6: at = {}
+		if at.has(n): var a: Array = Mover.clips[at[n]].spot; _plan.append([n, m.pos + Basis(Vector3.UP, m.facing) * Vector3(a[0], 0, a[2] + (0.08 if at[n] == "bike" else 0.0)) + Vector3(0, a[1], 0)]) # the ball lies on his boot, not a finger's breadth behind it
 		m.tick()
 
 func _fly(n: float) -> Vector3: # a ball that goes from one touch to the next as thrown balls do

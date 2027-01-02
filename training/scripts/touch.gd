@@ -816,6 +816,9 @@ func _under_it(m: Mover, b: Ball) -> void:
 		if b.spot.y > 0.3 and _took < 80: _took += 1; m.want = man.want * 0.4; m.tick(); b.tick(); return
 		_took = -1; b._hop = minf(b._hop, 0.7); _done(); return
 	var aim = _heading(m)
+	if man.says and _air_at < _air.size(): # his owner sends him away from where it comes down, and there is still time
+		var n := maxi(_air_at, _top); while n < _air.size() - 1 and _air[n].y > 1.2: n += 1
+		var o := Vector2(_air[n].x - m.pos.x, _air[n].z - m.pos.z); if (n - _air_at) * Mover.TICK > 0.5 and o.length() > 0.9 and o.dot(man.want) < 0.0: man.lets = true; m.want = man.want; m.sprint = man.sprint; m.tick(); b.tick(); _air_at += 1; return
 	if _kind == "" or _no.has(_kind) or _told_was != _then.size() or _air_at % 9 == 0 and m.state != "gk_side":
 		_told_was = _then.size(); _kind = _choose(m, aim)
 	if _kind != "":
@@ -839,13 +842,14 @@ func _under_it(m: Mover, b: Ball) -> void:
 					m.want = -Vector2(sin(m.facing), cos(m.facing)) * _push(clampf(-on_ / maxf(free, 0.2), 0.6, 2.2)) if on_ < -0.12 else Vector2.ZERO; m.facing += clampf(wrapf(face - m.facing, -PI, PI) * 0.1, -2.0 * Mover.TICK, 2.0 * Mover.TICK)
 				elif m.state == "gk_side" or sees and m.state in ["idle", "rest"] and absf(own) > 0.3: # a step or two to the side, his eyes on the ball
 					_beside(m, own, free); m.facing += clampf(wrapf(face - m.facing, -PI, PI) * 0.1, -2.5 * Mover.TICK, 2.5 * Mover.TICK)
-				elif man.want.length() > 0.3 and (free > 0.9 and man.want.normalized().dot(d.normalized()) < 0.5 or d.length() > free * 5.5 + 0.6): m.want = man.want; m.sprint = man.sprint # the thumb comes first while there is time, or if he cannot get there
+				elif _calmly() and man.want.length() > 0.3 and (free > 0.9 and man.want.normalized().dot(d.normalized()) < 0.5 or d.length() > free * 5.5 + 0.6): m.want = man.want; m.sprint = man.sprint # the thumb comes first while there is time, or if he cannot get there; in a match nobody runs away from a ball that is played to him
 				elif d.length() > 0.14 + m.pace * m.pace / 6.0 and not (back and d.length() < 1.0): var v := d.length() / maxf(free - 0.1, 0.25); m.want = d.normalized() * _push(minf(v, 1.75) if d.length() < 1.6 else v); m.sprint = v > 4.6 # a step back he takes as he goes up
 				elif absf(wrapf(face - m.facing, -PI, PI)) > (0.4 if m.state == "turn" else 0.9) and free > 0.7: m.want = Vector2(sin(face), cos(face)) * 0.2
 				else: _face(m, b, 2.5)
 				if m.state == "idle": m.still = 0.0
 	else:
-		if man.want.length() > 0.3: m.want = man.want; m.sprint = man.sprint
+		if _calmly() and man.want.length() > 0.3: m.want = man.want; m.sprint = man.sprint
+		elif not _calmly() and _comes_down(m): pass
 		elif b.spot.distance_to(m.pos) > 1.6: var d := Vector2(b.spot.x - m.pos.x, b.spot.z - m.pos.z) + Vector2(b.vel.x, b.vel.z) * 0.5; m.want = d.limit_length(1.0) * 0.8
 		else: _face(m, b, 2.0)
 		if m.state == "idle": m.still = 0.0
@@ -857,6 +861,14 @@ func _under_it(m: Mover, b: Ball) -> void:
 				b._hop = minf(b._hop, 1.6); high = false
 				if (b.spot - m.pos).dot(b.vel) > 0.0 or b.vel.length() < 1.5: m.tick(); b.tick(); _done(); return
 	m.tick(); b.tick(); _air_at += 1
+## He cannot take it out of the air: he runs to the first place where he can have it after it has come down.
+func _comes_down(m: Mover) -> bool:
+	for i in range(maxi(_air_at, _top), _air.size(), 4):
+		if _air[i].y > 0.5: continue
+		var d := Vector2(_air[i].x - m.pos.x, _air[i].z - m.pos.z); var t := maxf((i - _air_at) * Mover.TICK, 0.1); if d.length() / 5.4 > t and i < _air.size() - 5: continue
+		if d.length() < 0.5: return false
+		m.want = d.normalized() * _push(d.length() / t); m.sprint = d.length() / t > 4.2; return true
+	return false
 func _beside(m: Mover, own: float, free: float) -> void:
 	if m.state != "gk_side": m.keep("gk_side" if own > 0.0 else "gk_side_m", 0.0, 0.16)
 	var left_: float = absf(own) if (own > 0.0) == (m.act == "gk_side") else 0.0
@@ -1005,13 +1017,15 @@ func _go_and_meet(m: Mover, b: Ball, gap: Vector3) -> bool:
 ## The first place on the ball's way where he can really be in time, from the run he is in now, and how fast he has to go to be there with the ball and not before it or past it.
 const SPURT := 5.0 ## m/s in a second: how quickly he changes his run
 func _meet(m: Mover, b: Ball) -> void:
-	var q := b.spot; var u := b.vel; var g := b.skid; var p := Vector2(m.pos.x, m.pos.z); var v := Vector2(m.velocity().x, m.velocity().z); var t := 0.1; var d := Vector2(q.x, q.z) - p; var least := 99.0
-	for i in range(1, 200):
-		u = u.normalized() * Ball._slow(u.length(), g); g -= 3.5 * Ball.SLIDE * Mover.TICK; q += Vector3(u.x, 0, u.z) * Mover.TICK; if i % 3: continue
-		var when := i * Mover.TICK; var to_ := Vector2(q.x, q.z) - p; var over := maxf((to_ - v * when).length() - 0.3 - 0.5 * SPURT * pow(maxf(when - 0.08, 0.0), 2.0), 0.0) + maxf(to_.length() - 0.3 - 5.2 * when, 0.0)
+	var road := b.flight(198); var p := Vector2(m.pos.x, m.pos.z); var v := Vector2(m.velocity().x, m.velocity().z); var t := 0.1; var d := Vector2(b.spot.x, b.spot.z) - p; var least := 99.0
+	for i in range(2, 198, 3): # the way it really goes: off the boards, and never beyond them
+		var q := road[i]; var when := (i + 1) * Mover.TICK; var to_ := Vector2(q.x, q.z) - p; if man.says and when > 0.25 and to_.length() > 0.9 and to_.dot(man.want) < 0.0: continue
+		var over := maxf((to_ - v * when).length() - 0.3 - 0.5 * SPURT * pow(maxf(when - 0.08, 0.0), 2.0), 0.0) + maxf(to_.length() - 0.3 - 5.2 * when, 0.0)
 		if over < least: least = over; t = when; d = to_
 		if over <= 0.0: break
-		if u.length() < 0.3: t = when; d = to_; break # it will lie there
+		if (q - road[i - 1]).length() < 0.005: t = when; d = to_; break # it will lie there
+	if least > 98.0 or man.says and least > 1.5: man.lets = true; m.want = man.want; m.sprint = man.sprint; return # not that way: he leaves it and goes where he is sent
+	if man.says and d.length() > 0.4: m.want = d.normalized() * clampf(0.3 + d.length() * 0.35, 0.5, 1.0); m.sprint = d.length() > 3.0; return # turned back to the ball: straight at it
 	if man.keen_ and d.length() > 0.9: m.want = d.normalized(); m.sprint = d.length() > 1.7 and absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI)) < 1.1; return # not in time, but first
 	var w := (d - v * minf(0.2, t * 0.5)) / maxf(t - minf(0.2, t * 0.5), 0.12); var s := w.length()
 	if d.length() < 0.3 and s < 1.0 or s < 0.5: m.want = Vector2.ZERO; m.sprint = false; return

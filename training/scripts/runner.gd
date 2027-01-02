@@ -124,6 +124,9 @@ func show_at(act: String, at: float) -> void:
 	else: tree.set("parameters/pick/transition_request", act); tree.set("parameters/%s_at/seek_request" % act, at); tree.advance(1.0 / 60.0)
 
 var number := 0
+var says := false ## his owner has moved the thumb since the ball was played to him: that way, and no other
+var lets := false ## and the ball cannot be had that way: he leaves it
+var guards := false ## a goalkeeper: a pass back rolls at his goal, and he stops it with his foot
 var at_leisure := false ## nobody is near: he can let the ball come to him
 var hot := false ## somebody else is close to the ball that is coming to him
 var face := -1 ## which of the men he is; -1 = the main man of the training ground

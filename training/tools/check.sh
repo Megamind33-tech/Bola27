@@ -57,7 +57,7 @@ show show 2 3
 frame frame
 jumps jumps 80 2
 boots boots 75 3
-lazy lazy 40 2
+lazy lazy 25 6
 pace pace 75 2
 skate1 skate 1 50
 skate2 skate 5 50
@@ -81,6 +81,13 @@ final final
 words words
 world world
 duty duty
+road road
+back1 back 1 40
+back2 back 2 40
+meets meets 1 24
+turnback turnback 1 18
+switch switch 1 30
+tricks tricks
 start_a start roof beach
 start_b start estate school
 start_c start stadium arena
@@ -124,7 +131,8 @@ if 'JUMPS:' not in t.get('jumps','') or w:bad.append(f'the ball jumps: {w[:3] or
 m=re.search(r'BOOTS: (\d+) stops.*?, (\d+) without a boot.*frozen cuts (\d+) of',t.get('boots',''))
 if not m or int(m[2]) or int(m[3]):bad.append('balls stopped without a boot, or cuts that freeze: '+(m[0] if m else 'no answer'))
 m=re.findall(r'^LAZY .*running for it\s+(\d+) %',t.get('lazy',''),re.M)
-if len(m)<3 or sum(map(int,m))/3>18:bad.append(f'nobody runs for the ball: {m}')
+if len(m)<3 or sum(map(int,m))/3>22: # six matches: 0.72.0 gives 18.3, two matches swung between 13 and 19 by chance
+   bad.append(f'nobody runs for the ball: {m}')
 m=re.search(r'PACE (\d+) m a minute, sprint (\d+) %',t.get('pace',''))
 if not m or int(m[1])>205 or int(m[2])>18:bad.append('men run too much: '+(m[0] if m else 'no answer'))
 m=[float(x) for k in('skate1','skate2') for x in re.findall(r'SKATE ([\d.]+) %',t.get(k,''))]
@@ -151,6 +159,9 @@ else:
     if w[0]<0.65*w[1] or g[0]>0.45*g[1]:bad.append(f'goalkeeper off his line: loose balls he can have first {w}, men through who score {g}')
 m=[re.search(r'^  all .*\((\d+)/(\d+)\)',t.get(k,''),re.M) for k in('shots1','shots2')]
 if not all(m) or not 0.14<=sum(int(x[1]) for x in m)/sum(int(x[2]) for x in m)<=0.34:bad.append('placed shots that go in: '+str([x and x[0] for x in m]))
+if 'ROAD: 0 of' not in t.get('road',''):bad.append('the way of the ball from memory is not its way: '+t.get('road','no answer')[-200:])
+for k,w in(('back1','BACK'),('back2','BACK'),('meets','MEETS'),('turnback','TURNBACK'),('switch','SWITCH'),('tricks','TRICKS')):
+    if w not in t.get(k,''):bad.append(k+': no answer')
 for k in('lift','final','words','world','duty','desk'):
     if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 d=t.get('drawn','')

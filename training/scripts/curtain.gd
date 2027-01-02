@@ -31,8 +31,17 @@ func run(us: Dictionary, them: Dictionary, line: String, steps: Array, then: Cal
 		Menu._mark(self, q[0], Rect2(q[1] - 75, y - 70, 150, 106)); Ui.text(self, q[0].name, Rect2(q[2], y + 62, 500, 60), 44, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); Ui.box(self, Rect2(q[1] - 60, y + 124, 120, 6), q[3], 0)
 	Ui.text(self, "V", Rect2(m - 50, y - 50, 100, 70), 52, Ui.GOLD, "Bold", HORIZONTAL_ALIGNMENT_CENTER); _line = Ui.text(self, line, Rect2(0, y + 170, s.x, 40), 27, Ui.DIM, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER)
 	Ui.box(self, Rect2(m - 260, s.y - 110, 520, 8), Color(1, 1, 1, 0.14), 0); _bar = Ui.box(self, Rect2(m - 260, s.y - 110, 4, 8), Ui.GOLD, 0)
+## What a goal brings, drawn once under the curtain: fire, a shell, smoke, and the picture of a man in his shirt. Otherwise the first goal stands still while the phone builds it.
+func party(kit: Dictionary) -> void:
+	var b: Blaze = main.place.blaze; if b: b.jets(1.0, true); b.flares(0, 1, 1.0); b.shell(Vector3(0, 30, -30), 0, Color.WHITE, 12.0, 1.3)
+	var t := Ui.portrait(self, main.fives.sides[0].men[-1].face, Vector2(20, 20), 8.0, kit); move_child(t, 0)
+## And the court without the sun's shadow, which a phone that is too slow goes over to in the middle of a match.
+var _sun: Light3D
+func bare(on_: bool) -> void:
+	if on_: _sun = null; for c in main.get_children(): if c is DirectionalLight3D and c.shadow_enabled: _sun = c
+	if _sun: _sun.shadow_enabled = not on_
 func _wipe() -> void: for c in get_children(): remove_child(c); c.queue_free()
-func stop() -> void: on = false; visible = false; todo = []; _then = Callable(); _off = -1.0; _wipe(); Pic.forget(); main._hush()
+func stop() -> void: bare(false); on = false; visible = false; todo = []; _then = Callable(); _off = -1.0; _wipe(); Pic.forget(); main._hush()
 func _process(dt: float) -> void:
 	if not visible: return
 	if not on: # the match has the picture already

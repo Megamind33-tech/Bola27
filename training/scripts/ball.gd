@@ -25,6 +25,7 @@ func _ready() -> void:
 	for m: MeshInstance3D in _mesh.find_children("*", "MeshInstance3D", true, false): m.material_override = mt; m.lod_bias = 2.0
 
 func put(p: Vector3) -> void:
+	_road_key = []
 	out = false; spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
 	shift = Vector3.ZERO
 	if _mesh: _mesh.position = Vector3.ZERO
@@ -65,7 +66,9 @@ var hall := Vector2(INF, INF) ## the walls of the house itself, if they play in 
 var ground := Callable() ## how high the ground is out there, if it is not flat
 func tick() -> void:
 	if held: return
+	var on := _true and not _road_key.is_empty() and _road_key == _now()
 	sly = maxi(sly - 1, 0); trail = maxf(trail - Mover.TICK, 0.0); _move()
+	if on and _road_at < _road.size(): _road_at += 1; _road_key = _now() # it has gone one step along the way already worked out
 	if goal: goal.meet(self)
 
 var _sways := 0
@@ -104,11 +107,25 @@ func _move() -> void:
 ## Where it will be in each of the next n ticks if nobody touches it.
 func _now() -> Array: return [spot, vel, skid, _hop, curl, _was, out, sway, _sways, sly, trail]
 func _as(w: Array) -> void: spot = w[0]; vel = w[1]; skid = w[2]; _hop = w[3]; curl = w[4]; _was = w[5]; out = w[6]; sway = w[7]; _sways = w[8]; sly = w[9]; trail = w[10]
+## Many ask in the same moment, and for as long as nobody touches it its way stays the same: it is worked out once, and only what is missing at the end is added. On a phone this was the dearest thing in the game.
 func flight(n: int) -> PackedVector3Array:
-	var o := PackedVector3Array(); var was := _now()
-	if sly > 0: curl = 0.0; sway = 0.0
-	for i in n: _move(); o.append(spot)
-	_as(was); return o
+	var was := _now()
+	if _road_key.is_empty() or _road_key != was:
+		_road = PackedVector3Array(); _road_at = 0; _road_key = was; _true = (sly <= 0 or curl == 0.0 and sway == 0.0) and (trail <= 0.0 or curl == 0.0)
+		if sly > 0: curl = 0.0; sway = 0.0
+		_road_end = _now()
+	elif _road_at > 240: _road = _road.slice(_road_at); _road_at = 0
+	var left := n - (_road.size() - _road_at)
+	if left > 0:
+		_as(_road_end)
+		for i in left: _move(); _road.append(spot)
+		_road_end = _now()
+	_as(was); return _road.slice(_road_at, _road_at + n)
+var _road := PackedVector3Array()
+var _road_at := 0 ## how far along it the ball is
+var _road_key := [] ## as the ball was when it was asked
+var _road_end := [] ## and as it is at the end of it
+var _true := false ## nothing hidden in it: this is how it will really go
 
 ## How hard to hit it, at this lift, so that it comes down through the height of p just there.
 func lob(p: Vector3, lift: float, back := NAN) -> float:
@@ -134,7 +151,10 @@ func rise(speed: float, far: float, h: float, back := NAN) -> float:
 func kick(way: float, speed: float, lift: float, bend: float, back := NAN) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * (lerpf(0.4, 1.0, smoothstep(0.02, 0.1, lift)) + 0.15 * smoothstep(0.15, 0.6, lift) if is_nan(back) else 1.0 + back); curl = bend; sway = 0.0; sly = 0; trail = 0.0; spot.y = maxf(spot.y, R)
 
 ## The whole pitch turned half round, for whoever works things out at one end only.
-func about() -> void: var h := Vector3(-1, 1, -1); spot *= h; vel *= h; _was *= h
+func about() -> void:
+	var h := Vector3(-1, 1, -1); var on := not _road_key.is_empty() and _road_key == _now(); spot *= h; vel *= h; _was *= h
+	if on: _road_end[0] *= h; _road_end[1] *= h; _road_end[5] *= h; _road = ROUND * _road; _road_key = _now() # what has been worked out is turned with it
+const ROUND := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3.ZERO)
 func end() -> float: return signf(goal.position.x) if goal else 1.0
 
 func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; curl = 0.0; sway = 0.0; sly = 0; _hop = clampf(d * 0.12, 0.0, 0.55)

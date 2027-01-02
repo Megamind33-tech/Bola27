@@ -257,6 +257,7 @@ func _go() -> void:
 		if f.half != 1 or main.short: return
 		e.call_(u, r, line); for i in e.shots.size(): main.curtain.todo.append(func(): f._t = e._from(i) + 0.4 * e.shots[i][3]; for k in 2: main.tick(Mover.TICK)))
 	s.append(func(): main.curtain.todo.append(func(): if main.show_.wants == 2 and f.half == 1 and f.led(): main.show_.warm())) # after the shots: they have just been put at the end
+	s.append(main.curtain.party.bind(f.kit())); s.append(main.curtain.bare.bind(true)); s.append(main.curtain.bare.bind(false))
 	main.curtain.run(u, r, line, s, _begin.bind(u, r, line))
 ## Everything a match needs, all at once: on a phone this takes seconds.
 func _make(u: Dictionary, r: Dictionary) -> void:

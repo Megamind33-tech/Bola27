@@ -9,6 +9,13 @@
 | P3 | Players pass through each other | Reproduced: up to 25 cm deep, 3.05 s in 90 s of play, without losing pace | Fixed in 0.71.0: 0.50 s in the same 90 s (`tools/bodies.gd`). Sliding tackles still overlap | 1, first |
 | P4 | Ball physics still poor | Reproduced in part: street games used the low futsal ball (50 cm back up from 2 m); under 12 cm off the ground the ball was braked as if it rolled; one air drag for all speeds | Fixed in 0.71.0: 85 cm on the street, free flight to 3 cm, drag by speed, boards take pace and spin. Open until seen on the phone | 1, first |
 | P5 | The match feels too fast and busy | The clock runs true; the men ran 157 to 208 m a minute and hardly walked | Calmer in 0.72.0: 149 m a minute, 40 % walking or standing, 89 % of passes arrive. Open until felt on the phone | 1, first |
+| P6 | The led man runs on to the wall although the thumb pulls him back | Reproduced: up to 16 m the wrong way | Improved in 0.73.0: 5.3 m at most, over 3 m in 7 of 72 (before 14). Open until felt on the phone | 1, first |
+| P7 | A man runs from a high ball to the boards | Reproduced: 5 of 12 lobs not received | Fixed in 0.73.0: 12 of 12 | 1, first |
+| P8 | A pass back to the keeper rolls into the goal | Reproduced: 10 of 40 secured | Fixed in 0.73.0 for passes: 57 of 60. Loose balls that roll at him: 5 of 60 still go in | 1, first |
+| P9 | An own goal is given to a man who did not touch it (voice, screen, manager's book) | Reproduced | Fixed in 0.73.0 | 1, first |
+| P10 | The overhead kick of the show misses the ball | Reproduced: 0.49 m from the ball | Fixed in 0.73.0: 0.13 m | 1, first |
+| P11 | The picture stands still at the first goal | Cause found: six shader programs built in play | Fixed in 0.73.0: none in play. Not confirmed on a phone | 1, first |
+| P12 | Slow passes that the receiver does not come to meet | Seen in the recording (66 to 69 s) | Not worked on by itself yet | 1 |
 | S1 | Full-time score higher than the goals in the report | Reproduced 30 of 30 | Career man sent off or hurt: the rest is drawn by lot into `score` only (`fives._without_him`) | 1 |
 | S2 | The same when he comes on at half-time | Reproduced 40 of 40 (3-3, no goal listed) | `fives.start` sets the score, no goals written | 1 |
 | S3 | Goal given to a man who never touched it | Reproduced | Nobody has kicked since a keeper held it: the nearest man of that side is named | 1 |
