@@ -73,3 +73,10 @@ Again with `tools/weigh.gd`, `tools/load.gd`, `tools/compare.gd`, `tools/shapes.
 - **The five builds** differ by millimetres; side by side it is subtle.
 - Portraits in the menus still show the old collar (`tools/photo.gd`, `art/photos.py`).
 - No app was built: there is no Android SDK here. The phone still has to be tried.
+
+## The checks after merging with 0.75.0
+
+Two of `tools/check.sh` failed, everything else passed:
+
+- `universe1` stopped at its limit of 150 s. Alone it needs 167 s here and passes; without this work 170 s.
+- `back2` crashed once as the game started ("The caller thread can't call propagate_notification() on /root"). Three runs again and 90 starts each, with and without this work, did not repeat it. **Cause unknown.**
