@@ -32,6 +32,12 @@ Sources: J. Trouvain, "Between Excitement and Triumph: Live Football Commentarie
 
 **Step 2a, first part** (owner: "go ahead with Mark's 22 shouted lines"): the 8 goal shouts, 244 credits, `test/4-mark-goals.mp3`. The goal of 330 Hz was **not reached**: measured with a proper pitch tracker (WORLD) 281 Hz in the first shout, 228 to 275 in the others; the first test 263. He starts at 400 Hz like a real one and falls at once. The other 14 lines were not generated. `art/hold.py` makes the fall smaller, without credits: 336 in the first, 280 to 341 in the others. Whether it still sounds like a man is for the owner's ear. The pitches in the table above come from a simpler measure and are up to about 10 Hz too high for the test recordings.
 
+**The owner listened: "It doesn't sound human."** Stretched words (GOOOOAL), single shouts one after the other and a pitch held by the computer are out; `art/hold.py` is removed. Mark is a radio presenter and not made for goals. Used so far: 1,291 credits. The 14 other shouted lines and everything after them wait.
+
+**Next, 2b:** listen to the free samples of six commentators in the library, choose, then ONE passage that runs on like a real match, from quiet play to the goal, 345 credits. If it sounds human the whole script is written as such passages and cut apart; if not, no live commentary from ElevenLabs.
+
+    [calmly] Patient, this. Side to side, looking for the gap... [excited] and now he's slipped it through! He's in here! He must score... [shouting] and he DOES! Oh, what a finish! The keeper had no chance! [pause] [calmly] So. Just him and the goalkeeper now. He waits for the whistle... [excited] up he comes... [shouting] SAVED! Oh, what a save!
+
 **How nothing is wasted**
 - The script (`SCRIPT.txt`) is fixed before step 2. Changing a word afterwards costs again.
 - Lines spoken in the same manner are generated together in groups and cut apart here, so the direction ("shouting") is paid once.
