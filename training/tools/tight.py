@@ -6,8 +6,8 @@ KEEP=os.environ.get('WORK','/tmp/bola27')+'/packed'
 def tight(b):
     f=f'{KEEP}/{hashlib.md5(b).hexdigest()}.z'
     if not os.path.exists(f):
-        with open(f+'.part','wb') as o:o.write(zopfli.zlib.compress(b,numiterations=5)[2:-4])
-        os.replace(f+'.part',f)
+        with open(f+f'.{os.getpid()}.part','wb') as o:o.write(zopfli.zlib.compress(b,numiterations=5)[2:-4])
+        os.replace(f+f'.{os.getpid()}.part',f)
     d=open(f,'rb').read();assert zlib.decompress(d,-15)==b;return d
 class Done: # what zipfile takes for a packer
     def __init__(s,d):s.d=d

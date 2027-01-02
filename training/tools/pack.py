@@ -7,8 +7,8 @@ W=os.environ.get('WORK','/tmp/bola27');HERE=os.path.dirname(os.path.dirname(os.p
 def tight(b): # brotli, remembered
     f=f'{KEEP}/{hashlib.md5(b).hexdigest()}.br'
     if not os.path.exists(f):
-        with open(f+'.part','wb') as o:o.write(brotli.compress(b,quality=11,lgwin=24))
-        os.replace(f+'.part',f)
+        with open(f+f'.{os.getpid()}.part','wb') as o:o.write(brotli.compress(b,quality=11,lgwin=24))
+        os.replace(f+f'.{os.getpid()}.part',f)
     return open(f,'rb').read()
 def phone(t):
     for k in ('path.etc2','path.astc','path'):
