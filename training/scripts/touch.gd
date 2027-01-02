@@ -732,7 +732,10 @@ func _inside(p: Vector3) -> Vector3: return p if _plain() else Vector3(clampf(p.
 func _to_line(p: Vector3, w: float) -> float: var x := sin(w); var z := cos(w); return maxf(minf((52.5 - signf(x) * p.x) / maxf(absf(x), 0.001), (34.0 - signf(z) * p.z) / maxf(absf(z), 0.001)), 2.0)
 static var FIRM := Vector2(5.4, 8.0) ## m/s a pass still has when it comes to his mate's foot in a match: a soft one brings him, and everybody else, back to the man who played it
 func _lead(b: Ball) -> Array:
-	if into != null: var g: Vector3 = into - b.spot; g.y = 0.0; var d := maxf(g.length(), 1.0); return [atan2(g.x, g.z), clampf(Ball.weight(d, 3.0), 6.0, 24.0), 0.5] # it is still rolling when he gets there, but no more than that
+	if into != null:
+		var g: Vector3 = into - b.spot; g.y = 0.0; var d := maxf(g.length(), 1.0); var need := Vector2(into.x - to.position.x, into.z - to.position.z).length() / 5.4 + 0.2; var on := 4.0
+		while on < 6.0 and d / ((Ball.weight(d, on) * 0.9 + on) * 0.5) > need: on += 0.5 # the ball and the man come there together: a long one is hit harder
+		return [atan2(g.x, g.z), clampf(Ball.weight(d, on), 6.0, 24.0), 0.5]
 	var m: Mover = to.mind; var run := _front(m) * (m.pace if to.want.length() > 0.12 or m.pace > 2.5 else 0.0); var arrive := (lerpf(FIRM.x, FIRM.y, power) if man.brisk else lerpf(3.4, 6.5, power)) if _plain() else lerpf(6.5, 9.0, power); var late := 0.5; var gap := Vector3.ZERO; var v := 0.0
 	for i in 3:
 		gap = _inside(m.pos + run * minf(late, 1.6 if _plain() else 0.9)) - b.spot; gap.y = 0.0; var d := maxf(gap.length() - CATCH, 1.0); v = Ball.weight(d, arrive); late = d / ((v * 0.9 + arrive) * 0.5) + (0.25 if asked != "" else 0.0)
@@ -989,7 +992,8 @@ func _receive(m: Mover, b: Ball) -> void:
 func _go_and_meet(m: Mover, b: Ball, gap: Vector3) -> bool:
 	if _calm(m, b): return false
 	if _calmly() or m.state == "kick": return false
-	var rel := b.vel - m.velocity(); rel.y = 0.0; var gone := gap.dot(rel) > 0.0
+	var rel := b.vel - m.velocity(); rel.y = 0.0; var gone := gap.dot(rel) > 0.0 and (gap.dot(b.vel) > 0.0 or m.velocity().dot(b.vel) <= 0.0) # one that comes from behind him, slower than he runs, is not gone: he lets it come up to him
+	if m.pace > 1.8 and gap.length() < 1.4 and rel.length() <= 2.4 and m.velocity().normalized().dot(b.vel.normalized()) > 0.5: m.want = Vector2(m.velocity().x, m.velocity().z).normalized() * 0.7; m.tick(); b.tick(); _done(); return true # it runs beside him, the same way: he has it, without breaking his stride
 	if gap.length() < 1.3 and rel.length() <= 2.4 or gone and gap.length() > 1.3 and b.vel.length() < 5.0: return false # it is his, or he has to fetch it
 	if m.pace < 1.0 and man.want.length() < 0.12 and not gone and absf(gap.cross(b.vel.normalized()).y) < 0.4: return false # he stands right for it: the calm way
 	_meet(m, b); m.tick(); b.tick(); return true

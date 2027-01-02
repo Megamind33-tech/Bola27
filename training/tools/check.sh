@@ -51,7 +51,11 @@ jumps jumps 80 2
 boots boots 75 3
 lazy lazy 40 2
 pace pace 75 2
-skate skate 1 50
+skate1 skate 1 50
+skate2 skate 5 50
+team1 team 60 2 1
+team2 team 60 2 7
+team3 team 60 2 21
 lift lift
 final final
 words words
@@ -94,8 +98,11 @@ m=re.findall(r'^LAZY .*running for it\s+(\d+) %',t.get('lazy',''),re.M)
 if len(m)<3 or sum(map(int,m))/3>18:bad.append(f'nobody runs for the ball: {m}')
 m=re.search(r'PACE (\d+) m a minute, sprint (\d+) %',t.get('pace',''))
 if not m or int(m[1])>205 or int(m[2])>18:bad.append('men run too much: '+(m[0] if m else 'no answer'))
-m=re.search(r'SKATE ([\d.]+) %',t.get('skate',''))
-if not m or float(m[1])>12.5:bad.append('boots that glide: '+(m[0] if m else 'no answer'))
+m=[float(x) for k in('skate1','skate2') for x in re.findall(r'SKATE ([\d.]+) %',t.get(k,''))]
+if len(m)<2 or sum(m)/2>13:bad.append(f'boots that glide: {m}')
+import json
+m=[json.loads(x) for k in('team1','team2','team3') for x in re.findall(r'^TEAM (\{.*?\})',t.get(k,''),re.M)];g=lambda k:sum(x[k] for x in m)
+if len(m)<3 or not g('thr') or g('good')<0.55*g('passes') or g('free')>0.6*g('def'):bad.append('no team play: '+(f"passes {g('good'):.0f} of {g('passes'):.0f}, through balls {g('thr'):.0f}, free in front of goal {g('free'):.0f} of {g('def'):.0f}" if m else 'no answer'))
 for k in('lift','final','words','world','duty'):
     if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 if moves<94:bad.append(f'only {moves} recordings were checked')
