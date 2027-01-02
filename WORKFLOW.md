@@ -209,6 +209,12 @@ Every frame of play in three PES 2021 clips (1,820 usable ones) was read off its
 - [x] PRESS, TEAM PRESS and KEEPER to hold down; without the thumb the led man defends by himself
 - [ ] A defender who backs off sideways with his eyes on the man; pointing and calling for the ball; chips over the goalkeeper; offside trap; tactics to choose
 
+## 0.74.0: one book for every match
+- [x] `ledger.gd`: score, report, studio, shots, career and manager read the same entries (`tools/ledger.gd`)
+- [x] Whoever scores, is booked, hurt or changed is known by who he is, not by the body he has
+- [ ] One identity for a man over the whole world (Phase 2)
+- Never write a score by hand in the game; add an entry. Never put `else:` under a one-line `if` that holds another `if` (`tools/traps.py`).
+
 ## 0.73.0: the recording from the phone
 - [x] A thumb moved after the pass is obeyed (`tools/turnback.gd`), high balls are met (`tools/meets.gd`), the keeper stops a pass back (`tools/back.gd`), a newly marked man does not run off (`tools/switch.gd`)
 - [x] The boot meets the ball in the show (`tools/tricks.gd`); nothing is built on the graphics chip at the first goal

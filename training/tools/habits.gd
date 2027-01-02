@@ -15,7 +15,8 @@ func _go() -> void:
 		if now == 1:
 			o.have += 1; o.wide += int(absf(b.z) > 7.5); o.star += int(f.holder == s.star)
 			if f.holder != before:
-				if before != null and had == 1: o.passes += 1; two.append(before); if two.size() > 1 and two[-2] == f.holder: o.back += 1
+				if before != null and had == 1:
+					o.passes += 1; two.append(before); if two.size() > 1 and two[-2] == f.holder: o.back += 1
 				elif had != 1: two.clear()
 				before = f.holder
 		if now == 0: for r in s.men: if r != s.men[0]: o.deep += r.position.distance_to(s.own.position) / 3.0; 

@@ -88,13 +88,20 @@ meets meets 1 24
 turnback turnback 1 18
 switch switch 1 30
 tricks tricks
+ledger1 ledger 1 draws 130
+ledger2 ledger 2 draws 130
+ledger3 ledger 3 draws 130
+ledger4 ledger 4 draws 130
+ledger5 ledger 5 play 1
+ledger6 ledger 6 play 2
+cards ledger 7 cards 2
 start_a start roof beach
 start_b start estate school
 start_c start stadium arena
 L
 wait
 python3 -I - "$O" <<'P'
-import glob,re,sys
+import glob,re,subprocess,sys
 O=sys.argv[1];bad=[];t={f.split('/')[-1][:-4]:open(f,errors='ignore').read() for f in glob.glob(O+'/*.txt')}
 for l in open(O+'/ends'):
     c,n=l.split()
@@ -162,6 +169,9 @@ if not all(m) or not 0.14<=sum(int(x[1]) for x in m)/sum(int(x[2]) for x in m)<=
 if 'ROAD: 0 of' not in t.get('road',''):bad.append('the way of the ball from memory is not its way: '+t.get('road','no answer')[-200:])
 for k,w in(('back1','BACK'),('back2','BACK'),('meets','MEETS'),('turnback','TURNBACK'),('switch','SWITCH'),('tricks','TRICKS')):
     if w not in t.get(k,''):bad.append(k+': no answer')
+for k in('ledger1','ledger2','ledger3','ledger4','ledger5','ledger6','cards'):
+    if 'LEDGER all right' not in t.get(k,''):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
+if subprocess.run(['python3','tools/traps.py'],capture_output=True).returncode:bad.append('an else that belongs to the wrong if: python3 tools/traps.py')
 for k in('lift','final','words','world','duty','desk'):
     if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 d=t.get('drawn','')

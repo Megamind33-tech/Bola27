@@ -21,7 +21,8 @@ func _score() -> void:
 	_title("FULL TIME", str(f.contest.title()) if f.contest else "FRIENDLY")
 	for i in 2:
 		var x := 30.0 + 455.0 * i; var q: Dictionary = us if i == 0 else them; var p := Ui.shade(self, Rect2(x, 84, 225, 190), paint(i).darkened(0.2), paint(i).darkened(0.7)); Menu._mark(p, q, Rect2(57, 20, 110, 82)); Ui.text(p, q.name, Rect2(4, 126, 217, 56), 32 if str(q.name).length() < 13 else 25, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER); var y := 284.0
-		for s: String in f.tale.scorers(i).slice(0, 4): Ui.text(self, s, Rect2(x if i == 0 else x - 95, y, 320, 30), 22, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT); y += 31.0
+		var all := f.tale.scorers(i); var high := minf(31.0, 128.0 / maxi(all.size(), 1)) # everybody who scored, however many: then smaller
+		for s: String in all: Ui.text(self, s, Rect2(x if i == 0 else x - 95, y, 320, high), clampi(int(high * 0.72), 11, 22), Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_LEFT if i == 0 else HORIZONTAL_ALIGNMENT_RIGHT); y += high
 	Ui.text(self, "%d - %d" % [f.sides[0].score, f.sides[1].score], Rect2(255, 110, 230, 130), 104, Color.WHITE, "Bold", HORIZONTAL_ALIGNMENT_CENTER)
 func _versus() -> void:
 	_title("TONIGHT", str(f.contest.title()) if f.contest else "FRIENDLY"); var u := [League.skill(f.contest.level(0)) if f.contest is Season else Nations.good(f.land()) if f.land() else main_skill(), int(them.get("good", League.skill(them.level)))]
@@ -34,7 +35,7 @@ func _man() -> void:
 	Ui.text(self, g.name, Rect2(356, 30, 370, 70), 54 if str(g.name).length() < 11 else 40, Color.WHITE, "Bold"); Ui.box(self, Rect2(358, 100, 90, 5), Ui.GOLD, 0); var big: String = what.big
 	if big: Ui.text(self, big, Rect2(352, 108, 370, 150), 150, Ui.GOLD, "Bold"); Ui.text(self, what.what, Rect2(358, 256, 360, 50), 40, Color.WHITE, "Bold")
 	else: var l := Ui.text(self, what.what, Rect2(358, 124, 356, 170), 29, Color.WHITE, "SemiBold"); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.vertical_alignment = VERTICAL_ALIGNMENT_TOP; l.size = Vector2(356, 170)
-	var mine := f.tale.goals.filter(func(q): return q.side == side and not q.own and q.name == g.name); if mine: Ui.text(self, "  ".join(mine.map(func(q): return Tale.at_(q.clock))), Rect2(358, 312, 370, 40), 28, Ui.DIM, "SemiBold"); Ui.text(self, "FASTEST SHOT %d KM/H" % mine.map(func(q): return q.kmh).max(), Rect2(358, 352, 370, 40), 24, Ui.DIM, "SemiBold")
+	var mine := f.tale.goals.filter(func(q): return q.side == side and not q.own and Tale.same(q, g)); if mine: Ui.text(self, "  ".join(mine.map(func(q): return Tale.at_(q.clock))), Rect2(358, 312, 370, 40), 28, Ui.DIM, "SemiBold"); if mine.any(func(q): return q.kmh > 0): Ui.text(self, "FASTEST SHOT %d KM/H" % mine.map(func(q): return q.kmh).max(), Rect2(358, 352, 370, 40), 24, Ui.DIM, "SemiBold")
 ## How they play, drawn on the court as an analyst does: they go to the right. [what, from, to, when]: run, pass, shot; "man" stands there, "foe" is one of the others, "box" the ground they hold.
 const DRAWN := {
 	"wings": [["man", Vector2(-6, 6)], ["man", Vector2(2, -5)], ["man", Vector2(-14, -2)], ["run", Vector2(-6, 6), Vector2(14, 10), 0.4], ["run", Vector2(2, -5), Vector2(18, -3), 1.0], ["pass", Vector2(14, 10), Vector2(18, -3), 1.9]],
@@ -102,6 +103,7 @@ func _over(on: Control) -> void:
 		"shots":
 			var i := 0
 			for q in f.tale.shots:
+				if q.get("unseen", false): continue
 				var u := _in(0.3 + 0.08 * i); i += 1; if u <= 0.0: continue
 				var s: float = 1.0 if q.side == 0 else -1.0; var p := _spot(q.at * s); var goal: bool = q.end == "GOAL"; var c := paint(q.side).lightened(0.2); if goal: on.draw_line(p, _spot(Vector2(Fives.L * s, 0)), Color(c, 0.5 * u), 3.0, true)
 				on.draw_circle(p, (13.0 if goal else 9.0) * u, Color.WHITE if goal else c, true, -1.0, true); if goal: on.draw_circle(p, 9.0 * u, c, true, -1.0, true)

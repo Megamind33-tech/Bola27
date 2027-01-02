@@ -1,5 +1,19 @@
 # Development log
 
+## 2 January 2027: 0.74.0, one book for every match (S1 to S7, C1 to C4)
+- Owner: "First follow our earlier plan that you did after the audit". Order of the roadmap, Phase 1.
+- **`scripts/ledger.gd`**: every goal, shot, save, card, foul, injury, change, award and final whistle is one entry with its own number, the number of the match, the man's identity and the time. `Five.score` is counted from it and can no longer be written by the game. `Tale` (report, studio, press, highlights), the career's goals and assists and the manager's goals and matches are read from it.
+- **Who scored** (`fives.author`): off a defender it stays the goal of him who shot, off a mate it is the mate's; a ball the defenders put in themselves is an own goal; a clearance off an attacker is the attacker's. A shot off target that a defender turns in still counts for him who shot (simplification).
+- **Goals nobody watched** (he was sent off, hurt, or came on at half-time) have a scorer, a time and sometimes an assist, drawn by lot among men who were on the court. A level knock-out match without him now gets a winner.
+- **Walking away** books the score it shows, and says so.
+- **Cards, fouls** belong to the man, not to the body. Who was sent off or is hurt cannot be put on again.
+- **Changes** go through one function (`fives.swap`). Before, the kick-off dressed all four again and could bring a hurt man back.
+- **Found on the way, an old fault:** `if a: x; if b: y` on one line with `else:` under it: GDScript gives the else to the inner if. So outside the player career a man who was hurt or sent off on the street was never replaced, and the wind of a club's men was not carried into the next match. Five places (two in the game's rules, three in the checks; a third in the game: the aim of a run-up) are put right; `tools/traps.py` looks for more.
+- A change waits for the ball in the keeper's hands or a stop, and after 5 s (9 s while the thumb has the ball) also takes place in midfield. Before: 2 to 46 s and once not within 50 s. Now: see `tools/ledger.gd cards`.
+- Checks: `tools/ledger.gd` draws (520 matches by rule: every kind of goal, changes, injuries, walking away; score = ledger = report = shots = career = manager = table), play (3 whole matches), cards.
+- Tools that were out of date before this and still are: `manager`, `league`, `career`, `cup`, `menu` (they press buttons of an older first page). They are not part of `check.sh`.
+- Next: P12 (slow passes), then Phase 2, the world.
+
 ## 2 January 2027: 0.73.0, the recording from the phone (P6 to P12)
 - Owner sent a screen recording (made with an older build) and three more reports: men running from the ball to the boards, the overhead kick of the show missing the ball, and the led man running on to the wall while the thumb pulls him back. Gone through frame by frame.
 - **Thumb refused** (`fives._hears`, `_runs_off`, `touch._meet`, `_under_it`): a man a pass is meant for listened to the ball only. Now a thumb that is moved after the pass counts: he meets the ball on that side, or leaves it. `tools/turnback.gd`, 72 passes each: ran on more than 3 m 14 before, 7 now; furthest 16.3 m before, 5.3 m now.

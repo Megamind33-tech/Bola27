@@ -23,7 +23,6 @@ var work := 0
 var said := ""
 var all := {}
 var past := []
-var goals := {} ## in this match: face -> goals
 var word := false ## he has promised that they win the next one
 var boss := 0 ## his own face, when somebody comes to speak to him: nobody else here has it
 
@@ -61,6 +60,8 @@ var waits := false ## somebody has been sent on and is not there yet
 func put(face: int, spot: int) -> String: ## he plays there; who stood there takes his place, or sits down
 	var q := of(face); if q.is_empty() or (q.spot == 0) != (spot == 0): return "ONLY A KEEPER CAN KEEP GOAL" if spot == 0 else "A KEEPER STAYS IN GOAL"
 	if not fit_(q): return "HE CANNOT PLAY: " + main.fives.fit.says("owner", face)
+	if main.fives.contest == self and main.fives.fit.off_(face): return "HE WAS SENT OFF"
+	if main.fives.contest == self and main.fives.fit.hurts.has(face): return "HE IS HURT"
 	var at := plays.find(face); if at >= 0: plays[at] = plays[spot]
 	plays[spot] = face; waits = true; return ""
 ## Before a match: who is hurt or banned is not sent out, if there is anybody else.
@@ -69,9 +70,10 @@ func four() -> Array: return range(4).map(func(i): var q := of(plays[i]); return
 ## What he can do today, for the match.
 static func now_(q: Dictionary, spot: int) -> Array: var k := (1.0 if q.spot == spot else 0.97); return q.can.map(func(v): return v * k)
 func field(men: Array) -> void:
-	for i in 4:
-		var q := of(plays[i]); main.club.wear(men[i], i, q.face, now_(q, i), kit()); var g := more(); if watch: men[i].mind.skill = lerpf(0.5, 1.0, g); men[i].mind.keen *= lerpf(0.5, 1.0, g)
-		men[i].able.wind = q.fresh; men[i].able.brittle *= [1.0, 0.85, 0.7, 0.55, 0.4][built.doctor]
+	for i in 4: stands_in(men[i], i)
+func stands_in(r: Runner, i: int) -> void: ## who is to play there takes this body
+	var q := of(plays[i]); main.club.wear(r, i, q.face, now_(q, i), kit()); var g := more(); if watch: r.mind.skill = lerpf(0.5, 1.0, g); r.mind.keen *= lerpf(0.5, 1.0, g)
+	r.able.wind = q.fresh; r.able.brittle *= [1.0, 0.85, 0.7, 0.55, 0.4][built.doctor]
 func called(k: int) -> String: var q := of(k); return q.name if q else ""
 func strength() -> float: return range(4).reduce(func(a, i): return a + today(of(plays[i]), i), 0.0) / 4.0
 func team_skill() -> int: return roundi(strength())
@@ -81,21 +83,21 @@ func more() -> float: return clampf(as_level() - 1.0, 0.0, 1.0)
 func foe() -> Dictionary: var f := super.foe(); return Clubs.fill(f, squad.map(func(q): return q.face)) # no two men on the court look the same
 
 # --- the match
-func goal(face: int) -> void: goals[face] = goals.get(face, 0) + 1
-func played(did: Dictionary, mine: int, theirs: int) -> void: # what they have learnt from it: as slowly as anybody else, the young faster than the old
+## shares: who was on the court, and for how much of the match; scored: who scored how many. Both by face, both from the ledger.
+func played(did: Dictionary, mine: int, theirs: int, shares := {}, scored := {}) -> void: # what they have learnt from it: as slowly as anybody else, the young faster than the old
 	if ended or round_ >= ROUNDS: return
 	var x: float = (1.15 if mine > theirs else 1.0 if mine == theirs else 0.85) * (0.8 + 0.3 * level(rival())) * (1.0 + 0.15 * built.school)
-	for k in plays: var q := of(k); if q: q.played += 1; grow(q.can, did.get(k, []), x * _young(q), Career.TOP)
-	for k in goals: var q := of(k); if q: q.goals += goals[k]
-	goals = {}
+	if shares.is_empty(): for k in plays: shares[k] = 1.0
+	for k in shares: var q := of(k); if q: q.played += 1; grow(q.can, did.get(k, []), x * _young(q) * lerpf(0.5, 1.0, shares[k]), Career.TOP)
+	for k in scored: var q := of(k); if q: q.goals += scored[k]
 static func _young(q: Dictionary) -> float: return clampf((32.0 - q.age) / 8.0, 0.1, 1.6)
 ## Without playing it: by how good both are, and by how he lets them play.
 func lot() -> Array:
 	if not ready_(): _best_()
-	var by: float = as_level() - level(rival()); var up: float = (int(plan.style) - 1) * 0.09; var a: int = main.league._lot(by + up); var b: int = main.league._lot(-by + up); goals = {}
-	for i in a: goal(plays[[1, 2, 2, 3, 3, 3][dice.randi() % 6]])
+	var by: float = as_level() - level(rival()); var up: float = (int(plan.style) - 1) * 0.09; var a: int = main.league._lot(by + up); var b: int = main.league._lot(-by + up); var scored := {}
+	for i in a: var who: int = plays[[1, 2, 2, 3, 3, 3][dice.randi() % 6]]; scored[who] = scored.get(who, 0) + 1
 	for k in plays: var q := of(k); q.fresh = maxf(q.fresh - [0.34, 0.38, 0.46][plan.press] * (0.5 if q.spot == 0 else 1.0), 0.1)
-	main.fives.fit.rest("owner"); played({}, a, b); finish(a, b); return [a, b]
+	main.fives.fit.rest("owner"); played({}, a, b, {}, scored); finish(a, b); return [a, b]
 func crowd() -> int: return roundi([40, 90, 250, 700, 2000, 6000][division] * (0.5 + trust / 100.0) * (1.0 + 0.35 * built.ground))
 func finish(mine: int, theirs: int) -> void:
 	if ended or round_ >= ROUNDS: return

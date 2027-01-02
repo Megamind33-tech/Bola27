@@ -22,7 +22,6 @@ var given := {"in": 0, "corner": 0, "clear": 0, "free": 0, "ten": 0, "penalty": 
 var _round := 0.0
 # --- cards (law 12)
 const SHORT := 30.0 ## seconds of play a side is a man short after a red card, or until it lets in a goal. The book says two minutes, in a half eight times as long.
-var cards := {} ## who has a yellow one
 var bad := {} ## how often each has fouled
 var sent := [[], []] ## of each side the man sent off: [who, his place in the side, seconds left, goals against then]
 var shown := [] ## the last card, for the picture: [who, "YELLOW" or "RED", seconds since]
@@ -47,28 +46,27 @@ func shot() -> bool: return kind in ["ten", "penalty"] ## he must shoot, and nob
 ## The foul of the man who went in: a word, a yellow card or a red one.
 func book(i: int) -> void:
 	var s := f.sides[i]; var r := s.dc.man; var him := s.dc.mate; if r == null or him == null or r not in s.men or r == s.men[0]: return
-	f.fit.fouled(him, r); var slid := r.state == "slide"; var behind := Fives.flat(him.position - r.position).dot(Vector2(sin(him.facing), cos(him.facing))) > 0.25; var g := s.own.position; var far := him.position.distance_to(g); bad[r] = bad.get(r, 0) + 1
+	f.fit.fouled(him, r); var slid := r.state == "slide"; var behind := Fives.flat(him.position - r.position).dot(Vector2(sin(him.facing), cos(him.facing))) > 0.25; var g := s.own.position; var far := him.position.distance_to(g); var k := f.id_of(r); bad[k] = bad.get(k, 0) + 1; f.ledger.add("foul", i, f.tale._who(r))
 	var last_ := far < 14.0 and not s.men.any(func(q): return q != r and q != s.men[0] and q.position.distance_to(g) < far) # nobody but the goalkeeper was left
 	if slid and (last_ or behind) and randf() < (0.5 if last_ else 0.12) * r.able.temper: card(r, "RED"); return
-	if randf() < 0.12 * r.able.temper + (0.35 if slid else 0.0) + (0.2 if behind else 0.0) + (0.25 if last_ else 0.0) or bad[r] >= 3: bad[r] = 0; card(r, "RED" if cards.has(r) else "YELLOW")
+	if randf() < 0.12 * r.able.temper + (0.35 if slid else 0.0) + (0.2 if behind else 0.0) + (0.25 if last_ else 0.0) or bad[k] >= 3: bad[k] = 0; card(r, "RED" if f.fit.cards.get(k, 0) == 1 else "YELLOW")
 func card(r: Runner, what: String) -> void:
-	var i: int = f.team[r]; if what == "YELLOW": cards[r] = true
-	elif not sent[i].is_empty(): what = "YELLOW" # never two of them short
-	else: leaves = r
+	var i: int = f.team[r]; if what == "RED" and not sent[i].is_empty(): what = "YELLOW" # never two of them short
+	elif what == "RED": leaves = r
 	f.fit.card(r, what); shown = [r, what, 0.0]; given[what] = given.get(what, 0) + 1
 func _goes(r: Runner) -> void: # behind the change of the picture he is taken off
 	leaves = null; var i: int = f.team[r]; var s := f.sides[i]; var k := s.men.find(r); if k < 1: return
 	r.touch.reset(); r.ball = null; if f.holder == r: f.holder = null
-	s.men.erase(r); f.men.erase(r); sent[i] = [r, k, SHORT, f.sides[1 - i].score]; s.spots = {}; s.marks = {}; if s.press == r: s.press = null
+	f.goes_off(r, "SENT OFF"); s.men.erase(r); f.men.erase(r); sent[i] = [r, k, SHORT, f.sides[1 - i].score]; s.spots = {}; s.marks = {}; if s.press == r: s.press = null
 	for q in f.sides: for c in [q.dc, q.kc]: if c.man == r: c.man = null if c == q.dc else q.men[1] if q != s else s.men[1]
 	r.visible = false; r.process_mode = Node.PROCESS_MODE_DISABLED; r.position = Vector3(0, 0, -36); if f.main.man == r: f._lead(f._nearest(f.ball.spot, i))
 	if f.solo() and i == 0 and k == f.contest.place: f.off = true; f.why_off = "SENT OFF"; f.tally.reds = 1; return # for him it is over
-	if f.one and i == 0: return # he himself comes back
-	f.fit.another(r, i)
+	if f.one and i == 0: f.comes_on(r); return # he himself comes back
+	f.fit.another(r, i); f.comes_on(r)
 ## Another man comes on for him.
 func back(i: int, over := false) -> void:
 	if sent[i].is_empty(): return
-	var r: Runner = sent[i][0]; var k: int = sent[i][1]; var s := f.sides[i]; sent[i] = []; cards.erase(r); bad.erase(r); s.men.insert(k, r); f.men.insert(mini(i * 4 + k, f.men.size()), r); s.spots = {}; s.marks = {}
+	var r: Runner = sent[i][0]; var k: int = sent[i][1]; var s := f.sides[i]; sent[i] = []; s.men.insert(k, r); f.men.insert(mini(i * 4 + k, f.men.size()), r); s.spots = {}; s.marks = {}
 	if over: r.remove_meta("sub"); r.visible = true; r.process_mode = Node.PROCESS_MODE_INHERIT; return
 	r.visible = true; r.process_mode = Node.PROCESS_MODE_INHERIT; r.touch.reset(); r.ball = null; r.pace = 0.0; r.want = Vector2.ZERO; r.position = Vector3(-3.0 * s.dir, 0, -Fives.B - 0.8); r.facing = 0.0; r.mind._go("idle", 0.2); f.main.say("%s COMES ON" % f.named(r)); if f.one and i == 0: f._lead(r)
 func short(dt: float) -> void: ## in every beat of play
@@ -168,7 +166,7 @@ func _scene() -> void:
 	var b := f.ball; var s := f.sides[side]; placed = true; f.cut_ = 0.0
 	for q in f.sides: if q.keeper.holds: q.keeper._let_go(b); q.keeper._for = null
 	f._drop(); if leaves: _goes(leaves)
-	if f.contest is Manager and f.contest.waits: f.contest.field(f.all_(0)); f.contest.waits = false
+	if f.contest is Manager and f.contest.waits: f.swap()
 	if taker not in s.men: taker = f._nearest(spot, side)
 	b.held = false; var l := _look(); var set_ := func(r: Runner, p: Vector2, to: Vector2) -> void: r.touch.reset(); r.pace = 0.0; r.want = Vector2.ZERO; r.sprint = false; r.position = Fives.up(p); r.facing = atan2(to.x, to.y); r.mind._go("idle", 0.01)
 	if kind == "clear":

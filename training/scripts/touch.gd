@@ -423,7 +423,8 @@ func start_at(b: Ball, to_: float, back := BACK) -> Vector3: # where his run beg
 func heading(to_: float) -> float: return to_ - (0.4 if able().foot == 1 else -0.4)
 func _run_up(m: Mover, b: Ball) -> void:
 	b.vel = Vector3.ZERO; b._hop = 0.0; left = -1; man.plant.kick_in = 9.0; m.sprint = false; m.want = Vector2.ZERO; m.calm = false; m.hurry = false; _run_for += 1
-	if asked == "": _runs = 0; _run_for = 0; if m.state == "idle" or m.state == "turn": _look_there(m, heading(way) if _was_set else m.facing)
+	if asked == "":
+		_runs = 0; _run_for = 0; if m.state == "idle" or m.state == "turn": _look_there(m, heading(way) if _was_set else m.facing)
 	elif to: _lead_at -= 1; if _lead_at < 0: _lead_at = 8; way = _lead(b)[0]
 	if asked != "" and _runs == 0: # first to the place from which he can hit it that way
 		var at := start_at(b, way, _back); var d := Vector2(at.x - m.pos.x, at.z - m.pos.z); var h := heading(way); var off := absf(wrapf(h - m.facing, -PI, PI))

@@ -10,10 +10,10 @@ States: Not started, In discovery, In development, Implemented, Testing, Passed,
 | Ball flight, pass, shot, keeper | full | Testing (owner reports poor ball physics) |
 | Loading and broadcast in step | present | Testing (owner reports faults) |
 | Clock, halves, golden goal | 2 x 150 s | Implemented |
-| Event ledger | five separate books | Not started |
-| Substitutions | owner's club and injuries | In development (C1 to C4) |
+| Event ledger | `ledger.gd`, one for each match | Testing (checks in `check.sh`) |
+| Substitutions | owner's club and injuries | Testing |
 | Injuries | length only | Implemented, thin |
-| Cards, bans | yellow, red, bans, man short in futsal | Implemented, C1 open |
+| Cards, bans | yellow, red, bans, man short in futsal | Testing |
 | Offside, advantage, handball, video review | none; offside Old | Not started |
 | Skills | tricks, special shots, traits | Implemented, few |
 | Leagues | 6 x 6, up and down | Implemented; 20 leagues Old |
