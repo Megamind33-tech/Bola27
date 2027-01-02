@@ -16,7 +16,7 @@ func _init(where: String, toward: Vector3, haze: Color, thick: float) -> void:
 		var n := f.get_32(); var t := f.get_32(); var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = f.get_buffer(n * 12).to_vector3_array(); a[Mesh.ARRAY_COLOR] = f.get_buffer(n * 16).to_color_array(); a[Mesh.ARRAY_TEX_UV] = f.get_buffer(n * 8).to_vector2_array(); a[Mesh.ARRAY_INDEX] = f.get_buffer(t * 4).to_int32_array()
 		var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.use_colors = true; mm.mesh = mesh; mm.instance_count = many[k]
 		for i in many[k]: mm.set_instance_color(i, Color.WHITE)
-		_lots.append(mm); _put(mm, skin)
+		_lots.append(mm); var own := skin.duplicate() as ShaderMaterial; own.set_shader_parameter("seat", [Vector3(0.10, 1.20, 0.38), Vector3(-0.50, 1.56, 0.42)][k]); _put(mm, own)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES) # the dark under them, soft at its edge
 	for i in 20:
 		var u := Vector2.from_angle(TAU * i / 20); var v := Vector2.from_angle(TAU * (i + 1) / 20); var at := func(w: Vector2, big: float) -> Vector3: return Vector3(signf(w.x) * pow(absf(w.x), 0.5) * 2.25, 0, signf(w.y) * pow(absf(w.y), 0.5) * 1.0) * big

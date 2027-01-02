@@ -46,6 +46,10 @@ edge edge
 warms warms 110
 dm dm 1 60 r 0.88
 ankles ankles
+shield shield 1 24 let
+turns turns 11 90
+desk desk
+settle settle 5 150 1.25
 race race 6
 inball inball play 2 45
 inball2 inball play 3 45
@@ -97,6 +101,13 @@ for n,x in t.items():
     for m in re.finditer(r'extra jump deg\s+worst\s+([\d.]+) at (.*?)\s+mean',x):most('joint jump, degrees',float(m[1]),n+' '+m[2],30)
     for m in re.finditer(r'^SQ\s+(\d+)% (.*)',x,re.M):most('squeezed to, %',int(m[1]),n+' '+m[2],70,True)
 if 'none tripped' not in t.get('race',''):bad.append('threads that trip over each other while a man is made (tools/race.gd)')
+import json
+m=re.search(r'SHIELD .*?kept to the end (\d+) of (\d+).*?body between (\d+) %',t.get('shield',''))
+if not m or int(m[1])<0.8*int(m[2]) or int(m[3])<80:bad.append('he does not keep his body between ball and man: '+(m[0] if m else 'no answer'))
+m=re.search(r'TURNS never (\d+)',t.get('turns',''));q=re.search(r'TURNS run \d+: middle ([\d.]+), 1 in 10 ([\d.]+)',t.get('turns',''))
+if not m or not q or int(m[1])>2 or float(q[2])>0.9:bad.append('sharp turns with the ball: '+str([x and x[0] for x in(m,q)]))
+m=re.search(r'^SETTLE (.*)',t.get('settle',''),re.M);q=json.loads(m[1]) if m else None
+if not q or sum(q['treads'].values())>0.25*sum(q['n'].values()):bad.append('treads on the spot before the ball comes: '+str(q))
 m=re.search(r'ANKLES: (\d+) of',t.get('ankles',''))
 if not m or int(m[1])>1:bad.append('ankles beyond what an ankle can do: '+(m[1] if m else 'no answer'))
 m=[x for k in('inball','inball2') for x in re.findall(r'IN THE BALL: (\d+) of (\d+)',t.get(k,''))]
@@ -132,7 +143,7 @@ else:
     if w[0]<0.65*w[1] or g[0]>0.45*g[1]:bad.append(f'goalkeeper off his line: loose balls he can have first {w}, men through who score {g}')
 m=[re.search(r'^  all .*\((\d+)/(\d+)\)',t.get(k,''),re.M) for k in('shots1','shots2')]
 if not all(m) or not 0.14<=sum(int(x[1]) for x in m)/sum(int(x[2]) for x in m)<=0.34:bad.append('placed shots that go in: '+str([x and x[0] for x in m]))
-for k in('lift','final','words','world','duty'):
+for k in('lift','final','words','world','duty','desk'):
     if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 d=t.get('drawn','')
 if 'ERROR' in d:bad.append('drawing: '+str(re.findall(r'.*ERROR.*',d)[:3]))

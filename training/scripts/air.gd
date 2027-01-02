@@ -58,6 +58,10 @@ func announce(side: int, n: String) -> void:
 	if not _big: return
 	_pa_wait = 2.6; var i := _luck.randi() % 4; if i == _pa_last: i = (i + 1) % 4
 	_pa_last = i; _pa_line = ["_%d" % i, n] if Spoken.at("D", n) else ["_%d" % (4 + side)]
+## A card, and for whom.
+func booked(side: int, n: String, red: bool) -> void:
+	if not _big: return
+	_pa_wait = 1.6; _pa_line = ["_10" if red else "_%d" % (8 + _luck.randi() % 2), n] if Spoken.at("D", n) else ["_%d" % ((13 if red else 11) + side)]
 func cup(ours: bool) -> void: # it is lifted
 	if ours: _react(["roar", "claps"] if _big else ["yay", "few"], [-1.0, -6.0], true); heat = 1.0; _sing = 40.0; _rest = 60.0; _quiet = 0.0
 	else: _react(["theirs"] if _big else ["few"], [-6.0], true)

@@ -24,11 +24,13 @@ var said := ""
 var all := {}
 var past := []
 var goals := {} ## in this match: face -> goals
+var word := false ## he has promised that they win the next one
+var boss := 0 ## his own face, when somebody comes to speak to him: nobody else here has it
 
 func _init(m) -> void: main = m; me = "@"; division = 0; dice.randomize(); fetch()
 static func none() -> Dictionary: return {"matches": 0, "won": 0, "titles": 0, "bought": 0, "sold": 0}
 func begin() -> void:
-	on = true; me = "@"; world = Pyramid.fresh(); division = 0; season = 1; all = none(); past = []; squad = []; market = []; bids = []; plays = []; trust = 50.0; money = 120; built = {"ground": 0, "school": 0, "doctor": 0}; plan = {"style": 1, "press": 1, "ball": 1}; work = 0; main.fives.fit.book.erase("owner")
+	on = true; me = "@"; world = Pyramid.fresh(); division = 0; season = 1; all = none(); past = []; squad = []; market = []; bids = []; plays = []; trust = 50.0; money = 120; built = {"ground": 0, "school": 0, "doctor": 0}; plan = {"style": 1, "press": 1, "ball": 1}; work = 0; word = false; boss = 0; main.fives.fit.book.erase("owner")
 	for spot in [0, 0, 1, 1, 2, 2, 3, 3]: squad.append(_man(spot, 59))
 	_rows(); _best_(); _market(); said = "%s enters the %s." % [own().capitalize(), title().capitalize()]; main.league.store()
 func quit() -> void: on = false; main.league.store()
@@ -37,7 +39,7 @@ func shirt() -> Color: return main.club.shirt()
 # --- his men
 ## A man nobody in the club or on the market looks like: face, name, place, what he can do, years, how fresh he is, matches, goals.
 func _man(spot: int, good: int) -> Dictionary:
-	var used := (squad + market).map(func(q): return q.face); var left := (Career.KEEPERS if spot == 0 else Career.FACES).filter(func(k): return k not in used)
+	var used := (squad + market).map(func(q): return q.face) + [boss]; var left := (Career.KEEPERS if spot == 0 else Career.FACES).filter(func(k): return k not in used)
 	if left.is_empty(): return {}
 	var names := (squad + market).map(func(q): return q.name); var free := Career.MATES.filter(func(n): return n not in names); var c := []
 	for i in (4 if spot == 0 else 5): c.append(float(clampi(good + dice.randi_range(-5, 5) + (4 if i == [9, 4, 2, 1][spot] else 0), 42, 96)))
@@ -99,7 +101,9 @@ func finish(mine: int, theirs: int) -> void:
 	if ended or round_ >= ROUNDS: return
 	var who := name_of(rival()).capitalize(); var by: float = level(rival()) - as_level(); var got: int = roundi(PAYS[division] * (1.0 + (0.9 if mine > theirs else 0.3 if mine == theirs else 0.0)) * (0.7 + 0.6 * trust / 100.0) * (1.0 + 0.3 * built.ground)); _round(mine, theirs); all.matches += 1; all.won += int(mine > theirs); money += got; main.league.coins += 60 if mine > theirs else 20
 	trust = clampf(trust + (6.0 + 8.0 * maxf(by, 0.0) if mine > theirs else 0.5 if mine == theirs else -5.0), 0.0, 100.0)
-	said = "%s %s, %d - %d. The club takes %d." % ["You beat" if mine > theirs else "You drew with" if mine == theirs else "You lost to", who, mine, theirs, got]; _week(); if round_ == ROUNDS: _over()
+	said = "%s %s, %d - %d. The club takes %d." % ["You beat" if mine > theirs else "You drew with" if mine == theirs else "You lost to", who, mine, theirs, got]
+	if word: word = false; trust = clampf(trust + (10.0 if mine > theirs else -12.0), 0.0, 100.0); said += " You kept your word." if mine > theirs else " You gave your word, and did not keep it."
+	_week(); if round_ == ROUNDS: _over()
 	main.league.store()
 func _week() -> void: # between two matches
 	for q in squad:
@@ -149,11 +153,14 @@ func build(k: String) -> String:
 	if money < l[n]: return "THE CLUB NEEDS %d MORE" % (l[n] - money)
 	money -= l[n]; built[k] = n; main.league.store(); return "%s, LEVEL %d" % [WORKS[k][0], n]
 
+func face_() -> int: ## his own
+	if boss == 0 or not of(boss).is_empty(): var used := (squad + market).map(func(q): return q.face); var left := Career.FACES.filter(func(k): return k not in used); boss = left.back() if left else Career.FACES[0]
+	return boss
 func open() -> void: main.menu.open("manager")
 func line() -> String: return "Own it, play it, build it" if not on else "%s  ·  %s" % [title().capitalize(), TH[place_() - 1]]
 const KEEPS := ["on", "world", "me", "division", "season", "round_", "rows", "ended", "squad", "plays", "market", "bids", "money", "trust", "built", "plan", "work", "one", "watch", "said", "all", "past"]
 func write(c: ConfigFile) -> void:
-	for k in KEEPS: c.set_value("manager", k, get(k))
+	for k in KEEPS + ["word", "boss"]: c.set_value("manager", k, get(k))
 static func _sound(q) -> bool: # is this a man?
 	return q is Dictionary and q.has_all(["face", "name", "spot", "can", "age", "fresh", "played", "goals"]) and q.spot in range(4) and q.face in (Career.KEEPERS if q.spot == 0 else Career.FACES) and q.name is String and q.can is Array and q.can.size() == (4 if q.spot == 0 else 5) and q.can.all(func(v): return v is float and v >= 30.0 and v <= 99.0) and q.age is int and q.age > 10 and q.fresh is float and q.fresh >= 0.0 and q.fresh <= 1.0 and q.played is int and q.goals is int
 static func _team(v: Dictionary) -> bool:
@@ -169,6 +176,7 @@ func fetch() -> void:
 	if not (ORDERS.keys().all(func(k): return v.plan.get(k) in range(3)) and v.squad.size() >= 4 and v.squad.size() <= MOST and v.squad.all(_sound) and v.market.all(_sound) and _team(v) and v.bids.all(func(b): return b is Array and b.size() == 3 and b[0] is int and Pyramid.tier(v.world, str(b[1])) >= 0 and b[2] is int)): return
 	if not (v.rows.size() == 6 and v.rows.all(func(r): return r is Array and r.size() == 5 and r.all(func(n): return n is int)) and none().keys().all(func(k): return v.all.get(k) is int) and v.past.all(func(q): return q is Array and q.size() == 3)): return
 	for k in KEEPS: set(k, v[k])
+	var w = c.get_value("manager", "word", false); word = w is bool and w; var b = c.get_value("manager", "boss", 0); boss = b if b is int and b in Career.FACES and of(b).is_empty() else 0 # newer than the rest: who has not got them loses nothing
 ## From before he owned it: his men and the money come along, on the new scale.
 func _older(c: ConfigFile) -> void:
 	if not c.get_value("manager", "on", false) is bool or not c.get_value("manager", "on", false): return

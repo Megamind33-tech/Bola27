@@ -36,4 +36,7 @@ func go() -> void:
 	Told.open_(""); p.duty.choose("zm"); p.can = p.can.map(func(v): return v + 14.0); var li := []; var weeks := 0
 	while not p.duty.due and weeks < 5: var w := Tale.stand(p); p.finish(2, 0); weeks += 1; li = Tale.life(p, w, null)
 	ok("the country calls after %d rounds, and the coach comes himself: %s" % [weeks, li], p.duty.due and li.size() > 0 and li[0][0] == "call")
+	var air: Air = m.sounds.air; var luck := [air._big, air._here]; air._big = true; air._here = "stadium"; var told := []
+	for q in [["CHANDA", false, ["_8", "_9"]], ["CHANDA", true, ["_10"]], ["NOBODY KNOWS HIM", false, ["_11"]], ["NOBODY KNOWS HIM", true, ["_13"]]]: air.booked(0, q[0], q[1]); told.append(air._pa_line[0] in q[2] and air._pa_line.size() == (2 if q[0] == "CHANDA" else 1) and air._pa_line.all(func(k): return not Spoken.at("D", k).is_empty()))
+	air._pa_line = []; air._big = luck[0]; air._here = luck[1]; ok("the announcer names who is booked, and only the side if he cannot say the name: %s" % [told], told.all(func(v): return v))
 	print("WORDS ", "all right" if bad == 0 else "%d WRONG" % bad); quit()

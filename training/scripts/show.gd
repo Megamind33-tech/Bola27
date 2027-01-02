@@ -3,7 +3,7 @@ class_name Show extends Control
 const ROLE := {"H": ["NALA MORROW", "HOST"], "A": ["DEX OKORO", "ANALYST"], "B": ["VIKTOR HALE", "ANALYST"], "R": ["JUNE ARDEN", "REPORTER"], "C": ["THE COACH", ""], "S": ["A SCOUT", ""], "D": ["THE DIRECTOR", ""], "G": ["YOUR AGENT", ""], "M": ["TEAM PHYSIO", ""], "P": ["THE SPONSOR", ""]}
 const WHO := {"H": 2, "A": 1, "B": 0, "R": 6, "C": 7, "S": 4, "D": 3, "G": 5, "M": 9, "P": 8}
 ## Where a scene plays; the light there: where from, its colour, how strong, and the colour and strength of the rest.
-const ROOM := {"scout": "club", "offer": "office", "agent": "cafe", "coach": "locker", "hurt": "clinic", "healed": "clinic", "ban": "locker", "firm": "lounge", "pay": "office", "form": "gym", "slump": "gym", "fans1": "cafe", "fans2": "home", "goals10": "locker", "first": "locker", "champ": "office", "hello": "office", "night": "gym", "call": "office", "call_again": "locker", "call_cup": "locker", "dropped": "office", "cap10": "locker", "world_home": "home", "final_talk": "locker", "chat_coach": "gym", "chat_agent": "cafe", "chat_doctor": "clinic", "chat_boss": "office", "chat_scout": "club", "win5": "locker", "derby_lost": "home"}
+const ROOM := {"scout": "club", "offer": "office", "agent": "cafe", "coach": "locker", "hurt": "clinic", "healed": "clinic", "ban": "locker", "firm": "lounge", "pay": "office", "form": "gym", "slump": "gym", "fans1": "cafe", "fans2": "home", "goals10": "locker", "first": "locker", "champ": "office", "hello": "office", "night": "gym", "call": "office", "call_again": "locker", "call_cup": "locker", "dropped": "office", "cap10": "locker", "world_home": "home", "final_talk": "locker", "chat_coach": "gym", "chat_agent": "cafe", "chat_doctor": "clinic", "chat_boss": "office", "chat_scout": "club", "win5": "locker", "derby_lost": "home", "own_raise": "cafe", "own_bar": "lounge", "own_tired": "clinic", "own_losing": "locker", "own_winning": "locker", "own_scout": "club", "own_bench": "gym"}
 const LIGHT := {"studio": [Vector3(-34, -24, 0), Color(1.0, 0.95, 0.90), 1.25, Color(0.72, 0.80, 1.0), 0.50], "office": [Vector3(-22, 48, 0), Color(1.0, 0.96, 0.90), 1.15, Color(0.92, 0.94, 1.0), 0.50], "club": [Vector3(-38, -30, 0), Color(1.0, 0.84, 0.62), 1.05, Color(0.95, 0.80, 0.62), 0.45], "cafe": [Vector3(-25, -50, 0), Color(1.0, 0.95, 0.88), 1.2, Color(1.0, 0.92, 0.82), 0.48], "garage": [Vector3(-40, 30, 0), Color(0.95, 0.98, 1.0), 1.05, Color(0.85, 0.90, 1.0), 0.45], "gym": [Vector3(-45, 20, 0), Color(0.97, 0.98, 1.0), 1.15, Color(0.90, 0.92, 1.0), 0.52], "locker": [Vector3(-48, -22, 0), Color(0.97, 0.99, 1.0), 1.05, Color(0.86, 0.91, 1.0), 0.50], "clinic": [Vector3(-30, 40, 0), Color(0.97, 0.99, 1.0), 1.15, Color(0.94, 0.97, 1.0), 0.60], "dinner": [Vector3(-32, 30, 0), Color(1.0, 0.86, 0.66), 1.0, Color(1.0, 0.86, 0.70), 0.42], "lounge": [Vector3(-30, -42, 0), Color(1.0, 0.92, 0.80), 1.1, Color(0.96, 0.90, 0.84), 0.48], "home": [Vector3(-20, 52, 0), Color(1.0, 0.97, 0.92), 1.25, Color(0.94, 0.96, 1.0), 0.55], "press": [Vector3(-30, 24, 0), Color(1.0, 0.97, 0.93), 1.25, Color(0.88, 0.92, 1.0), 0.48]}
 var main
 var on := false
@@ -76,7 +76,9 @@ func after(then: Callable) -> void:
 		b.append(_line("close", "wide", {"kind": "table"} if c is Season else {"kind": "score"})); todo.append(_studio.bind(b))
 		var life := Tale.life(c, t.was, t) if c is Career and t.was.has("offers") else []
 		if c is Duty: life = Tale.land(c)
-		if c and not (c is Career and c.stands() == "INJURED"): todo.append(_press)
+		var ask := ""; if c is Manager: Told.form["desk"] = (str(Told.form.get("desk", "")) + ("W" if f.sides[0].score > f.sides[1].score else "D" if f.sides[0].score == f.sides[1].score else "L")).right(8); ask = Desk.due(c)
+		if ask: todo.append(_desk.bind(ask, c))
+		elif c and not (c is Career and c.stands() == "INJURED"): todo.append(_press)
 		if life: todo.append(_life.bind(life[0][0], life[0][2], c if c is Career else main.career))
 	_begin(todo, then)
 ## Something happened in the life of the one player without a match.
@@ -179,6 +181,11 @@ func _life(k: String, words: Dictionary, c: Career) -> void:
 	elif words.has("land") and other == "C": role = ["NATIONAL COACH", Nations.name_of(words.land)]
 	elif other in ["C", "D"]: role[1] = c.own()
 	_whom = {"Y": [c.name_, c.own()], other: role}; _room = ROOM.get(k, ROOM.get(k.split("_")[0], "office")); var place := _room; var him := _him(c.face, k in ["first", "goals10", "coach_task", "final_talk", "cap10", "win5"]); var he := _call(other, WHO.P if words.has("land") and other == "C" else -1); him.position = Vector3(0.52, 0, 0); him.rotation.y = -1.05; he.position = Vector3(-0.52, 0, 0.05); he.rotation.y = 1.0; him.glad = 1.0 if k in ["champ", "pay", "first", "offer_up", "healed", "goals10", "call", "call_cup", "world_home", "win5", "cap10"] else 0.0; _run(b, _in_scene.bind(place))
+## The owner of a club, and somebody who wants to know what is to be done.
+func _desk(k: String, c: Manager) -> void:
+	_stage(); _empty(); Desk.heard(k); var who: String = Desk.WHO[k]; var ask := _line("own_" + k, "two"); var a := range(3).map(func(i): var q := _line("own_%s%d" % [k, i], "one"); var n := Desk.cost(c, k, i); q.desk = k; q.head = Desk.ANSWERS[k][i][0] + ("" if n == 0 else "  -%d" % n if n > 0 else "  +%d" % -n); q.dear = n > c.money; return q)
+	var role: Array = ROLE[who].duplicate(); if who in ["C", "D"]: role[1] = c.own()
+	_whom = {"Y": ["YOU", "THE OWNER"], who: role}; var place: String = ROOM.get("own_" + k, "office"); var him := _him(c.face_(), false); var he := _call(who); him.position = Vector3(0.52, 0, 0); him.rotation.y = -1.05; he.position = Vector3(-0.52, 0, 0.05); he.rotation.y = 1.0; him.glad = 0.0; _run([ask, {"pick": a, "who": "Y", "text": "", "cam": "one", "pic": {}}], _in_scene.bind(place))
 func _in_scene(q: Dictionary, place: String) -> void:
 	for l in cast_:
 		var c: Cast = cast_[l]; var o: Cast = cast_[cast_.keys().filter(func(z): return z != l)[0]]; c.at_ = o.position + Vector3(0, 1.66, 0); c.act("talk%d" % ((at * 2 + Told.n + l.unicode_at(0)) % 5) if l == q.who else ["stand0", "stand1", "nod"][(at + Told.n) % 3], 0.5)
@@ -210,13 +217,15 @@ const TONE := ["MODEST", "PROUD", "SHARP"]
 func _pick(q: Dictionary) -> void:
 	var s := size; var w := minf(s.x - 200.0, 1180.0); var g := 14.0; var each := (w - g * 2) / 3.0; var x := (s.x - w) / 2.0; var y := s.y - 196.0
 	for i in 3:
-		var a: Dictionary = q.pick[i]; var r := Rect2(x + (each + g) * i, y, each, 166); var p := Ui.box(over, r, Color(Ui.NAVY, 0.94), 0); Ui.box(p, Rect2(0, 0, each, 40), [Ui.GREEN, Ui.GOLD, Ui.RED][i], 0); Ui.text(p, TONE[i], Rect2(18, 0, each, 40), 28, Ui.NAVY if i == 1 else Color.WHITE, "Bold"); var l := Ui.text(p, a.text, Rect2(18, 46, each - 32, 114), 25, Color.WHITE); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size = Vector2(each - 32, 114); hits.append([r, _answer.bind(i, a)])
+		var a: Dictionary = q.pick[i]; var r := Rect2(x + (each + g) * i, y, each, 166); var p := Ui.box(over, r, Color(Ui.NAVY, 0.94), 0); Ui.box(p, Rect2(0, 0, each, 40), [Ui.GREEN, Ui.GOLD, Ui.RED][i], 0); Ui.text(p, a.get("head", TONE[i]), Rect2(18, 0, each, 40), 28, Ui.NAVY if i == 1 else Color.WHITE, "Bold"); var l := Ui.text(p, a.text, Rect2(18, 46, each - 32, 114), 25, Color.WHITE); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size = Vector2(each - 32, 114); p.modulate.a = 0.45 if a.get("dear", false) else 1.0; if not a.get("dear", false): hits.append([r, _answer.bind(i, a)]) # what the club cannot pay, he cannot say
 ## What he says is heard: in the stands, by the coach, by the others.
 func _answer(i: int, a: Dictionary) -> void:
-	Told.bold = i; var c = main.fives.contest; a.said = true; beats.append(a)
-	if c is Career: c.team = clampf(c.team + [0.10, -0.04, -0.16][i], 4.0, 9.5); c.fans += roundi(c.fans * [0.004, 0.015, 0.035][i]) + [1, 4, 9][i]; c.mood = clampf(c.mood + [0.0, 2.0, 3.0][i], 0.0, 100.0); main.league.store(); a.note = ["The others liked that", "More people follow you now", "The fans love it. The others do not"][i]
+	var c = main.fives.contest; a.said = true; beats.append(a); var fine := i < 2; if a.has("desk"): var o: Array = Desk.answer(main.manager, a.desk, i); a.note = o[0]; fine = o[1]
+	else: Told.bold = i
+	if a.has("desk"): pass
+	elif c is Career: c.team = clampf(c.team + [0.10, -0.04, -0.16][i], 4.0, 9.5); c.fans += roundi(c.fans * [0.004, 0.015, 0.035][i]) + [1, 4, 9][i]; c.mood = clampf(c.mood + [0.0, 2.0, 3.0][i], 0.0, 100.0); main.league.store(); a.note = ["The others liked that", "More people follow you now", "The fans love it. The others do not"][i]
 	elif c is Manager: c.trust = clampf(c.trust + [0.6, 1.0, -0.4][i], 0.0, 100.0); main.league.store(); a.note = ["The quarter liked that", "The quarter is proud", "Not everybody liked that"][i]
-	_go_on(); if a.has("note"): var s := size; var n := Ui.font("Bold").get_string_size(a.note, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 60.0; var p := Ui.bar(over, Rect2(40, 96, n, 50), Ui.GREEN if i < 2 else Ui.RED, Ui.GREEN if i < 2 else Ui.RED, 0.0, 14.0); Ui.text(p, a.note, Rect2(22, 0, n, 50), 27, Color.WHITE, "Bold")
+	_go_on(); if a.has("note"): var s := size; var n := Ui.font("Bold").get_string_size(a.note, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + 60.0; var p := Ui.bar(over, Rect2(40, 96, n, 50), Ui.GREEN if fine else Ui.RED, Ui.GREEN if fine else Ui.RED, 0.0, 14.0); Ui.text(p, a.note, Rect2(22, 0, n, 50), 27, Color.WHITE, "Bold")
 
 # --- the best of it again
 ## The room is there, or the court behind it is seen. Whoever presses SKIP during the highlights must find the room again the next time: it stayed away, and the next studio was only an empty court.

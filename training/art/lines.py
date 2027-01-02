@@ -134,3 +134,5 @@ L={
 NUM=["","one","two","three","four","five","six"]
 from lines2 import into
 into(L)
+from lines3 import NEW as OWN
+L.update(OWN)
