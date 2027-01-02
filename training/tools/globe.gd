@@ -40,10 +40,10 @@ func same(where: String) -> void:
 		if not base.has(k): base[k] = [q.played - int(x.ever(0)), q.goals - int(x.ever(1))] # what he had done before he came into the world
 		ok("%s: %s %d matches, %d goals; in the world %d and %d, before it %s" % [where, k, q.played, q.goals, x.ever(0), x.ever(1), base[k]], q.played - base[k][0] == int(x.ever(0)) and q.goals - base[k][1] == int(x.ever(1)))
 func go() -> void:
-	var a := OS.get_cmdline_user_args(); seed(int(a[0])); var cfg := "user://globe_%s.cfg" % a[0]; var sav := "user://globe_%s.sav" % a[0]; for p in [cfg, sav]: if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
+	var a := OS.get_cmdline_user_args(); seed(int(a[0])); var cfg := "user://globe_%s.cfg" % a[0]; var sav := "user://globe_%s.sav" % a[0]; for p in [cfg, sav, cfg + ".before"]: if FileAccess.file_exists(p): DirAccess.remove_absolute(p)
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; m.set_process(false); m.show_.wants = 0; m.short = true; f = m.fives; Globe.now = {}
 	m.career.begin("CHANDA", 4, 3); m.manager.begin(); for i in 3: round_of(m.career, true); round_of(m.manager, i > 0) # from before there was a world
-	n_ = {}; m.league.file = cfg; m.globe.file = sav; m.globe.start(); var t0 := Time.get_ticks_msec(); await quiet(); print("  the world stands after %d ms, two careers came along" % (Time.get_ticks_msec() - t0)); same("old save")
+	n_ = {}; m.league.file = cfg; m.globe.file = sav; m.league.store(); var was_ := FileAccess.get_file_as_string(cfg); m.globe.start(); ok("the old save is kept as it was", was_ != "" and FileAccess.get_file_as_string(cfg + ".before") == was_); var t0 := Time.get_ticks_msec(); await quiet(); print("  the world stands after %d ms, two careers came along" % (Time.get_ticks_msec() - t0)); same("old save")
 	var t1 := 0
 	for i in int(a[1]):
 		round_of(m.career, i % 3 != 2); round_of(m.manager, i % 2 == 0); t0 = Time.get_ticks_msec(); await quiet(); t1 = maxi(t1, Time.get_ticks_msec() - t0); same("round %d" % i)
@@ -60,5 +60,5 @@ func go() -> void:
 		f.clock = 299.0; f.half = 2; f._end(); f.phase = "done"; w.finish(f.sides[0].score, f.sides[1].score); f.stop(); played += 1
 	await quiet(); same("countries"); ok("%d matches between countries, %d in the world" % [played, m.globe.u.abroad.size()], played == m.globe.u.abroad.size()); var caps := 0; for x in m.globe.u.who.values(): caps += x.caps
 	ok("caps %d" % caps, caps >= played * 7)
-	print("GLOBE %s, %s, the longest wait %d ms, %d KB" % [n_, m.globe.u.date_text(), t1, FileAccess.open(sav, FileAccess.READ).get_length() / 1024]); m.globe.stop(); for p in [cfg, sav]: DirAccess.remove_absolute(p)
+	print("GLOBE %s, %s, the longest wait %d ms, %d KB" % [n_, m.globe.u.date_text(), t1, FileAccess.open(sav, FileAccess.READ).get_length() / 1024]); m.globe.stop(); for p in [cfg, sav, cfg + ".before"]: DirAccess.remove_absolute(p)
 	print("GLOBE ", "all right" if bad == 0 else "%d WRONG" % bad); quit(int(bad > 0))

@@ -1,11 +1,11 @@
 air1 AIR ["1", "free"] { "thigh ": 17, "none ": 4, "chest ": 16, "none LOST": 1, "head ": 7 } played on 0 shifted mid 0.2 most 0.41
 air2 AIR ["2", "free"] { "chest ": 12, "head ": 10, "thigh ": 18, "none LOST": 3, "none ": 2 } played on 0 shifted mid 0.14 most 0.37
-air3 AIR ["1", "side"] { "none ": 6, "head ": 10, "nod ": 12, "thigh ": 9, "none LOST": 3, "chest ": 5 } played on 37 shifted mid 0.16 most 0.42
+air3 AIR ["1", "side"] { "none ": 6, "head ": 9, "nod ": 13, "thigh ": 9, "none LOST": 3, "chest ": 5 } played on 37 shifted mid 0.17 most 0.42
 air4 AIR ["1", "hard"] { "head ": 11, "volley ": 10, "none ": 11, "none LOST": 3, "nod ": 10 } played on 31 shifted mid 0.18 most 0.55
-dm DM random touches L131 R144 every [0.03, 0.43, 2.55] s | ball furthest 1.74, beyond 1.9 m 0.0 s | inside 19 | no plan 52 | stick->ball median 0.52 90% 1.1 | jolts [[79.8, "R Foot", 95.17, "cut_m"], [79.4, "L Foot", 128.77, "cut"], [78.5, "R Foot", 68.08, "cut_m"]]
+dm DM random touches L135 R153 every [0.13, 0.38, 4.03] s | ball furthest 1.75, beyond 1.9 m 0.0 s | inside 33 | no plan 15 | stick->ball median 0.45 90% 1.22 | jolts [[79.9, "L Foot", 59.9, "cut"], [79.8, "R Foot", 35.97, "cut_m"], [79.4, "R Foot", 104.88, "cut_m"]]
 drag12 SUM skill 0.12 stick 0.85: drag-backs 7 of 20, median 0.72 worst 0.73 gap 0.85 | other turns median 1.53 worst 2.67
 drag88 SUM skill 0.88 stick 0.85: drag-backs 19 of 20, median 0.70 worst 0.93 gap 0.81 | other turns median 1.22 worst 1.22
-drib SUM touches 54 boot-ball median 0.27 worst 0.33 | boot inside ball 0 ticks | without plan 2 | furthest 1.51 
+drib SUM touches 53 boot-ball median 0.27 worst 0.35 | boot inside ball 0 ticks | without plan 2 | furthest 1.32 
 duel1 DUEL tries 8 won 8 ends { "hop": 0, "down": 1, "flail": 3 } kinds { "poke": [3, 3], "block": [3, 3], "hook": [1, 1], "slide": [1, 1] } through 0
 duel2 DUEL tries 4 won 4 ends { "hop": 0, "down": 0, "flail": 1 } kinds { "poke": [1, 1], "shoulder": [2, 0], "block": [3, 3] } through 0
 duel3 DUEL tries 7 won 7 ends { "hop": 0, "down": 1, "flail": 2 } kinds { "poke": [1, 1], "shoulder": [2, 2], "slide": [3, 3], "block": [1, 1] } through 0
@@ -13,8 +13,8 @@ duel4 DUEL tries 8 won 4 ends { "hop": 0, "down": 2, "flail": 1 } kinds { "poke"
 kicks63 SUM kicks 8 goals 6 inside 3
 kwild KWILD seed 1 fps 60 kicks 18 left/right [7, 11] wait median 1.35 90% 2.40 worst 2.65 | contact median 0.18 worst 0.29 | never 0 off 1
 kwild2 KWILD seed 2 fps 30 kicks 19 left/right [6, 13] wait median 0.73 90% 1.70 worst 1.90 | contact median -1.00 worst -1.00 | never 0 off 0
-pals1 PALS seed 1 fps 60 in 60 s: 12 passes, 9 trapped, 3 other, 0 unfinished | v 5.5..8.7 | rests 0.42..0.45 m | boot in ball 0 frames 
-pals2 PALS seed 2 fps 30 in 60 s: 13 passes, 6 trapped, 7 other, 0 unfinished | v 5.5..8.6 | rests 0.42..0.45 m | boot in ball 0 frames 
+pals1 PALS seed 1 fps 60 in 60 s: 12 passes, 8 trapped, 3 other, 1 unfinished | v 5.5..8.7 | rests 0.42..0.45 m | boot in ball 0 frames 
+pals2 PALS seed 2 fps 30 in 60 s: 13 passes, 2 trapped, 10 other, 1 unfinished | v 5.5..7.6 | rests 0.41..0.45 m | boot in ball 0 frames 
 sticks STICK Shot: (0.0 -1.0)->(-0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-1.0 0.0) (1.0 0.0)->(1.0 -0.0)
 sticks STICK Side: (0.0 -1.0)->(0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-1.0 -0.0) (1.0 0.0)->(1.0 -0.0)
 sticks STICK Match: (0.0 -1.0)->(0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-1.0 -0.0) (1.0 0.0)->(1.0 -0.0)
@@ -22,7 +22,7 @@ sticks STICK Behind: (0.0 -1.0)->(-0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-
 sticks STICK Front: (0.0 -1.0)->(0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-1.0 -0.0) (1.0 0.0)->(1.0 -0.0)
 sticks STICK Warm-up: (0.0 -1.0)->(-0.0 -1.0) (0.0 1.0)->(0.0 1.0) (-1.0 0.0)->(-1.0 -0.0) (1.0 0.0)->(1.0 -0.0)
 trail TRAIL of 60: ball left behind 1, touched from more than 1 m away 2 times, worst gap 3.03
-upass UPASS come back 17, furthest from his feet 3 s after 4.0 m, seed 1 fps 60: asked 18, reached him 16, not in 9 s: [[21.7, 13.0, "idle", true]] | men never nearer than 0.60 m | ball nobody's for at most 7.2 s | 216 s
-wild1 WILD seed 1 fps 60 touches 140 furthest 1.45 away>1.3m 0.6s no plan 2.4s longest 0.1 | stick answered median 0.15 90% 0.75 worst 1.47 
-wild2 WILD seed 2 fps 30 touches 145 furthest 2.15 away>1.3m 2.4s no plan 4.4s longest 0.0 | stick answered median 0.18 90% 0.66 worst 0.92 
-wild3 WILD seed 3 fps 45 touches 159 furthest 1.41 away>1.3m 1.0s no plan 1.0s longest 0.1 | stick answered median 0.21 90% 0.57 worst 0.80 
+upass UPASS come back 17, furthest from his feet 3 s after 1.7 m, seed 1 fps 60: asked 18, reached him 16, not in 9 s: [[21.7, 13.0, "idle", true]] | men never nearer than 0.60 m | ball nobody's for at most 7.1 s | 202 s
+wild1 WILD seed 1 fps 60 touches 142 furthest 1.57 away>1.3m 0.6s no plan 1.4s longest 0.5 | stick answered median 0.19 90% 0.44 worst 1.18 
+wild2 WILD seed 2 fps 30 touches 145 furthest 2.15 away>1.3m 2.4s no plan 4.4s longest 0.5 | stick answered median 0.18 90% 0.66 worst 0.92 
+wild3 WILD seed 3 fps 45 touches 157 furthest 1.66 away>1.3m 2.1s no plan 2.0s longest 0.5 | stick answered median 0.22 90% 0.66 worst 0.90 

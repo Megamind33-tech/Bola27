@@ -209,6 +209,11 @@ Every frame of play in three PES 2021 clips (1,820 usable ones) was read off its
 - [x] PRESS, TEAM PRESS and KEEPER to hold down; without the thumb the led man defends by himself
 - [ ] A defender who backs off sideways with his eyes on the man; pointing and calling for the ball; chips over the goalkeeper; offside trap; tactics to choose
 
+## 0.76.0: the feel of the match
+- [x] Ball that leaves the boot, boots that move it, a net of cords, sounds of ball and men, camera on a rail (details in `docs/DEVLOG.md`)
+- [ ] Owner listens to the sounds on the phone
+- [ ] Live commentary: `docs/voice/PLAN.md`, waits for the owner's yes
+
 ## 0.75.0: one football world
 - [x] `universe.gd`: 482 clubs with all their men, 36 competitions, ten seasons without a contradiction (`tools/universe.gd`)
 - [x] Both careers write into it and take their opponents from it (`globe.gd`, `tools/globe.gd`); old saves come along

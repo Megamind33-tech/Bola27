@@ -31,7 +31,8 @@ Match sounds are cut from recordings by `art/snd.py`:
 
 - Crowd, goal roar, near miss and applause: "Free Crowd Cheering Sounds" by Gregor Quendel, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), <https://opengameart.org/content/free-crowd-cheering-sounds>. Edited: trimmed, looped and levelled.
 - Rain: our own, made by `training/art/rain.py`.
-- Ball and whistle: BigSoundBank (Joseph Sardin) sounds 1044, 1045 and 1017, CC0, <https://bigsoundbank.com>. Edited: trimmed and levelled.
+- Whistle: BigSoundBank (Joseph Sardin) sound 1017, CC0, <https://bigsoundbank.com>. Edited: trimmed and levelled.
+- Ball, boot, bounce, boards, posts, net, slides, gloves and bodies (`training/assets/sound`, made by `art/ball.py`): BigSoundBank (Joseph Sardin) sounds 1044, 1045, 1825, 1826, 2360, 3417, 1104, 0806, 0444 and 2463, CC0, <https://bigsoundbank.com>. Edited: cut, filtered, layered and levelled; the ring of the posts is computed.
 
 Side-foot pass, standing tackle, ready stances, throw-in, step-overs and three celebrations: "Free mocap pack 05: Soccer" by Anderson Rohr, <https://andersonrohr.gumroad.com/l/mocap_pack5>. Free for commercial use inside a game; the source files may not be passed on, so they are not in this repository. `art/rko.py` reads them.
 Clubs, players and sponsors are invented. No PES, GAFFER or club material is used.

@@ -55,6 +55,11 @@ inball inball play 2 45
 inball2 inball play 3 45
 show show 2 3
 frame frame
+net net
+feel1 feel 1 man 38 1.0
+feel2 feel 2 man 38 1.0
+feel3 feel 3 man 38 0.5
+heard heard 4 90 roof
 jumps jumps 80 2
 boots boots 75 3
 lazy lazy 25 6
@@ -183,6 +188,12 @@ else:
     n,g,o=[sum(int(x[i]) for x in q) for i in(1,2,3)]
     print('passes along the ground %d, had by the man they were meant for %d, by nobody %d'%(n,g,o))
     if g<0.75*n or o>1:bad.append('slow: %d of %d passes had, %d by nobody'%(g,n,o))
+if 'NET: all right' not in t.get('net',''):bad.append('the net: '+str(re.findall(r'NET.*',t.get('net','no answer'))[-3:]))
+q=[re.search(r"lay still (\d+) %.*comes back by ([\d.]+) m.*touches ([\d.]+) a second.*at it (\d+), without effect (\d+)",t.get(k,'')) for k in('feel1','feel2','feel3')]
+if not all(q):bad.append('the ball at his feet: no answer')
+elif min(float(x[2]) for x in q[:2])<0.13 or max(float(x[3]) for x in q)>2.9 or max(int(x[1]) for x in q)>6 or sum(int(x[5]) for x in q)>2:bad.append('the ball sticks to him, or boots go through it: '+str([x.groups() for x in q]))
+q=re.search(r'HEARD .*touch ([\d.]+) .*boot ([\d.]+) .*bounce ([\d.]+) ',t.get('heard',''))
+if not q or float(q[1])<25 or float(q[2])<5 or 'SCRIPT' in t['heard']:bad.append('what is heard of the ball: '+t.get('heard','no answer')[:300])
 for k in('ledger1','ledger2','ledger3','ledger4','ledger5','ledger6','cards','universe1','universe2','globe1','globe2'):
     if not re.search(r'^(LEDGER|UNIVERSE|GLOBE) all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 if subprocess.run(['python3','tools/traps.py'],capture_output=True).returncode:bad.append('an else that belongs to the wrong if: python3 tools/traps.py')

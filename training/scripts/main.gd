@@ -185,7 +185,7 @@ func _names() -> void:
 	hud.keys["TRICK"].word = "SWITCH" if fives.on and not own and not fives.one else "TRICK"
 	for k: String in n: hud.keys[k].word = n[k]
 func _panel() -> void:
-	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
+	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; _shade(full); full.add_child(hud); hud.build(self)
 	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
 	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(lift); lift.build(self); full.add_child(show_); show_.build(self); full.add_child(tv); tv.build(self); full.add_child(curtain); curtain.build(self); _rate(); _hush()
 
@@ -357,6 +357,12 @@ func _leave() -> void:
 	if warm.on: warm.stop(); bare = false; man.want = Vector2.ZERO; if view == 5: view = 6 if mate else 0
 
 ## the stick means "that way on the screen", whichever camera is on
+## The edges of a match are a little darker than its middle: the eye goes to the court, as under floodlights.
+var shade := TextureRect.new()
+func _shade(on: Control) -> void:
+	var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, 0.52, 1.0]); g.colors = PackedColorArray([Color(0.02, 0.02, 0.05, 0.0), Color(0.02, 0.02, 0.05, 0.0), Color(0.02, 0.02, 0.05, 0.55)])
+	var t := GradientTexture2D.new(); t.gradient = g; t.width = 128; t.height = 64; t.fill = GradientTexture2D.FILL_RADIAL; t.fill_from = Vector2(0.5, 0.56); t.fill_to = Vector2(1.06, 1.06)
+	shade.texture = t; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; on.add_child(shade); shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); shade.visible = false
 func _view_turn() -> float: var f := -cam.global_basis.z; return atan2(f.x, -f.z)
 
 var _near := Vector3.ZERO
@@ -494,7 +500,10 @@ func tick(dt: float) -> void:
 			var g := Vector3(goal.position.x + 12.0 - _look.x, 0, -_look.z).normalized(); cam.position = _look - g * 6.6 + g.cross(Vector3.UP) * 1.9 + Vector3(0, 1.35, 0); if keeping: aim = _look + Vector3(0, 1.0, 0) + g.cross(Vector3.UP) * 1.1 # the goal is to be seen beside the buttons
 		1: cam.position = _look + Vector3(0, 0.35, 7.0)
 		2: # from the side, low enough to see where they are
-			_close = lerpf(_close, 0.62 if fives.on and fives.phase == "goal" and fives._t > 0.45 else 1.0, 1.0 - exp(-2.2 * dt)); cam.position = _look + (Vector3(0, 6.3, 16.6) * _close if fives.on else Vector3(0, 9.0, 20.0)); if fives.on: aim = _look + Vector3(0, 0.55, 0)
+			_close = lerpf(_close, 0.62 if fives.on and fives.phase == "goal" and fives._t > 0.45 else 1.0, 1.0 - exp(-2.2 * dt)); if not fives.on: cam.position = _look + Vector3(0, 9.0, 20.0)
+			else: # the television's place: on a rail beside the court. It goes along with the game, comes only half the way when the ball crosses the court, and turns a little: the boards and the people behind them stay in the picture
+				var x_ := clampf(_look.x, -Fives.L + 4.0, Fives.L - 4.0); var rail := Vector3(x_ * 0.88, 7.1, _look.z * 0.5 + 16.9); var near_ := (rail - _look).length()
+				cam.position = _look + (rail - _look) * _close; aim = Vector3(lerpf(_look.x, clampf(_look.x, -Fives.L + 2.0, Fives.L - 2.0), _close), 1.45, lerpf(_look.z, _look.z * 0.7 - 0.7, _close)); wide_ = clampf(34.0 * 18.0 / near_, 29.0, 38.0)
 		7: # close behind his man: toward the goal with the ball, toward the ball without it
 			var him: Runner = fives.who(); var to := (goal.position if fives.mine() else ball.position) - him.position; to.y = 0.0
 			if fives.gloved() and him == man: to = (to.normalized() + Vector3(0.9 * fives.sides[0].dir, 0, 0)).normalized() * to.length() # never with the goal between him and the camera
@@ -521,6 +530,7 @@ func tick(dt: float) -> void:
 		cam.position = from.lerp(cam.position, u); aim = at.lerp(aim, u)
 	if not entrance.on and not lift.on: cam.fov = wide_ if fives.phase != "goal" else 34.0
 	if fives.on and fives.back_goal: for q: Goal in [fives.back_goal, fives.front_goal]: q.open_(q == fives.sides[0].own and view == 7 and fives.gloved() and fives.phase == "play" and absf(cam.position.x) > Fives.L - 0.4 and cam.position.x * q.position.x > 0.0) # he looks out through the net
+	shade.visible = fives.on and not menu.visible and not show_.on
 	cam.look_at(aim); if entrance.on and entrance.tilt: cam.rotate_object_local(Vector3.BACK, entrance.tilt)
 	if place.folk: place.folk.look(ball.position)
 	if place.fans: place.fans.look(ball.position)
@@ -532,7 +542,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.75.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.76.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

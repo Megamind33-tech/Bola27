@@ -236,14 +236,14 @@ func tick() -> void:
 			pace = move_toward(pace, 0.0, dt * 3.0); go = pace * dt; still += dt; t += dt
 			var goes := match_ and not ball and goal > 1.25; var at_ease := match_ and not ball and goal < 3.4
 			if goal > 0.0 and absf(off) > (2.5 if goes else 0.8):
-				var big := absf(off) > 2.2; _enter(("turn_180" if big else "turn_90") + ("" if off >= 0.0 else "_m"), 0.12, 0.15, (2.5 if goes and sprint else 2.0 if goes else 1.6 if goal > 2.0 or match_ else 1.3) * (1.0 + 0.25 * nimble()), clampf(absf(off) / (PI if big else PI / 2), 0.5, 1.5))
+				var big := absf(off) > 2.2; _enter(("turn_180" if big else "turn_90") + ("" if off >= 0.0 else "_m"), 0.12, 0.15, (2.5 if goes and sprint else 2.4 if match_ and ball else 2.0 if goes else 1.6 if goal > 2.0 or match_ else 1.3) * (1.0 + 0.25 * nimble()), clampf(absf(off) / (PI if big else PI / 2), 0.5, 1.5))
 			elif goal > 2.0 and not at_ease and absf(off) < 0.8: _start()
 			elif goal > 0.0: pace = 0.35; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
 			elif state == "rest" and t > clips[act].length - 0.5: _go("idle", 0.45)
 			elif state == "idle" and still > 1.6: var pick: String = REST.filter(func(c): return c != last).pick_random(); last = pick; _enter(pick, 0.0, 0.45)
 		"turn":
 			_follow(dt); pace = 0.0
-			if t > clips[act].length * 0.78 or absf(off) < 0.12 and t > 0.5:
+			if t > clips[act].length * 0.78 or absf(off) < 0.12 and t > 0.5 or match_ and ball and goal > 0.0 and absf(off) < 0.45 and t > 0.4: # with the ball he is off before he is quite round
 				if goal > (3.4 if match_ and not ball else 2.0): _start()
 				elif goal > 0.0: pace = 0.35; move_from(0.22 if off >= 0.0 else 0.72, 0.28)
 				elif t > clips[act].length - 0.3: _go("idle", 0.3)

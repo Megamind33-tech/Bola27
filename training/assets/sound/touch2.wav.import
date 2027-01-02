@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bqn2m7fsd05ig"
-path="res://.godot/imported/strike0.wav-e00416dd2745aa1a913f8f3a1eb0a1ae.sample"
+uid="uid://clxnaagwlyuo6"
+path="res://.godot/imported/touch2.wav-45830fbcd85a649adac43368829d0dc8.sample"
 
 [deps]
 
-source_file="res://assets/sound/strike0.wav"
-dest_files=["res://.godot/imported/strike0.wav-e00416dd2745aa1a913f8f3a1eb0a1ae.sample"]
+source_file="res://assets/sound/touch2.wav"
+dest_files=["res://.godot/imported/touch2.wav-45830fbcd85a649adac43368829d0dc8.sample"]
 
 [params]
 

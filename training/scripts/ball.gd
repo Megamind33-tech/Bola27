@@ -43,6 +43,8 @@ static func _up(down: float) -> float: return down * HOP * clampf(1.05 - 0.014 *
 ## The air holds a slow ball back more than twice as much as a fast one, for its size: round a fast one the air is whirled up and closes behind it (at about 12 m/s with this ball; Asai and others, 2007).
 static func _air(v: float) -> float: return lerpf(0.021, 0.0115, smoothstep(9.0, 15.0, v))
 ## Off the boards: some of its way along them rubs off, and it begins to turn with it.
+func _hears(what: String, hard: float) -> void:
+	if _real and heard.size() < 8: heard.append([what, hard])
 func _off_boards() -> void: curl *= -0.3; sway = 0.0; skid *= 0.5
 static func _loses(v: float) -> float: return minf(ROLL + GRASS * v * v, 13.0)
 static func _slow(v: float, s: float) -> float: return maxf(v - maxf(SLIDE if s > 0.0 else 0.0, _loses(v)) * Mover.TICK, 0.0)
@@ -64,10 +66,12 @@ var gap := false ## at the ends there is nothing over the goals
 var out := false ## it has gone over
 var hall := Vector2(INF, INF) ## the walls of the house itself, if they play in one
 var ground := Callable() ## how high the ground is out there, if it is not flat
+var heard := [] ## what it has met since somebody listened: [what, how hard] (Sounds.watch)
+var _real := false ## it is moving, not only being reckoned
 func tick() -> void:
 	if held: return
 	var on := _true and not _road_key.is_empty() and _road_key == _now()
-	sly = maxi(sly - 1, 0); trail = maxf(trail - Mover.TICK, 0.0); _move()
+	sly = maxi(sly - 1, 0); trail = maxf(trail - Mover.TICK, 0.0); _real = true; _move(); _real = false
 	if on and _road_at < _road.size(): _road_at += 1; _road_key = _now() # it has gone one step along the way already worked out
 	if goal: goal.meet(self)
 
@@ -82,11 +86,11 @@ func _move() -> void:
 		var in_goal := boards and absf(spot.z) < Goal.W + 0.12 and spot.y < Goal.H + 0.1
 		if absf(spot.z) > box.y - R and spot.z * vel.z > 0.0:
 			if spot.y > (tops.x if spot.z < 0.0 else tops.y): out = true
-			elif boards: vel.z *= -0.6; vel.x *= 0.88; _off_boards()
+			elif boards: _hears("board", absf(vel.z)); vel.z *= -0.6; vel.x *= 0.88; _off_boards()
 			else: vel.z *= -0.35 # the edge of the training ground gives it back
 		if absf(spot.x) > box.x - R and spot.x * vel.x > 0.0 and not in_goal:
 			if spot.y > tops.z or gap and absf(spot.z) < Goal.W + 0.12: out = true
-			elif boards: vel.x *= -0.6; vel.z *= 0.88; _off_boards()
+			elif boards: _hears("board", absf(vel.x)); vel.x *= -0.6; vel.z *= 0.88; _off_boards()
 			else: vel.x *= -0.35
 	_was = spot; var v := vel.length(); var up := spot.y > deep + 0.03; var n := maxf(v - _air(Vector2(v, _hop).length()) * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
 	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0) if skid >= 0.0 else minf(skid + 3.5 * SLIDE * Mover.TICK, 0.0)
@@ -100,7 +104,7 @@ func _move() -> void:
 		elif spot.y < deep - 0.3: vel *= -0.2 # against the wall of a stand
 		spot.y = deep
 		if _hop < -0.6: # the ground grips it: what slides is slowed and begins to roll, what rolls already keeps its speed, backspin holds it up
-			var w := vel.length(); var rise_ := _up(-_hop); var grip := clampf(0.4 * skid, -GRIP * (rise_ - _hop), GRIP * (rise_ - _hop)); if w > 0.01: vel *= maxf(w - grip, 0.1) / w * 0.97
+			_hears("bounce", -_hop); var w := vel.length(); var rise_ := _up(-_hop); var grip := clampf(0.4 * skid, -GRIP * (rise_ - _hop), GRIP * (rise_ - _hop)); if w > 0.01: vel *= maxf(w - grip, 0.1) / w * 0.97
 			skid -= 2.5 * grip; _hop = rise_
 		else: _hop = 0.0
 
@@ -157,11 +161,15 @@ func about() -> void:
 const ROUND := Transform3D(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3.ZERO)
 func end() -> float: return signf(goal.position.x) if goal else 1.0
 
-func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = d * 0.5; vel = v; curl = 0.0; sway = 0.0; sly = 0; _hop = clampf(d * 0.12, 0.0, 0.55)
+## A push with the boot gives it speed but no spin: it leaves quicker than the man, slides, bites, and then rolls on slower than he runs, until he is at it again. live: how much of that (1 = a push in a match).
+const SPINLESS := 0.8
+var live := 0.5
+func _slides(v: Vector3) -> float: return (v - vel).length() * 0.5 if live <= 0.5 else v.length() * live * smoothstep(0.0, 0.8, (v - vel).length())
+func strike(v: Vector3) -> void: var d := (v - vel).length(); skid = _slides(v); vel = v; curl = 0.0; sway = 0.0; sly = 0; _hop = clampf(d * 0.12, 0.0, 0.55)
 
 ## How far it gets in n ticks if struck to v0.
 func _reach(v0: float, dir: Vector3, n: int) -> float:
-	var v := v0; var s := (dir * v0 - vel).length() * 0.5; var d := 0.0
+	var v := v0; var s := _slides(dir * v0); var d := 0.0
 	for i in n: v = _slow(v, s); s -= 3.5 * SLIDE * Mover.TICK; d += v * Mover.TICK
 	return d
 

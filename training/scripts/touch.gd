@@ -584,6 +584,9 @@ func _there() -> bool:
 	for k in [0.0, 1.0, 2.0]: var e: Vector3 = p - at - step * k; d = minf(d, Vector2(e.x, e.z).length())
 	return d < 0.30 and (p - man.mind.pos).dot(_front(man.mind)) > -0.12 # and never one that is behind him
 
+const WALKS := 0.8
+const JOGS := 0.8
+const SPRINTS := -0.15 ## at a sprint he dares less: it must stay his to turn with
 func _strike() -> void:
 	if Vector2(now_toe.x - man.ball.spot.x, now_toe.z - man.ball.spot.z).length() > 0.8: left = -1; return # something stopped it (the net, the edge): no touch without a boot, he has to go back for it
 	if why != "roll" and not _there(): left = -1; missed_it += 1; man.mind.hurry = false; man.plant.kick_in = 9.0; _look_at = 0; return # he has turned or changed his step since he planned it: the ball rolls on until a boot is really at it
@@ -600,7 +603,10 @@ func _strike() -> void:
 	var swing := (now_toe - was_toe) / Mover.TICK # the ball has to leave faster than the boot that struck it, or he would tread on it
 	var guard := shield() if not _calmly() and asked == "" and next == "" else 0.0
 	var need := _need(); var often := 0.36 + 0.4 * heavy if stop or next != "" or bend > 0.3 else (lerpf(0.5, 1.0 - 0.45 * m.skill if m.pace < 4.6 else 0.85, clampf((m.pace - 2.0) / 2.2, 0.0, 1.0)) + (0.66 - 0.26 * m.skill) * smoothstep(4.3, 5.6, m.pace)) * (randf_range(0.72, 1.32) if m.pace > 2.4 else 1.0)
-	if not _calmly() and not stop and next == "" and bend <= 0.3: often = (lerpf(0.36, 0.56 - 0.16 * m.skill, clampf((m.pace - 2.0) / 2.2, 0.0, 1.0)) + (0.36 - 0.16 * m.skill) * smoothstep(4.3, 5.6, m.pace)) * randf_range(0.88, 1.14) # in a match it stays with him: a touch at nearly every step, two steps apart when he sprints
+	b.live = 0.5 if _calmly() else Ball.SPINLESS
+	var bends := 0.3 if _calmly() else 0.55
+	if not _calmly() and not stop and next == "" and bend < 1.2: # he pushes it on and runs after it: three steps between his touches, four when he sprints; in a turn and with somebody at him he keeps it short
+		often = lerpf((lerpf(WALKS, JOGS - 0.1 * m.skill, clampf((m.pace - 1.6) / 2.4, 0.0, 1.0)) + SPRINTS * (1.0 - 0.4 * m.skill) * smoothstep(4.3, 5.6, m.pace)) * randf_range(0.85, 1.2) * lerpf(1.0, 0.68, shield()), 0.36, smoothstep(0.3, 1.1, bend))
 	var other := randf() < 0.4 and m.pace > 2.4; var best := 9.0; var pick := []; var boots := PackedVector3Array()
 	for i in 125:
 		m.tick(); var s := (i + 1) * Mover.TICK; if i % 3 == 0: boots.append(m.toe(0)); boots.append(m.toe(1))
@@ -610,10 +616,10 @@ func _strike() -> void:
 			break
 		if m.tap < 0 or s < 0.2: continue
 		var at := m.toe(m.tap); var p := at + _front(m) * FRONT; var go := Vector3(p.x - b.spot.x, 0, p.z - b.spot.z)
-		var e := absf(s - often) + _through(boots, b.spot, p, i + 1) + (0.08 if m.tap == 0 else 0.0) + (0.5 if other and m.tap == last and bend < 0.3 else 0.0) + ((0.05 if bend > 0.9 and not _calmly() else 0.4) if m.state == "cut" else 0.0) + (0.8 if need >= 0 and m.tap != need else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25 + (absf(wrapf(atan2(go.x, go.z) - aim, -PI, PI)) * 0.15 if bend > 0.3 and not _calmly() else 0.0) + (absf(s - often) * 2.0 if bend > 0.3 and not _calmly() else 0.0) + (maxf(go.length() / s - m.pace - 1.8, 0.0) * 0.15 if not _calmly() else 0.0) + maxf(-0.1 - off_boot.dot(go.normalized()), 0.0) * 2.0
+		var e := absf(s - often) * (1.0 if _calmly() else 1.8) + _through(boots, b.spot, p, i + 1) + (0.08 if m.tap == 0 else 0.0) + (0.5 if other and m.tap == last and bend < bends else 0.0) + ((0.05 if bend > 0.9 and not _calmly() else 0.4) if m.state == "cut" else 0.0) + (0.8 if need >= 0 and m.tap != need else 0.0) + maxf(go.length() / s - 7.5, 0.0) + maxf(minf(swing.dot(go.normalized()), 4.0 if m.pace < 2.5 else 0.0) - go.length() / s - 0.5 * s - 0.4, 0.0) * 1.5 + absf(wrapf(m.facing - aim, -PI, PI)) * 0.25 + (absf(wrapf(atan2(go.x, go.z) - aim, -PI, PI)) * 0.15 if bend > bends and not _calmly() else 0.0) + (absf(s - often) * 2.0 if bend > bends and not _calmly() else 0.0) + (maxf(go.length() / s - m.pace - 1.8, 0.0) * 0.15 if not _calmly() else 0.0) + maxf(-0.1 - off_boot.dot(go.normalized()), 0.0) * 2.0
 		if guard > 0.0: e += maxf(Vector2(p.x - m.pos.x, p.z - m.pos.z).dot(foe.normalized()) + 0.06, 0.0) * 1.6 * guard # on the foot away from him
 		if e < best: best = e; pick = [i + 1, m.tap, at, p]
-		if s > often + 0.3 and best < 0.4: break
+		if s > often + 0.3 and best < (0.4 if _calmly() else 0.6): break
 	if pick.is_empty(): return
 	if pick[0] < 0: b.strike(pick[4]); return
 	b.strike(b.strike_for(pick[3], pick[0])); _plan(pick[0], pick[1], pick[2], pick[3], "stride")
@@ -631,9 +637,9 @@ func _through(boots: PackedVector3Array, a: Vector3, z: Vector3, n: int) -> floa
 ## In a match the stick is obeyed at once, not at his next touch: he turns now, and the first boot that can get at the ball sends it the new way.
 func _turn_now(m: Mover, b: Ball, wish: Vector2, fast: bool) -> bool:
 	if left < 4 or wish.length() <= 0.12 or absf(wrapf(atan2(wish.x, wish.y) - m.facing, -PI, PI)) < 0.3: return false
-	_look_at = 3; var c := m.copy(); c.want = wish; c.sprint = fast; var p := b.spot; var v := b.vel; var got := []; var least := 0.46; var old := [c.toe(0), c.toe(1)]
+	_look_at = 3; var c := m.copy(); c.want = wish; c.sprint = fast; var p := b.spot; var v := b.vel; var got := []; var least := 0.46; var old := [c.toe(0), c.toe(1)]; var g_ := b.skid
 	for i in 14:
-		c.tick(); v *= 1.0 - Ball._loses(v.length()) * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
+		c.tick(); v = v.normalized() * Ball._slow(v.length(), g_); g_ -= 3.5 * Ball.SLIDE * Mover.TICK; p += v * Mover.TICK
 		for f in 2:
 			var at := c.toe(f); var goes: float = (at - old[f]).length() / Mover.TICK; old[f] = at
 			if i < 3 or goes < 2.0: continue # the foot he stands on stays where it is: only the one in the air can get there
@@ -645,9 +651,9 @@ func _turn_now(m: Mover, b: Ball, wish: Vector2, fast: bool) -> bool:
 	m.want = wish; m.sprint = fast; _was_want = wish; _was_sprint = fast; _plan(got[0], got[1], got[2], got[3], "turn"); return true
 
 func _sooner() -> void:
-	var m: Mover = man.mind.copy(); var b: Ball = man.ball; var p := b.spot; var v := b.vel
+	var m: Mover = man.mind.copy(); var b: Ball = man.ball; var p := b.spot; var v := b.vel; var g_ := b.skid
 	for i in left - 1:
-		m.tick(); v *= 1.0 - Ball._loses(v.length()) * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
+		m.tick(); v = v.normalized() * Ball._slow(v.length(), g_); g_ -= 3.5 * Ball.SLIDE * Mover.TICK; p += v * Mover.TICK
 		if m.tap >= 0 and (_need() < 0 or m.tap == _need()) and i >= (4 if not _calmly() else 5 if m.skill > 0.7 else 7):
 			var at := m.toe(m.tap); var need := p - (at + _front(m) * FRONT); need.y = 0.0
 			if need.length() < (0.25 + 0.09 * m.skill if _calmly() else 0.34 + 0.08 * m.skill): _plan(i + 1, m.tap, at, p, "sooner"); return
@@ -666,8 +672,8 @@ var _road_ := Vector2.INF
 func _still_on(m: Mover, b: Ball) -> bool:
 	_asks -= 1; if _asks > 0 or left < 4: return true
 	_asks = 4; if _road_ == m.want and left < _path.size() and (_path[left][0] as Vector3).distance_squared_to(m.pos) < 0.0121 and (_path[left][1] as Vector3).distance_squared_to(Vector3(b.spot.x, 0, b.spot.z)) < 0.0121: return true
-	var c := m.copy(); var p := b.spot; var v := b.vel; _road_ = m.want; _path.resize(left + 1)
-	for i in left: _path[left - i] = [c.pos, Vector3(p.x, 0, p.z)]; _mind(c, p, v); c.tick(); v *= 1.0 - Ball._loses(v.length()) * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
+	var c := m.copy(); var p := b.spot; var v := b.vel; var g_ := b.skid; _road_ = m.want; _path.resize(left + 1)
+	for i in left: _path[left - i] = [c.pos, Vector3(p.x, 0, p.z)]; _mind(c, p, v); c.tick(); v = v.normalized() * Ball._slow(v.length(), g_); g_ -= 3.5 * Ball.SLIDE * Mover.TICK; p += v * Mover.TICK
 	_path[0] = [c.pos, Vector3(p.x, 0, p.z)]; var w := p - c.toe(foot); w.y = 0.0; if w.length() > 0.42 or (p - c.pos).dot(_front(c)) < -0.1: _road_ = Vector2.INF; return false
 	toe = c.toe(foot); spot = Vector3(p.x, Ball.R, p.z); return true
 
@@ -703,10 +709,10 @@ func _chase() -> void:
 	if _look_at > 0: m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or man.keen_ or b.vel.length() > 3.6)) and (_calmly() or side < 0.7); return
 	_look_at = 3; _turn = not _turn; _go = _wish() if near and _turn and not (asked == "hard" and not _calmly() and gap.length() > 0.55) and (_calmly() or gap.length() < 0.75) else fetch; m.want = _go; m.sprint = (m.sprint and near or gap.length() > 2.6 or not _calmly() and gap.length() > 1.3 and (man.sprint or man.keen_ or b.vel.length() > 3.6)) and (_calmly() or side < 0.7)
 	if not _calmly() and side > 1.3 and m.pace > 2.2 and not (near and _turn): _go = Vector2(lead.x, lead.z).normalized() * 0.65; m.want = _go; m.sprint = false # it has got behind him: one hard step and round, no wide bow
-	var c := m.copy(); var p := b.spot; var v := b.vel; var least := 9.0; var got := []; var quick_: bool = not _calmly() and v.length() > 2.2; var late := 0.0 if _calmly() else 0.012; var arm := 0.6 if quick_ else 0.42 # in a match he stretches for a ball that runs across him
+	var c := m.copy(); var p := b.spot; var v := b.vel; var g_ := b.skid; var least := 9.0; var got := []; var quick_: bool = not _calmly() and v.length() > 2.2; var late := 0.0 if _calmly() else 0.012; var arm := 0.6 if quick_ else 0.42 # in a match he stretches for a ball that runs across him
 	for i in 60:
 		if not _calmly(): _mind(c, p, v)
-		c.tick(); v *= 1.0 - Ball._loses(v.length()) * Mover.TICK / maxf(v.length(), 1.0); p += v * Mover.TICK
+		c.tick(); v = v.normalized() * Ball._slow(v.length(), g_); g_ -= 3.5 * Ball.SLIDE * Mover.TICK; p += v * Mover.TICK
 		if i < (6 if _calmly() else 4): continue
 		for k in 2:
 			var at := c.toe(k); var d := Vector2(p.x - at.x, p.z - at.z).length()

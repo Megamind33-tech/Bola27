@@ -1,5 +1,20 @@
 # Development log
 
+## 2 January 2027: 0.76.0, the feel of the match
+- Owner, with two videos: the ball feels attached to the legs; work on "the realistic physics, sound and net physics as well" and the camera before any new phase.
+- **Ball at the feet** (`touch.gd`, `ball.gd`, `mover.gd`). It leaves the boot and he runs on to it: it goes out and comes back by 0.12 to 0.15 m (was 0.10 to 0.12), with 2.3 to 2.7 touches a second (was 2.9 to 3.3). Longer pushes looked freer but made turning slow (tried, not kept). He steps off sooner when he turns on the spot.
+- **Boots move the ball** (`fives._brushed`, `duel.meet`): an opponent's boot that reaches the ball moves it. Without effect before: 8 of 20; now 0 of 8.
+- **Net** (`net.gd`, `net.gdshader`): 23 by 11 knots that pull at each other. It bulges where the ball presses (up to 0.9 m), brakes the ball, swings for about a second and a half, or for as long as the ball leans on it, and lets it drop. 720 shots of 4 to 34 m/s: none through, none out again, none left hanging (`tools/net.gd`).
+- **Sounds** (`sounds.gd`, `art/ball.py`): touch, boot, bounce, boards, post, net, slide, gloves and body, several of each, louder the harder the blow, from CC0 recordings. Each is played by what the ball really met. No footsteps (owner's wish). Judged here by measuring only: nobody has listened to them yet.
+- **Camera SIDE** (`main.gd`): on a rail beside the court. It goes along with the game, comes half the way when the ball crosses the court and turns only a little, so boards and people stay in the picture. The edges of the picture are darker than the court.
+- **Book of the match:** a goal rolled in more than five seconds after the man's last shot was a shot in the ledger and not in the numbers. Put right.
+- **Crowd, whistle and roar** are read before the match begins and kept (`Sounds.ready_`), not at the moment of the goal.
+- `check.sh`: ALL PASS. After it only the line above was changed; sounds, ledger, loading and final were checked again.
+- **Speed**, one minute of play here, without drawing, against 0.75.0: 0.74 to 0.80 ms a picture against 0.68 to 0.84. Not measured on a phone.
+- **Seen and left:** single pictures that take longer here: about 16 ms when the wipe after a goal begins (0.75.0 has it too), up to 37 ms when a hurt man is being replaced.
+- Checks new in `check.sh`: net, ball at the feet, what is heard.
+- **Live commentary:** plan and script in `docs/voice/`. Nothing generated, no credits spent; waits for the owner.
+
 ## 2 January 2027: 0.75.0, one football world (Phase 2, W1)
 - Owner: "go ahead with the slow passes, then Phase 2".
 - **`scripts/universe.gd`**, brought over from `game/scripts/world.gd`: the same leagues (15 countries, 5 of them with two divisions), cups, super cups, two cups of Europe, the champions of Africa, the Intercontinental Cup, market, contracts, loans, injuries, bans, growth, farewells and academies. New is what it stands on: every man, club, competition and match has a number; a man stands in one club or is free; who scored and who set it up is written into the match and everything else is counted from that.
@@ -7,7 +22,7 @@
 - **All of it is made up.** `game/data/clubs.json` (made from the squads of real clubs) was *not* brought over. Names are put together by chance from `assets/names.txt`; 304 of 16,763 pairs would be the name of a real player and are never made (`art/names.py`, checked against 51,073 names).
 - **The street belongs to it.** The 36 clubs of the two careers are clubs of this world with eight men each (the four known names and four more). Who plays for a street club, and for each of the 32 countries, comes from there, also the team mates and the rival for the place in the player's career. The player's own man and the owner's squad have numbers too. Men grow old and are followed by new ones.
 - **`scripts/globe.gd`** joins the two: after each round a note goes to the world (who played, who scored, who set up, cards, his mark; the other two matches of the round get scorers there). The world plays on in a thread of its own, 36.4 days for each round of the career that is furthest. Notes are stored with the career and numbered: none is lost when the game is closed, none counts twice.
-- **Old saves** come along by themselves at the first start: career man with all he has done, the owner's squad, both where they stand.
+- **Old saves** come along by themselves at the first start: career man with all he has done, the owner's squad, both where they stand. The save as it was is kept beside it (`league.cfg.before`).
 - **Pages** (`scripts/atlas.gd`, THE WORLD on the first page): leagues and tables, cups, scorers, news, transfers, every club and every man.
 - **Found on the way:** who walked away from a match in the player's career did not have that match, nor the goals he had scored until then, in his own book; the same for the owner's men and for caps. Put right (`walked`).
 - Checks: `tools/universe.gd` (ten seasons of 6,905 matches: every table, scorers' list, man's book, squad and calendar counted again from the matches; then stored, read, and both played on for 60 days: byte for byte the same world), `tools/globe.gd` (both careers, matches on the court and by lot, sales, purchases, changes of club, walking away, closing in the middle; careers and world say the same after every round). Both in `check.sh`.

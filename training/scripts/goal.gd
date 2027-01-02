@@ -9,8 +9,8 @@ static var ROOF := 1.0
 var net := ShaderMaterial.new()
 var web: MeshInstance3D
 var hit := 0 ## goals so far
-var _push := 0.0
-var _speed := 0.0
+var cords := Net.new() ## how the net swings
+var _ball = null ## the one that was near it last
 var _in := {}
 var side := 1.0 ## the end it stands at: 1 = x above 0. The other one is worked out as if it stood there too.
 
@@ -22,9 +22,10 @@ func _ready() -> void:
 	_bar(Vector3(0, H + POST, 0), Vector3(0, 0, 2 * W + 4 * POST), POST, white); _bar(Vector3(DEEP, 0.02, 0), Vector3(0, 0, 2 * W), 0.025, white)
 	net.shader = load("res://net.gdshader"); var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var w := W + POST; var top := H + POST
-	_sheet(st, Vector3(ROOF, top, -w), Vector3(ROOF, top, w), Vector3(DEEP, 0, -w), Vector3(DEEP, 0, w), 24, 10) # back
-	_sheet(st, Vector3(0, top, -w), Vector3(0, top, w), Vector3(ROOF, top, -w), Vector3(ROOF, top, w), 24, 4) # roof
-	for s in [-1.0, 1.0]: _sheet(st, Vector3(0, top, s * w), Vector3(ROOF, top, s * w), Vector3(0, 0, s * w), Vector3(DEEP, 0, s * w), 6, 10)
+	_sheet(st, Vector3(ROOF, top, -w), Vector3(ROOF, top, w), Vector3(DEEP, 0, -w), Vector3(DEEP, 0, w), 28, 14, 1) # back
+	_sheet(st, Vector3(0, top, -w), Vector3(0, top, w), Vector3(ROOF, top, -w), Vector3(ROOF, top, w), 28, 5, 3) # roof
+	for s in [-1.0, 1.0]: _sheet(st, Vector3(0, top, s * w), Vector3(ROOF, top, s * w), Vector3(0, 0, s * w), Vector3(DEEP, 0, s * w), 8, 14, 0 if s < 0.0 else 2)
+	net.set_shader_parameter("knots", cords.texture)
 	var m := MeshInstance3D.new(); web = m; m.mesh = st.commit(); m.material_override = net; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.set_meta("small", true); add_child(m)
 
 func _bar(at: Vector3, long: Vector3, r: float, mt: Material) -> void:
@@ -38,21 +39,46 @@ func open_(on: bool) -> void:
 	web.visible = not on; for m in _top: m.visible = not on
 var _top := []
 
-func _sheet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, nx: int, ny: int) -> void:
+func _sheet(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, nx: int, ny: int, part: int) -> void:
 	var at := func(i: int, j: int) -> void:
-		var u := float(i) / nx; var v := float(j) / ny; var p := a.lerp(b, u).lerp(c.lerp(d, u), v); st.set_uv(Vector2(u * a.distance_to(b), v * (a.distance_to(c) + b.distance_to(d)) / 2)); st.add_vertex(p)
+		var u := float(i) / nx; var v := float(j) / ny; var p := a.lerp(b, u).lerp(c.lerp(d, u), v); st.set_uv(Vector2(u * a.distance_to(b), v * (a.distance_to(c) + b.distance_to(d)) / 2)); var k := Net.knot(part, u, v); st.set_uv2(Vector2((k.x + 0.5) / Net.W, (k.y + 0.5) / Net.H)); st.add_vertex(p)
 	for i in nx:
 		for j in ny:
 			for q in [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]: at.call(i + q[0], j + q[1])
 
-func _process(dt: float) -> void:
-	if absf(_push) < 0.002 and absf(_speed) < 0.02: return
-	_speed += (-90.0 * _push - 9.0 * _speed) * dt; _push += _speed * dt; net.set_shader_parameter("push", _push)
+func _process(dt: float) -> void: cords.tick(dt, _presses())
+## Where the ball, as it is seen, is pushing the net out: also when a goal is shown again.
+func _presses() -> Array:
+	if not is_instance_valid(_ball) or not _ball.visible or _ball._mesh == null: return []
+	var p: Vector3 = (_ball._mesh.global_position - global_position) * Vector3(side, 1, side); var out := []; var r := Ball.R; var w := W + POST; var top := H + POST
+	if p.x < 0.02 or p.x > DEEP + 1.2 or absf(p.z) > w + 1.2 or p.y > top + 1.0: return out
+	var u := clampf((p.z + w) / (2.0 * w), 0.0, 1.0); var v := clampf(1.0 - p.y / top, 0.0, 1.0); var b := _behind(p.y)
+	if p.x > b - r and p.x < b + 0.95 and absf(p.z) < w: out.append([Net.knot(1, u, v), _slope() * (p.x - b + r)])
+	var on := clampf(p.x / maxf(b, 0.1), 0.0, 1.0)
+	if absf(p.z) > W - r and absf(p.z) < w + 0.9 and p.x < b + 0.1 and p.y < top and _in.has(_ball.get_instance_id()): out.append([Net.knot(0 if p.z < 0.0 else 2, on, v), Vector3(0, 0, signf(p.z) * (absf(p.z) - W + r))])
+	if p.y > H - r and p.x < ROOF + 0.1 and absf(p.z) < w and _in.has(_ball.get_instance_id()): out.append([Net.knot(3, u, clampf(p.x / ROOF, 0.0, 1.0)), Vector3(0, p.y - H + r, 0)])
+	return out
+## The back of the net leans: how deep it is at a height, and which way is out of it.
+static func _behind(y: float) -> float: return lerpf(DEEP, ROOF, clampf(y / H, 0.0, 1.0))
+static func _slope() -> Vector3: return Vector3(H, DEEP - ROOF, 0).normalized()
 
-func _poke(p: Vector3, v: float) -> void: net.set_shader_parameter("at", p); _speed = maxf(_speed, minf(v * 0.32, 8.0))
+const GIVES := 620.0 ## how hard the cords pull back, for each metre and each kilo of ball: a shot of 90 km/h goes in about 60 cm
+const KEEPS := 0.10 ## of that pull when the ball is on its way back: a net swallows a ball, it does not throw it out
+const RUBS := 7.0 ## and the meshes hold on to what slides along them
+## One sheet of it against the ball: out = the way out through it, deep = how far the ball is through already.
+static func _gives(b: Ball, out_: Vector3, deep: float) -> void:
+	if deep <= 0.0: return
+	var v := Vector3(b.vel.x, b._hop, b.vel.z); var o := v.dot(out_); var k := GIVES * (1.0 + 2.5 * deep * deep); var along := v - out_ * o
+	if o > 1.5 and b.heard.size() < 8: b.heard.append(["cords", o])
+	if o > 0.0: o = maxf(o - k * deep * Mover.TICK, -0.3); o *= 1.0 - 2.0 * Mover.TICK
+	else: o = maxf(o - k * KEEPS * deep * Mover.TICK, -0.7)
+	along *= 1.0 - RUBS * minf(deep * 6.0, 1.0) * Mover.TICK; v = along + out_ * o
+	if deep > 0.8: v -= out_ * maxf(v.dot(out_), 0.0); b.spot -= out_ * (deep - 0.8)
+	b.vel = Vector3(v.x, 0, v.z); b._hop = v.y; b.curl = 0.0; b.sway = 0.0; b.skid = clampf(b.skid, -2.0, 2.0)
 
 static func _bounce(b: Ball, n: Vector3, gap: float, keep: float) -> void:
 	var v := Vector3(b.vel.x, b._hop, b.vel.z); var into := v.dot(n); b.spot += n * gap
+	if into < 0.0 and b.heard.size() < 8: b.heard.append(["iron" if keep > 0.3 else "cords", -into])
 	if into < 0.0: v -= n * into * (1.0 + keep); b.vel = Vector3(v.x, 0, v.z); b._hop = v.y; b.curl *= -0.3; b.sway = 0.0; b.skid = clampf(b.skid * 0.4, -b.vel.length(), b.vel.length()) # the iron takes most of its spin and turns the rest round
 
 const BODY := 0.27 ## a man's half width
@@ -96,18 +122,15 @@ func meet(b: Ball) -> void:
 func _meet(b: Ball) -> void:
 	var o := _place(); var p := b.spot - o; var was := b._was - o; var id := b.get_instance_id()
 	if maxf(p.x, was.x) < -0.3 or p.x > DEEP + 1.0 and was.x > DEEP + 0.3 or absf(p.z) > W + 1.5: _in.erase(id); return
-	var near := clampf(-was.x / maxf(p.x - was.x, 0.001), 0.0, 1.0) if p.x > was.x else 1.0; var c := was.lerp(p, near)
+	_ball = b; var near := clampf(-was.x / maxf(p.x - was.x, 0.001), 0.0, 1.0) if p.x > was.x else 1.0; var c := was.lerp(p, near)
 	if not _in.has(id):
 		var f := _frame(was, p) # the first place on its way where it touches a post or the bar, not where it crosses the line: there a post would only push it aside and let it by
 		if not f.is_empty(): b.spot = o + was.lerp(p, f[0]); _bounce(b, f[1], f[2], 0.6); return
 	if was.x <= 0.0 and p.x > 0.0 and absf(c.z) < W and c.y < H: _in[id] = true; hit += 1
 	if _in.has(id):
-		var v := Vector3(b.vel.x, b._hop, b.vel.z).length(); var back := lerpf(DEEP, ROOF, clampf(p.y / H, 0.0, 1.0)) - Ball.R * 0.5
-		if p.x > back:
-			if b.vel.x > 1.0: _poke(Vector3(back, p.y, p.z), v)
-			b.spot.x = o.x + back; b.vel = Vector3(-absf(b.vel.x) * 0.07, 0, b.vel.z * 0.25); b._hop *= 0.3; b.curl = 0.0
-		if absf(p.z) > W - Ball.R * 0.5: b.spot.z = o.z + signf(p.z) * (W - Ball.R * 0.5); b.vel.z *= -0.1; b.vel.x *= 0.6
-		if p.y > H - Ball.R and p.x > 0.1: b.spot.y = H - Ball.R; b._hop = minf(b._hop, 0.0) * 0.3
+		_gives(b, _slope(), (p.x - _behind(p.y)) * _slope().x + Ball.R * 0.5)
+		_gives(b, Vector3(0, 0, signf(p.z)), absf(p.z) - W + Ball.R * 0.5)
+		if p.x > 0.1: _gives(b, Vector3.UP, p.y - H + Ball.R)
 		if p.x < 0.0: _in.erase(id)
 	elif p.x > 0.0 and p.x < DEEP + Ball.R and p.y < H: # it hits the net from outside
 		if absf(p.z) < W + POST + Ball.R and was.x > DEEP: _bounce(b, Vector3.RIGHT, 0.0, 0.1); b.spot.x = o.x + DEEP + Ball.R

@@ -5,6 +5,7 @@ extends RefCounted
 const PARTS := [["Pelvis", "Neck", 0.145, 0.3], ["L UpperArm", "R UpperArm", 0.09, 0.3], ["Neck", "Head", 0.1, 0.45], ["L Thigh", "L Calf", 0.09, 0.35], ["R Thigh", "R Calf", 0.09, 0.35], ["L Calf", "L Foot", 0.058, 0.45], ["R Calf", "R Foot", 0.058, 0.45], ["L Foot", "L Toe0", 0.05, 0.45], ["R Foot", "R Toe0", 0.05, 0.45],
 	["L UpperArm", "L Forearm", 0.05, 0.3], ["R UpperArm", "R Forearm", 0.05, 0.3], ["L Forearm", "L Hand", 0.042, 0.3], ["R Forearm", "R Hand", 0.042, 0.3]]
 const ARMS := 9
+const HANDS := [11, 12]
 static var _ids := {}
 
 static func _at(sk: Skeleton3D, n: String) -> Vector3:
@@ -28,6 +29,7 @@ static func stop(r: Runner, b: Ball, arms: bool) -> bool:
 	if b.held or not b.visible: return false
 	var m := meets(r, b, arms); if m.is_empty(): return false
 	var v := Vector3(b.vel.x, b._hop, b.vel.z); var n: Vector3 = m[2]; var into := v.dot(n); if into > -0.5: return false
+	if b.heard.size() < 8: b.heard.append(["glove" if r.guards and int(m[3]) in HANDS else "body", -into])
 	var along := v - n * into; v = along * 0.72 - n * into * float(PARTS[m[3]][3]); b.vel = Vector3(v.x, 0, v.z); b._hop = v.y; b.curl = 0.0; b.skid = b.vel.length() * 0.5; b.spot = m[1] + n * 0.004; b.spot.y = maxf(b.spot.y, Ball.R); b._was = b.spot; return true
 
 ## He moved into it, or it came off one leg on to the other: it lies against him, not in him.

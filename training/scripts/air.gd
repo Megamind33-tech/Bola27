@@ -43,7 +43,7 @@ func at(here: String, big: bool, closed: bool, wet := false) -> void:
 func behind(k: float) -> void: _deaf_to = k
 func once(n: String, loud: float, high := 1.0) -> void:
 	if _here == "": return
-	var p: AudioStreamPlayer = _shots[_next]; _next = (_next + 1) % _shots.size(); p.stream = load("res://assets/sound/%s.ogg" % n); p.volume_db = loud; p.pitch_scale = high * _luck.randf_range(0.97, 1.03); p.play(); heard.append(n); if heard.size() > 60: heard.pop_front()
+	var p: AudioStreamPlayer = _shots[_next]; _next = (_next + 1) % _shots.size(); p.stream = Sounds.of(n); p.volume_db = loud; p.pitch_scale = high * _luck.randf_range(0.97, 1.03); p.play(); heard.append(n); if heard.size() > 60: heard.pop_front()
 ## What the people do together. One thing at a time: what was still going on makes room, and nothing small comes on top of something big.
 func _react(ns: Array, loud: Array, big := false, high := 1.0) -> void:
 	if _here == "" or _since < 2.4 and not big: return
@@ -51,7 +51,7 @@ func _react(ns: Array, loud: Array, big := false, high := 1.0) -> void:
 	_since = 0.0
 	for i in ns.size():
 		var n: String = ns[i]; if MANY.has(n): var k := (int(_of.get(n, _luck.randi())) + 1 + _luck.randi() % (int(MANY[n]) - 1)) % int(MANY[n]); _of[n] = k; n += str(k)
-		_now = (_now + 1) % _crowd.size(); var p: AudioStreamPlayer = _crowd[_now]; p.stop(); p.stream = load("res://assets/sound/%s.ogg" % n); p.volume_db = loud[i]; p.pitch_scale = high * _luck.randf_range(0.96, 1.04); p.play(); heard.append(n); if heard.size() > 60: heard.pop_front()
+		_now = (_now + 1) % _crowd.size(); var p: AudioStreamPlayer = _crowd[_now]; p.stop(); p.stream = Sounds.of(n); p.volume_db = loud[i]; p.pitch_scale = high * _luck.randf_range(0.96, 1.04); p.play(); heard.append(n); if heard.size() > 60: heard.pop_front()
 func _people(loud: float) -> void: _to.murmur0 = loud; _to.murmur1 = loud - 2.0
 ## The man at the microphone of a big ground: who has scored, by name if he has one that can be said.
 func announce(side: int, n: String) -> void:
@@ -72,7 +72,7 @@ func _speaks(dt: float) -> void:
 	_pa_wait -= dt; if _pa_wait > 0.0: return
 	var q := Spoken.at("D", _pa_line.pop_front()); if q: _pa.stream = Spoken.sound("D"); _pa.volume_db = -4.0; _pa.play(q[0]); _pa_end = q[1] - (0.42 if _pa_line else 0.0); heard.append("announcer")
 func _loop(n: String) -> AudioStreamPlayer:
-	if not _on.has(n): var p := AudioStreamPlayer.new(); p.stream = load("res://assets/sound/%s.ogg" % n); (p.stream as AudioStreamOggVorbis).loop = true; p.volume_db = -60.0; p.bus = "Air"; add_child(p); _on[n] = p
+	if not _on.has(n): var p := AudioStreamPlayer.new(); p.stream = Sounds.of(n); (p.stream as AudioStreamOggVorbis).loop = true; p.volume_db = -60.0; p.bus = "Air"; add_child(p); _on[n] = p
 	var q: AudioStreamPlayer = _on[n]; if not q.playing: q.play(_luck.randf() * q.stream.get_length() if n != "song" else 0.0)
 	return q
 func _process(dt: float) -> void:

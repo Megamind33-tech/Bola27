@@ -73,6 +73,8 @@ func meet() -> void:
 	_stretch(me)
 	var m: Mover = me.mind; if m.t < REACH[me.state][0] or m.t > REACH[me.state][1]: return
 	var b: Ball = main.ball; var foot := 1 if m.act.ends_with("_m") == (me.state == "hook") else 0; var toe := m.toe(foot); var d := b.spot - toe; var up := d.y; d.y = 0.0; missed = minf(missed, d.length())
+	var drawn: Vector3 = me.plant.toes[foot]; if drawn.distance_to(me.position) < 1.6: # the boot as it is seen counts as well: what the eye sees reach the ball has reached it
+		var e := b.spot - drawn; e.y = 0.0; if e.length() < 0.19 and drawn.y < 0.35 and e.length() < d.length(): d = e; up = 0.0
 	if d.length() > 0.23 or up > 0.35: return
 	_met = true; var ahead := Vector3(sin(m.facing), 0, cos(m.facing)); var hard := maxf(m.glide.length() + 2.5, 3.0); var out := (ahead + d.normalized() * 0.5).normalized()
 	var r: Runner = main.mate; if r.ball == b: r.touch.reset(); r.ball = null

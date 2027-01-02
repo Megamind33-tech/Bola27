@@ -24,7 +24,8 @@ func idle() -> bool: return u != null and _run == null
 func start() -> void:
 	if on: return
 	on = true
-	if count == 0: # the first time: who is already on his way comes along
+	if count == 0: # the first time: who is already on his way comes along; the save as it was is kept beside it
+		var f: String = main.league.file; if f != "" and FileAccess.file_exists(f) and not FileAccess.file_exists(f + ".before"): DirAccess.copy_absolute(f, f + ".before")
 		if main.career.on: _career(main.career, "begin")
 		if main.manager.on: _owner(main.manager, "begin")
 		main.league.store()
