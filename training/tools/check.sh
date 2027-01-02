@@ -56,6 +56,8 @@ skate1 skate 1 50
 skate2 skate 5 50
 team1 team 60 2 1
 rush1 rush 1 60 1.25
+spin spin
+lobs lobs 1 200 lob
 rush2 rush 2 60 1.25
 shots1 shots 2 144 1.25
 shots2 shots 3 144 1.25
@@ -108,6 +110,9 @@ if len(m)<2 or sum(m)/2>13:bad.append(f'boots that glide: {m}')
 import json
 m=[json.loads(x) for k in('team1','team2','team3') for x in re.findall(r'^TEAM (\{.*?\})',t.get(k,''),re.M)];g=lambda k:sum(x[k] for x in m)
 if len(m)<3 or not g('thr') or g('good')<0.55*g('passes') or g('free')>0.6*g('def'):bad.append('no team play: '+(f"passes {g('good'):.0f} of {g('passes'):.0f}, through balls {g('thr'):.0f}, free in front of goal {g('free'):.0f} of {g('def'):.0f}" if m else 'no answer'))
+if 'by spin: [[12.0, 0.7], [18.0, 0.7], [25.0, 0.7]]' not in t.get('spin','') or 'differ by 0.0000' not in t['spin']:bad.append('spin of the ball in the air: '+t.get('spin','no answer')[-200:])
+m=re.search(r'LOBS lob (\{.*?\})',t.get('lobs',''));q=json.loads(m[1]) if m else None
+if not q or q['him']+q['mate']<0.5*q['asked']:bad.append(f'high balls that reach a mate: {q}')
 m=[re.search(r'RUSH .*?loose (\{.*?\}) through (\{.*?\})',t.get(k,'')) for k in('rush1','rush2')]
 if not all(m):bad.append('goalkeeper off his line: no answer')
 else:

@@ -456,24 +456,24 @@ func _shoot(m: Mover, b: Ball) -> void:
 	var wide := randfn(0.0, 1.0) * (c.spread(art) * (0.2 if to else 1.0) * (1.0 + 0.8 * weak) + 0.11 * hurt); var weight := (1.0 - 0.3 * hurt - 0.12 * weak) * (1.0 + randfn(0.0, 0.05) * (1.0 - c.of(art))); var up := maxf(randfn(0.5, 0.6), 0.0) * 0.16 * hurt # leaning back, he gets under it
 	missed = Vector2(b.spot.x - m.spot().x, b.spot.z - m.spot().z).length()
 	if to and lofted: # high, to come down just in front of him
-		var g: Vector3 = b.spot - to.mind.pos; g.y = 0.0; var miss := 0.3 * (1.0 - 0.7 * m.skill); var p: Vector3 = to.mind.pos + g.normalized() * (0.58 + randfn(0.0, miss)) + g.normalized().cross(Vector3.UP) * (randfn(0.0, miss) + wide * g.length()) + _front(to.mind) * to.mind.pace * ((1.0 if _plain() else clampf(g.length() / 14.0, 0.8, 2.4)) if to.want.length() > 0.12 else 0.2) + Vector3(0, 1.4, 0); var lift := deg_to_rad(randf_range(50.0, 56.0) if _plain() else lerpf(48.0, 31.0, smoothstep(12.0, 38.0, g.length())) + randf_range(-2.0, 3.0)); var hit := b.lob(p, lift)
-		b.kick(atan2(p.x - b.spot.x, p.z - b.spot.z), hit, lift, 0.0); passed = to; told = "%s foot high pass %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
+		var g: Vector3 = b.spot - to.mind.pos; g.y = 0.0; var miss := 0.3 * (1.0 - 0.7 * m.skill); var p: Vector3 = to.mind.pos + g.normalized() * (0.58 + randfn(0.0, miss)) + g.normalized().cross(Vector3.UP) * (randfn(0.0, miss) + wide * g.length()) + _front(to.mind) * to.mind.pace * ((1.0 if _plain() else clampf(g.length() / 14.0, 0.8, 2.4)) if to.want.length() > 0.12 else 0.2) + Vector3(0, 1.4, 0); var lift := deg_to_rad(randf_range(50.0, 56.0) if _plain() else lerpf(48.0, 31.0, smoothstep(12.0, 38.0, g.length())) + randf_range(-2.0, 3.0)); var hit := b.lob(p, lift, CUT)
+		b.kick(atan2(p.x - b.spot.x, p.z - b.spot.z), hit, lift, 0.0, CUT); passed = to; told = "%s foot high pass %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
 	if to: # weighted so that it reaches him at a pace he can take
 		var l := _lead(b); way += clampf(wrapf(l[0] - way, -PI, PI), -0.25, 0.25); var hit: float = (minf(l[1], 12.0) if how == "heel" else l[1]) * weight; b.kick(way + wide, hit, 0.006 + up * 0.1, 0.0); passed = to; told = "%s %s pass %d km/h" % ["left" if foot == 0 else "right", "foot" if how == "side-foot" else how, roundi(hit * 3.6)]; return
 	m.flow = 0.9 if hard else 0.5
 	if hard and goal_at != null and b.spot.distance_to(goal_at) > 4.0: way += clampf(wrapf(_to_goal(b) - way, -PI, PI), -0.35, 0.35)
 	goal_at = null
 	if lofted and b.goal and b.end() * sin(way) > 0.6 and absf(b.goal.position.x - b.spot.x) < 26.0 and absf(b.goal.position.x - b.spot.x) > 5.0 and absf(b.spot.z + (b.goal.position.x - b.spot.x) / tan(way)) < 4.2: # a chip: over the goalkeeper, and down under the bar
-		var g: float = (b.goal.position.x - b.spot.x) / sin(way); var l := deg_to_rad(lerpf(33.0, 47.0, power)); var hit := b.lob(b.spot + Vector3(0, lerpf(0.6, 1.9, power), g), l) * weight
-		b.kick(way + wide, hit, l, 0.0); told = "%s foot chip %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
+		var g: float = (b.goal.position.x - b.spot.x) / sin(way); var l := deg_to_rad(lerpf(33.0, 47.0, power)); var hit := b.lob(b.spot + Vector3(0, lerpf(0.6, 1.9, power), g), l, CHIP) * weight
+		b.kick(way + wide, hit, l, 0.0, CHIP); told = "%s foot chip %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
 	if lofted:
 		var hit := weight * lerpf(9.0, 21.0, power); var lift := deg_to_rad(lerpf(48.0, 38.0, power)); if not _plain(): hit = minf(hit, sqrt(maxf(_to_line(b.spot, way) * 0.62, 4.0) * 9.8)) # it comes down, and stops, on the pitch
-		b.kick(way + wide, hit, lift, 0.0); told = "%s foot high ball %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
+		b.kick(way + wide, hit, lift, 0.0, CUT); told = "%s foot high ball %d km/h" % ["left" if foot == 0 else "right", roundi(hit * 3.6)]; return
 	if hard and blast: # everything he has: it leaves low, rises a little, hardly bends, and where it goes is less sure
-		blast = false; blew = true; var fast := weight * lerpf(29.0, 36.5, c.of("power")); b.kick(way + wide * 1.5 + randfn(0.0, 0.018), fast, _aim_high(b, fast, clampf(power, 0.1, 0.62), 0.75 * (1.0 - c.of(art)) + 0.6 * hurt) + up * 0.6, inward * 0.02)
+		blast = false; blew = true; var fast := weight * lerpf(29.0, 36.5, c.of("power")); b.kick(way + wide * 1.5 + randfn(0.0, 0.018), fast, _aim_high(b, fast, clampf(power, 0.1, 0.62), 0.75 * (1.0 - c.of(art)) + 0.6 * hurt, 0.0) + up * 0.6, inward * 0.02, 0.0)
 		graded = "POWER SHOT"; grades += 1; told = "%s foot POWER SHOT %d km/h" % ["left" if foot == 0 else "right", roundi(fast * 3.6)] + (", OFF BALANCE" if off_balance > 0.45 else ""); return
 	if hard: # full power, and as high as he was told
-		var fast := weight * lerpf(20.0, lerpf(27.0, 35.0, c.of("power")), power); b.kick(way + wide, fast, _aim_high(b, fast, power, 0.55 * (1.0 - c.of(art)) + 0.5 * hurt) + up * 0.5, inward * 0.06)
+		var fast := weight * lerpf(20.0, lerpf(27.0, 35.0, c.of("power")), power); var dip := DIP * smoothstep(0.3, 0.8, power) * c.of(art); b.kick(way + wide, fast, _aim_high(b, fast, power, 0.55 * (1.0 - c.of(art)) + 0.5 * hurt, dip) + up * 0.5, inward * 0.06, dip) # meant to go in high, he rolls his foot over it: up, and down again under the bar
 		told = "%s foot shot %d km/h" % ["left" if foot == 0 else "right", roundi(fast * 3.6)] + (", OFF BALANCE" if off_balance > 0.45 else ""); return
 	if not hard: up *= 0.15 # a pass stays down: his poor balance costs it pace and direction
 	var speed := weight * lerpf(6.0, 12.0, power) if how == "heel" else lerpf(8.0, 16.0, power); if not _plain(): speed = minf(speed, Ball.weight(_to_line(b.spot, way) - 1.5, 0.0)) # nobody there: it dies before the line
@@ -912,12 +912,16 @@ func _volley(m: Mover, b: Ball) -> void:
 	b.kick(way, speed, l, 0.0); last = foot; count += 1; kicks += 1; coming = false; high = false; _then = []; asked = ""; away = 0.0; graded = "SKY HIGH" if _grand else "VOLLEY"; if _grand: b.trail = 1.0; _grand = false
 	grades += 1; m.flow = 0.7; told = "%s foot VOLLEY %d km/h" % ["left" if foot == 0 else "right", roundi(speed * 3.6)]
 
+## How much of its speed the ball's skin turns backwards (under 0: forwards) when he cuts under a high pass, chips, or strikes a shot that is to dip.
+const CUT := 0.15
+const CHIP := 0.3
+const DIP := -0.14
 ## The longer SHOOT is held, the higher it goes in: along the grass, waist high, under the bar; held to the end it may go over.
 const UP := [0.12, 0.45, 0.95, 1.5, 2.0, 2.3]
-func _aim_high(b: Ball, speed: float, p: float, off: float) -> float:
+func _aim_high(b: Ball, speed: float, p: float, off: float, back := NAN) -> float:
 	var x := clampf(p, 0.0, 1.0) * 5.0; var i := mini(int(x), 4); var h: float = lerpf(UP[i], UP[i + 1], x - i) + randfn(0.0, 1.0) * off; var far := 20.0
 	if b.goal: var g: Vector3 = b.goal.position - b.spot; var ahead := sin(way); if g.x * b.end() > 1.0 and ahead * b.end() > 0.3: far = clampf(g.x / ahead, 5.0, 32.0)
-	return b.rise(speed, far, maxf(h * Goal.H / 2.44, Ball.R))
+	return b.rise(speed, far, maxf(h * Goal.H / 2.44, Ball.R), back)
 
 var _land := Vector3.ZERO
 ## How far to push the stick to go that fast.

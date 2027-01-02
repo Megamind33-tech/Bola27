@@ -3,7 +3,9 @@ class_name Ball extends Node3D
 static var R := 0.11
 static var ROLL := 1.2 ## m/s lost each second on short grass
 static var GRASS := 0.04 ## and this times the square of its speed: PES 2019's ball loses 7 to 10 m/s a second at 10 to 18 m/s (31 balls on its radar), the FIFA ramp test lets it roll 4 to 10 m from 3.7 m/s
-const LIFT := 0.0045 ## backspin holds it up in the air and topspin pulls it down: this times its speed and the speed of its skin
+const LIFT := 0.011 ## backspin holds it up in the air and topspin pulls it down: at most this times the square of its speed. In the wind tunnel the lift coefficient of a football is about 0.25 (Goff and Carre), times half the air's density, the face of the ball and its weight
+## What its spin does to it, upwards: a little spin does much already, more and more of it adds less and less.
+static func _lift(v: float, back: float) -> float: return 0.0 if v < 1.0 else LIFT * v * v * (1.0 - exp(-absf(back) / v / 0.12)) * signf(back)
 const SLIDE := 4.4 ## while it still skids
 var spot := Vector3(0, R, 0)
 var vel := Vector3.ZERO
@@ -80,7 +82,7 @@ func _move() -> void:
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
 	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= (0.995 if trail > 0.0 else 0.985) if up else 0.93
 	if sway != 0.0: vel = vel.rotated(Vector3.UP, sway * sin(_sways * 0.16) * Mover.TICK); _sways += 1; if not up: sway = 0.0
-	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop - (LIFT * v * clampf(skid - v, -0.6 * v, 0.6 * v) if up else 0.0)) * Mover.TICK; spot.y += _hop * Mover.TICK
+	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop - (_lift(v, skid - v) if up else 0.0)) * Mover.TICK; spot.y += _hop * Mover.TICK
 	if spot.y <= deep:
 		if deep > R + 0.3 and _was.y > deep - 0.3: vel *= 0.3 # into the people
 		elif spot.y < deep - 0.3: vel *= -0.2 # against the wall of a stand
@@ -100,27 +102,27 @@ func flight(n: int) -> PackedVector3Array:
 	_as(was); return o
 
 ## How hard to hit it, at this lift, so that it comes down through the height of p just there.
-func lob(p: Vector3, lift: float) -> float:
+func lob(p: Vector3, lift: float, back := NAN) -> float:
 	var far := Vector2(p.x - spot.x, p.z - spot.z).length(); var a := 5.0; var b := 30.0; var was := _now()
 	for i in 12:
-		var v := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, v, lift, 0.0); var k := 0
+		var v := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, v, lift, 0.0, back); var k := 0
 		while k < 260 and (_hop > 0.0 or spot.y > p.y): _move(); k += 1
 		if spot.z + 40.0 < far: a = v
 		else: b = v
 	_as(was); return b
 
 ## The lift that takes it, hit this hard, through height h so far away; if it cannot get up there, the best it can do.
-func rise(speed: float, far: float, h: float) -> float:
+func rise(speed: float, far: float, h: float, back := NAN) -> float:
 	var a := -0.35; var b := 0.75; var was := _now()
 	for i in 11:
-		var l := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, speed, l, 0.0); var k := 0; var y0 := spot.y
+		var l := (a + b) / 2.0; spot = Vector3(0, was[0].y, -40.0); kick(0.0, speed, l, 0.0, back); var k := 0; var y0 := spot.y
 		while spot.z + 40.0 < far and k < 200 and not (_hop < 0.0 and spot.y <= R + 0.13): y0 = spot.y; _move(); k += 1
 		if spot.z + 40.0 < far or spot.y < h: a = l
 		else: b = l
 	_as(was); return a
 
-## A real kick: speed along the ground way, and lift.
-func kick(way: float, speed: float, lift: float, bend: float) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * (0.4 + 0.7 * smoothstep(0.15, 0.5, lift)); curl = bend; sway = 0.0; sly = 0; trail = 0.0; spot.y = maxf(spot.y, R)
+## A real kick: speed along the ground way, and lift. back: how fast its skin turns backwards, as a part of its speed (under 0: topspin, it dips); if nothing is said, as such a kick usually turns: along the grass it half rolls already, a drive hardly turns, what goes high was cut under.
+func kick(way: float, speed: float, lift: float, bend: float, back := NAN) -> void: vel = Vector3(sin(way), 0, cos(way)) * speed * cos(lift); _hop = speed * sin(lift); skid = speed * (lerpf(0.4, 1.0, smoothstep(0.02, 0.1, lift)) + 0.15 * smoothstep(0.15, 0.6, lift) if is_nan(back) else 1.0 + back); curl = bend; sway = 0.0; sly = 0; trail = 0.0; spot.y = maxf(spot.y, R)
 
 ## The whole pitch turned half round, for whoever works things out at one end only.
 func about() -> void: var h := Vector3(-1, 1, -1); spot *= h; vel *= h; _was *= h

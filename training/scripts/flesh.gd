@@ -33,9 +33,9 @@ static func stop(r: Runner, b: Ball, arms: bool) -> bool:
 ## He moved into it, or it came off one leg on to the other: it lies against him, not in him.
 static func clear(r: Runner, b: Ball) -> void:
 	if b.held or b.spot.distance_to(r.position + Vector3(0, 0.6, 0)) > 1.9: return
-	var sk: Skeleton3D = r.grab.get_skeleton()
+	var sk: Skeleton3D = r.grab.get_skeleton(); var left := 0.08 # pushed out that far in a tick at most, all his parts together; the rest in the next one
 	for i in ARMS:
 		var p: Array = PARTS[i]; var off := b.spot - Geometry3D.get_closest_point_to_segment(b.spot, _at(sk, p[0]), _at(sk, p[1])); var in_ := float(p[2]) + Ball.R - off.length()
 		if in_ <= 0.0 or off.length() < 0.001: continue
-		var n := off.normalized(); b.spot += n * in_; b.spot.y = maxf(b.spot.y, Ball.R); var v := Vector3(b.vel.x, b._hop, b.vel.z); var into := v.dot(n)
+		var n := off.normalized(); var out := minf(in_, left); left -= out; b.spot += n * out; b.spot.y = maxf(b.spot.y, Ball.R); var v := Vector3(b.vel.x, b._hop, b.vel.z); var into := v.dot(n)
 		if into < 0.0: v -= n * into; b.vel = Vector3(v.x, 0, v.z); b._hop = v.y
