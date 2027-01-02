@@ -13,7 +13,7 @@
 - **Speed**, one minute of play here, without drawing, against 0.75.0: 0.74 to 0.80 ms a picture against 0.68 to 0.84. Not measured on a phone.
 - **Seen and left:** single pictures that take longer here: about 16 ms when the wipe after a goal begins (0.75.0 has it too), up to 37 ms when a hurt man is being replaced.
 - Checks new in `check.sh`: net, ball at the feet, what is heard.
-- **Live commentary:** plan and script in `docs/voice/`. Nothing generated, no credits spent; waits for the owner.
+- **Live commentary:** plan and script in `docs/voice/`. The voice test is made (1,047 credits, `docs/voice/test/`); the rest waits for the owner.
 
 ## 2 January 2027: 0.75.0, one football world (Phase 2, W1)
 - Owner: "go ahead with the slow passes, then Phase 2".

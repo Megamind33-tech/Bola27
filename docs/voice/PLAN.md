@@ -1,6 +1,6 @@
 # Live commentary with ElevenLabs: plan (2 January 2027)
 
-Nothing has been generated. Only free price estimates were asked for.
+Step 1 is done (owner: "go ahead with the voice test"): three recordings, 349 credits each, 1,047 together, in `docs/voice/test/`. Steps 2 to 4 wait for the owner's choice of voice and their yes to the script.
 
 **What is missing.** The studio, press room and the men's shouts already speak (open voices, free, 1,570 recordings). During the match nobody comments. That is the one thing worth paid credits.
 
