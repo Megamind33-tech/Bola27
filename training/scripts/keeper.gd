@@ -192,6 +192,7 @@ func _step(z: float, least: float) -> void:
 const READS := 0.5 ## how far he can misjudge a ball at full stretch, in metres
 const REACT := 3.0 ## ticks more than his reflexes alone: he has to see it leave the boot and make up his mind
 const SNAP := 1.6 ## so much faster than the recorded man he can throw himself, and no more
+var foes: Array = [] ## in a match: the other side
 var crowd: Array = [] ## in a match: everybody, for who stands in his sight
 ## Men between him and the ball as it is struck: he only sees it when it has come past them.
 func _hid(b: Ball) -> float:
@@ -266,6 +267,20 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 		caught += 1; told = "CAUGHT"; _take(b); return
 	told = "SAVED"; var side := signf(b.spot.z - me.position.z); if absf(b.spot.z - me.position.z) < 0.15: side = 1.0 if b.spot.z > 0.0 else -1.0
 	var keep := randf_range(0.18, 0.32); b.curl = 0.0; b.spot = _meets(b); b._was = b.spot; b._hop = maxf(b._hop, 0.0) * 0.3 + randf_range(0.3, 1.8); b.vel = Vector3(-v * keep * randf_range(0.2, 0.9), 0, side * v * (keep + 0.12)); b.skid = 1.0
+	if not roams: return
+	if not foot and randf() < me.able.of("handling") * lerpf(1.0, 0.1, smoothstep(12.0, 23.0, v)): b._hop = minf(b._hop, 0.8); b.vel = Vector3(-randf_range(0.5, 1.3), 0, side * randf_range(0.2, 1.0)); b.skid = 0.0; return # soft hands: it drops in front of him, and he lays himself on it
+	_clear_of(b, side, b.vel.length())
+
+## He cannot hold it: then away with it, to where none of them is. Who has good hands sees to that more often.
+func _clear_of(b: Ball, off: float, v: float) -> void:
+	if foes.is_empty() or randf() > me.able.of("handling") + 0.15: return
+	var most := -99.0; var to := b.vel
+	for a: float in [0.15, 0.4, 0.65, 0.9, 1.15]: # from along his goal line to nearly straight out
+		var way := Vector3(-sin(a), 0, off * cos(a)); var p := b.spot + way * clampf(v * 0.8, 3.0, 8.0); var near := 9.0
+		for r: Runner in foes: near = minf(near, Vector2(r.position.x * side - p.x, r.position.z * side - p.z).length())
+		near -= 2.5 * maxf(0.5 - absf(p.z) / Fives.B, 0.0) # not in front of the goal
+		if near > most: most = near; to = way * v
+	b.vel = to
 
 ## Whatever he did with his hands, the ball does not go through him: legs, body, arms, it comes off them.
 func solid(b: Ball) -> void:
