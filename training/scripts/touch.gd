@@ -1027,8 +1027,8 @@ func _meet(m: Mover, b: Ball) -> void:
 		if (q - road[i - 1]).length() < 0.005: t = when; d = to_; break # it will lie there
 	if least > 98.0 or man.says and least > 1.5: man.lets = true; m.want = man.want; m.sprint = man.sprint; return # not that way: he leaves it and goes where he is sent
 	if man.says and d.length() > 0.4: m.want = d.normalized() * clampf(0.3 + d.length() * 0.35, 0.5, 1.0); m.sprint = d.length() > 3.0; return # turned back to the ball: straight at it
-	if man.keen_ and d.length() > 0.9: m.want = d.normalized(); m.sprint = d.length() > 1.7 and absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI)) < 1.1; return # not in time, but first
 	var w := (d - v * minf(0.2, t * 0.5)) / maxf(t - minf(0.2, t * 0.5), 0.12); var s := w.length()
+	if man.keen_ and d.length() > 0.9 and (s > m.pace - 0.6 or v.dot(d) < 0.0): m.want = d.normalized(); m.sprint = d.length() > 1.7 and absf(wrapf(atan2(d.x, d.y) - m.facing, -PI, PI)) < 1.1; return # not in time, but first; but who would be there long before the ball does not run away from it
 	if d.length() < 0.3 and s < 1.0 or s < 0.5: m.want = Vector2.ZERO; m.sprint = false; return
 	m.want = w / s * clampf(0.25 + 0.7 * clampf((s - 1.2) / 3.0, 0.0, 1.0), 0.25, 1.0); m.sprint = s > 4.4
 

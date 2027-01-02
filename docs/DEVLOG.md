@@ -1,5 +1,12 @@
 # Development log
 
+## 2 January 2027: 0.74.1, a pass is met (P12)
+- Cause: with an opponent near, the man a pass was meant for sprinted to the meeting place at full speed, could not stop there, the place moved on in front of him, and he ran away from his own ball for two to three seconds while it died.
+- `touch._meet`: he goes flat out only if he would otherwise be late; if he would be there long before the ball he brakes.
+- `tools/slow.gd`, five matches of 90 to 100 s led by the game, before and after: passes along the ground 67 and 95; had by the man they were meant for 39 (58 %) and 85 (89 %); by nobody for four seconds 14 and 0; on the way 2.1 s and 1.1 s.
+- In `check.sh`: four matches of a minute, three quarters must arrive, at most one may lie there.
+- `check.sh`: ALL PASS, for 0.74.0 and again for 0.74.1.
+
 ## 2 January 2027: 0.74.0, one book for every match (S1 to S7, C1 to C4)
 - Owner: "First follow our earlier plan that you did after the audit". Order of the roadmap, Phase 1.
 - **`scripts/ledger.gd`**: every goal, shot, save, card, foul, injury, change, award and final whistle is one entry with its own number, the number of the match, the man's identity and the time. `Five.score` is counted from it and can no longer be written by the game. `Tale` (report, studio, press, highlights), the career's goals and assists and the manager's goals and matches are read from it.
@@ -12,7 +19,6 @@
 - A change waits for the ball in the keeper's hands or a stop, and after 5 s (9 s while the thumb has the ball) also takes place in midfield. Before: 2 to 46 s and once not within 50 s. Now: see `tools/ledger.gd cards`.
 - Checks: `tools/ledger.gd` draws (520 matches by rule: every kind of goal, changes, injuries, walking away; score = ledger = report = shots = career = manager = table), play (3 whole matches), cards.
 - Tools that were out of date before this and still are: `manager`, `league`, `career`, `cup`, `menu` (they press buttons of an older first page). They are not part of `check.sh`.
-- Next: P12 (slow passes), then Phase 2, the world.
 
 ## 2 January 2027: 0.73.0, the recording from the phone (P6 to P12)
 - Owner sent a screen recording (made with an older build) and three more reports: men running from the ball to the boards, the overhead kick of the show missing the ball, and the led man running on to the wall while the thumb pulls him back. Gone through frame by frame.

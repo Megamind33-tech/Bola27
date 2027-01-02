@@ -15,7 +15,7 @@
 | P9 | An own goal is given to a man who did not touch it (voice, screen, manager's book) | Reproduced | Fixed in 0.73.0 | 1, first |
 | P10 | The overhead kick of the show misses the ball | Reproduced: 0.49 m from the ball | Fixed in 0.73.0: 0.13 m | 1, first |
 | P11 | The picture stands still at the first goal | Cause found: six shader programs built in play | Fixed in 0.73.0: none in play. Not confirmed on a phone | 1, first |
-| P12 | Slow passes that the receiver does not come to meet | Seen in the recording (66 to 69 s) | Not worked on by itself yet | 1 |
+| P12 | Slow passes that the receiver does not come to meet | Seen in the recording (66 to 69 s) | He ran past the meeting place and away from the ball. **Fixed in 0.74.1** (`tools/slow.gd`) | 1 |
 | S1 | Full-time score higher than the goals in the report | Reproduced 30 of 30 | Career man sent off or hurt: the rest is drawn by lot into `score` only (`fives._without_him`). **Fixed in 0.74.0:** goals have scorers from the ledger | 1 |
 | S2 | The same when he comes on at half-time | Reproduced 40 of 40 (3-3, no goal listed) | `fives.start` sets the score, no goals written. **Fixed in 0.74.0:** the same | 1 |
 | S3 | Goal given to a man who never touched it | Reproduced | Nobody has kicked since a keeper held it: the nearest man of that side is named. **Fixed in 0.74.0:** the last who touched it is named, never the nearest | 1 |
