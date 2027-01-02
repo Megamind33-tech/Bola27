@@ -1,207 +1,214 @@
-# The script of the match commentator. One line = one thing that is said. "kind | how | words".
-# L = the commentator, C = the one beside him. Nothing here names a player, a club or a result that the game has not booked first.
+# Script 2 of the match commentary. One line = one thing that is said: "kind | how | words".
+# L = Mark, the commentator. C = Nathaniel, beside him. Nobody and no club is named, and no result that the game has not booked first.
+# No whispering and no jokes read from a sheet. Quiet play is dry and short. Before a goal the voice climbs. A goal is ONE long word, then the crowd, then a second line.
 # kickoff
-L kickoff | excited | And we are under way!
-L kickoff | warmly | The ball is rolling. Settle in, everybody.
-L kickoff | excited | Here we go! Street football, the way it should be.
-L kickoff | warmly | Off we go, under the lights.
-L kickoff | excited | The whistle goes, and straight away there is no space at all.
-L kickoff | warmly | They are off. First touch of the evening.
-L kickoff_final | dramatically | This is it. The final. And it has begun.
-L kickoff_final | dramatically | Everything they worked for comes down to this.
-L second_half | warmly | Back we come for the second half.
-L second_half | excited | Second half, under way!
-L second_half | warmly | Same court, other ends. Let's see who wants it more.
+L kickoff | calmly | Here we go, then. We're under way.
+L kickoff | calmly | And we're off.
+L kickoff | confident | The whistle goes, and straight away there's a challenge for the ball.
+L kickoff | confident | Under way, and no feeling each other out tonight, I suspect.
+L kickoff_final | confident | This is the one they all wanted to be in. The final is under way.
+L kickoff_final | confident | One match left. One trophy. Here we go.
+L second_half | calmly | Back under way for the second half.
+L second_half | calmly | The second half begins. No changes in attitude, by the look of it.
+L second_half | calmly | Off we go again.
 # quiet play
-L build | calmly | Patient, this. Moving it from side to side.
-L build | calmly | They keep it nicely.
+L build | calmly | Patient, this. Side to side.
+L build | calmly | Keeping it. Nothing on yet.
+L build | calmly | Back to the goalkeeper.
 L build | calmly | Looking for the gap.
-L build | calmly | No hurry at all.
-L build | calmly | Short, and short again.
-L build | calmly | He looks up. What is on?
-L build | calmly | They are making the other side run.
-L build | calmly | Back to the keeper, and they start again.
-L good_pass | calmly | Lovely ball.
-L good_pass | calmly | Oh, that is well seen.
-L good_pass | calmly | Right into his path.
-L good_pass | calmly | Neat. Very neat.
-L through | excited | Threaded through!
-L through | excited | He's in behind!
-L through | excited | What a ball! He's away!
-L through | excited | That splits them wide open!
+L build | calmly | Short again.
+L build | calmly | Happy to wait.
+L build | calmly | Turns. Has a look.
+L build | calmly | Nowhere to go there, so round they go again.
+L build | calmly | Nicely worked.
+L build | calmly | Plenty of the ball. Not much to show for it so far.
+L good_pass | confident | Good ball.
+L good_pass | confident | Lovely weight on that.
+L good_pass | confident | Oh, that's clever.
+L good_pass | confident | Well picked out.
+L through | excited | Slipped through!
+L through | excited | He's in here!
+L through | excited | Oh, what a ball! He's away!
+L through | excited | That's opened them up!
 # ball won, lost
-L won | excited | Won back!
-L won | calmly | He reads it, and takes it.
-L won | calmly | Strong in the tackle.
-L won | excited | Picked his pocket!
-L won | calmly | Cut out.
-L won | calmly | Good defending, that.
-L slide | excited | Down he goes, and gets the ball!
-L slide | excited | What a tackle!
-L slide | excited | Perfect timing!
-L lost | calmly | And he has lost it.
-L lost | calmly | Too much on that one.
-L lost | calmly | Given away cheaply.
-L break | excited | Now they can break!
-L break | excited | Here they come, and there is space!
-L break | excited | Quick, quick, on the counter!
-L skill | excited | Oh, look at that!
-L skill | laughing | He sent him to the shops!
-L skill | excited | Gone! Just like that!
-L skill | laughing | Oh, that is cheeky.
+L won | confident | Won back.
+L won | confident | Nicked away.
+L won | confident | Good tackle.
+L won | confident | Cut out. Read it all the way.
+L won | confident | Strong. Very strong.
+L won | confident | Well defended.
+L slide | excited | Slides in, and wins it!
+L slide | excited | Oh, that's a terrific challenge!
+L slide | excited | He had to get that right, and he did!
+L lost | calmly | Loose. Given away.
+L lost | calmly | Too heavy.
+L lost | calmly | He'll want that one back.
+L break | excited | And now they can break!
+L break | excited | They've got men over here!
+L break | excited | Here they come!
+L skill | excited | Oh, lovely feet!
+L skill | excited | He's gone past him!
+L skill | excited | Sold him completely!
+L skill | excited | Oh, that's outrageous!
 # the attack
-L chance | excited | Chance here!
-L chance | excited | He's got the goal in front of him!
-L chance | excited | This could be it!
-L chance | excited | He must shoot!
-L shot | excited | Shoots!
-L shot | excited | He hits it!
-L shot | excited | Goes for goal!
-L shot | excited | Lets fly!
-L shot_far | excited | From all the way out there!
-L shot_far | excited | He's having a go from distance!
+L chance | excited | Chance!
+L chance | excited | Here's the chance!
+L chance | excited | This is opening up!
+L chance | excited | Only the keeper to beat!
+L shot | excited | Hits it!
+L shot | excited | Goes for it!
+L shot | excited | Strikes it!
+L shot | excited | Shot!
+L shot_far | excited | Has a go from there!
+L shot_far | excited | Tries his luck from distance!
 L wide | sighs | Wide!
-L wide | sighs | Just past the post.
-L wide | calmly | No. Never troubled the keeper.
-L wide | sighs | Dragged it.
-L wide | excited | Inches! That was inches!
-L over | sighs | Over the top.
-L over | laughing | That one is on the roof.
-L over | sighs | Too high, and he knows it.
+L wide | sighs | Oh, just wide!
+L wide | calmly | Always going wide, that.
+L wide | sighs | Dragged it. He should be hitting the target.
+L wide | excited | Oh, that's so close!
+L over | sighs | Over the top!
+L over | sighs | Lifts it over the bar!
+L over | calmly | Leaning back, and it never came down.
 L post | shouting | Off the post!
-L post | shouting | It hits the woodwork!
-L post | shouting | The bar! Oh, the bar is still shaking!
-L post | shouting | So close! The post says no!
+L post | shouting | Oh, he's hit the post!
+L post | shouting | Against the bar!
+L post | shouting | The woodwork's saved them!
 L save | excited | Saved!
+L save | excited | Good save!
 L save | excited | Oh, what a save!
-L save | excited | The keeper gets there!
-L save | excited | Big hands! Big, big save!
+L save | excited | Keeps it out!
 L save | calmly | Comfortable for the keeper.
 L save | calmly | Straight at him.
-L save_great | shouting | How did he stop that?!
-L save_great | shouting | Unbelievable! He had no right to save that!
-L save_great | shouting | Full stretch! Fingertips! Magnificent!
+L save_great | shouting | Oh, what a save! How has he kept that out?
+L save_great | shouting | That is a magnificent save!
+L save_great | shouting | Got a hand to it! Brilliant goalkeeping!
 L block | excited | Blocked!
-L block | excited | He threw himself in front of it!
-L rebound | excited | It's loose!
+L block | excited | Great block!
 L rebound | excited | Still alive!
-L clear | calmly | Cleared. They can breathe.
-# goals
-L goal | shouting | Goal! What a goal!
-L goal | shouting | It's in! It is in!
-L goal | shouting | Goooal!
-L goal | shouting | And the net bulges! Goal!
-L goal | shouting | He scores! He scores!
-L goal | shouting | Yes! Yes! What a finish!
-L goal | shouting | Buried! Absolutely buried!
-L goal_far | shouting | From there?! Oh, that is outrageous! Goal!
-L goal_far | shouting | A rocket! The keeper never moved!
-L goal_tap | excited | It falls to him, and he cannot miss! Goal!
-L goal_tap | excited | A simple finish, but they all count!
-L goal_head | shouting | The header! And it's in!
-L goal_volley | shouting | On the volley! Oh, what a strike!
-L goal_bicycle | shouting | The bicycle kick! Oh, you have to see that again!
-L goal_bicycle | shouting | Upside down, in the air, and in the net! Madness!
-L goal_penalty | shouting | No mistake from the spot!
-L goal_own | surprised | Oh no. That's in his own net!
-L goal_own | surprised | An own goal. He won't want to see that again.
-L goal_first | excited | The first goal of the match!
-L goal_level | shouting | They are level!
-L goal_level | shouting | All square again! Game on!
-L goal_lead | shouting | And they take the lead!
-L goal_lead | shouting | They're in front!
-L goal_more | excited | And another! They're running away with it!
-L goal_more | excited | That might just settle it.
-L goal_back | excited | One back! Is there time?
-L goal_back | excited | There's hope now!
-L goal_late | shouting | At the death! Right at the death!
-L goal_late | shouting | Would you believe it! With seconds to go!
-L second | excited | His second of the match!
-L hat_trick | shouting | That's three! A hat-trick!
+L rebound | excited | It's loose!
+L clear | calmly | Cleared away.
+# goals, first part: one long word or two, as high as the voice goes. Then the game leaves the crowd alone for two seconds.
+L goal | shouting | GOOOOOOAL!
+L goal | shouting | GOOOAL! Oh, YES!
+L goal | shouting | It's IIIIN!
+L goal | shouting | He's SCOOORED!
+L goal | shouting | OHHH, he's done it!
+L goal | shouting | YEEES! It's THERE!
+L goal | shouting | OHHH, what a GOOOAL!
+L goal | shouting | And it's IIIIN! Oh, superb!
+L goal_own | surprised | Oh no! Oh, it's an own goal!
+L goal_own | surprised | It's gone in off the defender!
+# goals, second part: what it was, or what it means
+L then | excited | Brilliant finish! Absolutely brilliant!
+L then | excited | The keeper had no chance! No chance at all!
+L then | excited | He picked his spot, and nobody was stopping that!
+L then | excited | You could see it coming, and they still couldn't stop it!
+L then_far | excited | From all the way out there! That is a stunning strike!
+L then_far | excited | What a hit! It was past the keeper before he moved!
+L then_tap | excited | He couldn't miss from there, but he had to be there!
+L then_head | excited | Up he went, and the header was perfect!
+L then_volley | excited | On the volley! Hit as sweetly as you like!
+L then_bicycle | excited | An overhead kick! You will not see a better goal than that!
+L then_penalty | excited | No mistake from the penalty spot!
+L then_first | excited | And we have our first goal!
+L then_level | excited | They're level! It's all to play for now!
+L then_level | excited | All square again, and listen to this place!
+L then_lead | excited | And they've got the lead!
+L then_lead | excited | They're in front, and how they wanted it!
+L then_more | confident | And that should be that.
+L then_more | confident | Another one. This is getting away from the others.
+L then_back | excited | They've pulled one back! And there's still time!
+L then_late | shouting | Right at the end! Would you believe it! Right at the end!
+L then_late | shouting | They've left it as late as you possibly can!
+L then_second | excited | That's his second of the match!
+L then_hat_trick | shouting | And that is a hat-trick!
 # the referee
-L foul | calmly | The whistle goes. That's a foul.
-L foul | calmly | He caught him there.
-L foul | calmly | Free kick.
-L advantage | excited | Play on, says the referee!
-L yellow | dramatically | Out comes the card. Yellow.
-L yellow | dramatically | He's in the book.
-L red | shouting | It's red! He's off!
-L red | dramatically | Sent off. And that changes everything.
-L penalty | shouting | Penalty! He points to the spot!
-L penalty | shouting | No doubt about it! Penalty!
-L penalty_wait | whispers | Just him and the keeper now.
-L penalty_wait | whispers | Listen to this place. Not a sound.
-L penalty_miss | shouting | He's missed it! He has missed it!
-L penalty_save | shouting | Saved! The keeper guessed right!
-L corner | calmly | It's a corner.
-L corner | calmly | Corner kick. They all come up for this.
+L foul | calmly | And that's a foul.
+L foul | calmly | Caught him. Free kick.
+L foul | calmly | The referee's having a word.
+L advantage | confident | Advantage. Play on.
+L yellow | confident | Yellow card. No arguments.
+L yellow | confident | And he goes into the book.
+L red | excited | It's a red card! He's off!
+L red | excited | He's sent him off! That changes everything!
+L penalty | excited | Penalty! He's given the penalty!
+L penalty | excited | He points to the spot! It's a penalty!
+# before the penalty: an ordinary voice, slow and steady, and then nothing until the ball is struck
+L penalty_wait | calmly | So. Just him and the goalkeeper now.
+L penalty_wait | calmly | The ball's on the spot. He takes his steps back.
+L penalty_wait | calmly | A big moment, this. He waits for the whistle.
+L penalty_miss | shouting | He's MISSED it! He's missed the penalty!
+L penalty_save | shouting | It's SAVED! He's saved the penalty!
+L corner | calmly | Corner.
+L corner | calmly | Behind for a corner.
 L kick_in | calmly | Out of play.
-L sub | calmly | A change coming here.
-L sub | calmly | Fresh legs.
-L hurt | softly | He's down. Let's hope he's all right.
-L hurt | softly | That looked painful.
+L sub | calmly | And a change here.
+L sub | calmly | Fresh legs coming on.
+L hurt | calmly | He's stayed down. Doesn't look comfortable.
+L hurt | calmly | Play stops. There's a man down.
 # the clock
-L late_level | dramatically | Still level, and time is running out.
-L late_level | dramatically | The next goal wins this, surely.
-L late_close | dramatically | One goal in it. They can't switch off now.
-L late_done | warmly | This one looks done.
-L last_seconds | excited | The last seconds now!
-L half | warmly | And that's half time.
-L half | warmly | The whistle. Time to catch our breath.
-L full_win | excited | It's all over!
-L full_win | excited | There's the whistle! What a match!
-L full_draw | warmly | It finishes level. Nobody gave an inch.
-L full_draw | warmly | They share it, and that feels fair.
-L full_thrash | excited | That was a lesson, from first minute to last.
-L golden | dramatically | Next goal wins. Nothing else matters now.
-L shootout | dramatically | It goes to penalties.
-L champions | shouting | Champions! They are the champions!
-L champions | shouting | The cup is theirs! Look at what it means!
+L late_level | confident | Still nothing between them, and not long left.
+L late_level | confident | You feel the next goal wins it.
+L late_close | confident | One goal in it. A nervous finish, this.
+L late_done | calmly | Just seeing it out now.
+L last_seconds | excited | Into the last few seconds!
+L half | calmly | And that's half time.
+L half | calmly | There goes the whistle for the break.
+L full_win | excited | And that's it! It's all over!
+L full_win | excited | There's the final whistle! They've done it!
+L full_draw | calmly | And it ends all square.
+L full_draw | calmly | The final whistle, and nothing to choose between them.
+L full_thrash | confident | All over. And it was never really in doubt.
+L golden | confident | So, next goal wins. It's as simple as that.
+L shootout | confident | And it will be settled on penalties.
+L champions | shouting | And they are CHAMPIONS!
+L champions | shouting | The cup is THEIRS!
 # the score, said only when the book has it
-L score | calmly | Nil nil.
-L score | excited | One nil!
-L score | excited | Two nil!
-L score | excited | Three nil!
-L score | excited | Four nil!
-L score | excited | Five nil!
-L score | excited | One all!
-L score | excited | Two one!
-L score | excited | Three one!
-L score | excited | Four one!
-L score | excited | Five one!
-L score | excited | Two all!
-L score | excited | Three two!
-L score | excited | Four two!
-L score | excited | Five two!
-L score | excited | Three all!
-L score | excited | Four three!
-L score | excited | Five three!
-L score | excited | Four all!
-L score | excited | Five four!
-L score | excited | Five all!
-# the one beside him
-C after_goal | laughing | You can't defend that. You just can't.
-C after_goal | warmly | Look at the first touch. That makes the goal.
-C after_goal | warmly | He waited, he waited, and then he picked his spot.
-C after_goal | excited | The pass! Everybody talks about the finish, but look at the pass!
-C after_goal | sighs | That's too easy. Somebody has to go with him.
-C after_goal_far | laughing | I would have told him not to shoot. Good thing he can't hear me.
-C after_own | sighs | You feel for him. He was only trying to help.
+L score | confident | Nil nil.
+L score | confident | One nil.
+L score | confident | Two nil.
+L score | confident | Three nil.
+L score | confident | Four nil.
+L score | confident | Five nil.
+L score | confident | One all.
+L score | confident | Two one.
+L score | confident | Three one.
+L score | confident | Four one.
+L score | confident | Five one.
+L score | confident | Two all.
+L score | confident | Three two.
+L score | confident | Four two.
+L score | confident | Five two.
+L score | confident | Three all.
+L score | confident | Four three.
+L score | confident | Five three.
+L score | confident | Four all.
+L score | confident | Five four.
+L score | confident | Five all.
+# the one beside him: a former player. He talks after things have happened, says why, and is brief
+C after_goal | confident | It's the first touch that does it. It takes the defender right out of the game.
+C after_goal | confident | You can't give a player that much room. Not there.
+C after_goal | excited | What a finish, though. He never even looked up.
+C after_goal | confident | Look at the pass. The pass makes that goal.
+C after_goal | sighs | Somebody's got to go with him. That's just poor defending.
+C after_goal | confident | That's been coming, to be fair.
+C after_goal_far | excited | You won't save those. I don't care who's in goal.
+C after_own | sighs | You've got to feel for him. He has to try and play that.
 C after_save | excited | That's as good as a goal, that save.
-C after_save | warmly | He stayed big, he stayed on his feet. Textbook.
-C after_miss | sighs | He has to hit the target from there.
-C after_miss | warmly | Right idea. Wrong by half a metre.
-C after_post | laughing | The post deserves a winner's medal.
-C after_foul | warmly | He's late. He knows he's late.
-C after_red | sighs | He can have no complaints.
-C after_penalty | warmly | You can see why it's given.
-C after_skill | laughing | He'll be looking for his marker in the crowd.
-C quiet | warmly | They need somebody to run beyond the ball.
-C quiet | warmly | The keeper has hardly had a touch.
-C quiet | warmly | It's tight out there. One moment will decide this.
-C quiet | warmly | I like this. Nobody's hiding.
-C quiet | warmly | They're leaving gaps at the back.
-C quiet | warmly | Legs are getting heavy now.
-C half | warmly | Plenty to talk about, and plenty still to come.
-C full | warmly | They earned that. Every bit of it.
-C full | warmly | That's why we love this game.
+C after_save | confident | He's stayed on his feet and made himself big. Good goalkeeping.
+C after_miss | sighs | He's got to work the keeper from there.
+C after_miss | confident | He's snatched at it. He had more time than he thought.
+C after_post | excited | The keeper was beaten there. Well beaten.
+C after_foul | confident | He's late. He knows he's late.
+C after_red | confident | The referee's got no choice, for me.
+C after_penalty | confident | I think that's the right decision.
+C after_skill | excited | I wouldn't fancy defending against that.
+C quiet | calmly | They need somebody running beyond the ball.
+C quiet | calmly | The keeper's hardly had a touch, has he?
+C quiet | calmly | It's tight. It'll take one moment to settle this.
+C quiet | calmly | I've enjoyed this. Both sides are having a go.
+C quiet | calmly | They're leaving gaps at the back, you know.
+C quiet | calmly | A few tired legs out there now.
+C half | calmly | Plenty for both sides to think about.
+C full | confident | They deserved that. They wanted it more.
+C full | confident | What a game to be part of.
