@@ -614,10 +614,10 @@ func _race() -> void:
 			if need <= i * Mover.TICK + 0.02 or i == 114: _when[r] = [maxf(i * Mover.TICK, need), p]; break
 		if _when.has(r) and _when[r][0] < t: t = _when[r][0]; best = r
 	for s in sides:
-		var k := s.keeper; k.claims = false; if k.me == null or not k._plan.is_empty(): continue
+		var k := s.keeper; var gone: bool = k.claims; k.claims = false; if k.me == null or not k._plan.is_empty(): continue
 		for i in range(0, 120, 6):
 			var p := road[i]; if p.x * -s.dir < L - 11.0 or absf(p.z) > 8.0 or p.y > 0.6 or absf(p.x) > L - 0.2: continue
-			var need := flat(p - k.me.position).length() / 5.2 + 0.3; if need < i * Mover.TICK + 0.05 or i == 114 and v < 3.0: k.claims = maxf(i * Mover.TICK, need) < t - 0.05
+			var need := maxf(flat(p - k.me.position).length() - 1.1, 0.0) / 5.2 + (0.2 if gone else 0.45); if need < i * Mover.TICK + 0.05 or i == 114 and v < 3.0: k.claims = maxf(i * Mover.TICK, need) < t + (0.2 if gone else 0.0); k.meets = p # he throws himself the last metre; once he has gone he does not stop half way
 			if k.claims and not hands_ok(sides.find(s), p): # not with his hands: he runs to it and plays it as the others do
 				k.claims = false; if holder != s.men[0] and s.men[0].state in READY + ["gk_ready", "gk_side"]: _own(s.men[0], v > 3.0 or flat(ball.spot - s.men[0].position).length() > 2.0); return
 			if need < i * Mover.TICK + 0.05 or i == 114: break
@@ -973,7 +973,7 @@ func _foul(by: int) -> void:
 
 func _keep(i: int, dt: float) -> void:
 	var s := sides[i]; var k := s.keeper; if k.me == null: return
-	k.loose = not has(holder); k.barred = kicked == i; k.mild = 0.0 if by_itself or i == 0 else 0.7 * (1.0 - level); k.sharp = _more(k.me) if k.me else 0.0; s.kc.man = holder if holder else _nearest(ball.spot, 1 - i)
+	k.crowd = men; k.loose = not has(holder); k.barred = kicked == i; k.mild = 0.0 if by_itself or i == 0 else 0.7 * (1.0 - level); k.sharp = _more(k.me) if k.me else 0.0; s.kc.man = holder if holder else _nearest(ball.spot, 1 - i)
 	if k.holds:
 		if k._send == "" and (s.sent == null or _n % 12 == 0 and not (i == 0 and throws())): # the man in the best place: free, the way to him clear, and up the pitch; never one behind him or in front of his own goal
 			var most := -99.0; s.sent = null

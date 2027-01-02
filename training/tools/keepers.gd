@@ -16,7 +16,8 @@ func _go() -> void:
 			var near: bool = far < 11.0 and b.spot.y < 2.4
 			if near and f.holder == null and open_[i] == null and not k.holds: open_[i] = t; loose.came += 1
 			elif open_[i] != null:
-				var who := "his" if k.holds else "" if f.holder == null and near else ("mate" if f.team[f.holder] == i else "theirs") if f.holder else "x"
+				var sure: bool = f.holder != null and f.has(f.holder) and f.flat(f.holder.position - b.spot).length() < 0.8 # who only runs after it does not have it yet
+				var who := "his" if k.holds else "" if not sure and near else ("mate" if f.team[f.holder] == i else "theirs") if f.holder else "x"
 				if who != "": if loose.has(who): loose[who] += 1
 				if who != "": open_[i] = null
 			var h := f.holder

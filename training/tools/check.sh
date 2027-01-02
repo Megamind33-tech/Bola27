@@ -45,6 +45,7 @@ warms warms 110
 dm dm 1 60 r 0.88
 ankles ankles
 inball inball play 2 45
+inball2 inball play 3 45
 show show 2 3
 frame frame
 jumps jumps 80 2
@@ -54,6 +55,10 @@ pace pace 75 2
 skate1 skate 1 50
 skate2 skate 5 50
 team1 team 60 2 1
+rush1 rush 1 60 1.25
+rush2 rush 2 60 1.25
+shots1 shots 2 144 1.25
+shots2 shots 3 144 1.25
 team2 team 60 2 7
 team3 team 60 2 21
 lift lift
@@ -85,8 +90,8 @@ for n,x in t.items():
     for m in re.finditer(r'^SQ\s+(\d+)% (.*)',x,re.M):most('squeezed to, %',int(m[1]),n+' '+m[2],70,True)
 m=re.search(r'ANKLES: (\d+) of',t.get('ankles',''))
 if not m or int(m[1])>1:bad.append('ankles beyond what an ankle can do: '+(m[1] if m else 'no answer'))
-m=re.search(r'IN THE BALL: .*\(([\d.]+) %',t.get('inball',''))
-if not m or float(m[1])>1.5:bad.append('shoes in the ball: '+(m[1] if m else 'no answer'))
+m=[x for k in('inball','inball2') for x in re.findall(r'IN THE BALL: (\d+) of (\d+)',t.get(k,''))]
+if len(m)<2 or 100*sum(int(x[0]) for x in m)/sum(int(x[1]) for x in m)>1.5:bad.append(f'shoes in the ball: {m}')
 if not re.search(r'^show seed.*\nok',t.get('show',''),re.M):bad.append('the television round a match: '+(re.findall(r'^show seed.*',t.get('show',''),re.M) or ['no answer'])[0])
 m=re.search(r'FRAME: (\d+) went',t.get('frame',''))
 if not m or int(m[1]):bad.append('balls through the posts or the bar: '+(m[1] if m else 'no answer'))
@@ -103,6 +108,13 @@ if len(m)<2 or sum(m)/2>13:bad.append(f'boots that glide: {m}')
 import json
 m=[json.loads(x) for k in('team1','team2','team3') for x in re.findall(r'^TEAM (\{.*?\})',t.get(k,''),re.M)];g=lambda k:sum(x[k] for x in m)
 if len(m)<3 or not g('thr') or g('good')<0.55*g('passes') or g('free')>0.6*g('def'):bad.append('no team play: '+(f"passes {g('good'):.0f} of {g('passes'):.0f}, through balls {g('thr'):.0f}, free in front of goal {g('free'):.0f} of {g('def'):.0f}" if m else 'no answer'))
+m=[re.search(r'RUSH .*?loose (\{.*?\}) through (\{.*?\})',t.get(k,'')) for k in('rush1','rush2')]
+if not all(m):bad.append('goalkeeper off his line: no answer')
+else:
+    a=[json.loads(x[1])['first'] for x in m];b=[json.loads(x[2]) for x in m];w=[sum(x[0] for x in a),sum(x[1] for x in a)];g=[sum(x['goal'] for x in b),sum(x['n'] for x in b)]
+    if w[0]<0.65*w[1] or g[0]>0.45*g[1]:bad.append(f'goalkeeper off his line: loose balls he can have first {w}, men through who score {g}')
+m=[re.search(r'^  all .*\((\d+)/(\d+)\)',t.get(k,''),re.M) for k in('shots1','shots2')]
+if not all(m) or not 0.14<=sum(int(x[1]) for x in m)/sum(int(x[2]) for x in m)<=0.34:bad.append('placed shots that go in: '+str([x and x[0] for x in m]))
 for k in('lift','final','words','world','duty'):
     if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 if moves<94:bad.append(f'only {moves} recordings were checked')

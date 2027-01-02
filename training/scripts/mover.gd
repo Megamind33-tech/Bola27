@@ -10,8 +10,10 @@ static var clips: Dictionary
 static var strides: PackedFloat32Array = []
 static var paces: PackedFloat32Array = []
 static var taps := {} ## per recording and foot: the moments the boot swings low through the front, where a ball can be played
-const KEEP := ["want", "keen", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "early", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "best", "burst", "kick_pace", "gloves", "back", "match_", "mass", "cap", "legs"]
+const KEEP := ["want", "keen", "sprint", "pace", "facing", "phase", "state", "act", "t", "warp", "fast", "wait", "still", "rest", "cut", "running", "last", "turn", "pos", "ball", "gait", "ahead", "calm", "early", "n", "run_up", "twist", "slide", "rush", "again", "flow", "skill", "timing", "way0", "way1", "hold", "glide", "brake", "hurry", "until", "ease_in", "roams", "best", "burst", "kick_pace", "gloves", "back", "match_", "mass", "cap", "legs"]
 var back := false ## he walks backwards, his eyes on the ball
+var roams := false ## he keeps goal in a match
+var ease_in := 1.0 ## a side step gathers pace: 0 = just begun
 var gloves := false ## he keeps goal: between two saves he stands ready
 var want := Vector2.ZERO
 var sprint := false
@@ -145,7 +147,7 @@ func upset(clip: String, at := -1.0) -> void:
 	var v := velocity(); _enter(clip, at if at >= 0.0 else {"down": 0.12, "flail": 0.1, "flailb": 0.1}.get(clip, 0.0) as float, 0.16, 1.0); turn = 0.0; run_up = 0; n = 0; way0 = facing; way1 = facing
 	var c := copy(); c.glide = Vector3.ZERO; c.pos = Vector3.ZERO; c.tick(); glide = v - c.pos / TICK
 ## A goalkeeper's recording, from a moment on. until (gk_side only): 0 = this is his last step.
-func keep(clip: String, at: float, f: float, quick := 1.0) -> void: _enter(clip, at, f, quick); n = 0; run_up = 0; slide = Vector3.ZERO; turn = 0.0; pace = 0.0; way1 = facing; lift = 0.0; pos.y = 0.0; glide = Vector3.ZERO
+func keep(clip: String, at: float, f: float, quick := 1.0) -> void: ease_in = 0.0; _enter(clip, at, f, quick); n = 0; run_up = 0; slide = Vector3.ZERO; turn = 0.0; pace = 0.0; way1 = facing; lift = 0.0; pos.y = 0.0; glide = Vector3.ZERO
 ## The save: moment k of the recording comes in so many ticks, and he is carried this much further meanwhile.
 func save(clip: String, k: float, ticks: int, on: Vector3) -> void: keep(clip, 0.0, 0.12, k / (ticks * TICK)); n = ticks; run_up = n; slide = on
 ## Where his hand is then, seen from him: 0 left, 1 right, -1 the middle between both, and how far they are apart.
@@ -300,7 +302,8 @@ func tick() -> void:
 				if until > 0.0: t = 0.0
 				elif not gloves: _go("idle", 0.25); return
 				else: keep("gk_ready", 0.0, 0.2)
-			_follow(dt)
+			var full := fast; if roams and state == "gk_side": ease_in = minf(ease_in + dt / 0.14, 1.0); fast = full * lerpf(0.25, 1.0, ease_in) # nobody is at full speed sideways from one picture to the next
+			_follow(dt); fast = full
 		"gk_dive", "gk_leap", "gk_jump", "gk_catch", "gk_scoop", "gk_kick", "gk_low", "gk_throw", "gk_hurl", "gk_bowl", "gk_pick":
 			if run_up > 0: var u := 1.0 - float(run_up) / n; pos += slide * (_push(u + 1.0 / n) - _push(u)); run_up -= 1; struck = run_up == 0; pos.y = lift * smoothstep(0.3, 1.0, 1.0 - float(run_up) / n); wait = 0.0
 			elif fast > 0.0:
