@@ -39,7 +39,7 @@ func scorers(side: int) -> Array:
 var was := {} ## how things stood before the match
 static func stand(c) -> Dictionary:
 	var o := {"place": c.place_() if c is Season else 0, "title": c.title() if c else ""}
-	if c is Career: o.merge({"stands": c.stands(), "offers": c.offers.map(func(q): return q[0]), "pitch": not c.pitch.is_empty(), "deals": c.deals.size(), "wage": c.wage, "fans": c.fans, "goals": c.now.goals, "marks": c.marks.size(), "week": c.week, "ended": c.ended, "since": c.since, "task": c.asks(), "form": c.form()})
+	if c is Career: o.merge({"stands": c.stands(), "offers": c.offers.map(func(q): return q[0]), "pitch": not c.pitch.is_empty(), "deals": c.deals.size(), "wage": c.wage, "fans": c.fans, "goals": c.now.goals, "marks": c.marks.size(), "week": c.week, "ended": c.ended, "since": c.since, "task": c.asks(), "form": c.form(), "due": c.duty.due})
 	return o
 func begins() -> void: was = stand(f.contest); was.sore = f.contest is League and f.contest.name_of(f.contest.rival()) in f.contest.sore
 func most(side: int) -> Dictionary: ## who scored most for them: the last goal of his, or nothing
@@ -56,6 +56,13 @@ func stories() -> Array:
 	var a: int = f.sides[0].score; var b: int = f.sides[1].score; var win := a > b; var o := []; var c = f.contest; var t: String = was.get("title", ""); var add := func(k: String, w: float, pic := {}) -> void: o.append([k, w - (14.0 if Told.ago(k) <= 1 else 6.0 if Told.ago(k) <= 3 else 0.0) + randf() * 5.0, pic])
 	var low := 0; var high := 0; for g in goals: low = mini(low, g.a - g.b); high = maxi(high, g.a - g.b)
 	var s: Dictionary = f.stats; var had: float = s.had[0] / maxf(s.had[0] + s.had[1], 1.0); var end := last(); var total: float = Fives.HALF * 2.0; var facts := {"kind": "stats"}
+	if (c is Cup or c is WorldCup) and c.state == "won": add.call("lifted", 97.0, {"kind": "score"})
+	elif c is WorldCup and c.state == "in": add.call("got_in", 95.0, {"kind": "score"})
+	elif second(c): add.call("lost_final", 97.0, {"kind": "course"})
+	if win and not (c is WorldCup and c.state == "won") and f.rival.level > us_(f) + 0.18: add.call("upset", 78.0, {"kind": "versus"})
+	if win and a - b >= 2 and low >= 0: add.call("steady", 44.0, facts)
+	if not win and a < b: add.call("flat", 42.0, facts)
+	if absi(a - b) <= 1: add.call("even", 40.0, facts)
 	if win and low < 0: add.call("comeback", 90.0, {"kind": "course"})
 	if not win and high > 0: add.call("threw", 80.0, {"kind": "course"})
 	if end and end.golden and win: add.call("golden", 96.0, {"kind": "goal", "g": end})
@@ -91,11 +98,15 @@ func stories() -> Array:
 		elif now >= 5 or now > then + 1: add.call("down", 56.0, tab)
 	if o.is_empty(): add.call("fight", 10.0, facts)
 	o.sort_custom(func(x, y): return x[1] > y[1]); return o
+static func second(c) -> bool: return c is Cup and c.state == "out" and c.ties.size() == 3 and c.ties[2][0][0] == 0 or c is WorldCup and c.state == "out" and c.ties.size() > 0 and c.ties[-1].size() == 1 and 0 in c.ties[-1][0].slice(0, 2) ## he stood in the final, and it was lost
+static func us_(x: Fives) -> float: return x.contest.level(0) if x.contest is Season or x.contest is WorldCup else 1.25 ## how good his own side is
 ## How it ended, in one key.
 func end_() -> String:
 	var a: int = f.sides[0].score; var b: int = f.sides[1].score; var c = f.contest
 	if c is Cup or c is WorldCup:
-		if c.state == "won": return "end_cup"
+		if c.state == "won": return {"world": "end_world", "cont": "end_cont", "champ": "end_champ"}[c.kind] if c is WorldCup else "end_cup"
+		if second(c): return "end_second"
+		if c is WorldCup and c.road() and c.state in ["in", "out"]: return "end_in" if c.state == "in" else "end_notin"
 		if c.state == "out": return "end_out"
 		if a >= b and not (c is WorldCup and c.grouped()): return "end_on"
 	return "end_big" if a - b >= 3 else "end_close" if a - b == 1 else "end_win" if a > b else ("end_none" if a == 0 else "end_draw") if a == b else "end_lost1" if b - a == 1 else "end_beaten" if b - a >= 4 else "end_lost"
@@ -103,9 +114,20 @@ func end_() -> String:
 static func before(fives: Fives) -> Array:
 	var c = fives.contest; var o := []; var add := func(k: String, w: float, pic: Dictionary) -> void: o.append([k, w - (14.0 if Told.ago(k) <= 1 else 6.0 if Told.ago(k) <= 3 else 0.0) + randf() * 5.0, pic])
 	var t: String = c.title() if c else ""; var us: float = 1.25; var they: float = fives.rival.level; var vs := {"kind": "versus"}; var form_ := {"kind": "form", "title": t}
-	if c is Season: us = c.level(0)
+	if c is Season or c is WorldCup: us = c.level(0)
 	if c is WorldCup or fives.land() != "": add.call("pre_world", 70.0, vs)
-	if c is Cup and c.stage() == 2 or c is WorldCup and not c.grouped() and c.stage() == 3: add.call("pre_final", 99.0, vs)
+	if c is WorldCup:
+		if c.stage() == 3: add.call("pre_final_land", 101.0, vs)
+		elif c.stage() == 2: add.call("pre_semi", 88.0, vs)
+		elif c.stage() == 1: add.call("pre_quarter", 84.0, vs)
+		elif c.road(): add.call("pre_qual_end" if c.day() == c.days() - 1 else "pre_qual", 92.0 if c.day() == c.days() - 1 else 78.0, vs)
+		elif c.kind == "world": add.call("pre_group", 78.0, vs)
+		if c.kind == "cont": add.call("pre_cont", 80.0, vs)
+		elif c.kind == "champ": add.call("pre_champ", 90.0, vs)
+		if c is Duty and c.caps == 0: add.call("pre_debut", 94.0, {"kind": "man", "g": {"name": c.man.name_, "face": c.man.face, "side": 0}, "big": "1", "what": "HIS FIRST CAP"})
+	if they > us + 0.30: add.call("pre_giant", 62.0, vs)
+	if c is Cup and c.stage() == 1: add.call("pre_semi", 76.0, vs)
+	if Lift.last(c): add.call("pre_final", 99.0, vs)
 	elif c is Cup: add.call("pre_cup", 72.0, vs)
 	if c is League and c.name_of(c.rival()) in c.sore: add.call("pre_revenge", 82.0, form_)
 	if c is Season and c.round_ > 2:
@@ -127,7 +149,10 @@ static func before(fives: Fives) -> Array:
 ## What they want to know of him: the key of the question, and which answers go with it.
 func asked(him: Dictionary) -> Array:
 	var a: int = f.sides[0].score; var b: int = f.sides[1].score; var mine := goals.filter(func(g): return g.side == 0 and not g.own and g.name == him.name); var c = f.contest; var o := []; var add := func(k: String, w: float, ans: String) -> void: o.append([k, w - (22.0 if Told.ago(k) <= 1 else 9.0 if Told.ago(k) <= 3 else 0.0) + randf() * 6.0, ans])
-	if (c is Cup or c is WorldCup) and c.state == "won": add.call("q_cup", 99.0, "win")
+	if (c is Cup or c is WorldCup) and c.state == "won": add.call("q_world" if c is WorldCup and c.kind == "world" else "q_cup", 99.0, "cup")
+	elif second(c): add.call("q_second", 98.0, "second")
+	elif c is WorldCup and c.road() and c.state == "in": add.call("q_in", 97.0, "land")
+	elif c is WorldCup and c.road() and c.state == "out": add.call("q_notin", 96.0, "lost")
 	elif (c is Cup or c is WorldCup) and c.state == "out": add.call("q_out", 90.0, "lost")
 	if cards.any(func(q): return q.red and q.name == him.name): add.call("q_red", 95.0, "red")
 	if mine.size() >= 3: add.call("q_hat", 92.0, "star")
@@ -138,6 +163,11 @@ func asked(him: Dictionary) -> Array:
 	var m := maker(0); if m and m[0].name == him.name and m[1] >= 2: add.call("q_maker", 72.0, "win")
 	if a > b and goals.any(func(g): return g.a < g.b): add.call("q_comeback", 74.0, "win")
 	if f.stats.saves[0] >= 5 and a >= b: add.call("q_wall", 54.0, "win" if a > b else "draw")
+	if c is Duty and c.caps == 1: add.call("q_debut", 93.0, "land")
+	if c is WorldCup and a >= b: add.call("q_land", 60.0, "land")
+	if b == 0 and a >= 2: add.call("q_clean", 56.0, "win")
+	if a + b >= 7: add.call("q_many", 56.0, "win" if a > b else "draw" if a == b else "lost")
+	if f.stats.won[0] + f.stats.won[1] >= 26: add.call("q_fight", 53.0, "win" if a > b else "draw" if a == b else "lost")
 	if c is Career:
 		if c.offers: add.call("q_offers", 76.0, "club")
 		if c.mark < 5.5: add.call("q_poor", 64.0, "lost")
@@ -149,6 +179,12 @@ static func life(c: Career, w: Dictionary, t: Tale) -> Array:
 	var o := []; var add := func(k: String, x: float, words := {}) -> void: o.append([k, x + randf() * 4.0, words])
 	var s := c.stands(); var new: Array = c.offers.filter(func(q): return q[0] not in w.offers); var n := 1; var e: Dictionary = c.main.fives.fit.of("me", c.face); n = clampi(int(e.out), 1, 4)
 	if c.ended and not w.ended and c.place_() == 1: add.call("champ", 120.0)
+	var d := c.duty
+	if d.due and not w.get("due", false): # the country has called
+		if d.caps == 0 and not Told.when_.has("call"): add.call("call", 106.0, {"land": d.me})
+		elif d.played.is_empty() and not d.road(): add.call("call_cup", 104.0 if Told.ago("call_cup") > 2 else 0.0, {"land": d.me})
+		else: add.call("call_again", 90.0 if Told.ago("call_again") > 5 else 0.0, {"land": d.me})
+	elif w.get("due", false) and not d.due and d.state == "on": add.call("dropped", 90.0 if Told.ago("dropped") > 4 else 0.0, {"land": d.me})
 	if s == "INJURED" and w.stands != "INJURED": add.call("hurt", 110.0, {"n": n})
 	elif s == "BANNED" and w.stands != "BANNED": add.call("ban", 108.0)
 	elif w.stands == "INJURED" and s != "INJURED": add.call("healed", 80.0)
@@ -173,6 +209,15 @@ static func life(c: Career, w: Dictionary, t: Tale) -> Array:
 	elif c.team >= 7.1 and Told.ago("coach_team") > 8: add.call("coach_team", 44.0)
 	if c.form() >= 7.5 and c.marks.size() >= 3 and Told.ago("form") > 8: add.call("form", 48.0)
 	elif c.form() < 5.7 and c.marks.size() >= 3 and Told.ago("slump") > 6: add.call("slump", 52.0)
+	var row := Told.streak(c.title(), "W"); if row >= 5 and Told.ago("win5") > 8: add.call("win5", 58.0)
+	if w.get("sore", false) and t.f.sides[0].score < t.f.sides[1].score and Told.ago("derby_lost") > 8: add.call("derby_lost", 50.0)
+	var chats := ["chat_coach", "chat_agent", "chat_doctor", "chat_boss", "chat_scout"].filter(func(k): return Told.ago(k) > 7); if chats and randf() < 0.5: add.call(chats.pick_random(), 31.0) # nothing else has happened: somebody has a word with him
 	if c.said.begins_with("The coach got") and Told.ago("coach_task") > 6: add.call("coach_task", 36.0)
 	return _sorted(o)
+## The same beside a match for his country.
+static func land(d: Duty) -> Array:
+	var o := []; var words := {"land": d.me}
+	if d.state == "won": o.append(["world_home", 90.0, words])
+	elif d.caps == 10: o.append(["cap10", 80.0, words])
+	return o
 static func _sorted(o: Array) -> Array: o = o.filter(func(q): return q[1] > 30.0); o.sort_custom(func(x, y): return x[1] > y[1]); return o

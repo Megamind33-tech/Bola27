@@ -67,6 +67,7 @@ var menu := Menu.new()
 var contact: Contact
 var tv := Tv.new()
 var entrance := Entrance.new()
+var lift := Lift.new()
 var kits := false ## the kit on the street courts too, not what they came in
 var short := false ## only the camera flying in before a match, not the whole entrance
 ## The sky over the next match: its own for every opponent, day and match.
@@ -184,7 +185,7 @@ func _names() -> void:
 func _panel() -> void:
 	var ui := CanvasLayer.new(); add_child(ui); var full := Control.new(); ui.add_child(full); full.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); full.mouse_filter = Control.MOUSE_FILTER_IGNORE; full.add_child(hud); hud.build(self)
 	full.add_child(word); word.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); word.grow_horizontal = Control.GROW_DIRECTION_BOTH; word.offset_top = 92; word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; word.add_theme_font_override("font", Ui.font("Bold")); word.add_theme_font_size_override("font_size", 64); word.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45)); word.add_theme_constant_override("shadow_offset_y", 3); word.modulate.a = 0.0
-	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(show_); show_.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
+	full.add_child(menu); menu.build(self); full.add_child(entrance); entrance.build(self); add_child(entrance.ar); entrance.ar.clear(); full.add_child(lift); lift.build(self); full.add_child(show_); show_.build(self); full.add_child(tv); tv.build(self); _rate(); _hush()
 
 # --- in and out of the pages
 func go_home() -> void: _leave(); fives.stop(); _balls(false); _duel(false); _keep(false); fives.rival = Fives.RIVAL; fives.by_itself = false; show_off = true; get_viewport().disable_3d = true; slow = 1.0; _hush(); _let_go(); menu.open("home")
@@ -221,6 +222,7 @@ func _input(e: InputEvent) -> void:
 			if menu.visible: menu.touch(e.position); return
 			if show_.on: show_.touch(e.position); return
 			if replay.on: replay.stop(); tv.wipe(); tv._t = Tv.LONG * Tv.HID; return
+			if lift.on: lift.leave(); return
 			if fives.on and fives.phase == "intro": fives._t = maxf(fives._t, Fives.INTRO); if e.position.x > get_viewport().get_visible_rect().size.x * 0.4: return # the thumb on the stick counts at once
 			if fives.on and fives.phase == "goal" and fives._t > 1.0 and fives._t < Fives.SHOW and fives.led(): fives._t = Fives.SHOW; return # on to the replay
 			if fives.on and fives.watched and hud.bench_touch(e.position): return
@@ -503,7 +505,8 @@ func tick(dt: float) -> void:
 		4: cam.position = _look + f * 6.0 + Vector3(0, 0.3, 0)
 	if fives.on and fives.phase == "goal" and fives._t > 1.15 and fives.led(): # the television goes to the scorer: from in front of him, near the ground
 		var h := fives.hero.position; _at_him = h if fives._t < 1.3 else _at_him.lerp(h, 1.0 - exp(-6.0 * dt)); cam.position = _at_him + Vector3(-1.3, 1.25, 5.6); aim = _at_him + Vector3(0.25, 0.72, 0)
-	if fives.on and fives.phase == "intro" and entrance.on: aim = entrance.film(cam)
+	if fives.on and lift.on: aim = lift.film(cam)
+	elif fives.on and fives.phase == "intro" and entrance.on: aim = entrance.film(cam)
 	elif fives.on and fives.phase == "intro": # the camera flies in: low along the line, then up to where it stays
 		var u := smoothstep(0.0, 1.0, clampf((fives._t - Entrance.CINEMA) / (Fives.INTRO - Entrance.CINEMA), 0.0, 1.0)); var from := Vector3(-11.0, 1.25, 7.6); cam.position = from.lerp(cam.position, u) + Vector3(0, 1.1 * sin(u * PI), 0); aim = Vector3(-1.0, 1.0, 0).lerp(aim, u)
 	if fives.on and fives.cut_ < Fives.CUT + Fives.BACK and fives.laws and fives.laws.taker and fives.led(): # a kick is to be taken: first a look at him, then back to the game
@@ -511,7 +514,7 @@ func tick(dt: float) -> void:
 		if l.kind in ["free", "ten", "penalty"]: from = l.spot - g * 5.6 + side * 1.6 + Vector3(0, 1.9, 0); at = l.spot + g * 4.0 + Vector3(0, 0.8, 0)
 		if u <= 0.0: _look = l.spot + Vector3(0, 0.95, 0)
 		cam.position = from.lerp(cam.position, u); aim = at.lerp(aim, u)
-	if not entrance.on: cam.fov = wide_ if fives.phase != "goal" else 34.0
+	if not entrance.on and not lift.on: cam.fov = wide_ if fives.phase != "goal" else 34.0
 	if fives.on and fives.back_goal: for q: Goal in [fives.back_goal, fives.front_goal]: q.open_(q == fives.sides[0].own and view == 7 and fives.gloved() and fives.phase == "play" and absf(cam.position.x) > Fives.L - 0.4 and cam.position.x * q.position.x > 0.0) # he looks out through the net
 	cam.look_at(aim); if entrance.on and entrance.tilt: cam.rotate_object_local(Vector3.BACK, entrance.tilt)
 	if place.folk: place.folk.look(ball.position)
@@ -524,7 +527,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.61.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.62.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

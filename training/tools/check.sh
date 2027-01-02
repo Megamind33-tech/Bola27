@@ -50,6 +50,11 @@ frame frame
 jumps jumps 80 2
 boots boots 75 3
 lazy lazy 40 2
+lift lift
+final final
+words words
+world world
+duty duty
 start_a start roof beach
 start_b start estate school
 start_c start stadium arena
@@ -85,6 +90,8 @@ m=re.search(r'BOOTS: (\d+) stops.*?, (\d+) without a boot.*frozen cuts (\d+) of'
 if not m or int(m[2]) or int(m[3]):bad.append('balls stopped without a boot, or cuts that freeze: '+(m[0] if m else 'no answer'))
 m=re.findall(r'^LAZY .*running for it\s+(\d+) %',t.get('lazy',''),re.M)
 if len(m)<3 or sum(map(int,m))/3>18:bad.append(f'nobody runs for the ball: {m}')
+for k in('lift','final','words','world','duty'):
+    if not re.search(r'^[A-Z]+ all right',t.get(k,''),re.M):bad.append(k+': '+str(re.findall(r'^WRONG.*|^SCRIPT ERROR.*',t.get(k,''),re.M)[:3] or 'no answer'))
 if moves<94:bad.append(f'only {moves} recordings were checked')
 for k in('in the grass, cm','in the grass in play, cm','stretched, cm','joint jump, degrees','squeezed to, %'):
     if k not in top:bad.append(k+': not measured')

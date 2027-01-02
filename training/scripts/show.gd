@@ -3,7 +3,7 @@ class_name Show extends Control
 const ROLE := {"H": ["NALA MORROW", "HOST"], "A": ["DEX OKORO", "ANALYST"], "B": ["VIKTOR HALE", "ANALYST"], "R": ["JUNE ARDEN", "REPORTER"], "C": ["THE COACH", ""], "S": ["A SCOUT", ""], "D": ["THE DIRECTOR", ""], "G": ["YOUR AGENT", ""], "M": ["TEAM PHYSIO", ""], "P": ["THE SPONSOR", ""]}
 const WHO := {"H": 2, "A": 1, "B": 0, "R": 6, "C": 7, "S": 4, "D": 3, "G": 5, "M": 9, "P": 8}
 ## Where a scene plays; the light there: where from, its colour, how strong, and the colour and strength of the rest.
-const ROOM := {"scout": "club", "offer": "office", "agent": "cafe", "coach": "locker", "hurt": "clinic", "healed": "clinic", "ban": "locker", "firm": "lounge", "pay": "office", "form": "gym", "slump": "gym", "fans1": "cafe", "fans2": "home", "goals10": "locker", "first": "locker", "champ": "office", "hello": "office", "night": "gym"}
+const ROOM := {"scout": "club", "offer": "office", "agent": "cafe", "coach": "locker", "hurt": "clinic", "healed": "clinic", "ban": "locker", "firm": "lounge", "pay": "office", "form": "gym", "slump": "gym", "fans1": "cafe", "fans2": "home", "goals10": "locker", "first": "locker", "champ": "office", "hello": "office", "night": "gym", "call": "office", "call_again": "locker", "call_cup": "locker", "dropped": "office", "cap10": "locker", "world_home": "home", "final_talk": "locker", "chat_coach": "gym", "chat_agent": "cafe", "chat_doctor": "clinic", "chat_boss": "office", "chat_scout": "club", "win5": "locker", "derby_lost": "home"}
 const LIGHT := {"studio": [Vector3(-34, -24, 0), Color(1.0, 0.95, 0.90), 1.25, Color(0.72, 0.80, 1.0), 0.50], "office": [Vector3(-22, 48, 0), Color(1.0, 0.96, 0.90), 1.15, Color(0.92, 0.94, 1.0), 0.50], "club": [Vector3(-38, -30, 0), Color(1.0, 0.84, 0.62), 1.05, Color(0.95, 0.80, 0.62), 0.45], "cafe": [Vector3(-25, -50, 0), Color(1.0, 0.95, 0.88), 1.2, Color(1.0, 0.92, 0.82), 0.48], "garage": [Vector3(-40, 30, 0), Color(0.95, 0.98, 1.0), 1.05, Color(0.85, 0.90, 1.0), 0.45], "gym": [Vector3(-45, 20, 0), Color(0.97, 0.98, 1.0), 1.15, Color(0.90, 0.92, 1.0), 0.52], "locker": [Vector3(-48, -22, 0), Color(0.97, 0.99, 1.0), 1.05, Color(0.86, 0.91, 1.0), 0.50], "clinic": [Vector3(-30, 40, 0), Color(0.97, 0.99, 1.0), 1.15, Color(0.94, 0.97, 1.0), 0.60], "dinner": [Vector3(-32, 30, 0), Color(1.0, 0.86, 0.66), 1.0, Color(1.0, 0.86, 0.70), 0.42], "lounge": [Vector3(-30, -42, 0), Color(1.0, 0.92, 0.80), 1.1, Color(0.96, 0.90, 0.84), 0.48], "home": [Vector3(-20, 52, 0), Color(1.0, 0.97, 0.92), 1.25, Color(0.94, 0.96, 1.0), 0.55], "press": [Vector3(-30, 24, 0), Color(1.0, 0.97, 0.93), 1.25, Color(0.88, 0.92, 1.0), 0.48]}
 var main
 var on := false
@@ -60,7 +60,8 @@ func before() -> void:
 	var all := Tale.before(f); if all.is_empty(): return
 	if all[0][1] < 60.0 and Told.ago("studio_pre") < 3: return
 	Told.when_.studio_pre = Told.n; var b := [_line("pre", "wide", {"kind": "versus"})]; for i in mini(all.size(), 2): b.append(_line(all[i][0], "", all[i][2]))
-	_begin([_studio.bind(b)], _to_the_court)
+	var first := [_studio.bind(b)]; if f.contest is Duty and Lift.last(f.contest): first.append(_life.bind("final_talk", {"land": f.contest.me}, main.career)) # the last words before a final
+	_begin(first, _to_the_court)
 func _to_the_court() -> void:
 	if main.entrance.on: main.fives._t = main.entrance._from(0) # the intro's clock begins as much before its end as it is long, not at nought
 	main.tv.cut(Club.bright(main.fives.shirt()))
@@ -74,8 +75,9 @@ func after(then: Callable) -> void:
 		elif c is Career and c.mark < 5.4 and c.mark > 0.0: b.append(_line("you_poor", "", _me(c)))
 		b.append(_line("close", "wide", {"kind": "table"} if c is Season else {"kind": "score"})); todo.append(_studio.bind(b))
 		var life := Tale.life(c, t.was, t) if c is Career and t.was.has("offers") else []
+		if c is Duty: life = Tale.land(c)
 		if c and not (c is Career and c.stands() == "INJURED"): todo.append(_press)
-		if life: todo.append(_life.bind(life[0][0], life[0][2], c))
+		if life: todo.append(_life.bind(life[0][0], life[0][2], c if c is Career else main.career))
 	_begin(todo, then)
 ## Something happened in the life of the one player without a match.
 func scene(c: Career, w: Dictionary, then: Callable) -> void:
@@ -174,8 +176,9 @@ func _life(k: String, words: Dictionary, c: Career) -> void:
 		b.append({"who": q[0], "text": t, "cam": "two" if b.is_empty() else "one", "pic": {}})
 	var role: Array = ROLE[other].duplicate(); if words.has("from"): role[1] = Season.called_(words.from)
 	elif words.has("firm"): role[1] = words.firm
+	elif words.has("land") and other == "C": role = ["NATIONAL COACH", Nations.name_of(words.land)]
 	elif other in ["C", "D"]: role[1] = c.own()
-	_whom = {"Y": [c.name_, c.own()], other: role}; _room = ROOM.get(k, ROOM.get(k.split("_")[0], "office")); var place := _room; var him := _him(c.face, k in ["first", "goals10", "coach_task"]); var he := _call(other); him.position = Vector3(0.52, 0, 0); him.rotation.y = -1.05; he.position = Vector3(-0.52, 0, 0.05); he.rotation.y = 1.0; him.glad = 1.0 if k in ["champ", "pay", "first", "offer_up", "healed", "goals10"] else 0.0; _run(b, _in_scene.bind(place))
+	_whom = {"Y": [c.name_, c.own()], other: role}; _room = ROOM.get(k, ROOM.get(k.split("_")[0], "office")); var place := _room; var him := _him(c.face, k in ["first", "goals10", "coach_task", "final_talk", "cap10", "win5"]); var he := _call(other, WHO.P if words.has("land") and other == "C" else -1); him.position = Vector3(0.52, 0, 0); him.rotation.y = -1.05; he.position = Vector3(-0.52, 0, 0.05); he.rotation.y = 1.0; him.glad = 1.0 if k in ["champ", "pay", "first", "offer_up", "healed", "goals10", "call", "call_cup", "world_home", "win5", "cap10"] else 0.0; _run(b, _in_scene.bind(place))
 func _in_scene(q: Dictionary, place: String) -> void:
 	for l in cast_:
 		var c: Cast = cast_[l]; var o: Cast = cast_[cast_.keys().filter(func(z): return z != l)[0]]; c.at_ = o.position + Vector3(0, 1.66, 0); c.act("talk%d" % ((at * 2 + Told.n + l.unicode_at(0)) % 5) if l == q.who else ["stand0", "stand1", "nod"][(at + Told.n) % 3], 0.5)

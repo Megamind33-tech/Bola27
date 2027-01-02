@@ -15,6 +15,10 @@ func drums(on: bool) -> void:
 	var v := _voice("drums", -9.0)
 	if on: v.play()
 	else: v.stop()
+func anthem(on: bool) -> void: # when a cup is lifted
+	var v := _voice("anthem", -7.0)
+	if on: v.play()
+	elif v.playing: create_tween().tween_property(v, "volume_db", -50.0, 0.7); get_tree().create_timer(0.75).timeout.connect(func(): if v.volume_db < -45.0: v.stop())
 func roar(loud: float) -> void:
 	var v := _voice("roar", loud - 5.0); if loud > -1.0 or not v.playing: v.play()
 func whistle(times: int) -> void:

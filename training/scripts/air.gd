@@ -5,6 +5,7 @@ const TOWN := {"roof": {"city": -15.0, "talk": -15.0}, "beach": {"sea": -19.0, "
 const LOOPS := ["calm", "up", "song", "murmur0", "murmur1", "city", "birds", "sea", "rain"]
 const MANY := {"ohh": 4, "yay": 3, "few": 3} ## so many of each, never the same twice running
 const LOUD := {"kids": -19.0, "dog": -27.0, "wave0": -13.0, "wave1": -14.0, "gull0": -22.0, "gull1": -21.0, "gull2": -20.0}
+var grand := false ## a final: nobody in the house is calm
 var heat := 0.0 ## how much is on, 0 .. 1
 var heard: Array = [] ## what was played last, for the checks
 var _on := {} ## the loops: their players
@@ -57,6 +58,9 @@ func announce(side: int, n: String) -> void:
 	if not _big: return
 	_pa_wait = 2.6; var i := _luck.randi() % 4; if i == _pa_last: i = (i + 1) % 4
 	_pa_last = i; _pa_line = ["_%d" % i, n] if Spoken.at("D", n) else ["_%d" % (4 + side)]
+func cup(ours: bool) -> void: # it is lifted
+	if ours: _react(["roar", "claps"] if _big else ["yay", "few"], [-1.0, -6.0], true); heat = 1.0; _sing = 40.0; _rest = 60.0; _quiet = 0.0
+	else: _react(["theirs"] if _big else ["few"], [-6.0], true)
 func greet(last := false) -> void: if _big: _pa_wait = 0.5 if not last else 5.0; _pa_line = ["_7" if last else "_6"]
 func _speaks(dt: float) -> void:
 	if _pa.playing: _pa_end -= dt; if _pa_end <= 0.0: _pa.stop(); _pa_wait = 0.02
@@ -87,6 +91,7 @@ func follow(f: Fives, dt: float) -> void:
 	for i in 2: _shot[i] += dt
 	var on: bool = f.phase == "play"; var at_ := f.ball.spot; var way: float = f.sides[f.last].dir; var near := clampf((at_.x * way + 3.0) / (Fives.L - 2.0), 0.0, 1.0); var less: int = f.sides[0].score - f.sides[1].score; var end := clampf((f.clock / (Fives.HALF * 2.0) - 0.72) / 0.25, 0.0, 1.0)
 	var want := 0.12 + near * near * (0.62 if f.last == 0 else 0.34) + (end * 0.26 if absi(less) <= 1 else 0.0) + (0.25 if f.golden else 0.0) - (0.16 if less <= -2 else 0.0)
+	if grand: want += 0.22
 	if _shot[0] < 1.0 or _shot[1] < 1.0: want = 1.0
 	if not on: want = 0.16
 	_quiet = maxf(_quiet - dt, 0.0); if _quiet > 0.0: want = minf(want, 0.05)
@@ -99,7 +104,7 @@ func follow(f: Fives, dt: float) -> void:
 	_to.calm = lerpf(-15.0, -9.5, heat) - (4.0 if _quiet > 0.0 else 0.0); _to.up = lerpf(-34.0, -7.0, pow(heat, 0.55)) if heat > 0.05 else -50.0
 	_rest -= dt; _sing -= dt
 	if _rest < 0.0 and _sing < 0.0: # they sing for a while, more often when it goes well
-		_sing = _luck.randf_range(18.0, 34.0); _rest = _sing + (_luck.randf_range(8.0, 16.0) if less > 0 else _luck.randf_range(16.0, 30.0) if less == 0 else _luck.randf_range(30.0, 50.0))
+		_sing = _luck.randf_range(18.0, 34.0); _rest = _sing + (_luck.randf_range(8.0, 16.0) if less > 0 else _luck.randf_range(16.0, 30.0) if less == 0 else _luck.randf_range(30.0, 50.0)) * (0.5 if grand else 1.0)
 	if _sing > 0.0: _to.calm -= 4.0; _to.up -= 5.0 # one thing at a time: who sings does not murmur
 	_to.song = (-12.0 + 2.0 * clampf(less, -1, 1)) if _sing > 0.0 and _quiet <= 0.0 else -60.0
 func _watch(f: Fives, p: Vector3) -> void:

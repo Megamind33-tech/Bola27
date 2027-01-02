@@ -13,6 +13,8 @@ var _i := -1
 var _us := {}
 var _them := {}
 var _line := ""
+var final_ := false ## this is the match for the cup
+var _cup: Node3D ## on its column, while it is shown
 var _card := Control.new()
 var _acc := 0.0 ## time of theirs that has not made a whole tick yet
 var _n := 0 ## ticks of theirs since the picture began
@@ -38,6 +40,10 @@ func call_(u: Dictionary, r: Dictionary, line: String) -> void:
 	if main.place.led.screens: shots.push_front(["show", 0, 0, 10] if main.ground() == "arena" else ["sky", 0, 0, 9] if main.ground() == "stadium" else ["screen", 0, 0, 8]) # first the house shows who plays
 	shots.insert(1 if main.place.led.screens else 0, ["ar", 0, 0, 11])
 	if shots[0][0] == "screen": shots.remove_at(0) # the same names twice would be too much
+	final_ = Lift.last(main.menu.contest if main.menu.contest else f.contest) and prize() != ""
+	if final_: # the cup itself is there, and both of them look at it before they look at each other
+		var at := shots.size() - 1; for k in shots.size(): if shots[k][0] == "eyes": at = k; break
+		shots.insert(at, ["cup", 0, a, 9, b])
 	for q in shots: q[3] *= BEAT
 	long = 0.0; for q in shots: long += q[3]
 	on = true; _i = -1; f._drop(); f._t = CINEMA - long; _next(0); main.sounds.drums(true)
@@ -50,10 +56,12 @@ var _lit := 1.0
 func _lamps(yes: bool) -> void: # under the lamps of the tunnel light comes from everywhere
 	var k := 1.75 if yes else 1.0; main.place.env.ambient_light_energy *= k / _lit; _lit = k
 func leave() -> void:
-	_lamps(false); ar.clear(); on = false; _dark(1.0, -1.0); main.sounds.air.behind(0.0); if main.place.tunnel: main.place.tunnel.open = false
+	_lamps(false); ar.clear(); _gone(); on = false; _dark(1.0, -1.0); main.sounds.air.behind(0.0); if main.place.tunnel: main.place.tunnel.open = false
 	for m in main.fives.men: m.visible = true; if m.mood: m.mood.mirror = null; m.mood.set_ = null
 	main.cam.fov = 34.0; _bang = -9.0
 	_i = -1; tilt = 0.0; main.fives.ball.visible = true; main.sounds.drums(false); _wipe(); queue_redraw()
+func _gone() -> void:
+	if _cup: _cup.queue_free(); _cup = null
 ## The three things he does best.
 func _best(r: Runner) -> Array:
 	var c: Array = r.get_meta("figures", []); var w: Array = Club.TELLS[0 if c.size() == 4 else 1]; var o := []; for i in mini(c.size(), w.size()): o.append([w[i], float(c[i])])
@@ -65,7 +73,7 @@ func _from(i: int) -> float:
 func _put(r: Runner, p: Vector3, way: float) -> void: r.touch.reset(); r.ball = null; r.want = Vector2.ZERO; r.sprint = false; r.pace = 0.0; r.mind._go("idle", 0.0); r.position = p; r.facing = way; r.mind.t = fmod(r.face * 0.77, 2.5); r._left = 0.0; r.step(0.0, false)
 
 func _next(i: int) -> void:
-	ar.clear(); _i = i; _n = 0; _acc = 0.0; _slow = 1.0; _plan = []; _cues = {}; _walks = []; _off = Vector3.ZERO; _met = false; var q: Array = shots[i]; var f: Fives = main.fives; var b: Ball = f.ball; var r := _man(q[1], q[2]); var n := 0
+	ar.clear(); _gone(); _i = i; _n = 0; _acc = 0.0; _slow = 1.0; _plan = []; _cues = {}; _walks = []; _off = Vector3.ZERO; _met = false; var q: Array = shots[i]; var f: Fives = main.fives; var b: Ball = f.ball; var r := _man(q[1], q[2]); var n := 0
 	b.put(Vector3(0, 0, -30)); b.held = true; b.visible = false; f.mark.visible = false; var back := 0
 	for m in f.men:
 		_put(m, Vector3(-9.0 + 2.1 * back, 0, -8.5), 0.0); back += 1
@@ -76,7 +84,7 @@ func _next(i: int) -> void:
 			_dark(0.0, 0.0)
 			if main.place.fans: main.place.fans.joy = 0.6
 		"screen": main.place.led.sides()
-		"ar": ar.meet(_us, _them, _line, prize()); main.sounds.roar(-5.0)
+		"ar": ar.meet(_us, _them, "THE FINAL" if final_ else _line, prize()); main.sounds.roar(-5.0)
 		"star":
 			_put(r, Vector3(0, 0, -1.0), 0.0); r.mood.mirror = Vector3(0, 1.5, 4.0); _cues[30] = (func(): r.mind._enter(["warm_joy_pump", "warm_joy_wide", "warm_joy_up"][(r.face + 1) % 3], 0.25, 0.25))
 			ar.star(r.position, r.number, Names.said(main.fives.named(r)), Club.bright((_us if q[1] == 0 else _them).shirt), _best(r))
@@ -100,6 +108,14 @@ func _next(i: int) -> void:
 			_put(r, Vector3(0, 0, -2.0), 0.0); b.visible = true
 			for c in JUGGLE: var hit: float = Mover.clips[c[0]].hit; var lead := minf(hit, 0.56); _cues[roundi((c[1] - lead) / Mover.TICK)] = (func(): r.mind._enter(c[0], 0.0 if hit <= lead else 0.0, 0.2, hit / lead))
 			_rehearse(r, JUGGLE)
+		"cup":
+			_cup = Lift.shown(prize()); main.add_child(_cup); _cup.position = Vector3(0, 0, 0.3); var o := _man(1, q[4]); _put(r, Vector3(-0.92, 0, -0.55), 0.62); _put(o, Vector3(0.92, 0, -0.55), -0.62); var z := 0
+			for m in f.men:
+				if m == r or m == o: continue
+				_put(m, Vector3((-1.9 - 0.75 * (z % 3)) * (1.0 if f.team[m] == 0 else -1.0), 0, -1.7 - 0.25 * (z % 3)), 0.5 if f.team[m] == 0 else -0.5); z += 1
+			for m in f.men: m.visible = true; m.mind.still = -6.0; m.mood.mirror = Vector3(0, 1.25, 0.3); m.mood.set_ = Vector4(0.15, 0, 0, 0.8)
+			main.sounds.roar(0.0); if main.place.blaze: main.place.blaze.jets(q[3] + 0.5, true); main.place.blaze.flares(0, 8, 24.0); main.place.blaze.flares(1, 8, 24.0)
+			if main.place.fans: main.place.fans.joy = 1.0; main.place.fans.woe = 1.0
 		"eyes":
 			if main.place.tunnel: main.place.tunnel.now(false)
 			_put(r, Vector3(0, 0, 0), 0.0); r.mood.set_ = Vector4(0.0, 0, 0, 1.0); r.mood.now = Vector4(0.9, 0, 0, 0.6); r.mood._next = 9.0; r.mood.mirror = Vector3(0, 1.66, 1.2)
@@ -191,6 +207,7 @@ func _film(cam: Camera3D, i: int, t: float) -> Vector3:
 		"show": var s := t - _from(i); _dark(clampf((s - q[3] + 0.25) / 0.25, 0.0, 1.0), s); cam.fov = lerpf(62, 50, u); var a := lerpf(-0.45, 0.25, u); cam.position = Vector3(sin(a) * 19.0, lerpf(15.0, 9.5, u), cos(a) * lerpf(19.0, 16.5, u)); return Vector3(0, 0, -0.5)
 		"sky": cam.fov = lerpf(74, 66, u); cam.position = Vector3(lerpf(-5.0, 3.0, u), lerpf(1.2, 2.6, u), 11.0); tilt = lerpf(0.05, -0.03, u); return Vector3(lerpf(-2.0, 1.0, u), lerpf(14.0, 19.5, e), -14.0)
 		"ar": cam.fov = lerpf(58, 46, e); var a := lerpf(-0.62, 0.20, e) + 0.10 * u; var far := lerpf(10.0, 12.4, e); cam.position = Vector3(sin(a) * far, lerpf(0.6, 1.9, u), -1.0 + cos(a) * far); tilt = lerpf(-0.10, 0.0, e); return Vector3(0, lerpf(2.5, 2.25, u), -1.0)
+		"cup": cam.fov = lerpf(44, 30, e); var a := lerpf(-0.75, 0.12, e); var far := lerpf(4.2, 4.9, u); cam.position = Vector3(sin(a) * far, lerpf(0.55, 1.15, u), 0.3 + cos(a) * far); return Vector3(0, lerpf(1.15, 1.10, u), 0.1)
 		"star": cam.fov = lerpf(50, 40, e); var a := lerpf(0.55, -0.12, e) * side; cam.position = Vector3(p.x + 0.15 + sin(a) * 5.3, lerpf(0.55, 1.15, u), p.z + cos(a) * 5.3); tilt = 0.08 * side * (1.0 - e); return p + Vector3(0.15, 1.38, 0)
 		"screen":
 			var g: Array = main.place.led.screens[0]; var on_: Vector3 = g[0]; var way: Vector3 = g[1]; var high := float(g[2].y); cam.fov = lerpf(34, 52, e); var back := lerpf(high * 1.25, high * 3.6, u * u * (3.0 - 2.0 * u)); var aside := way.cross(Vector3.UP) * lerpf(0.5, -1.3, u) * high
@@ -209,8 +226,12 @@ func _film(cam: Camera3D, i: int, t: float) -> Vector3:
 	var a := lerpf(0.75, -0.12, e); var far := lerpf(3.4, 2.0, u); cam.fov = lerpf(52, 31, e); tilt = 0.10 * (1.0 - e); cam.position = Vector3(sin(a) * far, lerpf(0.5, 1.45, e), 0.9 + cos(a) * far); return Vector3(0, lerpf(1.1, 1.52, e), 0.9)
 
 func _write(q: Array) -> void:
-	_wipe(); var s := size; var low := s.y - 214.0; var plain: bool = q[0] in ["show", "screen", "sky", "tunnel", "out", "ar", "star"]; var left: bool = q[1] == 0; var t := _us if left else _them; var paint := Club.bright(t.shirt) if t else Ui.NAVY
-	if plain: pass
+	_wipe(); var s := size; var low := s.y - 214.0; var plain: bool = q[0] in ["show", "screen", "sky", "tunnel", "out", "ar", "star", "cup"]; var left: bool = q[1] == 0; var t := _us if left else _them; var paint := Club.bright(t.shirt) if t else Ui.NAVY
+	if q[0] == "cup":
+		var say := _line.split("·")[0].strip_edges(); var w := maxf(Ui.font("SemiBold").get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x + 110.0, 520.0); var x := (s.x - w) / 2.0
+		var p := Ui.bar(_card, Rect2(x, low + 10, w, 116), Ui.GOLD, Color(1.0, 0.66, 0.0), 26.0, 26.0); Ui.text(p, "THE FINAL", Rect2(0, -2, w, 118), 100, Ui.NAVY, "Bold", HORIZONTAL_ALIGNMENT_CENTER); p.set_meta("x", x); p.set_meta("way", -1.0)
+		var d := Ui.bar(_card, Rect2(x - 12, low + 130, w, 52), Ui.NAVY, Ui.NAVY, 12.0, 12.0); Ui.text(d, say, Rect2(0, 0, w, 52), 34, Color.WHITE, "SemiBold", HORIZONTAL_ALIGNMENT_CENTER); d.set_meta("x", x - 12); d.set_meta("way", 1.0)
+	elif plain: pass
 	elif q[0] in ["walk", "duel"]:
 		for k in 2:
 			var o: Dictionary = [_us, _them][k]; var w := s.x / 2.0 - 110.0; var c := Club.bright(o.shirt).darkened(0.2); var al := HORIZONTAL_ALIGNMENT_RIGHT if k == 0 else HORIZONTAL_ALIGNMENT_LEFT; var p := Ui.bar(_card, Rect2(48 if k == 0 else s.x / 2.0 + 62, low + 30, w, 96), c if k == 0 else Ui.NAVY, Ui.NAVY if k == 0 else c, 26.0, 26.0); Menu._mark(p, o, Rect2(44 if k == 0 else w - 116, 22, 72, 52))

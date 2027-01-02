@@ -132,3 +132,5 @@ L={
 "night":["C: I hear that you were seen in town. Late. | Y: It was only one evening. | C: Your legs will tell me on the court if that is true."],
 }
 NUM=["","one","two","three","four","five","six"]
+from lines2 import into
+into(L)

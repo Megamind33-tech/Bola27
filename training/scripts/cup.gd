@@ -20,12 +20,15 @@ func open_(i: int) -> bool: return i == 0 or won[i - 1] > 0
 func stage() -> int: return clampi(ties.size() - 1, 0, 2)
 func name_of(i: int) -> String: return League.YOU if i == 0 else League.TEAMS[teams[i - 1][0]][teams[i - 1][1]]
 func colours(i: int) -> Array: return League.SHIRTS[teams[i - 1][1]]
-func level(i: int) -> float: return clampf(CUPS[cup][1] + 0.09 * stage() + 0.03 * (teams[i - 1][1] - 2), 0.0, 2.0)
+func level(i: int) -> float: return clampf(CUPS[cup][1] + [0.0, 0.10, 0.24][stage()] + 0.03 * (teams[i - 1][1] - 2), 0.0, 2.0)
 func rival() -> int: return ties[-1][0][1]
-func foe() -> Dictionary: var i := rival(); var c := colours(i); return Clubs.fill({"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}, main.club.plays)
+func foe() -> Dictionary:
+	var i := rival(); var c := colours(i); var q := Clubs.fill({"name": name_of(i), "shirt": c[0], "shorts": c[1], "level": level(i)}, main.club.plays)
+	q.mood = WorldCup.NERVE[stage() + 1]; if stage() == 2: q.plan = {"style": 1, "press": 2, "ball": 1} # they come at you in a final
+	return q
 func title() -> String: return CUPS[cup][0]
 func when_() -> String: return STAGES[stage()]
-func ground_() -> String: return Place.COURTS[(maxi(cup, 0) + stage() * 2) % Place.COURTS.size()]
+func ground_() -> String: return Place.VENUES[1 - cup % 2] if stage() == 2 and cup >= 0 else Place.COURTS[(maxi(cup, 0) + stage() * 2) % Place.COURTS.size()]
 
 func enter(i: int) -> void:
 	if not open_(i): return

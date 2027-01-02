@@ -213,7 +213,8 @@ func step(dt: float, show := true) -> void:
 	if mine and touch.left >= 0 and touch.left < 10 and (swing.tap > 0.15 or swing.tap < 0.0): swing.tap = -touch.left * Mover.TICK; swing.tap_foot = touch.foot
 	else: swing.tap = maxf(swing.tap, 0.0) + dt
 	if ball: ball.show_at(k); plant.expect = touch.was_toe.lerp(touch.now_toe, k)
-	wear.far = near == 2 and state in PLAIN; solid.active = near < 2 or not thrift and state not in PLAIN; arms.active = near < 2 or not thrift or state not in PLAIN # far away and only running, his hands need no watching
+	wear.far = near == 2 and state in PLAIN; solid.active = (near < 2 or not thrift and state not in PLAIN) and grab.sure <= 0.0; # what he holds keeps his hands apart
+	arms.active = near < 2 or not thrift or state not in PLAIN # far away and only running, his hands need no watching
 	grab.easy = 1.0 if state in ["gk_hurl", "gk_bowl", "gk_low", "gk_scoop"] else 0.0
 	grab.active = not taped and grab.busy()
 	settle.low = 1.0 if mind.state == "slide" else 0.0

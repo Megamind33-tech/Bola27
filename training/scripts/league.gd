@@ -73,9 +73,10 @@ func next_season() -> void:
 	division = clampi(division + (1 if ended == "UP" else -1 if ended == "DOWN" else 0), 0, 3); season += 1; said = ""; _fresh(); store()
 
 ## One more for the cabinet.
+var lifts := [] ## the cups of this very match
 var fresh_cup := [] ## won just now: shown once
 func cabinet_(k: String, what: String, where: String) -> void:
-	fresh_cup = [k, what, where]
+	fresh_cup = [k, what, where]; if k not in ["player", "boot"]: lifts.append(fresh_cup)
 	for q in cups: if q[0] == k and q[1] == what: q[2] = where; q[3] += 1; q[4] = Daily.date(); return
 	cups.append([k, what, where, 1, Daily.date()])
 func store() -> void:

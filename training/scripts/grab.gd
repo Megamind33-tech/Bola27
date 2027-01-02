@@ -12,7 +12,9 @@ var _w := [0.0, 0.0]
 var _hug := 0.0
 var _in := Vector3.ZERO
 const BEND := 0.7
-const PALM := 12.5 ## from the middle of the ball to the root of his middle finger, in centimetres
+var PALM := 12.5 ## from the middle of the ball to the root of his middle finger, in centimetres
+var sure := 0.0 ## 1 = what he holds is not a ball: his palms lie on it whatever way they come from
+var above_ := 0.0 ## 1 = he holds it over his head: his fingers point up
 var REACH := 44.0 ## a throw-in asks for more
 
 ## Has he anything to do with his hands? Most men never have.
@@ -37,10 +39,10 @@ func _process_modification_with_delta(dt: float) -> void:
 		var side := (palm - _in).normalized() + out * 0.9; if hands[1 - i] <= 0.0 and _w[1 - i] <= 0.0: side = (palm - _in).normalized() + (a - _in).normalized() * 0.5 # one hand alone goes behind it
 		var low := smoothstep(0.55, 0.25, at.y) * (1.0 - k) # down on the ground: his hands go behind it and under it, never on top
 		if low > 0.0: side = side.normalized().lerp((out * 0.8 - ahead * 0.55 - above * 0.12).normalized(), low)
-		side = side.normalized().slerp((out * 0.88 - above * 0.42 - ahead * 0.12).normalized(), k).normalized()
-		var need := _in + side * PALM - palm; var near := maxf(smoothstep(REACH + 6.0, 12.0, need.length()), 0.8 * (1.0 - k)); need = need.limit_length(REACH) * w # out of reach or not, his palms look at it
+		side = side.normalized().slerp((out * 0.88 - above * 0.42 * (1.0 - 0.6 * above_) - ahead * 0.12).normalized(), k).normalized()
+		var need := _in + side * PALM - palm; var near := maxf(smoothstep(REACH + 6.0, 12.0, need.length()), 0.8 * (1.0 - k)); near = maxf(near, sure); need = need.limit_length(REACH) * w # out of reach or not, his palms look at it
 		# the palm on the ball, the fingers along it
-		var fd := (palm - h).normalized().lerp(ahead * 0.8 + above * 0.45 - out * 0.1, k); fd = fd.lerp(ahead * 0.55 - above * 0.75 - out * 0.15, low); fd = fd - side * fd.dot(side); var turn := Quaternion.IDENTITY
+		var fd := (palm - h).normalized().lerp(ahead * 0.8 + above * 0.45 - out * 0.1, k); fd = fd.lerp(ahead * 0.55 - above * 0.75 - out * 0.15, low).lerp(above + ahead * 0.15, above_); fd = fd - side * fd.dot(side); var turn := Quaternion.IDENTITY
 		if fd.length() > 0.1:
 			var thumb := fd.cross(side) if i == 0 else side.cross(fd) # where his forefinger lies
 			turn = Quaternion.IDENTITY.slerp((_frame(fd, thumb) * _frame(palm - h, row).inverse()).get_rotation_quaternion(), w * near * maxf(0.7, k))

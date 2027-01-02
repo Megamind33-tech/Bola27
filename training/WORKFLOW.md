@@ -297,3 +297,15 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - [x] NAMES (`scripts/spoken.gd`, `art/called.py`): all 323 names the game came with, by both analysts and by the announcer of the big grounds ("Goal! Scored by ..."). A man made or renamed by his owner is not named.
 - [ ] Open: the names are said before the sentence, not inside it; the announcer does not name cards; the shouts are made from speaking voices, recorded footballers would be better.
 - [ ] Next: scenes for the owner of a club (one man speaks to him, three answers, each with consequences).
+
+## 0.62.0: roads to the cups, a final that is one, and men who run for the ball
+- [x] THE GREEN SCREEN ON TELEVISION: after SKIP in the highlights the next studio was empty. `tools/show.gd` looks for it now.
+- [x] THE KEEPER'S HANDS: he fetches the ball and the ball stays where it is until he has it (`tools/jumps.gd`: 5.66 m was the worst jump, now 0.18 m).
+- [x] THE BALL: posts and bar are solid along the whole way of the ball (`tools/frame.gd`: 0 of 1,596 through them, 1,023 before), a boot meets it at every stop (`tools/boots.gd`), cuts do not freeze any more, spin.
+- [x] MEN RUN FOR A FREE BALL (`tools/lazy.gd`: of the nearest men to a free ball, 5 to 8 % walk; 10 to 11 % before).
+- [x] QUALIFIERS FIRST (`scripts/worldcup.gd`, kinds wq, world, cq, cont, champ): world qualifiers -> world cup, continental qualifiers -> continental cup, the winners meet in the cup of champions. Each round is harder than the one before (`tools/world.gd`, `tools/final.gd`: 0.05 to 0.36).
+- [x] THE ONE PLAYER IS CALLED UP (`scripts/duty.gd`, `tools/duty.gd`): choose a country; who plays well for his club is called, who does not watches.
+- [x] THE FINAL: the cup stands between the captains, big ground, fireworks, smoke, loud crowd, the rival presses. Afterwards the captain takes the cup and lifts it with both hands, his team round him, confetti, a picture, an anthem (`scripts/lift.gd`, `art/anthem.py`, `tools/lift.gd`: hands at most 7 cm from it). A lost final shows the others lifting it.
+- [x] MORE TO SAY (`art/lines2.py`, `tools/words.gd`): 646 sentences in 192 situations (327 in 137 before): qualifiers, semi-finals, finals, first cap, call and dropped, talks with coach, agent, physio, director and scout. New voices: `art/say.py`, then pack.
+- [ ] Open: the pace of a match is still too high (234 m a minute, aim 110 to 150); feet slide where two movements join; team play, goalkeeper, controls and the look of the men are the next steps of the audit, in this order.
+- [ ] Open: not built for the phone and not measured on one.
