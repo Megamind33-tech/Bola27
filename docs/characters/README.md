@@ -1,6 +1,6 @@
 # The Rocketbox men as footballers
 
-Measured on 2 January 2027 on top of 0.73.0. Everything here was drawn without a graphics chip, so **no frame rate on a phone is known**.
+Measured on 2 January 2027 on top of 0.73.0; later merged with 0.75.0, where the packing was run again. The numbers below are from before that merge. Everything here was drawn without a graphics chip, so **no frame rate on a phone is known**.
 
 ## What was there (audit)
 
