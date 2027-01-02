@@ -249,7 +249,7 @@ func _meet(b: Ball, w: int, foot: bool) -> void:
 	if not barred and w == 0 and not foot and miss < 0.2 and randf() < lerpf(1.25, 0.35, smoothstep(13.0, 27.0, v)) * me.able.of("handling") + 0.1:
 		caught += 1; told = "CAUGHT"; _take(b); return
 	told = "SAVED"; var side := signf(b.spot.z - me.position.z); if absf(b.spot.z - me.position.z) < 0.15: side = 1.0 if b.spot.z > 0.0 else -1.0
-	var keep := randf_range(0.18, 0.32); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = maxf(b._hop, 0.0) * 0.3 + randf_range(0.3, 1.8); b.vel = Vector3(-v * keep * randf_range(0.2, 0.9), 0, side * v * (keep + 0.12)); b.skid = 1.0
+	var keep := randf_range(0.18, 0.32); b.curl = 0.0; b.spot = _meets(b); b._was = b.spot; b._hop = maxf(b._hop, 0.0) * 0.3 + randf_range(0.3, 1.8); b.vel = Vector3(-v * keep * randf_range(0.2, 0.9), 0, side * v * (keep + 0.12)); b.skid = 1.0
 
 ## Whatever he did with his hands, the ball does not go through him: legs, body, arms, it comes off them.
 func solid(b: Ball) -> void:
@@ -274,7 +274,7 @@ const TIPS := 0.52 ## as far as his fingertips get beyond a safe pair of hands, 
 ## He only gets his fingers to it: it goes on, but further out and up, more so the better he reached it.
 func _tip(b: Ball, v: float) -> void:
 	saves += 1; tips += 1; told = "FINGERTIPS"; if main.man.ball == b: main.man.touch.reset(); main.man.ball = null
-	main._free = 0.0; var side := signf(b.spot.z - me.position.z); var out := randf_range(0.5, 1.0) + (0.55 * me.able.of("handling") if roams else 0.0); var keep := randf_range(0.35, 0.6); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = randf_range(0.5, 2.5) + (2.0 if b.spot.y > 1.5 else 0.0); b.vel = Vector3(v * keep * cos(out), 0, side * v * keep * sin(out)); b.skid = 1.0
+	main._free = 0.0; var side := signf(b.spot.z - me.position.z); var out := randf_range(0.5, 1.0) + (0.55 * me.able.of("handling") if roams else 0.0); var keep := randf_range(0.35, 0.6); b.curl = 0.0; b.spot = _meets(b); b._was = b.spot; b._hop = randf_range(0.5, 2.5) + (2.0 if b.spot.y > 1.5 else 0.0); b.vel = Vector3(v * keep * cos(out), 0, side * v * keep * sin(out)); b.skid = 1.0
 
 ## A ball he has, or goes to get: he stands up with it, comes forward if there is room, looks for his man and plays it out to him: thrown, or out of his hands with the boot.
 const HANDS := 5.0
@@ -440,7 +440,7 @@ func _claim(b: Ball, miss: float) -> void:
 	if miss > TIPS: told = "BEATEN"; return
 	saves += 1; var man: Runner = main.man; if man.ball == b: man.touch.reset(); man.ball = null
 	main._free = 0.0; if miss < 0.3 and randf() < me.able.of("handling") + 0.25: caught += 1; told = "CAUGHT"; _take(b); return
-	told = "PUNCHED"; var way := signf(b.vel.z) if absf(b.vel.z) > 2.0 else (1.0 if randf() < 0.5 else -1.0); var v := randf_range(9.0, 13.0); var o := randf_range(0.4, 1.0); b.curl = 0.0; b.spot = _plan[7]; b._was = b.spot; b._hop = randf_range(3.0, 5.0); b.vel = Vector3(-v * cos(o), 0, way * v * sin(o)); b.skid = 1.0
+	told = "PUNCHED"; var way := signf(b.vel.z) if absf(b.vel.z) > 2.0 else (1.0 if randf() < 0.5 else -1.0); var v := randf_range(9.0, 13.0); var o := randf_range(0.4, 1.0); b.curl = 0.0; b.spot = _meets(b); b._was = b.spot; b._hop = randf_range(3.0, 5.0); b.vel = Vector3(-v * cos(o), 0, way * v * sin(o)); b.skid = 1.0
 
 ## The ball is near and his place is behind him: he goes back with his eyes on it.
 func _backs(b: Ball, h: Vector3) -> bool:
@@ -456,3 +456,5 @@ func _walk_home(b: Ball) -> void:
 	if me.mind.back: me.want = Vector2.ZERO; return
 	var h := _way(me.position, me.position + _home(b)) - me.position; var d := Vector2(h.x, h.z); if d.length() > 0.7: me.want = d.normalized() * (clampf(d.length() * 0.3, 0.35, 0.75) if bold < 0.4 else clampf(d.length() * 0.3, 0.3, 1.0)); me.sprint = bold > 0.4 and d.length() > 3.0
 	elif _faces(b) > 0.5: var o := _toward(b); me.want = Vector2(sin(o), cos(o)) * 0.2
+## Where the ball meets his gloves. It still flies its step in this tick, so it is only set right by a hand's breadth here and never moved twice.
+func _meets(b: Ball) -> Vector3: return b.spot.move_toward(_plan[7], 0.08)

@@ -24,6 +24,7 @@ func _ready() -> void:
 
 func put(p: Vector3) -> void:
 	out = false; spot = Vector3(p.x, R, p.z); _was = spot; vel = Vector3.ZERO; skid = 0.0; _hop = 0.0; curl = 0.0; position = _was
+	shift = Vector3.ZERO
 	if _mesh: _mesh.position = Vector3.ZERO
 
 const GRIP := 0.33 ## how hard the court holds on to it
@@ -156,8 +157,9 @@ func _streak() -> void:
 		q.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		for i in _past.size(): var u := float(i) / (_past.size() - 1); q.surface_set_color(Color(glow, 0.40 * u * u * minf(trail * 3.0, 1.0))); var w: Vector3 = side * R * 0.85 * u; q.surface_add_vertex(_past[i] + w); q.surface_set_color(Color(glow, 0.40 * u * u * minf(trail * 3.0, 1.0))); q.surface_add_vertex(_past[i] - w)
 		q.surface_end()
+var shift := Vector3.ZERO ## it is laid down somewhere else for a kick: so far it still has to roll there, for the eye
 func show_at(k: float) -> void:
-	var p := _was.lerp(spot, k); var d := p - position; position = p; d.y = 0.0
+	var p := _was.lerp(spot, k) + shift; var d := p - position; position = p; d.y = 0.0
 	if trail > 0.0 and not held: _streak()
 	elif _past: _past = []; (_line.mesh as ImmediateMesh).clear_surfaces()
 	var fast := vel.length(); var roll := clampf((fast - skid) / fast, -0.6, 1.5) if fast > 0.5 else 1.0; if spot.y > R + 0.12: roll = clampf((fast - skid) / maxf(fast, 0.5), -0.6, 1.0) # it turns as its spin has it, not as if it rolled on the air

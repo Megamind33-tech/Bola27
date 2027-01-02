@@ -386,7 +386,7 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 		if half == 1: phase = "half"; _t = 0.0; main.say("HALF TIME"); main.sounds.whistle(2); main.sounds.air.half()
 		elif not golden and (contest == null or contest is Cup or contest is WorldCup and not contest.grouped()) and sides[0].score == sides[1].score: golden = true; phase = "golden"; _t = 0.0; main.say("GOLDEN GOAL\nTHE NEXT ONE WINS"); main.sounds.whistle(2)
 		else: _end()
-	cut_ += dt
+	cut_ += dt; ball.shift = ball.shift.move_toward(Vector3.ZERO, dt * 5.0)
 	if waits:
 		_wait += dt
 		if not opening: waits = false
@@ -731,10 +731,10 @@ func _go(r: Runner, p: Vector3, near := 0.6, fast := false, quick := false) -> v
 	if laws and laws.kind != "": # while a kick is waited for nobody hurries, and nobody goes where the laws do not let him
 		p = laws.keep_off(r, p); near = maxf(near, 1.0); fast = false
 	p.x = clampf(p.x, -L + 1.0, L - 1.0); p.z = clampf(p.z, -B + 1.0, B - 1.0); var d := flat(p - r.position); var l := d.length(); r.mind.still = 0.0
-	if l < near or r.want.length() < 0.25 and l < near + 1.5: # there: he faces the ball
+	if l < near or r.want.length() < 0.25 and l < near + (1.5 if flat(r.position - ball.spot).length() < 7.0 else 2.4) and not quick: # there: he faces the ball
 		var o := flat(ball.spot - r.position); r.sprint = false; r.want = o.normalized() * 0.2 if absf(wrapf(atan2(o.x, o.y) - r.facing, -PI, PI)) > (0.35 if r.state == "turn" else 0.8) else Vector2.ZERO; return
 	var hot: bool = pressing and led() and team[r] == 0 and (r == main.man or r == sides[0].press); hot = hot or hungry(r); var had := r.want.length(); r.want = d / l * (1.0 if hot and l > 1.0 else lerpf(had, clampf(0.35 + l * 0.12, 0.4, 1.0), 0.08) if had > 0.3 else clampf(0.35 + l * 0.12, 0.4, 1.0)); r.sprint = fast and l > (2.2 if hot or quick else 2.6 if r.sprint else 5.0)
-	if _eases(r, l, hot or quick): r.sprint = false; r.want = r.want.limit_length(0.5 if l < 4.0 else 0.68) # he saves his legs for when they are needed
+	var ease_ := _eases(r, l, hot or quick); if ease_ < 1.0: r.sprint = false; r.want = r.want.limit_length(ease_) # he saves his legs for when they are needed
 	if quick:
 		var q := wrapf(atan2(d.x, d.y) - r.facing, -PI, PI); var w := r.facing + clampf(q, -1.1, 1.1); r.want = Vector2(sin(w), cos(w)) if r.pace < 3.0 else d / l # he walks out of it in a bend, he does not turn on the spot
 	if hot or quick or r.state != "move" or r.pace < 1.9 or r == of(r).press and l < 3.5 or by_ball(r): return
@@ -743,11 +743,17 @@ func _go(r: Runner, p: Vector3, near := 0.6, fast := false, quick := false) -> v
 ## It is his ball to win: nobody else has to tell him to run.
 func hungry(r: Runner) -> bool: return phase == "play" and not opening and not ball.held and r == of(r).press and (laws == null or laws.kind == "") and (holder == null or team[holder] != team[r]) and (holder == null or of(r).lost < 5.0 or flat(r.position - ball.spot).length() > 2.6)
 ## The game is settled and far from him, and so is no danger: he moves with it at a walk or a jog, as men do for most of a match. When the ball has just changed sides everybody runs.
-func _eases(r: Runner, l: float, hot: bool) -> bool:
-	if hot or phase != "play" or l > 11.0 or by_ball(r): return false
-	var s := of(r); if r == s.press or (clock - s.got < 3.0 if s.lost == 0.0 else s.lost < 3.5): return false
-	var far := flat(r.position - ball.spot).length(); if far < 5.5: return false
-	return s.lost == 0.0 or flat(s.own.position - ball.spot).length() > 13.0 or flat(s.own.position - r.position).length() < flat(s.own.position - ball.spot).length() # behind the ball already
+func _eases(r: Runner, l: float, hot: bool) -> float: ## how fast he may go, 1 = as fast as he can
+	if hot or phase != "play" or by_ball(r) or _mine(r): return 1.0
+	var s := of(r); var b := flat(ball.spot); var far := flat(r.position).distance_to(b); var home := flat(s.own.position); var jog := 0.36 if l < 2.5 else 0.44 if l < 5.0 else 0.53 if l < 9.0 else 0.64
+	if s.lost == 0.0: # we have it: whoever can get away in front sprints for the first seconds, or now and then into a gap; the others walk into place
+		if clock - s.got < 2.2 and l > 4.0 and (s.spots.get(r, r.position).x - r.position.x) * s.dir > 2.0: return 1.0
+		return jog if far > 4.0 or l < 4.0 else 0.62
+	if r == s.press: return 1.0 if far > 3.0 or holder == null else 0.8
+	var behind := flat(r.position).distance_to(home) < b.distance_to(home) # is he between the ball and his goal?
+	if not behind and l > 2.5 and (s.lost < 4.0 or b.distance_to(home) < 15.0): return 1.0 # back, as fast as he can
+	if b.distance_to(home) < 10.0 and l > 2.0: return 1.0 if l > 4.0 else 0.8 # it burns
+	return jog
 func by_ball(r: Runner) -> bool: return holder == null and _when.has(r) and flat(ball.spot - r.position).length() < 4.0
 
 ## With the ball: one behind it, one on each side, one in front; each a step to where the pass to him is clear.
@@ -879,10 +885,15 @@ func _cheer(i: int, much: float) -> void:
 	if w == null: return
 	if i == 0: w.joy = maxf(w.joy, much)
 	else: w.woe = maxf(w.woe, much)
+## A free kick is taken where the foul was; only out of the goal area it is brought to the line of it.
+static func _kick_from(p: Vector3) -> Vector3:
+	var x := clampf(p.x, -L + 1.0, L - 1.0); var z := clampf(p.z, -B + 1.0, B - 1.0); var wide := maxf(absf(z) - Goal.W, 0.0); var deep := sqrt(maxf(AREA * AREA - wide * wide, 0.0)) + 0.3
+	if wide < AREA and L - absf(x) < deep: x = signf(x) * (L - deep)
+	return Vector3(x, 0, z)
 func _foul(by: int) -> void:
 	if laws and not laws.street: laws.foul(by); return
 	var he: Runner = sides[by].dc.man; _tally(he, "fouls"); fit.fouled(sides[by].dc.mate, he); fit.street(he)
-	var spot := ball.spot; spot.x = clampf(spot.x, -L + 6.0, L - 6.0); _drop(); ball.put(spot); opening = true; _from = ball.spot; _t = 0.0; main.say("FOUL"); main.sounds.whistle(1); main.sounds.air.foul(by); main.sounds.calls.foul(self, by); last = 1 - by; _hold_on(); _seats = {}
+	var at := ball.spot; var spot := _kick_from(at); _drop(); ball.put(spot); ball.shift = at - ball.spot; ball.position = at; opening = true; _from = ball.spot; _t = 0.0; main.say("FOUL"); main.sounds.whistle(1); main.sounds.air.foul(by); main.sounds.calls.foul(self, by); last = 1 - by; _hold_on(); _seats = {}
 	var r := _nearest(spot, 1 - by); for q in sides[1 - by].men: if q != sides[1 - by].men[0] and q.state in READY and (r.state not in READY or q.position.distance_to(spot) < r.position.distance_to(spot)): r = q
 	_own(r, false)
 
