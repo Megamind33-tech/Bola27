@@ -340,6 +340,12 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - Gates in `check.sh`: `spin`, `lobs` (half of them arrive), `reb` (he has a third of what he stops, they at most 42 %), shoes in the ball.
 - [x] LEGENDS let in only about 10 to 18 % of placed shots: see 0.67.0.
 
+## 0.69.0: boots in sharp turns
+- [x] A LEG THAT STAYED OUT (`Runner.step`): a man who puts a foot out to stop the ball (`Fives._reaches`) was told so by `plant.kick_in`, which only ran down while he had the ball. Without it that boot stayed drawn up to 42 cm towards where the ball had been until he next played it. It runs down for everybody now. It was a quarter of all gliding in turns.
+- [x] SHARP TURNS (`scripts/plant.gd`, `native/body.cpp`, both libraries built again): the recorded boots dip up to 2.6 cm into the ground there, which used up the lift of 0.68.0. They are lifted by as much more, a little higher and sooner in a turn, and a boot takes hold at up to 4 m/s (3).
+- [x] Measured over eight matches: gliding pictures in turns 680 -> 336 (40 s each, script twin); all movements, as the game runs, 4.0 -> 3.3 % and 76 -> 64 m (30 s each). Jumps of a boot, dribbling and ankles as before. Gate in `check.sh` 6 % (7); it reads 3.0 and 3.0.
+- [ ] Open: most of what is left in turns is the one picture in which a boot lands. Not measured on a phone.
+
 ## 0.68.0: boots that glide
 - [x] BOOTS (`scripts/plant.gd` and its twin in `native/body.cpp`; both libraries built again): a boot that is down and slides, by `tools/skate.gd`, over eight matches of 30 s: 9.5 -> 4.0 % of pictures, 173 -> 76 m. Most of it was the last pictures of a boot lifting off, and the right one more than the left. What changed:
   - the standing foot for a trap (`sole_foot`, nearly always the right) was never lifted clear of the floor, not even with no ball near: now only while it is busy with the ball;
@@ -350,7 +356,7 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - [x] `tools/native.gd` never gave the native code the ball close by (`any`), so the two seemed to differ by up to 9 degrees: they are the same to 0.6.
 - [x] The gate in `check.sh` for gliding is 7 % (13 before); it reads 4.6 and 3.5.
 - [x] A RARE CRASH since 0.67.0, where a man is made on several threads (`Men._each`): the script engine settles how an untyped sum is done when it first runs, and two threads at it together crash. All numbers in `Men.grown` and `Men.shape` are typed now. `tools/race.gd` runs them for the first time over and over: untyped it crashed 4 times out of 4, typed 30,000 first runs went well. It is in `check.sh`. The men are the same to the last corner.
-- [ ] Open: about 4 % still glide, mostly in sharp turns and when a boot lands faster than it can take hold. Not measured on a phone.
+- [ ] Open: about 4 % still glide: see 0.69.0. Not measured on a phone.
 
 ## 0.67.0: what was still not right
 - [x] HEADS (`Men.LOOK`, `Men.shape`, `art/heads.py`): every man has a head of his own: jaw, length, nose, cheekbones, chin, brow, ears, lips. The two most alike were 0.3 mm apart, now 2.1; each man and his nearest 2.0 -> 3.3 mm on average. His hair goes with it.

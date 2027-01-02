@@ -225,9 +225,10 @@ func step(dt: float, show := true) -> void:
 	if position != _shown: mind.pos += position - _shown; _was_pos = mind.pos # someone moved him by hand
 	mind.ball = ball != null and touch.mine(); var before := pace; var was := state; _left += dt
 	while _left >= Mover.TICK - 0.00001:
-		_left -= Mover.TICK; _was_pos = mind.pos; _was_facing = mind.facing
+		_left -= Mover.TICK; _was_pos = mind.pos; _was_facing = mind.facing; var due: float = plant.kick_in
 		if ball: touch.tick()
 		else: mind.cap = 99.0; mind.want = want if not mind.back or mind.gloves or drops else Vector2.ZERO; mind.sprint = sprint; mind.tick()
+		if plant.kick_in == due and due < 5.0: plant.kick_in = due - Mover.TICK if due > -0.4 else 9.0 # a leg put out to the ball comes back, whoever has it by then
 		if fence: mind.pos = fence.block(_was_pos, mind.pos)
 	var k := clampf(_left / Mover.TICK, 0.0, 1.0); position = _was_pos.lerp(mind.pos, k); _shown = position; rotation.y = lerp_angle(_was_facing, mind.facing, k)
 	if not show: _fair += dt; return
