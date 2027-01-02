@@ -131,7 +131,7 @@ struct Swing : Mod { D over, force, strain, falls, carry, tap, round, free, quic
 
 // ---- plant
 struct Plant : Mod { V toes[2]; bool down[2]; Obj ball, any; D back[2], round[2]; V raw[2], hold[2], off[2]; bool fresh; V ahead; int64_t kick; V kick_off; D kick_in; bool quick, strike, swing; V expect; bool trap_on; D slow; int64_t trap_foot; V trap_at; bool sole; int64_t sole_foot; D sole_in; bool over; V follow; D follow_for; int64_t follow_foot;
-	V line[2]; D high, top[2], lift[2]; V aside; bool brace; bool hard; V lead; D on_, alert, wide; bool standing; D crouch, deep, game, own, beat; V trap_in; D trap, sink, soft; V bp; T w2, s2; Var out[2]; // out: `toes` and `down` as the scripts see them
+	V line[2]; D high, top[2], lift[2]; V aside; bool brace; bool hard; V lead; D on_, alert, wide; bool standing; D crouch, deep, game, own, beat; V trap_in; D trap, sink, soft; V bp, stood; bool steps[2]; T w2, s2; Var out[2]; // out: `toes` and `down` as the scripts see them
 	void init() { fresh = true; ahead = {0, 0, 1}; kick = -1; kick_in = 9.0; trap_foot = 1; sole_foot = 1; follow_foot = -1; own = fmod((D)instance_id(me) * 0.618, 1.0) * 2.0 * PI; }
 	D clear(V p, V f, bool held) { V b = bp; D h = p.y + 0.02 - b.y; if (absd(h) > 0.24) return 0.0; D soon = 1.0 - smooth(0.1, 0.24, absd(h)), need = (0.09 + sq(maxd(0.0121 - h * h, 0.0))) * soon; V d = {b.x - p.x, 0, b.z - p.z}; D on = dot(d, f), sd = absd(cross(d, f).y);
 		return sd >= need || on < (held ? -0.2 : -0.1) ? 0.0 : clampd(sq(need * need - sd * sd) - on, 0.0, 0.3) * (held && on > -0.02 ? 1.0 : smooth(-0.12, 0.0, on)); }
@@ -181,15 +181,18 @@ struct Plant : Mod { V toes[2]; bool down[2]; Obj ball, any; D back[2], round[2]
 		D low = sink * (1.0 - maxd(open, press)); if (low != 0.0) hips(s2.b * v3(0, -low, 0));
 		if (trap_on && trap < 0.15) slow = standing ? 1.0 : 0.0;
 		follow_for -= dt; bool hits = kick_in < 0.2 && kick_in > -0.04;
+		D goes = fresh ? 0.0 : mind(sqf((w2.o.x - stood.x) * (w2.o.x - stood.x) + (w2.o.z - stood.z) * (w2.o.z - stood.z)) / dt, 9.0), lim = mind(goes * 1.0 + 0.3, 5.5); stood = w2.o; // how fast he goes: while two movements are mixed his boot drifts along with him, and has to take hold all the same
 		for (int i = 0; i < 2; i++) { V toe = w2 * at(LToe + i).o, far = i != sole_foot ? limit(lead, 0.36) : O3; far.y = (float)(far.y + low); toe += far; V v = fresh ? O3 : (toe - raw[i]) / dt; raw[i] = toe;
-			D flat = sqf(v.x * v.x + v.z * v.z); bool on = toe.y < (down[i] ? 0.055 : 0.03) && flat < (brace && down[i] ? 9.0 : down[i] ? (hard ? 5.5 : 3.2) : hard ? 3.0 : 2.0) && v.y < 0.7;
+			D flat = sqf(v.x * v.x + v.z * v.z); bool gone = goes > 0.5; D low_ = mind(toe.y, (w2 * at(LFoot + i).o).y + low - (gone ? 0.105 : 0.0)); bool lone = gone && !down[1 - i] && !brace && !(i == kick && kick_in < 0.35), eases = lone && v.y < 0.15;
+			bool on = low_ < (down[i] ? 0.055 : gone ? 0.038 : 0.03) && flat < (brace && down[i] ? 9.0 : down[i] ? maxd(hard ? 5.5 : 3.2, lone ? lim + 0.5 : 0.0) : maxd(hard ? 3.0 : 2.0, eases ? lim : 0.0)) && v.y < 0.7;
+			if (steps[i]) { if (len(off[i]) < 0.03 || low_ > 0.055 || brace) steps[i] = false; else on = false; }
 			if (i == kick && hits) on = false;
 			if (on && !down[i]) hold[i] = toe + off[i];
-			if (on) { V o = hold[i] - toe; o.y = 0; if (len(o) > (brace ? 0.42 : hard ? 0.30 : 0.17)) on = false; else off[i] = lerpv(off[i], o, 1.0 - exp(-45.0 * dt)); }
+			if (on) { V o = hold[i] - toe; o.y = 0; if (len(o) > (brace ? 0.42 : hard ? 0.30 : 0.2)) { on = false; steps[i] = !brace; } else off[i] = brace ? lerpv(off[i], o, 1.0 - exp(-45.0 * dt)) : o; }
 			if (!on) { if (i == kick && hits) { V tb = lerpv(off[i], kick_off + limit(expect - toe, strike ? 0.15 : 0.34), clampd(dt / maxd(kick_in, dt), 0.0, 1.0)); if (strike) off[i] = tb; else { V d = tb - off[i]; float l = len(d); D st = (quick ? 5.0 : 2.5) * dt; off[i] = l <= st || l < 0.00001f ? tb : off[i] + d / l * st; } }
-				else off[i] *= exp(-(follow_for > 0.0 && i == follow_foot && ball ? 6.0 : 13.0) * dt); }
+				else off[i] *= exp(-(follow_for > 0.0 && i == follow_foot && ball ? 6.0 : steps[i] || brace ? 13.0 : lerpd(2.0, 13.0, smooth(0.03, 0.07, low_))) * dt); } // as long as his toes are on the ground nothing pulls them back
 			else off[i].y = 0;
-			lift[i] = lerpd(lift[i], brace && !on && i != sole_foot ? clampd((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 : 0.0, 1.0 - exp(-22.0 * dt)); toe.y = (float)(toe.y + lift[i]);
+			lift[i] = lerpd(lift[i], brace && !on && i != sole_foot ? clampd((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 : steps[i] ? mind(len(off[i]) * 0.45, 0.07) : 0.0, 1.0 - exp(-(steps[i] ? 40.0 : 22.0) * dt)); toe.y = (float)(toe.y + lift[i]); // pulled too far it is lifted to its new place, not dragged
 			down[i] = on; V o = off[i]; o.y = (float)maxd(0.006 - toe.y, o.y);
 			V f = orth(w2.b) * ahead, ln = follow_for > 0.0 && i == follow_foot ? follow : f; if (line[i] == O3 || back[i] < 0.005) line[i] = ln;
 			line[i] = lerpv(line[i], ln, 1.0 - exp(-30.0 * dt)); if (len(line[i]) > 0.1) line[i] = norm(line[i]);
