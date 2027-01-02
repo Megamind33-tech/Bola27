@@ -69,6 +69,8 @@ static func _read() -> void:
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = m.mesh; _skin = m.skin
 	g.free(); g = (load("res://assets/men/athlete.glb") as PackedScene).instantiate() # the same bodies, rounded and with muscles (art/athlete.py)
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = m.mesh; if _same(m.mesh, m.skin) != m.mesh: push_error("athlete.glb: other bones than men.glb")
+	for n: String in _raw.keys():
+		if (n.begins_with("Body_") or n.begins_with("Keeper_")) and _raw[n].get_blend_shape_count() > 0: _shapes[n] = _raw[n].surface_get_blend_shape_arrays(0) # opened once, here: it takes longer than the rest of making a man
 	g.free(); g = (load("res://assets/men/more.glb") as PackedScene).instantiate()
 	for m: MeshInstance3D in g.find_children("*", "MeshInstance3D", true, false): _raw[String(m.name)] = _same(m.mesh, m.skin)
 	g.free(); g = (load("res://assets/men/wear.glb") as PackedScene).instantiate()
@@ -92,7 +94,7 @@ const WEAR := ["m019", "m022", "m027"]
 static func body(k: int, n: int, keeps := false, wear := -1) -> Mesh:
 	_read(); var l := layer(k); var key := l * 4 + n + (1000 if keeps else 0) + 2000 * (wear + 1); if _made.has(key): return _made[key]
 	var a: Array = _raw["Wear_%s_%d" % [WEAR[wear], n] if wear >= 0 else ("Keeper_%d" if keeps else "Body_%d") % n].surface_get_arrays(0); var h: Array = _raw["Head_%s_%d" % [HEADS[of(l)], n]].surface_get_arrays(0); _bend(h, l); var o := []; o.resize(Mesh.ARRAY_MAX); var many: int = a[Mesh.ARRAY_VERTEX].size(); var more: int = h[Mesh.ARRAY_VERTEX].size()
-	if wear < 0: _trained(a, _raw[("Keeper_%d" if keeps else "Body_%d") % n], PROFILE[build(l)])
+	if wear < 0: _trained(a, ("Keeper_%d" if keeps else "Body_%d") % n, PROFILE[build(l)])
 	for i in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]: var q = a[i].duplicate(); q.append_array(h[i]); o[i] = q
 	var v_: PackedVector3Array = o[Mesh.ARRAY_VERTEX]; var f_ := PackedFloat64Array(form(l)); v_ = _each(v_, func(p: Vector3) -> Vector3: return grown(p, f_) if p.y < 1.62 else p); o[Mesh.ARRAY_VERTEX] = v_
 	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2].duplicate(); u.resize(many + more); o[Mesh.ARRAY_TEX_UV2] = u; var c: PackedColorArray = a[Mesh.ARRAY_COLOR].duplicate(); c.append_array(h[Mesh.ARRAY_COLOR])
@@ -123,9 +125,10 @@ static func _each(v: PackedVector3Array, what: Callable) -> PackedVector3Array:
 	return o
 ## Which of the sculpted bodies of athlete.glb a build has; -1 is the standard one, the mesh itself. They are shapes of their own, muscle by muscle, not the same man made wider.
 const PROFILE := [0, -1, 1, 2, 3]
-static func _trained(a: Array, m: ArrayMesh, s: int) -> void:
-	if s < 0 or m.get_blend_shape_count() <= s: return
-	var b: Array = m.surface_get_blend_shape_arrays(0)[s]; a[Mesh.ARRAY_VERTEX] = b[Mesh.ARRAY_VERTEX]; a[Mesh.ARRAY_NORMAL] = b[Mesh.ARRAY_NORMAL]
+static var _shapes := {}
+static func _trained(a: Array, what: String, s: int) -> void:
+	if s < 0 or not _shapes.has(what): return
+	var b: Array = _shapes[what][s]; a[Mesh.ARRAY_VERTEX] = b[Mesh.ARRAY_VERTEX]; a[Mesh.ARRAY_NORMAL] = b[Mesh.ARRAY_NORMAL]
 static func _bend(a: Array, l: int) -> void:
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var q := PackedFloat64Array(LOOK[l]); a[Mesh.ARRAY_VERTEX] = _each(v, func(p: Vector3) -> Vector3: return shape(p, q))
 static var _face := [{}, {}]

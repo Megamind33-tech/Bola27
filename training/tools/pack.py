@@ -29,6 +29,7 @@ def main():
         t=open(f).read()
         if f=='assets/ui/poster.png.import':gone|=set(re.findall(r'res://(\.godot/imported/[^"]*)"',t));continue # the picture while the app starts: Godot reads it itself, before the game
         if 'type="CompressedTexture2D' not in t:continue
+        if f in('assets/men/kit_color.png.import','assets/men/kit_normal.png.import'):gone|={f,f[:-7]}|set(re.findall(r'res://(\.godot/imported/[^"]*)"',t));continue # only art/ still draws from them: the men wear athlete_color and athlete_relief
         src=f[:-7];name=src[7:].replace('/','+');gone|={src,f}|{x for x in re.findall(r'res://(\.godot/imported/[^"]*)"',t)}
         if not os.path.exists(f'{PK}/{name}.pk'):J.append((name,phone(t)))
     with ProcessPoolExecutor(4) as e:list(e.map(one,sorted(J,key=lambda j:-os.path.getsize(j[1]))))

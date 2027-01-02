@@ -3,7 +3,7 @@ extends SceneTree
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var code := FileAccess.get_file_as_string("res://scripts/men.gd"); var part := "extends RefCounted\nconst ALONG := Vector3(0.681, -0.732, 0.0)\n"; var on := false
 	for l in code.split("\n"):
-		if l.begins_with("static func"): on = l.begins_with("static func _g(") or l.begins_with("static func shape(") or l.begins_with("static func grown(")
+		if l.begins_with("static func"): on = l.begins_with("static func _g(") or l.begins_with("static func _uneven(") or l.begins_with("static func shape(") or l.begins_with("static func grown(")
 		elif not l.begins_with("\t"): on = false
 		if on: part += l + "\n"
 	if "loose" in a: part = part.replace("PackedFloat64Array", "Array")

@@ -44,12 +44,12 @@ uniform vec4 sky = vec4(0.0); // the day over a street court, as Weather.DAY: gr
 uniform vec3 mast = vec3(0.0); // where the lamps stand at night: this far from the middle, behind all four corners
 uniform float sweat = 0.0;
 varying vec3 kick; varying vec3 lamps; varying float flesh_; varying float cloth_; varying float gloss; varying float moist;
-varying float open; varying flat float zone; varying float back; varying vec2 place; varying float hair;
+varying float open; varying flat float zone; varying float back; varying vec2 place; varying float hair; varying flat float close; // how large he is in the picture: dots to a metre. Under 220 no thread can be seen, and none is looked up
 void vertex() {
 	if (COLOR.r < 0.1 && step_ > 0.0) VERTEX += turn * (CUSTOM0.xyz * mood.x + CUSTOM1.xyz * mood.y + CUSTOM2.xyz * mood.z + CUSTOM3.xyz * mood.w) * (127.0 * step_);
 	if (street >= 0 && flap.y > 0.0 && COLOR.r > 0.1 && COLOR.r < 0.5) { float shin = smoothstep(0.62, 0.34, UV2.y) * smoothstep(0.10, 0.20, UV2.y); float belly = smoothstep(1.34, 1.12, UV2.y) * step(0.84, UV2.y) * step(abs(UV2.x), 0.26); float arm = smoothstep(0.22, 0.34, abs(UV2.x)) * 0.5;
 		float a = sin(flap.x + UV2.y * 21.0 + UV2.x * 13.0 + COLOR.g * 2.1); float b = sin(flap.x * 1.7 - UV2.y * 34.0 + UV2.x * 25.0); VERTEX += NORMAL * flap.y * (0.55 + 0.3 * a + 0.3 * b) * max(max(shin, belly), arm * step(0.84, UV2.y)); }
-	zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; 
+	zone = COLOR.r; back = COLOR.g; place = UV2; hair = COLOR.b; close = 0.5 * VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]) / max(length(MODELVIEW_MATRIX[3].xyz), 0.1);
 	vec3 n = normalize(MODEL_NORMAL_MATRIX * NORMAL); open = 0.5 + 0.5 * n.y; lamps = vec3(0.0);
 	kick = mix(mix(vec3(0.55, 0.62, 0.70), vec3(1.15, 0.80, 0.50), sky.y), vec3(0.95, 1.02, 1.10), sky.x) * smoothstep(0.25, 0.85, open) * (1.0 - sky.z) * step(0.001, mast.y); // the sky on his edges
 	if (sky.z > 0.5) { vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; for (int i = 0; i < 4; i++) { vec3 d = mast * vec3(i % 2 == 0 ? 1.0 : -1.0, 1.0, i < 2 ? 1.0 : -1.0) - p; float l = length(d); float a = dot(n, d) / l; float k = 1.0 / (1.0 + l * l * 0.0042); lamps += vec3(0.94, 0.97, 1.0) * k * max((a + 0.12) / 1.12, 0.0); kick += vec3(1.0, 1.04, 1.12) * 2.3 * k * max(a + 0.25, 0.0); } } }
@@ -61,7 +61,7 @@ float matt(vec3 c) { float l = dot(c, vec3(0.3, 0.59, 0.11)); return clamp(mix(0
 // Light from the sky comes from above: what looks down gets less of it.
 // A strong colour in strong light would burn out to one flat tone, so it is held back, and most where it is strongest.
 // Cloth in the sun keeps its folds: white and yellow are held back more than that.
-vec3 dull(vec3 c, float keep) { float l = dot(c, vec3(0.3, 0.59, 0.11)); float top = max(c.r, max(c.g, c.b)); return mix(vec3(l), c, keep) / (1.0 + 0.16 * top + 0.34 * top * top); }
+vec3 dull(vec3 c, float keep) { float l = dot(c, vec3(0.3, 0.59, 0.11)); float top = max(c.r, max(c.g, c.b)); return mix(vec3(l), c, keep) / (1.0 + 0.20 * top + 0.55 * top * top); }
 vec3 tame(vec3 c, float keep) { float l = dot(c, vec3(0.3, 0.59, 0.11)); float top = max(c.r, max(c.g, c.b)); return mix(vec3(l), c, keep) / (1.0 + 0.45 * top * top); }
 float lift_(float o) { return smoothstep(0.35, 0.7, o); }
 void fragment() {
@@ -87,7 +87,7 @@ void fragment() {
 		vec2 q = UV * vec2(110.0, 200.0) / 3.2; float fine = 1.0 - smoothstep(0.25, 0.7, max(fwidth(q.x), fwidth(q.y))); if (place.x < 1.05) c *= 1.0 - 0.09 * fine * smoothstep(0.2, 0.9, sin((q.x + q.y) * 3.1416) * sin((q.x - q.y) * 3.1416)); // foam pressed in small diamonds, 3 mm
 		ALBEDO = c * (1.0 - 0.38 * dent); ROUGHNESS = 0.9; SPECULAR = 0.05; if (!FRONT_FACING) ALBEDO *= 0.3; }
 	else {
-		vec4 k = texture(kit, UV); vec4 r = texture(kit_relief, UV); bool kit_ = street < 0; float s = kit_ ? smoothstep(0.25, 0.75, k.a) : smoothstep(0.16, 0.34, (k.r - k.b) / max(k.r, 0.02)); float shine = kit_ ? r.a - 0.5 : 0.0; vec4 fine = texture(weave, UV * vec2(68.0, 68.0)) - 0.5;
+		vec4 k = texture(kit, UV); vec4 r = texture(kit_relief, UV); bool kit_ = street < 0; float s = kit_ ? smoothstep(0.25, 0.75, k.a) : smoothstep(0.16, 0.34, (k.r - k.b) / max(k.r, 0.02)); float shine = kit_ ? r.a - 0.5 : 0.0;
 		if (zone > 0.7) { float g = k.g; ALBEDO = mix(boots * (0.45 + 1.1 * smoothstep(0.0, 0.05, g)), vec3(0.56), smoothstep(0.25, 0.6, g)); ALBEDO /= 1.0 + 0.4 * max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)); ROUGHNESS = clamp(0.46 - shine * 0.5, 0.2, 0.8); SPECULAR = 0.45; s = 0.0; }
 		else {
 			vec3 d = zone < 0.3 ? shirt : zone < 0.5 ? shorts : socks;
@@ -111,7 +111,7 @@ void fragment() {
 			if (!FRONT_FACING) ALBEDO *= 0.3; else ALBEDO *= 1.0 + lift;
 		}
 		if (zone < 0.7) ALBEDO = mix(dull(ALBEDO, street < 0 ? 0.86 : 0.76), ALBEDO, s);
-		if (zone < 0.7) { vec2 w = (zone > 0.5 && kit_ ? fine.zw * 0.8 : fine.xy * 0.55) * (1.0 - s) + (texture(pores, UV * 30.0).rg - 0.5) * 0.30 * s; r.rg += w * 0.5; ALBEDO *= 1.0 + (w.x + w.y) * 0.10 * (1.0 - s); }
+		if (zone < 0.7 && close > 220.0) { vec4 fine = texture(weave, UV * 68.0) - 0.5; vec2 w = ((zone > 0.5 && kit_ ? fine.zw * 0.8 : fine.xy * 0.55) * (1.0 - s) + (texture(pores, UV * 30.0).rg - 0.5) * 0.30 * s) * smoothstep(220.0, 420.0, close); r.rg += w * 0.5; ALBEDO *= 1.0 + (w.x + w.y) * 0.10 * (1.0 - s); }
 		NORMAL_MAP = vec3(r.rg, 1.0); NORMAL_MAP_DEPTH = mix(zone > 0.7 ? 1.3 : street < 0 ? 2.6 : zone < 0.3 ? 1.9 : 1.5, 1.2, s);
 	}
 	if (sky.w > 0.0 && zone > 0.1 && zone < 0.7) { float soaked = sky.w * (1.0 - flesh_) * (0.45 + 0.55 * smoothstep(0.45, 0.8, open)); ALBEDO *= 1.0 - 0.10 * soaked; ROUGHNESS = mix(ROUGHNESS, 0.58, soaked); }
@@ -120,7 +120,7 @@ void fragment() {
 void light() {
 	float ATT = ATTENUATION * sunlit;
 	bool skin = flesh_ > 0.5; float nl = dot(NORMAL, LIGHT); vec3 w = skin ? vec3(0.19, 0.125, 0.10) : vec3(0.12, 0.11, 0.11); vec3 d = clamp((nl + w) / (1.0 + w), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * d;
-	if (cloth_ > 0.5) DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * clamp(nl + 0.25, 0.0, 1.0) * 0.30 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0); // the fine hair of cloth catches light at its edge
+	if (cloth_ > 0.5) { float e = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0); DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATT * clamp(nl + 0.25, 0.0, 1.0) * 0.30 * e * e * e; } // the fine hair of cloth catches light at its edge
 	if (nl > 0.0) { vec3 h = normalize(LIGHT + VIEW); float n = mix(90.0, 9.0, smoothstep(0.1, 0.9, ROUGHNESS)); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * pow(clamp(dot(NORMAL, h), 0.0, 1.0), n) * 0.9 * pow(1.0 - ROUGHNESS, 3.0);
 		if (flesh_ > 0.0) { float w_ = max(sweat, moist); float b = pow(clamp(dot(NORMAL, h), 0.0, 1.0), mix(13.0, 46.0, w_)); float f = 0.028 + 0.5 * pow(1.0 - clamp(dot(VIEW, h), 0.0, 1.0), 5.0); SPECULAR_LIGHT += LIGHT_COLOR * ATT * nl * flesh_ * gloss * f * b * mix(0.55, 1.7, w_) * (1.0 + 4.0 * (0.72 - ROUGHNESS)); } } // the grease of skin, and the water on it when he sweats
 }

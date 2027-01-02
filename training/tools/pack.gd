@@ -3,7 +3,7 @@
 extends SceneTree
 func _all(at: String) -> Array:
 	var out := []
-	for f in DirAccess.get_files_at(at): if f.ends_with(".import"): out.append(at + "/" + f.trim_suffix(".import"))
+	for f in DirAccess.get_files_at(at): if f.ends_with(".import") and not f in ["kit_color.png.import", "kit_normal.png.import"]: out.append(at + "/" + f.trim_suffix(".import"))
 	for d in DirAccess.get_directories_at(at): out.append_array(_all(at + "/" + d))
 	return out
 func _phone(path: String) -> String: # the file of it that goes into the app
