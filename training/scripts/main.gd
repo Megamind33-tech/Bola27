@@ -529,7 +529,7 @@ func _drill(dt: float) -> void:
 	_tend(dt); _bodies()
 
 ## Where he was, written down every two seconds: when the app has been cut off in the middle, the next start shows where.
-const VERSION := "0.70.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
+const VERSION := "0.71.0" ## the same as in export_presets.cfg (tools/apk.sh looks)
 const NOTE := "user://last.txt"
 var _noted := 0.0
 var _cut := ""

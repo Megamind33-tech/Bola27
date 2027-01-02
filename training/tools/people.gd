@@ -1,4 +1,4 @@
-# -- folder place weather seed : how well do the men stand out from the ground, and how do they look from near? The match as it is played, three moments, measured with the men and without them; then one man's head, hands and whole body (needs a screen, --fixed-fps 60; drawing is off between pictures)
+# -- folder place weather seed : how well do the men stand out from the ground, and how do they look from near? The match as it is played, nine moments, measured with the men and without them; then one man's head, hands and whole body (needs a screen, --fixed-fps 60; drawing is off between pictures)
 extends SceneTree
 var m
 func _init() -> void: go()
@@ -12,8 +12,9 @@ func snap() -> Image:
 func go() -> void:
 	var a := OS.get_cmdline_user_args(); seed(int(a[3])); m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame; RenderingServer.render_loop_enabled = false; m.set_process(false); m.league.file = ""; m.where = a[1]; m.play_friendly(1.25); m.place.mood = a[2]; m.place.go(a[1]); m.fives.by_itself = true; m.hud.modulate.a = 0.0
 	var tag := "%s/%s_%s" % [a[0], a[1], a[2]]; var far := 0.0; var light := 0.0; var low := 0.0; var n := 0
-	for k in 3:
-		for i in 420: m._idle = 99.0; m._process(1.0 / 60); await process_frame
+	for k in 9:
+		for i in 260:
+			m._idle = 99.0; m._process(1.0 / 60); if i % 8 == 0: await process_frame
 		var with: Image = await snap(); with.save_jpg("%s_%d.jpg" % [tag, k], 0.93); var hid := []
 		for r in m.fives.men: for i in 3: hid.append([r._parts[i], r._parts[i].visible]); r._parts[i].visible = false
 		var flat_ := StandardMaterial3D.new(); flat_.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; flat_.albedo_color = Color(1, 0, 1); for h in hid: h[0].visible = h[1]; h[0].material_override = flat_

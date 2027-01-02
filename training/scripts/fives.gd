@@ -165,7 +165,7 @@ func start() -> void:
 	sides[0].habit = ""; sides[1].habit = rival.get("habit", ""); sides[1].star = sides[1].men[clampi(int(rival.get("star", 3)), 1, N)]; for s in sides: s.got = -9.0
 	var toy: Ball = main.ball; toy.dye(main.club.hue("ball"), 0.75 if main.club.wears("ball") == "GOLD" else 0.0); toy.glow = main.club.hue("trail")
 	var g := front_goal; main.goal.visible = false; main.goal = g; turned = false; for i in 2: sides[i].dir = 1.0 if i == 0 else -1.0
-	main.place.mood = main.weather(); main.place.go(main.ground(), Futsal.OUT if main.law() == "futsal" else 0.0); Ball.court(true, main.place.soft()); main.sounds.air.at(main.ground(), main.place.fans != null, main.place.closed(), main.place._mood == "rain"); main.pitch.floor_.visible = false
+	main.place.mood = main.weather(); main.place.go(main.ground(), Futsal.OUT if main.law() == "futsal" else 0.0); Ball.court(true, main.place.soft(), main.law() != "futsal"); main.sounds.air.at(main.ground(), main.place.fans != null, main.place.closed(), main.place._mood == "rain"); main.pitch.floor_.visible = false
 	main.sounds.air.grand = Lift.last(contest)
 	main.warm.visible = false; yard.visible = true; yard.process_mode = Node.PROCESS_MODE_INHERIT; main.pitch.lines.visible = false;
 	for r: Runner in [_was[0], _was[1]]:
@@ -235,6 +235,7 @@ func wide() -> float: return Futsal.OUT if laws and not laws.street else 0.0 ## 
 
 func stop() -> void:
 	if not on: return
+	if main.entrance.on: main.entrance.leave()
 	main.lift._then = Callable(); main.lift.leave(); main.replay.stop(); main.replay.wipe(); if contest: one = was_one
 	contest = null; rival = RIVAL; name_ = "BLUE"; if laws: laws.fresh()
 	if laws: for i in 2: laws.back(i, true)
@@ -402,7 +403,7 @@ func _beat(dt: float, theirs: float, shown: bool) -> void:
 	elif opening and (flat(ball.spot - _from).length() > 0.7 or _t > 9.0 and not (led() and not watched and holder == main.man)): opening = false
 	_think(dt)
 	for r in men: r.touch.foe = _at_him(r) if r == holder and phase == "play" else Vector2.ZERO
-	_leans(dt)
+	_leans(dt); _round_them()
 	for r in men: r.step(theirs, shown); var gk: bool = r == of(r).men[0]; var o := wide(); var xx := L + maxf(1.7 if gk else -0.25, o - 0.3); r.position.x = clampf(r.position.x, -xx, xx); r.position.z = clampf(r.position.z, -B - o + 0.3, B + o - 0.3); _within(r)
 	_apart(); _ball(dt)
 	if _n % 6 == 0: (mark.material_override as StandardMaterial3D).albedo_color = Color(0.25, 0.95, 0.35) if one and ours() and holder and holder != main.man and _open(ball.spot, main.man.position, sides[1]) > 0.6 else Color(1.0, 0.85, 0.15) # green: he is free, now is the time to call
@@ -497,12 +498,43 @@ func _leans(dt: float) -> void:
 	if _leant >= most: _spent = true
 	elif _leant < most - 2.0: _spent = false
 	if _spent: h.touch.foe = Vector2.ZERO
+## Two men cannot be in one place. From hips to hips and from chest to chest (who runs leans forward) there has to be room for both; what one brings into the other costs him pace, the lighter and weaker one more of it, and turns him past. Whoever is hit hard loses his balance for a moment.
+const HIPS := 0.64 ## metres
+const CHEST := 0.47
+var _hit := {} ## man -> until when nobody knocks him again
+func _firm(r: Runner) -> float: return r.mind.mass / 76.0 * (0.7 + 0.6 * (r.able.of("strength") if r.able else 0.5)) * (1.5 if r == of(r).men[0] and r.state not in READY else 1.0)
 func _apart() -> void:
 	for i in men.size():
 		for k in range(i + 1, men.size()):
 			var a := men[i]; var b := men[k]; var d := b.position - a.position; d.y = 0.0; var l := d.length()
-			if l > 0.62 or l < 0.01 or a.state == "slide" or b.state == "slide": continue
-			d = d / l * (0.62 - l) * 0.5; b.position += d; a.position -= d
+			if l > 1.5 or l < 0.01 or a.state == "slide" or b.state == "slide" or phase == "goal" and _friend and (a == hero and b == _friend or a == _friend and b == hero): continue
+			var n := d / l; var need := HIPS - l; var c := b.chest() - a.chest(); c.y = 0.0; var cl := c.length()
+			if cl < CHEST and cl > 0.02 and c.dot(d) > 0.0: if CHEST - cl > need: need = CHEST - cl; n = c / cl
+			if need <= 0.0: continue
+			var fa := _firm(a); var fb := _firm(b); var part := fa / (fa + fb); need = minf(need, 0.07); b.position += n * need * part; a.position -= n * need * (1.0 - part)
+			var hard := (a.mind.velocity() - b.mind.velocity()).dot(n); if hard < 0.4 or phase != "play": continue
+			_bump(a, n, 1.0 - part); _bump(b, -n, part)
+			if hard > 2.4 and team[a] != team[b]: # shoulder against shoulder
+				var w := a if part < 0.5 else b; if w != holder and w.state == "move" and _n > int(_hit.get(w, 0)): _hit[w] = _n + 90; w.stumble(clampf((hard - 1.6) * 0.3, 0.2, 0.9))
+## What he runs into that way, n, takes it out of his legs, and he goes past it on the side he is already on.
+func _bump(r: Runner, n: Vector3, share: float) -> void:
+	if r.state != "move" or r.mind.pace < 0.6: return
+	var v := r.mind.velocity(); var into := v.dot(n); if into <= 0.0: return
+	var much := into / r.mind.pace; var soft := 0.35 if r == holder else 1.0; r.mind.pace -= minf(into * 0.22 * 2.0 * share * soft, r.mind.pace * 0.3)
+	if much > 0.3 and r != holder: r.mind.facing += (1.0 if n.x * v.z - n.z * v.x < 0.0 else -1.0) * 0.035 * much
+## He sees them coming: who would run into somebody goes round him, unless that is the man he is after.
+func _round_them() -> void:
+	for r in men:
+		if r == holder or _mine(r) or r == of(r).men[0] or r.state != "move" or r.pace < 1.5 or r.want.length() < 0.2: continue
+		var v := flat(r.mind.velocity()); var x := flat(r.position); var turn := 0.0; var soon := 0.75
+		for q in men:
+			if q == r or q == holder and r == of(r).press: continue
+			var d := flat(q.position) - x; if d.length_squared() > 30.0: continue
+			var u := flat(q.mind.velocity()) - v; var uu := u.length_squared(); if uu < 0.5: continue
+			var t := -d.dot(u) / uu; if t < 0.02 or t > soon: continue
+			var miss := d + u * t; if miss.length() > 0.85: continue
+			soon = t; var side := v.cross(d if miss.length() < 0.1 else miss); turn = (-1.0 if side > 0.0 else 1.0) * lerpf(0.75, 0.3, t / 0.75)
+		if turn != 0.0: r.want = r.want.rotated(turn)
 
 var _told_shot := false ## the last touch has been counted as a shot
 func _ball(dt: float) -> void:
@@ -750,10 +782,21 @@ func _hug(r: Runner) -> void:
 var _glad := {} ## who has begun, and until when he is let be
 var _spot := Vector3.ZERO
 
+## Who has set off for a place while his side has the ball goes on: a better one seen a moment later has to wait. Else he runs three steps this way and three that way and gets nowhere.
+const STICKS := 1.1 ## seconds
+var _aim := {} ## man -> [where to, since when (beats), did we have the ball]
+func _sticks(r: Runner, p: Vector3, quick: bool) -> Vector3:
+	var a: Array = _aim.get(r, []); var s := of(r); var we := s.lost == 0.0; var same: bool = not a.is_empty() and a[2] == we
+	var close: bool = same and flat(p - a[0]).length() < 1.6
+	if we and same and not close and not quick and not opening and phase == "play" and holder and _since > 0.4 and r != s.show and r != s.press and not by_ball(r) and flat(a[0] - r.position).length() > 1.2 and (_n - int(a[1])) * Mover.TICK < STICKS: return a[0]
+	_aim[r] = [p, a[1] if close else _n, we]; return p
+
 func _mine(r: Runner) -> bool: return phase != "goal" and r == main.man and led() and not watched and (main._stick >= 0 or main.driven) and hands() == null and (not pressing or mine()) ## the thumb leads him now
 
 func _go(r: Runner, p: Vector3, near := 0.6, fast := false, quick := false) -> void: # quick: he is in the way there, and gets out of it
 	if r == holder or _mine(r) or r.state not in READY: return
+	p = _sticks(r, p, quick)
+	if r == main.man and led() and not watched and not by_itself and not quick and phase == "play" and not opening and of(r).lost == 0.0 and flat(r.position - ball.spot).length() > 4.0 and flat(p - ball.spot).length() > flat(r.position - ball.spot).length() + 0.5: p = r.position # the thumb is off: his owner's man stays where he was left and looks at the ball, he does not run off on his own
 	if laws and laws.kind != "": # while a kick is waited for nobody hurries, and nobody goes where the laws do not let him
 		p = laws.keep_off(r, p); near = maxf(near, 1.0); fast = false
 	p.x = clampf(p.x, -L + 1.0, L - 1.0); p.z = clampf(p.z, -B + 1.0, B - 1.0); var d := flat(p - r.position); var l := d.length(); r.mind.still = 0.0

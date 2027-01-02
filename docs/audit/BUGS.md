@@ -4,10 +4,10 @@
 
 | # | Fault | Evidence | Cause | Phase |
 |---|---|---|---|---|
-| P1 | Loading is slow; the broadcast starts before there is a picture, the match starts under it | Reported | being worked on | 1, first |
-| P2 | Men run without aim, away from ball and position, to the boards | Reported | being worked on | 1, first |
-| P3 | Players pass through each other | Reported | being worked on | 1, first |
-| P4 | Ball physics still poor | Reported | being worked on | 1, first |
+| P1 | Loading is slow; the broadcast starts before there is a picture, the match starts under it | Cause found: everything loaded in one frozen picture, drums and title started during it, and the graphics ran on a slower clock than the match below 20 pictures a second | Fixed in 0.71.0: `curtain.gd`, one clock. Checked with `tools/curtain.gd` at 60 and 10 pictures a second. Not confirmed on a phone | 1, first |
+| P2 | Men run without aim, away from ball and position, to the boards | Partly. 14 to 19 % of running went away from the man's own target, which jumped over 3 m about 45 times a minute. No single moment like the one reported was reproduced | Improved in 0.71.0: 11 to 14 %, 32 to 41 jumps; the led man no longer runs off without the thumb. Open until seen on the phone | 1, first |
+| P3 | Players pass through each other | Reproduced: up to 25 cm deep, 3.05 s in 90 s of play, without losing pace | Fixed in 0.71.0: 0.50 s in the same 90 s (`tools/bodies.gd`). Sliding tackles still overlap | 1, first |
+| P4 | Ball physics still poor | Reproduced in part: street games used the low futsal ball (50 cm back up from 2 m); under 12 cm off the ground the ball was braked as if it rolled; one air drag for all speeds | Fixed in 0.71.0: 85 cm on the street, free flight to 3 cm, drag by speed, boards take pace and spin. Open until seen on the phone | 1, first |
 | S1 | Full-time score higher than the goals in the report | Reproduced 30 of 30 | Career man sent off or hurt: the rest is drawn by lot into `score` only (`fives._without_him`) | 1 |
 | S2 | The same when he comes on at half-time | Reproduced 40 of 40 (3-3, no goal listed) | `fives.start` sets the score, no goals written | 1 |
 | S3 | Goal given to a man who never touched it | Reproduced | Nobody has kicked since a keeper held it: the nearest man of that side is named | 1 |

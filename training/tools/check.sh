@@ -66,6 +66,10 @@ rush1 rush 1 60 1.25
 spin spin
 lobs lobs 1 200 lob
 rush2 rush 2 60 1.25
+rush3 rush 3 60 1.25
+curtain curtain estate
+bodies1 bodies 1 45 street
+bodies2 bodies 5 45 street
 reb rebound 1 70 1.25
 reb2 rebound 2 70 1.25
 shots1 shots 2 144 1.25
@@ -136,7 +140,11 @@ else:
 if 'by spin: [[12.0, 0.7], [18.0, 0.7], [25.0, 0.7]]' not in t.get('spin','') or 'differ by 0.0000' not in t['spin']:bad.append('spin of the ball in the air: '+t.get('spin','no answer')[-200:])
 m=re.search(r'LOBS lob (\{.*?\})',t.get('lobs',''));q=json.loads(m[1]) if m else None
 if not q or q['him']+q['mate']<0.5*q['asked']:bad.append(f'high balls that reach a mate: {q}')
-m=[re.search(r'RUSH .*?loose (\{.*?\}) through (\{.*?\})',t.get(k,'')) for k in('rush1','rush2')]
+if 'CURTAIN all right' not in t.get('curtain',''):bad.append('loading: '+str(re.findall(r'WRONG.*',t.get('curtain','no answer'))[:4]))
+m=[re.search(r'in each other ([\d.]+) s',t.get(k,'')) for k in('bodies1','bodies2')]
+if not all(m) or sum(float(x[1]) for x in m)>1.6:bad.append('men stand in each other: '+str([x and x[1] for x in m]))
+if 'up again from 2 m: street 0.85, futsal 0.5' not in t.get('spin',''):bad.append('bounce of the ball: '+str(re.findall(r'up again.*',t.get('spin',''))))
+m=[re.search(r'RUSH .*?loose (\{.*?\}) through (\{.*?\})',t.get(k,'')) for k in('rush1','rush2','rush3')]
 if not all(m):bad.append('goalkeeper off his line: no answer')
 else:
     a=[json.loads(x[1])['first'] for x in m];b=[json.loads(x[2]) for x in m];w=[sum(x[0] for x in a),sum(x[1] for x in a)];g=[sum(x['goal'] for x in b),sum(x['n'] for x in b)]

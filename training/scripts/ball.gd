@@ -32,10 +32,17 @@ func put(p: Vector3) -> void:
 const GRIP := 0.33 ## how hard the court holds on to it
 static var HOP := 0.55 ## what is left of its speed when it bounces
 ## On a hard court: the small, heavy ball of futsal (size 4, 62 to 64 cm round; dropped from 2 m it comes up 50 to 65 cm), which rolls much further. Or back to the big one on grass.
-static func court(on: bool, sand := false) -> void:
-	R = 0.1 if on else 0.11; ROLL = 0.62 if on else 1.2; GRASS = 0.018 if on else 0.04; HOP = 0.55 if on else 0.55
+## On the street they play with an ordinary ball: on asphalt and boards it comes up to about a metre from 2 m.
+static func court(on: bool, sand := false, street := false) -> void:
+	R = 0.1 if on else 0.11; ROLL = 0.62 if on else 1.2; GRASS = 0.018 if on else 0.04; HOP = 0.72 if on and street else 0.55
 	if sand: ROLL = 1.7; GRASS = 0.034; HOP = 0.36 # it digs in
 func size() -> void: _mesh.scale = Vector3.ONE * R / 0.11
+## The harder it comes down, the more of it the ball swallows.
+static func _up(down: float) -> float: return down * HOP * clampf(1.05 - 0.014 * down, 0.8, 1.05)
+## The air holds a slow ball back more than twice as much as a fast one, for its size: round a fast one the air is whirled up and closes behind it (at about 12 m/s with this ball; Asai and others, 2007).
+static func _air(v: float) -> float: return lerpf(0.021, 0.0115, smoothstep(9.0, 15.0, v))
+## Off the boards: some of its way along them rubs off, and it begins to turn with it.
+func _off_boards() -> void: curl *= -0.3; sway = 0.0; skid *= 0.5
 static func _loses(v: float) -> float: return minf(ROLL + GRASS * v * v, 13.0)
 static func _slow(v: float, s: float) -> float: return maxf(v - maxf(SLIDE if s > 0.0 else 0.0, _loses(v)) * Mover.TICK, 0.0)
 ## How hard to play it along the grass so that it still has this speed when it has gone so far.
@@ -72,24 +79,26 @@ func _move() -> void:
 		var in_goal := boards and absf(spot.z) < Goal.W + 0.12 and spot.y < Goal.H + 0.1
 		if absf(spot.z) > box.y - R and spot.z * vel.z > 0.0:
 			if spot.y > (tops.x if spot.z < 0.0 else tops.y): out = true
-			else: vel.z *= -0.35 if not boards else -0.55 # the edge of the training ground gives it back
+			elif boards: vel.z *= -0.6; vel.x *= 0.88; _off_boards()
+			else: vel.z *= -0.35 # the edge of the training ground gives it back
 		if absf(spot.x) > box.x - R and spot.x * vel.x > 0.0 and not in_goal:
 			if spot.y > tops.z or gap and absf(spot.z) < Goal.W + 0.12: out = true
-			else: vel.x *= -0.35 if not boards else -0.55
-	_was = spot; var v := vel.length(); var up := spot.y > deep + 0.12; var n := maxf(v - 0.0125 * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
+			elif boards: vel.x *= -0.6; vel.z *= 0.88; _off_boards()
+			else: vel.x *= -0.35
+	_was = spot; var v := vel.length(); var up := spot.y > deep + 0.03; var n := maxf(v - _air(Vector2(v, _hop).length()) * v * v * Mover.TICK, 0.0) if up else _slow(v, skid)
 	if not up: skid = maxf(skid - 3.5 * SLIDE * Mover.TICK, 0.0) if skid >= 0.0 else minf(skid + 3.5 * SLIDE * Mover.TICK, 0.0)
 	else: skid -= v - n # in the air nothing slows its spin
 	vel = vel * (n / v) if v > 0.001 else Vector3.ZERO
 	if curl != 0.0: vel = vel.rotated(Vector3.UP, curl * Mover.TICK); curl *= (0.995 if trail > 0.0 else 0.985) if up else 0.93
 	if sway != 0.0: vel = vel.rotated(Vector3.UP, sway * sin(_sways * 0.16) * Mover.TICK); _sways += 1; if not up: sway = 0.0
-	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + 0.0125 * v * _hop - (_lift(v, skid - v) if up else 0.0)) * Mover.TICK; spot.y += _hop * Mover.TICK
+	spot += Vector3(vel.x, 0, vel.z) * Mover.TICK; _hop -= (9.8 + _air(Vector2(v, _hop).length()) * Vector2(v, _hop).length() * _hop - (_lift(v, skid - v) if up else 0.0)) * Mover.TICK; spot.y += _hop * Mover.TICK
 	if spot.y <= deep:
 		if deep > R + 0.3 and _was.y > deep - 0.3: vel *= 0.3 # into the people
 		elif spot.y < deep - 0.3: vel *= -0.2 # against the wall of a stand
 		spot.y = deep
 		if _hop < -0.6: # the ground grips it: what slides is slowed and begins to roll, what rolls already keeps its speed, backspin holds it up
-			var w := vel.length(); var grip := clampf(0.4 * skid, -GRIP * (1.0 + HOP) * -_hop, GRIP * (1.0 + HOP) * -_hop); if w > 0.01: vel *= maxf(w - grip, 0.1) / w * 0.97
-			skid -= 2.5 * grip; _hop *= -HOP
+			var w := vel.length(); var rise_ := _up(-_hop); var grip := clampf(0.4 * skid, -GRIP * (rise_ - _hop), GRIP * (rise_ - _hop)); if w > 0.01: vel *= maxf(w - grip, 0.1) / w * 0.97
+			skid -= 2.5 * grip; _hop = rise_
 		else: _hop = 0.0
 
 ## Where it will be in each of the next n ticks if nobody touches it.
