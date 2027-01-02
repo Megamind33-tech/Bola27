@@ -22,6 +22,7 @@ var strike := false ## a real kick: this boot goes through the ball
 var swing := false ## its last swing, when nothing may hold it back
 var expect := Vector3.ZERO ## where the plan thinks this toe is now; leaning and blending put the real one a little off
 const REACH := 0.2
+const CLEAR := 0.06 ## a boot on its way through the air is that high at least: the recorded ones skim the floor as they leave it
 # taking a pass with the inside of the foot:
 var trap_on := false
 var _slow := 0.0 ## 1: he stands to take it, 0: he takes it as he runs
@@ -90,7 +91,7 @@ func _process_modification_with_delta(dt: float) -> void:
 				var to_ball: Vector3 = _off[i].lerp(kick_off + (expect - toe).limit_length(0.15 if strike else 0.34), clampf(dt / maxf(kick_in, dt), 0.0, 1.0)); _off[i] = to_ball if strike else _off[i].move_toward(to_ball, (5.0 if quick else 2.5) * dt) # in a dribble the leg reaches, it does not jump
 			else: _off[i] *= exp(-(6.0 if follow_for > 0.0 and i == follow_foot and ball else 13.0 if _steps[i] or brace else lerpf(2.0, 13.0, smoothstep(0.03, 0.07, low_))) * dt) # a leg that reached out for the ball comes back behind it, not through it
 		else: _off[i].y = 0.0
-		_lift[i] = lerpf(_lift[i], clampf((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 if brace and not on and i != sole_foot else minf(_off[i].length() * 0.45, 0.07) if _steps[i] else 0.0, 1.0 - exp(-(40.0 if _steps[i] else 22.0) * dt)); toe.y += _lift[i] # a step to brake is lifted, not dragged
+		_lift[i] = lerpf(_lift[i], clampf((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 if brace and not on and i != sole_foot else minf(_off[i].length() * 0.45, 0.07) if _steps[i] else 0.0 if on or i == kick or i == sole_foot else clampf(CLEAR - toe.y, 0.0, 0.028) * smoothstep(0.8, 2.2, flat), 1.0 - exp(-(40.0 if _steps[i] else 22.0 if on or i == kick or i == sole_foot else 60.0) * dt)); toe.y += _lift[i] # a step to brake is lifted, not dragged
 		down[i] = on; var o: Vector3 = _off[i]; o.y = maxf(0.006 - toe.y, o.y)
 		var f := to_world.basis.orthonormalized() * ahead; var line := follow if follow_for > 0.0 and i == follow_foot else f; if _line[i] == Vector3.ZERO or _back[i] < 0.005: _line[i] = line
 		_line[i] = _line[i].lerp(line, 1.0 - exp(-30.0 * dt)); if _line[i].length() > 0.1: _line[i] = _line[i].normalized()

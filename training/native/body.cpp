@@ -192,7 +192,7 @@ struct Plant : Mod { V toes[2]; bool down[2]; Obj ball, any; D back[2], round[2]
 			if (!on) { if (i == kick && hits) { V tb = lerpv(off[i], kick_off + limit(expect - toe, strike ? 0.15 : 0.34), clampd(dt / maxd(kick_in, dt), 0.0, 1.0)); if (strike) off[i] = tb; else { V d = tb - off[i]; float l = len(d); D st = (quick ? 5.0 : 2.5) * dt; off[i] = l <= st || l < 0.00001f ? tb : off[i] + d / l * st; } }
 				else off[i] *= exp(-(follow_for > 0.0 && i == follow_foot && ball ? 6.0 : steps[i] || brace ? 13.0 : lerpd(2.0, 13.0, smooth(0.03, 0.07, low_))) * dt); } // as long as his toes are on the ground nothing pulls them back
 			else off[i].y = 0;
-			lift[i] = lerpd(lift[i], brace && !on && i != sole_foot ? clampd((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 : steps[i] ? mind(len(off[i]) * 0.45, 0.07) : 0.0, 1.0 - exp(-(steps[i] ? 40.0 : 22.0) * dt)); toe.y = (float)(toe.y + lift[i]); // pulled too far it is lifted to its new place, not dragged
+			lift[i] = lerpd(lift[i], brace && !on && i != sole_foot ? clampd((flat - 1.5) / 5.0, 0.0, 1.0) * 0.08 : steps[i] ? mind(len(off[i]) * 0.45, 0.07) : on || i == kick || i == sole_foot ? 0.0 : clampd(0.06 - toe.y, 0.0, 0.028) * smooth(0.8, 2.2, flat), 1.0 - exp(-(steps[i] ? 40.0 : on || i == kick || i == sole_foot ? 22.0 : 60.0) * dt)); toe.y = (float)(toe.y + lift[i]); // pulled too far it is lifted to its new place, not dragged
 			down[i] = on; V o = off[i]; o.y = (float)maxd(0.006 - toe.y, o.y);
 			V f = orth(w2.b) * ahead, ln = follow_for > 0.0 && i == follow_foot ? follow : f; if (line[i] == O3 || back[i] < 0.005) line[i] = ln;
 			line[i] = lerpv(line[i], ln, 1.0 - exp(-30.0 * dt)); if (len(line[i]) > 0.1) line[i] = norm(line[i]);

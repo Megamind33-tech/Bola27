@@ -326,3 +326,17 @@ Asked: fans and grounds as in the newest three against three games, and realisti
 - Gates in `check.sh`: `rush` (loose balls, men through), `shots` (14 to 34 % go in). Shoes in the ball is the sum of two matches now, same limit of 1.5 %. `tools/keepers.gd` no longer counts a ball as the opponent's while he only runs after it.
 - [ ] Open: opponents often get the rebound after a save; he still comes out for only about one in four men who run through.
 
+## 0.65.0: ball flight, controls, and what was still open
+- [x] SPIN (`Ball._lift`, `tools/spin.gd`): lift from backspin and dip from topspin were about four times too weak. Now the lift coefficient is at most 0.25, as measured for footballs (NASA after Goff and Carre; Goff and others, arXiv 1710.02784), and little spin does much already. At 18 m/s and 0.4 rad: 24.4 m with backspin, 21.7 without, 16.8 with topspin. `Ball.kick`, `lob` and `rise` take `back`; high passes are cut under (`CUT`), chips more (`CHIP`), shots meant to go in high dip (`DIP`, better finishers more). What is foreseen and what the ball does are the same to 0.0000 m.
+- [x] HIGH BALLS that reach a mate (`tools/lobs.gd`): 27 % at the audit, 63 % before this version, 65 to 70 % now.
+- [x] THE THUMB: he takes a less perfect moment for a kick sooner (`Touch._urge`, full after 6 ticks instead of 16) and swings from nearer. `tools/late.gd`, 240 shots: typical 0.55 -> 0.36 s, with the goal ahead 0.40 -> 0.29. One in ten still takes 0.85 s: the ball is 1 to 1.8 m from his boot, or the goal behind him. In matches the gain is small (0.57 -> 0.55), as he often stands with his back to goal there; high passes are not quicker.
+- [x] THROUGH (`Fives._gap`): looks for the gap in front of each mate the way the thumb points, and sends him into it. At any odd moment, with any mate: 39 -> 51 % arrive.
+- [x] KEYS: a little smaller and nearer to the corner, and thin while a man or the ball is behind them (`Hud._clears`).
+- [x] REBOUNDS (`Keeper._clear_of`, `tools/rebound.gd`): soft hands let a shot drop in front of him, a parry goes to where none of them is. Of 220 stopped shots he has 55 -> 97, they 88 -> 66; goals from them 14 -> 7.
+- [x] BOOTS: one on its way through the air clears the floor (`Plant.CLEAR`, and in `native/body.cpp`; both libraries built again): gliding 11.1 -> 10.1 % of pictures, 45 -> 38 m in 50 s.
+- [x] A ball between two shins is pushed out at most 8 cm in a tick (`Flesh.clear`).
+- Tried and left out: the goalkeeper coming out earlier (14, 17 m) or less far (0.36 of the way): 35 to 41 goals of 120 against 32. Most shots come from about 9 m, before he can be there: he is right to stay. Calmer runs off the ball and with it: 196 -> 194 m a minute, nothing.
+- PACE: 110 to 121 m a minute are measured for five a side on 40 by 20 m. Three outfield men on 50 by 26 m have more ground each, and the ball changes sides every few seconds, when everybody has to run. So about 190 in play stays; slower would be the lazy men of 0.61 again.
+- Gates in `check.sh`: `spin`, `lobs` (half of them arrive), `reb` (he has a third of what he stops, they at most 42 %), shoes in the ball.
+- [ ] Open: LEGENDS lets in only about 10 to 18 % of placed shots; the look of the men (skin, hands, builds, street light), step 8 of the audit.
+
